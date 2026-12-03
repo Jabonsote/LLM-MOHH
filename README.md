@@ -53,3 +53,11 @@ archivos Python instalados de `mohh` y `uv.lock`; también registra versiones y
 plataforma. Si no encuentra el lockfile, no guarda un run verificable. El
 verificador comprueba la coherencia de los hashes registrados y del contenido
 del manifiesto: no reconstruye ni certifica automáticamente el entorno histórico.
+
+Para datos locales autorizados, `mohh dataset-manifest entradas.json --root DIR`
+emite un manifiesto por stdout; `mohh dataset-verify manifiesto.json --root DIR`
+vuelve a calcular sus hashes. Las entradas son objetos con `id`, `path`
+relativo y `split` (`train` o `test`). Se rechazan IDs duplicados, rutas fuera
+del directorio y contenido idéntico entre splits; un mismo nombre histórico
+puede utilizarse para archivos distintos. Aún no se valida el perfil 80/20 ni
+la procedencia semántica de los datos.

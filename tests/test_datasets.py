@@ -1,8 +1,11 @@
 """Synthetic split tests; no historical dataset is accessed."""
 
+import json
+
 import pytest
 
-from mohh.datasets import build_manifest
+from mohh.cli import main
+from mohh.datasets import build_manifest, verify_manifest
 
 
 def test_distinct_files_with_same_historical_name_are_distinct(tmp_path):
@@ -17,7 +20,9 @@ def test_distinct_files_with_same_historical_name_are_distinct(tmp_path):
     ]
     first = build_manifest(tmp_path, entries)
     assert first == build_manifest(tmp_path, entries)
+    assert verify_manifest(tmp_path, first)
     (test / "same.txt").write_text("changed", encoding="utf-8")
+    assert not verify_manifest(tmp_path, first)
     assert (
         first["dataset_sha256"] != build_manifest(tmp_path, entries)["dataset_sha256"]
     )
@@ -50,3 +55,34 @@ def test_duplicate_instance_ids_are_rejected(tmp_path):
     ]
     with pytest.raises(ValueError, match="unique"):
         build_manifest(tmp_path, entries)
+
+
+def test_missing_instance_is_detected(tmp_path):
+    instance = tmp_path / "a"
+    instance.write_text("data", encoding="utf-8")
+    manifest = build_manifest(tmp_path, [{"id": "a", "path": "a", "split": "train"}])
+    instance.unlink()
+    assert not verify_manifest(tmp_path, manifest)
+
+
+def test_symlink_outside_dataset_is_rejected(tmp_path):
+    root = tmp_path / "dataset"
+    root.mkdir()
+    external = tmp_path / "outside"
+    external.write_text("data", encoding="utf-8")
+    (root / "link").symlink_to(external)
+    with pytest.raises(ValueError, match="inside"):
+        build_manifest(root, [{"id": "a", "path": "link", "split": "train"}])
+
+
+def test_cli_builds_and_verifies_a_manifest(tmp_path, capsys):
+    (tmp_path / "a").write_text("data", encoding="utf-8")
+    entries = tmp_path / "entries.json"
+    entries.write_text(
+        json.dumps([{"id": "a", "path": "a", "split": "train"}]), encoding="utf-8"
+    )
+    assert main(["dataset-manifest", str(entries), "--root", str(tmp_path)]) == 0
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(capsys.readouterr().out, encoding="utf-8")
+    assert main(["dataset-verify", str(manifest), "--root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.strip() == "OK"

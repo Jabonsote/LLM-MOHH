@@ -46,3 +46,15 @@ def build_manifest(root: Path, entries: list[dict[str, str]]) -> dict[str, Any]:
         **payload,
         "dataset_sha256": hashlib.sha256(rfc8785.dumps(payload)).hexdigest(),
     }
+
+
+def verify_manifest(root: Path, manifest: dict[str, Any]) -> bool:
+    """Re-read instance files and compare all fields and content hashes."""
+    try:
+        entries = [
+            {key: record[key] for key in ("id", "path", "split")}
+            for record in manifest["instances"]
+        ]
+        return manifest == build_manifest(root, entries)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
