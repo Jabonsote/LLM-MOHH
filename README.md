@@ -41,3 +41,9 @@ La captura futura del oráculo se documenta en
 `scripts/characterization/README.md`. No ejecutar la referencia hasta confirmar
 los permisos aplicables. Las decisiones sobre selección LLaMEA y agregación
 cooperativa permanecen pendientes.
+
+Existe una función `experiment_id` que combina el identificador de configuración
+con hashes completos de datos, código y lock suministrados explícitamente por
+el llamante. El prototipo `demo` aún no obtiene ni valida automáticamente esa
+procedencia, por lo que su manifiesto no afirma una identidad experimental
+completa.

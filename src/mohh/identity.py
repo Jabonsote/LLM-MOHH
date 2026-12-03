@@ -2,6 +2,7 @@
 
 import hashlib
 import math
+import re
 from typing import Any
 
 import rfc8785
@@ -43,3 +44,21 @@ def config_id(config: dict[str, Any]) -> str:
     }
     encoded = rfc8785.dumps(envelope)
     return hashlib.sha256(encoded).hexdigest()
+
+
+def experiment_id(
+    config: dict[str, Any], *, dataset_sha256: str, code_sha256: str, lock_sha256: str
+) -> str:
+    """Identify configuration plus explicit content-addressed provenance."""
+    for digest in (dataset_sha256, code_sha256, lock_sha256):
+        if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise ValueError("provenance hashes must be full lowercase SHA-256 digests")
+    payload = {
+        "kind": "experiment",
+        "identity_version": "jcs-1",
+        "config_id": config_id(config),
+        "dataset_sha256": dataset_sha256,
+        "code_sha256": code_sha256,
+        "lock_sha256": lock_sha256,
+    }
+    return hashlib.sha256(rfc8785.dumps(payload)).hexdigest()
