@@ -8,6 +8,15 @@ from typing import Sequence
 from mohh.identity import config_id
 
 
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key: {key}")
+        result[key] = value
+    return result
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mohh")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -38,7 +47,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("OK")
             return 0
         with args.configuration.open(encoding="utf-8") as stream:
-            data = json.load(stream)
+            data = json.load(stream, object_pairs_hook=_unique_object)
         if not isinstance(data, dict):
             raise ValueError("configuration must be a JSON object")
         print(config_id(data))
