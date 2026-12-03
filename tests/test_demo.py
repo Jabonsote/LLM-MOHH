@@ -19,6 +19,24 @@ def test_demo_is_repeatable_and_records_valid_solutions(operator):
     assert first["solutions"]
     assert all(sorted(solution) == [0, 1, 2] for solution in first["solutions"])
     assert all(len(point) == 2 for point in first["front"])
+    distance = first["configuration"]["distance"]
+    flows = first["configuration"]["flows"]
+    for solution, point in zip(first["solutions"], first["front"], strict=True):
+        expected = [
+            sum(
+                flow[i][j] * distance[solution[i]][solution[j]]
+                for i in range(3)
+                for j in range(3)
+            )
+            for flow in flows
+        ]
+        assert point == expected
+    for point in first["front"]:
+        assert not any(
+            all(other[i] <= point[i] for i in range(2))
+            and any(other[i] < point[i] for i in range(2))
+            for other in first["front"]
+        )
 
 
 def test_runs_do_not_overwrite(tmp_path):
