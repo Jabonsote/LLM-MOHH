@@ -38,6 +38,8 @@ parámetros permitidos. `schemas/demo-config.schema.json` describe su estructura
 vecinos y población.
 El checksum permite detectar alteraciones accidentales del contenido, pero no
 autentica el archivo frente a modificaciones maliciosas.
+`schemas/demo-manifest.schema.json` documenta su estructura; la suite valida
+el esquema, mientras que `mohh verify` comprueba los hashes y su coherencia.
 Es una prueba funcional, no reproduce todavía el presupuesto, el protocolo ni
 los resultados de Morales. El identificador de configuración usa RFC 8785 y
 está versionado, pero todavía no resuelve defaults ni constituye una identidad

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator, FormatChecker
 
 from mohh.demo import manifest_hash, run_demo, save_run, verify_run
 from mohh.identity import config_id
@@ -49,6 +50,14 @@ def test_runs_do_not_overwrite(tmp_path):
     assert (
         json.loads(second.read_text())["run_id"]
         != json.loads(first.read_text())["run_id"]
+    )
+    schema_path = (
+        Path(__file__).resolve().parents[1] / "schemas/demo-manifest.schema.json"
+    )
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    Draft202012Validator(schema, format_checker=FormatChecker()).validate(
+        json.loads(first.read_text(encoding="utf-8"))
     )
 
 
