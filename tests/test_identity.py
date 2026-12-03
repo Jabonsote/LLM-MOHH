@@ -3,7 +3,7 @@
 import pytest
 
 from mohh.cli import main
-from mohh.identity import config_id
+from mohh.identity import config_id, experiment_id
 
 
 def test_key_order_is_irrelevant():
@@ -32,6 +32,27 @@ def test_cli_rejects_duplicate_keys(tmp_path):
     with pytest.raises(SystemExit) as error:
         main(["identify", str(config)])
     assert error.value.code == 2
+
+
+def test_experiment_identity_includes_all_provenance():
+    provenance = {
+        "dataset_sha256": "a" * 64,
+        "code_sha256": "b" * 64,
+        "lock_sha256": "c" * 64,
+    }
+    first = experiment_id({"seed": 42}, **provenance)
+    assert first == experiment_id({"seed": 42}, **provenance)
+    for key in provenance:
+        changed = {**provenance, key: "d" * 64}
+        assert experiment_id({"seed": 42}, **changed) != first
+    assert experiment_id({"seed": 43}, **provenance) != first
+
+
+def test_experiment_identity_rejects_short_hashes():
+    with pytest.raises(ValueError, match="SHA-256"):
+        experiment_id(
+            {}, dataset_sha256="abc", code_sha256="b" * 64, lock_sha256="c" * 64
+        )
 
 
 @pytest.mark.parametrize("value", [float("nan"), {1: "bad"}, {"bad": (1, 2)}])
