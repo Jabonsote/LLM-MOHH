@@ -134,7 +134,7 @@ def test_external_homonym_is_never_imported(tmp_path):
     (tmp_path / "src" / "mohh").mkdir(parents=True)
     with pytest.raises(subprocess.CalledProcessError) as error:
         capture_rank.capture(tmp_path, sys.executable)
-    assert "reference module not found" in error.value.stderr
+    assert "reference root must be a regular package" in error.value.stderr
 
 
 def test_reference_must_be_checkout_root(monkeypatch, tmp_path):
@@ -150,6 +150,7 @@ def test_symlinked_module_outside_reference_is_not_executed(tmp_path):
     source = tmp_path / "reference" / "src"
     package = source / "mohh" / "generation" / "utilities" / "algorithm"
     package.mkdir(parents=True)
+    (source / "mohh" / "__init__.py").write_text("", encoding="utf-8")
     marker = tmp_path / "executed"
     external = tmp_path / "external.py"
     external.write_text(f"open({str(marker)!r}, 'w').write('bad')\n", encoding="utf-8")
