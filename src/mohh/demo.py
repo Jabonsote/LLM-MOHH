@@ -6,11 +6,14 @@ This is not the Morales search protocol or a scientific regression fixture.
 import hashlib
 import importlib.metadata
 import json
+import platform
+import sys
 import uuid
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import rfc8785
 from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
@@ -19,13 +22,38 @@ from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-
 
 from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
-from mohh.identity import config_id
+from mohh.identity import config_id, experiment_id
 from mohh.mqap import MQAP
 
 
 class NoMutation(Mutation):  # type: ignore[misc]
     def _do(self, problem, X, **kwargs):  # type: ignore[no-untyped-def]
         return X
+
+
+def _provenance(distance: list[Any], flows: list[Any]) -> dict[str, Any]:
+    """Identify synthetic data, installed source and repository lock, when available."""
+    dataset_hash = hashlib.sha256(rfc8785.dumps({"distance": distance, "flows": flows}))
+    source_dir = Path(__file__).resolve().parent
+    files = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(source_dir.glob("*.py"))
+    }
+    source_hash = hashlib.sha256(rfc8785.dumps(files)).hexdigest()
+    lock_path = source_dir.parent.parent / "uv.lock"
+    lock_hash = (
+        hashlib.sha256(lock_path.read_bytes()).hexdigest()
+        if lock_path.is_file()
+        else None
+    )
+    return {
+        "dataset_sha256": dataset_hash.hexdigest(),
+        "code_sha256": source_hash,
+        "lock_sha256": lock_hash,
+        "python": sys.version,
+        "platform": sys.platform,
+        "machine": platform.machine(),
+    }
 
 
 def run_demo(method: str, seed: int) -> dict[str, Any]:
@@ -69,10 +97,21 @@ def run_experiment(settings: DemoConfig) -> dict[str, Any]:
         seed=settings.seed,
         verbose=False,
     )
+    provenance = _provenance(distance, flows)
+    experimental_id = None
+    if provenance["lock_sha256"] is not None:
+        experimental_id = experiment_id(
+            config,
+            dataset_sha256=provenance["dataset_sha256"],
+            code_sha256=provenance["code_sha256"],
+            lock_sha256=provenance["lock_sha256"],
+        )
     return {
         "schema_version": "prototype-1",
         "config_id": config_id(config),
+        "experiment_id": experimental_id,
         "configuration": config,
+        "provenance": provenance,
         "dependencies": {
             "numpy": np.__version__,
             "pymoo": importlib.metadata.version("pymoo"),
@@ -87,6 +126,8 @@ def save_run(directory: Path, observation: dict[str, Any]) -> Path:
     """Create a unique result manifest without overwriting an earlier run."""
     if not directory.is_dir():
         raise ValueError("output directory must already exist")
+    if observation.get("experiment_id") is None:
+        raise ValueError("repository lockfile is required to save a verifiable run")
     run_id = str(uuid.uuid4())
     path = directory / f"{run_id}.json"
     payload = {"run_id": run_id, **observation}
@@ -115,10 +156,28 @@ def verify_run(path: Path) -> bool:
     try:
         with path.open(encoding="utf-8") as stream:
             payload = json.load(stream)
-        return bool(
+        valid = bool(
             isinstance(payload, dict)
             and payload.get("content_sha256") == manifest_hash(payload)
             and payload.get("config_id") == config_id(payload["configuration"])
+        )
+        if not valid or payload.get("experiment_id") is None:
+            return False
+        provenance = payload["provenance"]
+        config = payload["configuration"]
+        dataset_hash = hashlib.sha256(
+            rfc8785.dumps({"distance": config["distance"], "flows": config["flows"]})
+        ).hexdigest()
+        if dataset_hash != provenance["dataset_sha256"]:
+            return False
+        return bool(
+            payload["experiment_id"]
+            == experiment_id(
+                config,
+                dataset_sha256=provenance["dataset_sha256"],
+                code_sha256=provenance["code_sha256"],
+                lock_sha256=provenance["lock_sha256"],
+            )
         )
     except (OSError, ValueError, KeyError, TypeError):
         return False
