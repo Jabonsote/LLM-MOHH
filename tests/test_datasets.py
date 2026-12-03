@@ -86,3 +86,31 @@ def test_cli_builds_and_verifies_a_manifest(tmp_path, capsys):
     manifest.write_text(capsys.readouterr().out, encoding="utf-8")
     assert main(["dataset-verify", str(manifest), "--root", str(tmp_path)]) == 0
     assert capsys.readouterr().out.strip() == "OK"
+    assert (
+        main(
+            [
+                "dataset-verify",
+                str(manifest),
+                "--root",
+                str(tmp_path),
+                "--train-count",
+                "1",
+                "--test-count",
+                "0",
+            ]
+        )
+        == 0
+    )
+    with pytest.raises(SystemExit):
+        main(
+            [
+                "dataset-verify",
+                str(manifest),
+                "--root",
+                str(tmp_path),
+                "--train-count",
+                "80",
+                "--test-count",
+                "20",
+            ]
+        )

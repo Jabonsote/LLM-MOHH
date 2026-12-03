@@ -61,5 +61,6 @@ emite un manifiesto por stdout; `mohh dataset-verify manifiesto.json --root DIR`
 vuelve a calcular sus hashes. Las entradas son objetos con `id`, `path`
 relativo y `split` (`train` o `test`). Se rechazan IDs duplicados, rutas fuera
 del directorio y contenido idéntico entre splits; un mismo nombre histórico
-puede utilizarse para archivos distintos. Aún no se valida el perfil 80/20 ni
-la procedencia semántica de los datos.
+puede utilizarse para archivos distintos. Para comprobar los conteos del perfil
+actual, añadir `--train-count 80 --test-count 20` a `dataset-verify`. Los
+conteos y hashes no certifican la procedencia semántica de los datos.
