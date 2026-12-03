@@ -32,6 +32,10 @@ uv run mohh verify /ruta/existente/<run-id>.json
 Cada ejecución secuencial usa un problema propio de tres instalaciones, dos
 objetivos, cuatro direcciones y tres generaciones. Guarda un JSON nuevo por
 ejecución con configuración, identificador, versiones, frente y evaluaciones.
+La publicación local escribe un temporal completo y crea el resultado sin
+reemplazar archivos existentes; requiere soporte de enlaces duros en el sistema
+de archivos. La durabilidad tras fallos del sistema y la ejecución distribuida
+todavía no están validadas.
 Esos son los valores por defecto: `configs/demo.json` puede cambiar los
 parámetros permitidos. `schemas/demo-config.schema.json` describe su estructura;
 `mohh validate` también comprueba reglas semánticas, como la relación entre
