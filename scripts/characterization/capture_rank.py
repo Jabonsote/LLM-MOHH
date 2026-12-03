@@ -86,6 +86,21 @@ def reference_commit(reference: Path) -> str:
     )
     if status:
         raise ValueError("reference checkout has modified or untracked files")
+    ignored = subprocess.check_output(
+        [
+            "git",
+            "ls-files",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--",
+            "src/mohh",
+        ],
+        cwd=reference,
+        text=True,
+    )
+    if ignored:
+        raise ValueError("reference source contains ignored files")
     return commit
 
 

@@ -33,6 +33,15 @@ def test_modified_reference_is_rejected(monkeypatch, tmp_path):
         capture_rank.reference_commit(tmp_path)
 
 
+def test_ignored_reference_source_files_are_rejected(monkeypatch, tmp_path):
+    responses = iter(
+        [str(tmp_path), capture_rank.REFERENCE_COMMIT, "", "src/mohh/x.py\n"]
+    )
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **k: next(responses))
+    with pytest.raises(ValueError, match="contains ignored files"):
+        capture_rank.reference_commit(tmp_path)
+
+
 def test_repeated_observations_must_agree(monkeypatch, tmp_path):
     plan = tmp_path / "plan"
     reference = plan / "reference"
