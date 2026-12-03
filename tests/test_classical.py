@@ -1,0 +1,53 @@
+"""Mathematical/property tests, not Morales characterization."""
+
+import numpy as np
+import pytest
+
+from mohh.classical import cycle_child, pmx_child
+from mohh.mqap import MQAP
+
+
+def test_mqap_manual_cost():
+    problem = MQAP(
+        np.array([[0, 2], [3, 0]]),
+        np.array([[[0, 4], [5, 0]], [[0, 1], [2, 0]]]),
+    )
+    assert problem.evaluate(np.array([0, 1])).tolist() == [23, 8]
+    assert problem.evaluate(np.array([1, 0])).tolist() == [22, 7]
+
+
+def test_mqap_rejects_invalid_permutation():
+    problem = MQAP(np.eye(2, dtype=int), np.ones((2, 2, 2), dtype=int))
+    with pytest.raises(ValueError, match="permutation"):
+        problem.evaluate(np.array([0, 0]))
+    with pytest.raises(ValueError, match="integer permutation"):
+        problem.evaluate(np.array([0.2, 1.0]))
+
+
+def test_mqap_rejects_fractional_matrices():
+    with pytest.raises(ValueError, match="integers"):
+        MQAP(np.array([[0.0, 1.5], [1.5, 0.0]]), np.ones((2, 2, 2), dtype=int))
+
+
+def test_crossovers_preserve_permutation_and_inputs():
+    rng = np.random.default_rng(42)
+    for size in range(2, 12):
+        for _ in range(20):
+            first, second = rng.permutation(size), rng.permutation(size)
+            original_first, original_second = first.copy(), second.copy()
+            children = [cycle_child(first, second), pmx_child(first, second, 1, size)]
+            assert all(
+                sorted(child.tolist()) == list(range(size)) for child in children
+            )
+            assert np.array_equal(first, original_first)
+            assert np.array_equal(second, original_second)
+
+
+def test_pmx_preserves_selected_segment_for_all_intervals():
+    first = np.array([0, 1, 2, 3, 4])
+    second = np.array([3, 4, 1, 0, 2])
+    for left in range(len(first)):
+        for right in range(left + 1, len(first) + 1):
+            child = pmx_child(first, second, left, right)
+            assert child[left:right].tolist() == first[left:right].tolist()
+            assert sorted(child.tolist()) == list(range(len(first)))

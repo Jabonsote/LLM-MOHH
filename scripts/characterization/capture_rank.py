@@ -90,12 +90,9 @@ def reference_commit(reference: Path) -> str:
 
 
 def capture(reference: Path, python: str) -> dict:
-    """Run one observation with a minimal environment and a fixed hash seed."""
+    """Run one observation with isolated Python and a minimal environment."""
     env = {
         "PATH": os.defpath,
-        "PYTHONPATH": str(reference / "src"),
-        "PYTHONHASHSEED": "0",
-        "PYTHONDONTWRITEBYTECODE": "1",
         "OPENBLAS_NUM_THREADS": "1",
         "OMP_NUM_THREADS": "1",
     }
