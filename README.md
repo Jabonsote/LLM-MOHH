@@ -24,12 +24,18 @@ Con un directorio de salida existente:
 ```bash
 uv run mohh demo --operator cx --seed 42 --output-dir /ruta/existente
 uv run mohh demo --operator pmx --seed 42 --output-dir /ruta/existente
+uv run mohh validate configs/demo.json
+uv run mohh run configs/demo.json --output-dir /ruta/existente
 uv run mohh verify /ruta/existente/<run-id>.json
 ```
 
 Cada ejecución secuencial usa un problema propio de tres instalaciones, dos
 objetivos, cuatro direcciones y tres generaciones. Guarda un JSON nuevo por
 ejecución con configuración, identificador, versiones, frente y evaluaciones.
+Esos son los valores por defecto: `configs/demo.json` puede cambiar los
+parámetros permitidos. `schemas/demo-config.schema.json` describe su estructura;
+`mohh validate` también comprueba reglas semánticas, como la relación entre
+vecinos y población.
 El checksum permite detectar alteraciones accidentales del contenido, pero no
 autentica el archivo frente a modificaciones maliciosas.
 Es una prueba funcional, no reproduce todavía el presupuesto, el protocolo ni
