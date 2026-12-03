@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from mohh.demo import run_demo, save_run, verify_run
+from mohh.demo import manifest_hash, run_demo, save_run, verify_run
+from mohh.identity import config_id
 
 
 @pytest.mark.parametrize("operator", ["cx", "pmx"])
@@ -47,6 +48,24 @@ def test_manifest_serialization_failure_leaves_no_partial_file(tmp_path):
     with pytest.raises(ValueError):
         save_run(tmp_path, observation)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_manifest_without_lock_provenance_is_not_saved(tmp_path):
+    observation = run_demo("cx", 42)
+    observation["experiment_id"] = None
+    with pytest.raises(ValueError, match="lockfile"):
+        save_run(tmp_path, observation)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_verify_rejects_inconsistent_data_provenance(tmp_path):
+    path = save_run(tmp_path, run_demo("cx", 42))
+    payload = json.loads(path.read_text())
+    payload["configuration"]["distance"][0][1] += 1
+    payload["config_id"] = config_id(payload["configuration"])
+    payload["content_sha256"] = manifest_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_run(path)
 
 
 def test_cli_writes_a_synthetic_manifest(tmp_path):

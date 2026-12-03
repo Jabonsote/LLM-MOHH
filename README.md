@@ -48,8 +48,8 @@ La captura futura del oráculo se documenta en
 los permisos aplicables. Las decisiones sobre selección LLaMEA y agregación
 cooperativa permanecen pendientes.
 
-Existe una función `experiment_id` que combina el identificador de configuración
-con hashes completos de datos, código y lock suministrados explícitamente por
-el llamante. El prototipo `demo` aún no obtiene ni valida automáticamente esa
-procedencia, por lo que su manifiesto no afirma una identidad experimental
-completa.
+El prototipo calcula `experiment_id` con hashes de sus matrices sintéticas, los
+archivos Python instalados de `mohh` y `uv.lock`; también registra versiones y
+plataforma. Si no encuentra el lockfile, no guarda un run verificable. El
+verificador comprueba la coherencia de los hashes registrados y del contenido
+del manifiesto: no reconstruye ni certifica automáticamente el entorno histórico.
