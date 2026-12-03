@@ -7,7 +7,16 @@ from typing import Any
 
 import rfc8785
 
-_SECRETS = {"api_key", "access_token", "password", "secret", "authorization"}
+_SECRETS = {
+    "apikey",
+    "accesstoken",
+    "bearertoken",
+    "clientsecret",
+    "password",
+    "secret",
+    "secretkey",
+    "authorization",
+}
 
 
 def _validate(value: Any) -> None:
@@ -23,7 +32,7 @@ def _validate(value: Any) -> None:
         for key, item in value.items():
             if not isinstance(key, str):
                 raise ValueError("configuration keys must be strings")
-            if key.lower() in _SECRETS:
+            if re.sub(r"[^a-z0-9]", "", key.lower()) in _SECRETS:
                 raise ValueError(
                     "secrets must not be included in configuration identity"
                 )

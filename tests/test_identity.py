@@ -21,9 +21,14 @@ def test_equivalent_json_numbers_have_same_identity():
     assert config_id({"temperature": 1.0}) == config_id({"temperature": 1})
 
 
-def test_credentials_are_rejected():
+@pytest.mark.parametrize("key", ["api_key", "api-key", "APIKey", "client_secret"])
+def test_credentials_are_rejected(key):
     with pytest.raises(ValueError, match="secrets"):
-        config_id({"provider": {"api_key": "example"}})
+        config_id({"provider": {key: "example"}})
+
+
+def test_token_budget_is_not_treated_as_a_secret():
+    assert config_id({"max_tokens": 100})
 
 
 def test_cli_rejects_duplicate_keys(tmp_path):
