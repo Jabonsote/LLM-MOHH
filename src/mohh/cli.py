@@ -39,6 +39,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = commands.add_parser("run", help="run a configured synthetic experiment")
     run.add_argument("configuration", type=Path)
     run.add_argument("--output-dir", type=Path, required=True)
+    dataset = commands.add_parser(
+        "dataset-manifest", help="inspect a local dataset split"
+    )
+    dataset.add_argument("entries", type=Path)
+    dataset.add_argument("--root", type=Path, required=True)
+    dataset_verify = commands.add_parser(
+        "dataset-verify", help="verify a dataset manifest"
+    )
+    dataset_verify.add_argument("manifest", type=Path)
+    dataset_verify.add_argument("--root", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "demo":
@@ -52,6 +62,27 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not verify_run(args.manifest):
                 parser.error("manifest integrity verification failed")
             print("OK")
+            return 0
+        if args.command in {"dataset-manifest", "dataset-verify"}:
+            from mohh.datasets import build_manifest, verify_manifest
+
+            source = (
+                args.entries if args.command == "dataset-manifest" else args.manifest
+            )
+            with source.open(encoding="utf-8") as stream:
+                document = json.load(stream, object_pairs_hook=_unique_object)
+            if args.command == "dataset-manifest":
+                if not isinstance(document, list) or not all(
+                    isinstance(entry, dict) for entry in document
+                ):
+                    raise ValueError("dataset entries must be a list of objects")
+                print(json.dumps(build_manifest(args.root, document), indent=2))
+            else:
+                if not isinstance(document, dict) or not verify_manifest(
+                    args.root, document
+                ):
+                    raise ValueError("dataset manifest verification failed")
+                print("OK")
             return 0
         with args.configuration.open(encoding="utf-8") as stream:
             data = json.load(stream, object_pairs_hook=_unique_object)
