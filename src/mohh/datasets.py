@@ -1,0 +1,48 @@
+"""Build verifiable split manifests from locally supplied instance files."""
+
+import hashlib
+from pathlib import Path
+from typing import Any
+
+import rfc8785
+
+
+def build_manifest(root: Path, entries: list[dict[str, str]]) -> dict[str, Any]:
+    """Hash each file; reject duplicate IDs and cross-split content overlap.
+
+    Input paths are relative to root. A historical filename is not an identity:
+    separate IDs may have the same filename if their contents differ.
+    """
+    root = root.resolve(strict=True)
+    records: list[dict[str, str]] = []
+    ids: set[str] = set()
+    hashes: dict[str, str] = {}
+    for entry in entries:
+        if set(entry) != {"id", "path", "split"}:
+            raise ValueError("each instance requires id, path and split")
+        if not all(isinstance(value, str) for value in entry.values()):
+            raise ValueError("instance fields must be strings")
+        identifier, relative, split = entry["id"], entry["path"], entry["split"]
+        if not identifier or identifier in ids:
+            raise ValueError("instance IDs must be unique and nonempty")
+        if split not in {"train", "test"}:
+            raise ValueError("split must be train or test")
+        relative_path = Path(relative)
+        if relative_path.is_absolute():
+            raise ValueError("instance path must be relative")
+        path = (root / relative_path).resolve(strict=True)
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError(
+                "instance path must point to a file inside the dataset root"
+            )
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest in hashes and hashes[digest] != split:
+            raise ValueError("identical content occurs in different splits")
+        hashes[digest] = split
+        ids.add(identifier)
+        records.append({**entry, "sha256": digest})
+    payload: Any = {"schema_version": "1.0.0", "instances": records}
+    return {
+        **payload,
+        "dataset_sha256": hashlib.sha256(rfc8785.dumps(payload)).hexdigest(),
+    }
