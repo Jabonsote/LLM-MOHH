@@ -1,0 +1,71 @@
+"""Small end-to-end prototype checks, not historical regression."""
+
+import json
+import subprocess
+import sys
+
+import pytest
+
+from mohh.demo import run_demo, save_run, verify_run
+
+
+@pytest.mark.parametrize("operator", ["cx", "pmx"])
+def test_demo_is_repeatable_and_records_valid_solutions(operator):
+    first = run_demo(operator, 42)
+    assert first == run_demo(operator, 42)
+    assert first["evaluations"] > 0
+    assert first["solutions"]
+    assert all(sorted(solution) == [0, 1, 2] for solution in first["solutions"])
+    assert all(len(point) == 2 for point in first["front"])
+
+
+def test_runs_do_not_overwrite(tmp_path):
+    observation = run_demo("cx", 42)
+    first = save_run(tmp_path, observation)
+    second = save_run(tmp_path, observation)
+    assert first != second
+    assert verify_run(first)
+    assert json.loads(first.read_text())["config_id"] == observation["config_id"]
+    assert (
+        json.loads(second.read_text())["run_id"]
+        != json.loads(first.read_text())["run_id"]
+    )
+
+
+def test_verify_detects_modified_results(tmp_path):
+    path = save_run(tmp_path, run_demo("cx", 42))
+    payload = json.loads(path.read_text())
+    payload["front"][0][0] += 1
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_run(path)
+
+
+def test_manifest_serialization_failure_leaves_no_partial_file(tmp_path):
+    observation = run_demo("cx", 42)
+    observation["front"] = [[float("nan"), 0]]
+    with pytest.raises(ValueError):
+        save_run(tmp_path, observation)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_cli_writes_a_synthetic_manifest(tmp_path):
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from mohh.cli import main; main()",
+            "demo",
+            "--operator",
+            "pmx",
+            "--output-dir",
+            str(tmp_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    manifest = json.loads(
+        (tmp_path / completed.stdout.strip().split("/")[-1]).read_text()
+    )
+    assert manifest["configuration"]["operator"] == "pmx"
+    assert manifest["front"]
