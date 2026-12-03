@@ -1,0 +1,31 @@
+# Riesgos, seguimiento y métricas del plan
+
+Estado al 2026-12-02: planificación y auditoría estática parciales; **0/13 fases y 0/26 incrementos aceptados**. No hay oráculos ejecutados, implementación nueva, quality gates ni benchmarks de LLM-MOHH medidos por este trabajo. Sí se midió el código de referencia Morales con Lizard y se generó un grafo estático: ver `14-gramaticas-ge.md`. `plan/` es privado en este clon; cuando se aprueben contratos/ADR, crear documentación pública rastreada adecuada, sin copiar automáticamente información privada.
+
+| Riesgo | Impacto / evidencia | Mitigación y puerta |
+|---|---|---|
+| Commit histórico incorrecto | Resultados de investigación no reproducibles; `01-auditoria.md` | Confirmar publicación/experimentos y configuración; bloquear oráculo definitivo. |
+| Ranking dinámico mal reconstruido | Cambia selección; estado consolidado y nadir `02-ranking.md` | Fixtures multigeneración, cohortes, empates y supervivientes; fase 05. |
+| Fitness LLaMEA confundida con GE | `cluster` tiene panel, HV y transformación | Caracterizar flags y estado, separar adaptación de ranking; incremento 16. |
+| Licencia o datos sin permiso | Reutilización/redistribución no autorizada | Auditoría y autorización, fixtures sintéticos si procede; fase 00. |
+| `experiment_id` incompleto | Falsa equivalencia de experimentos | Proyección versionada de código/lock/datos y sensibilidad a backend; HASH-01–12. |
+| Conflictos de concurrencia | Resultados duplicados o sobrescritos | Intentos separados, aceptación única y reconciliación; PER-07–12. |
+| Sandbox inexistente o débil | Acceso al host, datos y secretos | Aislamiento real y fail-closed; SEC-01–15 por entorno. |
+| SLURM sin capacidades requeridas | Código inseguro o recursos incumplidos | Revisar políticas y pruebas autorizadas; deshabilitar worker no confiable. |
+| Drift de pymoo/RNG y orden paralelo | Frente o trayectoria distintos | Lock, oráculos, estados RNG, barreras cuando protocolo permita; SCI-03/05. |
+| LLM remoto no determinista y timeout incierto | Imposible replay exacto o cobro duplicado | Registrar respuestas; replay; idempotencia del proveedor cuando exista. |
+| Métricas incentivadas incorrectamente | Fragmentación o falsa calidad | Excepciones justificadas, mutación y revisión de diseño; objetivos no absolutos. |
+| Plan privado como única documentación | Conocimiento no reproducible por colaboradores | Versionar decisiones/contratos aprobados durante desarrollo. |
+
+## Registro por incremento
+
+Cada entrada futura debe incluir: incremento y fecha UTC; requisito, decisión y commit completo; motivo y resumen del diff; comando y resultado de pruebas (incluido skip/entorno), cobertura y hallazgos disponibles; métricas/herramientas/versiones y diferencia frente a baseline comparable; grafo de imports cuando corresponda; riesgos y pendientes, rollback y responsable de aprobación. No usar cifras ilustrativas como datos reales. Guardar reportes JSON y gráficos derivados con identificador del commit y `dirty` declarado; nunca guardar secretos ni resultados históricos en `plan/`.
+
+## Próximos pasos de planificación y aprobación
+
+1. Confirmar con responsable científico revisión de Morales, versión de LLaMEA utilizada, instancias/splits, presupuestos efectivos, semillas y reglas de resultados especiales.
+2. Completar auditoría de licencias, datasets, diferencias entre revisiones y protocolo HV final; preparar oráculos pequeños y repetibles sin publicar datos sin permiso.
+3. Acordar proyección científica de identidad, implementación JCS y política de código dirty; validar influencia de concurrencia y backend antes de excluirlos.
+4. Diseñar y aprobar estrategia cooperativa, faltantes y equidad de recursos; demostrar primero identidad para un MOEA.
+5. Verificar localmente y en clúster autorizado aislamiento, scheduler y filesystem; elegir controles medibles antes de ejecutar código no confiable.
+6. Aprobar umbrales, política de excepciones, herramientas mínimas y denominadores de métricas; medir solo tras existir código representativo.
