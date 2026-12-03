@@ -20,7 +20,7 @@ RANK_INPUTS = [[8, 8, 3], [850, 720, 910, 650], [12, 18, 10, 15]]
 # trusted test runner. The reference itself is not copied into this project.
 ORACLE = r"""
 import importlib.metadata
-from importlib.machinery import PathFinder
+from importlib.machinery import BuiltinImporter, FrozenImporter, PathFinder
 import json
 import random
 import sys
@@ -28,6 +28,9 @@ from pathlib import Path
 import numpy as np
 
 source = Path(sys.argv[2]).resolve()
+if any(name == "mohh" or name.startswith("mohh.") for name in sys.modules):
+    raise RuntimeError("mohh was imported before provenance verification")
+sys.meta_path = [BuiltinImporter, FrozenImporter, PathFinder]
 search = [str(source)]
 names = ["mohh", "mohh.generation", "mohh.generation.utilities",
          "mohh.generation.utilities.algorithm",
@@ -36,6 +39,8 @@ for name in names:
     spec = PathFinder.find_spec(name.rsplit(".", 1)[-1], search)
     if spec is None:
         raise RuntimeError(f"reference module not found: {name}")
+    if name == "mohh" and spec.origin is None:
+        raise RuntimeError("reference root must be a regular package")
     locations = ([spec.origin] if spec.origin else
                  list(spec.submodule_search_locations or []))
     if not locations or any(not Path(p).resolve().is_relative_to(source)
