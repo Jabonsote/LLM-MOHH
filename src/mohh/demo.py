@@ -18,6 +18,7 @@ from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
 from mohh.classical import PermutationCrossover
+from mohh.configuration import DemoConfig
 from mohh.identity import config_id
 from mohh.mqap import MQAP
 
@@ -28,7 +29,12 @@ class NoMutation(Mutation):  # type: ignore[misc]
 
 
 def run_demo(method: str, seed: int) -> dict[str, Any]:
-    """Execute one short, sequential run; budgets are generations, not evaluations."""
+    """Execute the default short, sequential run."""
+    return run_experiment(DemoConfig(operator=method, seed=seed))
+
+
+def run_experiment(settings: DemoConfig) -> dict[str, Any]:
+    """Execute a synthetic run; budgets are generations, not evaluations."""
     distance = [[0, 2, 4], [2, 0, 3], [4, 3, 0]]
     flows = [
         [[0, 1, 3], [1, 0, 2], [3, 2, 0]],
@@ -38,23 +44,31 @@ def run_demo(method: str, seed: int) -> dict[str, Any]:
         "problem": "synthetic-mqap-3",
         "distance": distance,
         "flows": flows,
-        "operator": method,
-        "seed": seed,
+        "operator": settings.operator,
+        "seed": settings.seed,
         "algorithm": "pymoo-moead",
-        "reference_partitions": 3,
-        "neighbors": 2,
-        "generations": 3,
+        "reference_partitions": settings.partitions,
+        "neighbors": settings.neighbors,
+        "generations": settings.generations,
     }
     problem = MQAP(np.array(distance), np.array(flows))
-    directions = get_reference_directions("das-dennis", 2, n_partitions=3)
+    directions = get_reference_directions(
+        "das-dennis", 2, n_partitions=settings.partitions
+    )
     algorithm = MOEAD(
         ref_dirs=directions,
-        n_neighbors=2,
+        n_neighbors=settings.neighbors,
         sampling=PermutationRandomSampling(),
-        crossover=PermutationCrossover(method),
+        crossover=PermutationCrossover(settings.operator),
         mutation=NoMutation(),
     )
-    result = minimize(problem, algorithm, ("n_gen", 3), seed=seed, verbose=False)
+    result = minimize(
+        problem,
+        algorithm,
+        ("n_gen", settings.generations),
+        seed=settings.seed,
+        verbose=False,
+    )
     return {
         "schema_version": "prototype-1",
         "config_id": config_id(config),
