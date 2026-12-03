@@ -58,3 +58,14 @@ def verify_manifest(root: Path, manifest: dict[str, Any]) -> bool:
         return manifest == build_manifest(root, entries)
     except (OSError, ValueError, KeyError, TypeError):
         return False
+
+
+def matches_split_counts(manifest: dict[str, Any], *, train: int, test: int) -> bool:
+    """Check explicit counts after the manifest has been verified."""
+    if train < 0 or test < 0:
+        raise ValueError("expected counts must be nonnegative")
+    records = manifest["instances"]
+    return bool(
+        sum(record["split"] == "train" for record in records) == train
+        and sum(record["split"] == "test" for record in records) == test
+    )

@@ -49,6 +49,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     dataset_verify.add_argument("manifest", type=Path)
     dataset_verify.add_argument("--root", type=Path, required=True)
+    dataset_verify.add_argument("--train-count", type=int)
+    dataset_verify.add_argument("--test-count", type=int)
     args = parser.parse_args(argv)
     try:
         if args.command == "demo":
@@ -64,7 +66,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("OK")
             return 0
         if args.command in {"dataset-manifest", "dataset-verify"}:
-            from mohh.datasets import build_manifest, verify_manifest
+            from mohh.datasets import (
+                build_manifest,
+                matches_split_counts,
+                verify_manifest,
+            )
 
             source = (
                 args.entries if args.command == "dataset-manifest" else args.manifest
@@ -82,6 +88,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                     args.root, document
                 ):
                     raise ValueError("dataset manifest verification failed")
+                if (args.train_count is None) != (args.test_count is None):
+                    raise ValueError("both expected split counts must be specified")
+                if args.train_count is not None and not matches_split_counts(
+                    document, train=args.train_count, test=args.test_count
+                ):
+                    raise ValueError("dataset split counts do not match")
                 print("OK")
             return 0
         with args.configuration.open(encoding="utf-8") as stream:
