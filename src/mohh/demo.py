@@ -24,6 +24,7 @@ from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
 from mohh.identity import config_id, experiment_id
 from mohh.mqap import MQAP
+from mohh.storage import write_new_text
 
 
 class NoMutation(Mutation):  # type: ignore[misc]
@@ -133,8 +134,7 @@ def save_run(directory: Path, observation: dict[str, Any]) -> Path:
     payload = {"run_id": run_id, **observation}
     payload["content_sha256"] = manifest_hash(payload)
     serialized = json.dumps(payload, indent=2, allow_nan=False) + "\n"
-    with path.open("x", encoding="utf-8") as stream:
-        stream.write(serialized)
+    write_new_text(path, serialized)
     return path
 
 
