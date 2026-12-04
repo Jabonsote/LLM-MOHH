@@ -732,3 +732,9 @@ parejas de padres compatibles, firmas exitosas no vacías, errores explícitos y
 distancias no negativas. La suite actual ejecuta `523 passed, 1 skipped`; la
 cobertura es `92.83%` de líneas y `86.01%` de ramas; Ruff, formato, Mypy y el
 gate de ramas pasan.
+
+En `a549fef` los análisis descriptivos, bootstrap y reportes validan entradas
+científicas: rechazan booleanos como mediciones, parámetros inválidos, nombres
+de resumen vacíos y valores que no son `NumericSummary`. La suite ejecuta `525
+passed, 1 skipped`; cobertura de líneas `92.78%`, ramas `85.96%`; Ruff,
+formato, Mypy y el gate de ramas pasan.
