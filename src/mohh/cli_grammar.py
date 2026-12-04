@@ -7,8 +7,13 @@ from dataclasses import asdict
 from mohh.characterization.grammar import analyze_grammar
 from mohh.characterization.probabilities import modulo_probabilities
 from mohh.characterization.random_walk import random_walk
-from mohh.characterization.sampling import sample_genomes
+from mohh.characterization.sampling import (
+    sample_genomes,
+    sampling_payload,
+    save_sampling,
+)
 from mohh.grammar import parse_bnf
+from mohh.grammar.identity import identify_grammar
 from mohh.grammar.parser import Grammar
 from mohh.grammar.validation import validate_grammar
 
@@ -21,28 +26,29 @@ def run_grammar_command(args: argparse.Namespace) -> None:
         print("OK")
         return
     if args.grammar_command == "sample":
+        source = args.grammar.read_text(encoding="utf-8")
         observations, summary = sample_genomes(
             grammar,
             samples=args.samples,
             genome_length=args.genome_length,
             seed=args.seed,
         )
-        print(
-            json.dumps(
-                {
-                    "summary": {
-                        "attempts": summary.attempts,
-                        "valid": summary.valid,
-                        "invalid": summary.invalid,
-                        "unique_genomes": summary.unique_genomes,
-                        "unique_phenotypes": summary.unique_phenotypes,
-                        "failure_counts": dict(summary.failure_counts),
-                    },
-                    "observations": [asdict(item) for item in observations],
-                },
-                sort_keys=True,
-            )
+        payload = sampling_payload(
+            observations,
+            summary,
+            grammar_id=identify_grammar(
+                source,
+                grammar,
+                representation="permutation",
+                mapper_version="bounded-v1",
+                primitive_registry_id="default",
+            ).grammar_id,
+            seed=args.seed,
+            genome_length=args.genome_length,
         )
+        if args.output is not None:
+            save_sampling(args.output, payload)
+        print(json.dumps(payload, sort_keys=True, default=asdict))
         return
     if args.grammar_command == "compare":
         other = parse_bnf(args.other.read_text(encoding="utf-8"))

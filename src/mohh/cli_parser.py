@@ -51,6 +51,7 @@ def _add_grammar_commands(commands: Any) -> None:
             command.add_argument("--samples", type=int, default=100)
             command.add_argument("--genome-length", type=int, default=16)
             command.add_argument("--seed", type=int, default=42)
+            command.add_argument("--output", type=Path)
         if name == "random-walk":
             command.add_argument("--genome", nargs="+", type=int, required=True)
             command.add_argument("--steps", type=int, default=10)
