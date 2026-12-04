@@ -36,6 +36,16 @@ class EvaluationContext:
         if len(set(self.instance_ids)) != len(self.instance_ids):
             raise ValueError("instance identities must be unique and nonempty")
 
+    def seed_for_instance(self, instance_id: str) -> int:
+        """Return the deterministic seed assigned by the declared instance order."""
+        try:
+            offset = self.instance_ids.index(instance_id)
+        except ValueError as error:
+            raise ValueError(
+                "instance_id must belong to the evaluation context"
+            ) from error
+        return self.seed + offset
+
 
 @dataclass(frozen=True)
 class EvaluationResult:
