@@ -309,6 +309,11 @@ de evaluaciones, generaciones, población o semilla. La validación global
 ejecuta `299 passed`, con `91.24%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `419605a` `GEGenerationSnapshot` valida estado básico y congela
+recursivamente su RNG antes de ser consumido por observers o checkpoints. La
+validación global ejecuta `300 passed`, con `91.05%` de líneas y `79.97%` de
+ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
