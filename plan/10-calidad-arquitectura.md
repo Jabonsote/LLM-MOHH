@@ -57,7 +57,7 @@ Inicio: uv, pytest/pytest-cov, ruff y mypy; añadir `import-linter` cuando exist
 | Programado | mutación, fuzz, benchmarks y suites extensas. |
 | Release/pre-experimento | E2E, integridad, seguridad real aislada y clúster autorizado, preflight de permisos, recursos y reproducibilidad. |
 
-Métricas y gates reales guardan JSON con commit completo, dirty, fecha, herramienta/versión, comando, configuración, entorno y alcance; gráficos históricos derivados de esos registros. No hay métricas medidas todavía sobre implementación nueva; la medición de la referencia Morales está en `14-gramaticas-ge.md`. Cobertura no sustituye oráculos ni mutación. Falta de herramienta u oráculo crítico se muestra como pendiente, no como aprobación.
+Métricas y gates reales guardan JSON con commit completo, dirty, fecha, herramienta/versión, comando, configuración, entorno y alcance; gráficos históricos derivados de esos registros. Ya hay mediciones de cobertura, tamaño de código y complejidad ciclomática de la implementación en `docs/validation/local-validation.md` y `13-riesgos-seguimiento.md`. Siguen pendientes mediciones actuales y reproducibles de complejidad cognitiva, duplicación, fan-in/fan-out y ciclos. Cobertura no sustituye oráculos ni mutación. Falta de herramienta u oráculo crítico se muestra como pendiente, no como aprobación.
 
 ## Rendimiento y regresión
 

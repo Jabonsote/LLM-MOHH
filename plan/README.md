@@ -15,10 +15,10 @@ Estado: planificación basada en inspección estática, no implementación ni ce
 11. [Roadmap incremental complementario](11-incrementos.md).
 12. [Catálogo de pruebas ampliado](12-catalogo-pruebas.md).
 13. [Riesgos, progreso y seguimiento](13-riesgos-seguimiento.md).
-14. [Gramáticas, mapper, primitivas y métricas de Morales](14-gramaticas-ge.md); [grafo real de imports DOT](14-morales-imports.dot) y [SVG](14-morales-imports.svg).
+14. [Gramáticas, mapper, primitivas y métricas observadas en el código de referencia](14-gramaticas-ge.md); [grafo de imports DOT](14-reference-imports.dot) y [SVG](14-reference-imports.svg).
 15. [Dataset 80/20 y compatibilidad CLI](15-dataset-cli.md).
 16. [Auditoría LLaMEA y ranking compartido](16-llamea-ranking-compartido.md).
-17. Distribución conceptual nueva: [SVG](17-arquitectura-propuesta.svg), [PNG](17-arquitectura-propuesta.png) y [fuente DOT](17-arquitectura-propuesta.dot). Para comparar: [imports reales de Morales](14-morales-imports.svg). El nuevo diagrama muestra interacciones funcionales previstas; no es un grafo de imports medidos.
+17. Distribución conceptual nueva: [SVG](17-arquitectura-propuesta.svg), [PNG](17-arquitectura-propuesta.png) y [fuente DOT](17-arquitectura-propuesta.dot). Para comparar: [imports medidos en el checkout de referencia](14-reference-imports.svg). El nuevo diagrama muestra interacciones funcionales previstas; no es un grafo de imports medidos.
 18. [Cierre de auditoría, perfiles y primer incremento](18-auditoria-cierre.md); [grafo de imports de cluster](18-cluster-imports.svg).
 
 La secuencia operativa única son los 26 incrementos del documento 11; las 13 fases de `05-fases.md` agrupan puertas científicas y de aceptación. Prevalecen caracterización antes de portar y sandbox antes de ejecutar código generado. Las decisiones y contratos aprobados se documentarán también en el repositorio rastreado durante el desarrollo, sin publicar este plan.
