@@ -798,3 +798,8 @@ y backends de ejecución sean identificadores textuales no vacíos, evitando
 selecciones ambiguas por espacios. La suite ejecuta `550 passed, 1 skipped`;
 cobertura de líneas `92.76%`, ramas `86.03%`; Ruff, formato, Mypy y el gate de
 ramas pasan.
+
+En `f9152ac` el resultado científico común de MOEA valida que el estado sea un
+texto no vacío, evitando publicar resultados con estado ambiguo. La suite
+ejecuta `551 passed, 1 skipped`; cobertura de líneas `92.76%`, ramas `86.03%`;
+Ruff, formato, Mypy y el gate de ramas pasan.
