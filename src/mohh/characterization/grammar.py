@@ -3,7 +3,11 @@
 from collections import deque
 from dataclasses import dataclass
 
-from mohh.characterization.grammar_graph import cycle_components
+from mohh.characterization.grammar_graph import (
+    cycle_components,
+    indirect_recursion,
+    is_nonterminal,
+)
 from mohh.grammar.parser import Grammar
 
 
@@ -27,6 +31,7 @@ class GrammarMetrics:
     recursive_component_count: int = 0
     productive_recursive_component_count: int = 0
     nonproductive_recursive_component_count: int = 0
+    partially_productive_recursive_component_count: int = 0
 
 
 def analyze_grammar(grammar: Grammar) -> GrammarMetrics:
@@ -38,7 +43,9 @@ def analyze_grammar(grammar: Grammar) -> GrammarMetrics:
     direct_productions, direct_symbols = _direct_recursion(grammar)
     components = cycle_components(references, symbols)
     cyclic_symbols = {symbol for component in components for symbol in component}
-    indirect_productions, indirect_symbols = _indirect_recursion(grammar, components)
+    indirect_productions, indirect_symbols = indirect_recursion(
+        grammar.productions, components
+    )
     duplicates = sum(
         len(choices) - len(set(choices)) for choices in grammar.productions.values()
     )
@@ -47,7 +54,7 @@ def analyze_grammar(grammar: Grammar) -> GrammarMetrics:
         for choices in grammar.productions.values()
         for choice in choices
         for token in choice
-        if not _is_nonterminal(token)
+        if not is_nonterminal(token)
     }
     undefined = {item for values in references.values() for item in values} - symbols
     return GrammarMetrics(
@@ -67,8 +74,12 @@ def analyze_grammar(grammar: Grammar) -> GrammarMetrics:
         indirect_productions,
         len(indirect_symbols),
         len(components),
-        sum(bool(component & productive) for component in components),
-        sum(not bool(component & productive) for component in components),
+        sum(component <= productive for component in components),
+        sum(component.isdisjoint(productive) for component in components),
+        sum(
+            bool(component & productive) and not component <= productive
+            for component in components
+        ),
     )
 
 
@@ -84,28 +95,13 @@ def _direct_recursion(grammar: Grammar) -> tuple[int, set[str]]:
     return count, result
 
 
-def _indirect_recursion(
-    grammar: Grammar, components: list[set[str]]
-) -> tuple[int, set[str]]:
-    indirect_symbols: set[str] = set()
-    count = 0
-    for component in components:
-        for symbol in component:
-            for choice in grammar.productions[symbol]:
-                references = {token[1:-1] for token in choice if _is_nonterminal(token)}
-                if references & component and f"<{symbol}>" not in choice:
-                    count += 1
-                    indirect_symbols.add(symbol)
-    return count, indirect_symbols
-
-
 def _references(grammar: Grammar) -> dict[str, set[str]]:
     return {
         symbol: {
             token[1:-1]
             for choice in choices
             for token in choice
-            if _is_nonterminal(token)
+            if is_nonterminal(token)
         }
         for symbol, choices in grammar.productions.items()
     }
@@ -133,7 +129,7 @@ def _productive(grammar: Grammar, symbols: set[str]) -> set[str]:
                 continue
             if any(
                 all(
-                    not _is_nonterminal(token) or token[1:-1] in productive
+                    not is_nonterminal(token) or token[1:-1] in productive
                     for token in choice
                 )
                 for choice in choices
@@ -141,7 +137,3 @@ def _productive(grammar: Grammar, symbols: set[str]) -> set[str]:
                 productive.add(symbol)
                 changed = True
     return productive & symbols
-
-
-def _is_nonterminal(token: str) -> bool:
-    return token.startswith("<") and token.endswith(">")

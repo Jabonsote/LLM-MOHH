@@ -34,6 +34,7 @@ def test_recursion_metrics_distinguish_direct_and_mutual_recursion():
     assert metrics.recursive_component_count == 1
     assert metrics.cycle_symbol_count == 2
     assert metrics.dependency_cycle_count == 1
+    assert metrics.productive_recursive_component_count == 1
 
 
 def test_multiple_direct_recursive_alternatives_are_counted_individually():
@@ -41,6 +42,15 @@ def test_multiple_direct_recursive_alternatives_are_counted_individually():
     metrics = analyze_grammar(grammar)
     assert metrics.directly_recursive_production_count == 2
     assert metrics.directly_recursive_symbol_count == 1
+
+
+def test_recursive_component_with_mixed_productivity_is_not_misclassified():
+    grammar = parse_bnf("<start> ::= <a>\n<a> ::= <b> | x\n<b> ::= <a> <missing>\n")
+    metrics = analyze_grammar(grammar)
+    assert metrics.recursive_component_count == 1
+    assert metrics.productive_recursive_component_count == 0
+    assert metrics.nonproductive_recursive_component_count == 0
+    assert metrics.partially_productive_recursive_component_count == 1
 
 
 def test_symbol_metrics_report_expected_pending_growth():
