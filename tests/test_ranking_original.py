@@ -48,3 +48,26 @@ def test_historical_ranking_recalculates_hv_against_updated_nadir():
         snapshot.instance_hypervolumes["i1"]["b"]
         > snapshot.instance_hypervolumes["i1"]["a"]
     )
+
+
+def test_historical_ranking_rejects_missing_or_misaligned_archives():
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    result = EvaluationResult("a", context, {"i1": np.ones((1, 2))}, 1)
+    with pytest.raises(ValueError, match="results and archives"):
+        rank_historical((), {})
+    with pytest.raises(ValueError, match="instances"):
+        rank_historical((result,), {"other": empty_archive("ctx/other")})
+
+
+def test_historical_ranking_requires_the_same_cohort_per_instance():
+    context = EvaluationContext("ctx", ("i1", "i2"), "moead", 1, "b1")
+    result = EvaluationResult(
+        "b",
+        context,
+        {"i1": np.ones((1, 2)), "i2": np.ones((1, 2))},
+        1,
+    )
+    first = add_front(empty_archive("ctx/i1"), "a", np.ones((1, 2)))
+    second = add_front(empty_archive("ctx/i2"), "c", np.ones((1, 2)))
+    with pytest.raises(ValueError, match="same candidate cohort"):
+        rank_historical((result,), {"i1": first, "i2": second})
