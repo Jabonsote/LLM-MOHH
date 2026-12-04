@@ -251,6 +251,11 @@ no vacío y valida las filas matriciales exclusivamente después de él. La
 validación global ejecuta `286 passed`, con `91.64%` de líneas y `79.97%` de
 ramas; Ruff, formato y Mypy pasan.
 
+En `f9fc828` `RankingSnapshot` congela defensivamente arrays, mappings y
+resultados anidados por instancia. Esto evita mutaciones posteriores del
+estado científico publicado. La validación global ejecuta `287 passed`, con
+`91.67%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
