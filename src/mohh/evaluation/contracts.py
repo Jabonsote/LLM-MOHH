@@ -57,6 +57,16 @@ class EvaluationResult:
     evaluations: int
     status: str = "completed"
 
+    @property
+    def instance_seeds(self) -> Mapping[str, int]:
+        """Effective per-instance seeds derived from the immutable context."""
+        return MappingProxyType(
+            {
+                instance_id: self.context.seed_for_instance(instance_id)
+                for instance_id in self.context.instance_ids
+            }
+        )
+
     def __post_init__(self) -> None:
         """Freeze copied fronts so published results remain trustworthy."""
         if not isinstance(self.context, EvaluationContext):

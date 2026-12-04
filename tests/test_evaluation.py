@@ -100,6 +100,16 @@ def test_evaluation_context_assigns_seeds_by_declared_instance_order():
         context.seed_for_instance("unknown")
 
 
+def test_evaluation_result_exposes_immutable_effective_instance_seeds():
+    context = EvaluationContext("ctx", ("b", "a"), "moead", 12, "budget")
+    result = EvaluationResult(
+        "candidate", context, {"b": np.ones((1, 2)), "a": np.ones((1, 2))}, 2
+    )
+    assert dict(result.instance_seeds) == {"b": 12, "a": 13}
+    with pytest.raises(TypeError):
+        result.instance_seeds["a"] = 99
+
+
 @pytest.mark.parametrize(
     ("candidate_id", "evaluations", "status"),
     ((1, 1, "completed"), ("candidate", True, "completed"), ("candidate", 1, 1)),
