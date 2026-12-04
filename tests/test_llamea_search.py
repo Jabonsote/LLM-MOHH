@@ -17,8 +17,8 @@ from mohh.infrastructure.checkpoints import (
     save_llamea_checkpoint,
 )
 from mohh.infrastructure.checkpoints.codec import digest, encode, json_value
-from mohh.infrastructure.llm import MockProvider
-from mohh.infrastructure.llm_contracts import LlmResponse
+from mohh.infrastructure.llm import MockProvider, ReplayProvider
+from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
@@ -461,6 +461,108 @@ def test_llamea_candidate_uses_real_moead_through_shared_evaluator():
         "llamea:initial",
         "llamea:proposal:1",
     )
+
+
+def _replay_llamea_setup():
+    request_prompt = "generate a permutation crossover"
+    requests = tuple(
+        LlmRequest(request_prompt, "mock", request_id=f"search-{index}")
+        for index in range(2)
+    )
+    responses = tuple(
+        LlmResponse(
+            candidate,
+            "mock",
+            request_id=request.request_id,
+            prompt_sha256=request.prompt_sha256,
+            effective_sha256=request.effective_sha256,
+            parameters=request.parameters,
+        )
+        for request, candidate in zip(requests, ("ox", "cx"), strict=True)
+    )
+    return responses
+
+
+def _real_llamea_evaluator():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    operators = {"cx": cycle_pair, "ox": ordered_pair}
+    config = MoeadConfig(partitions=1, neighbors=2, generations=1)
+
+    def run(operator, selected_problem, seed):
+        crossover = PermutationCrossover(operator)
+        return MoeadAdapter(crossover, NoMutation()).run(
+            PymooProblem(selected_problem), config, seed
+        )
+
+    context = EvaluationContext("llamea-replay-moead", ("synthetic",), "moead", 7, "g1")
+    return permutation_cohort_evaluator(
+        operators.__getitem__, {"synthetic": problem}, context, run
+    )
+
+
+def _replay_generator(responses):
+    prompt = "generate a permutation crossover"
+    return LlmProposalGenerator(
+        ReplayProvider(responses),
+        "mock",
+        lambda _candidate: prompt,
+        str,
+        request_id_prefix="search",
+    )
+
+
+def test_llamea_real_moead_checkpoint_restores_replay_and_ranking(tmp_path):
+    responses = _replay_llamea_setup()
+    config = LLaMEAConfig(iterations=2)
+    evaluator = _real_llamea_evaluator()
+    continuous = run_llamea(
+        "cx",
+        config,
+        generate=_replay_generator(responses),
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=repr,
+    )
+    resumed, restored_evaluator = _resume_real_llamea(responses, config, tmp_path)
+
+    assert resumed == continuous
+    assert restored_evaluator.snapshot_state() == evaluator.snapshot_state()
+    assert restored_evaluator.objective_evaluations == evaluator.objective_evaluations
+
+
+def _resume_real_llamea(responses, config, tmp_path):
+    evaluator = _real_llamea_evaluator()
+    partial = run_llamea(
+        "cx",
+        config,
+        generate=_replay_generator(responses),
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=repr,
+        max_new_iterations=1,
+    )
+    identity = CheckpointIdentity("llamea-real-moead", "llamea-protocol-1")
+    checkpoint = tmp_path / "llamea-real-moead.json"
+    save_llamea_checkpoint(
+        checkpoint,
+        identity=identity,
+        state=partial.checkpoint_state,
+        encode_candidate=str,
+    )
+    _, state = load_llamea_checkpoint(
+        checkpoint, expected_identity=identity, decode_candidate=str
+    )
+    restored_evaluator = _real_llamea_evaluator()
+    resumed = run_llamea(
+        "cx",
+        config,
+        generate=_replay_generator(responses),
+        evaluate_cohort=restored_evaluator,
+        candidate_fingerprint=repr,
+        resume_state=state,
+    )
+    return resumed, restored_evaluator
 
 
 def test_llamea_accepts_only_improvements_by_default():
