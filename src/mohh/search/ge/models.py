@@ -70,6 +70,7 @@ class GEGenerationSnapshot:
     codon_values: int | None = None
     search_config: GESearchConfig | None = None
     grammar_fingerprint: str | None = None
+    evaluation_state: Mapping[str, object] | None = None
 
     def __post_init__(self) -> None:
         _validate_snapshot_metadata(self)
@@ -81,6 +82,10 @@ class GEGenerationSnapshot:
         ):
             raise ValueError("snapshot variation history is not ordered")
         object.__setattr__(self, "rng_state", _freeze(self.rng_state))
+        if self.evaluation_state is not None:
+            if not isinstance(self.evaluation_state, Mapping):
+                raise ValueError("snapshot evaluator state must be a mapping")
+            object.__setattr__(self, "evaluation_state", _freeze(self.evaluation_state))
 
 
 def _validate_snapshot_metadata(snapshot: GEGenerationSnapshot) -> None:

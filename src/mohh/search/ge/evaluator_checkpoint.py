@@ -1,0 +1,99 @@
+"""JSON-compatible state codec for the historical GE evaluator."""
+
+from collections.abc import Mapping
+
+from mohh.evaluation import EvaluationContext
+from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
+
+_SCHEMA = "ge-historical-evaluator-1"
+
+
+def encode_state(
+    context: EvaluationContext,
+    archives: Mapping[str, ArchiveState],
+    genomes: Mapping[str, tuple[int, ...]],
+    evaluation_count: int,
+) -> Mapping[str, object]:
+    """Return a detached state document suitable for checkpoint serialization."""
+    return {
+        "schema": _SCHEMA,
+        "context": {
+            "context_id": context.context_id,
+            "instance_ids": list(context.instance_ids),
+            "moea_id": context.moea_id,
+            "seed": context.seed,
+            "budget_id": context.budget_id,
+        },
+        "archives": {key: value.to_payload() for key, value in archives.items()},
+        "genomes": {key: list(value) for key, value in genomes.items()},
+        "evaluation_count": evaluation_count,
+    }
+
+
+def decode_state(
+    state: Mapping[str, object], context: EvaluationContext
+) -> tuple[
+    dict[str, ArchiveState], dict[str, tuple[int, ...]], int, RankingSnapshot | None
+]:
+    """Validate a state document and reconstruct its ranking snapshot."""
+    if state.get("schema") != _SCHEMA:
+        raise ValueError("unsupported historical evaluator state")
+    if not _matches_context(state.get("context"), context):
+        raise ValueError("historical evaluator context does not match")
+    raw_archives = state.get("archives")
+    raw_genomes = state.get("genomes")
+    count = state.get("evaluation_count")
+    if not isinstance(raw_archives, Mapping) or not isinstance(raw_genomes, Mapping):
+        raise ValueError("historical evaluator state is incomplete")
+    if type(count) is not int or count < 0:
+        raise ValueError("historical evaluator evaluation count is invalid")
+    archives = _restore_archives(raw_archives, context)
+    genomes = _restore_genomes(raw_genomes)
+    cohorts = {frozenset(archive.fronts) for archive in archives.values()}
+    if len(cohorts) != 1 or next(iter(cohorts)) != set(genomes):
+        raise ValueError("historical evaluator archives and genomes disagree")
+    ranking = rank_archives(context, archives) if genomes else None
+    return archives, genomes, count, ranking
+
+
+def _restore_archives(
+    raw: Mapping[object, object], context: EvaluationContext
+) -> dict[str, ArchiveState]:
+    archives = {
+        key: ArchiveState.from_payload(value)
+        for key, value in raw.items()
+        if isinstance(key, str) and isinstance(value, Mapping)
+    }
+    if set(archives) != set(context.instance_ids) or len(archives) != len(raw):
+        raise ValueError("historical evaluator archives are invalid")
+    if any(
+        archive.context_id != f"{context.context_id}/{context.moea_id}/{instance}"
+        for instance, archive in archives.items()
+    ):
+        raise ValueError("historical evaluator archive context does not match")
+    return archives
+
+
+def _restore_genomes(raw: Mapping[object, object]) -> dict[str, tuple[int, ...]]:
+    genomes: dict[str, tuple[int, ...]] = {}
+    for candidate_id, values in raw.items():
+        if not isinstance(candidate_id, str) or not isinstance(values, (list, tuple)):
+            raise ValueError("historical evaluator genome entry is invalid")
+        if not values or any(type(value) is not int or value < 0 for value in values):
+            raise ValueError("historical evaluator genome codons are invalid")
+        genomes[candidate_id] = tuple(values)
+    return genomes
+
+
+def _matches_context(value: object, context: EvaluationContext) -> bool:
+    if not isinstance(value, Mapping):
+        return False
+    instances = value.get("instance_ids")
+    return (
+        value.get("context_id") == context.context_id
+        and isinstance(instances, (list, tuple))
+        and tuple(instances) == context.instance_ids
+        and value.get("moea_id") == context.moea_id
+        and value.get("seed") == context.seed
+        and value.get("budget_id") == context.budget_id
+    )

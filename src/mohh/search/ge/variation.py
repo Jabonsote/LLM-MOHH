@@ -67,6 +67,7 @@ def make_children(
     *,
     mutation_probability: float,
     codon_values: int = 256,
+    generation: int = 1,
     rng: np.random.Generator,
 ) -> tuple[Individual, Individual]:
     """Apply crossover and mutation, then map both resulting genotypes."""
@@ -87,6 +88,16 @@ def make_children(
     )
     first, second = mutated
     return (
-        Individual(first, map_genome(grammar, first), codon_values=codon_values),
-        Individual(second, map_genome(grammar, second), codon_values=codon_values),
+        Individual(
+            first,
+            map_genome(grammar, first),
+            codon_values=codon_values,
+            candidate_id=f"generation:{generation}:offspring:0",
+        ),
+        Individual(
+            second,
+            map_genome(grammar, second),
+            codon_values=codon_values,
+            candidate_id=f"generation:{generation}:offspring:1",
+        ),
     )

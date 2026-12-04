@@ -12,7 +12,7 @@ from mohh.evaluation.contracts import (
     validate_result,
 )
 from mohh.fronts import nadir, nondominated
-from mohh.indicators import morales_hypervolume
+from mohh.indicators import hypervolume
 from mohh.ranking.models import RankingSnapshot, readonly, validate_candidate_ids
 from mohh.ranking.positions import descending_positions
 
@@ -26,7 +26,7 @@ def rank_cohort(
     consolidated = nondominated(np.vstack(fronts))
     reference = nadir(consolidated)
     values = {
-        candidate: morales_hypervolume(front, reference)
+        candidate: hypervolume(front, reference)
         for candidate, front in zip(candidate_ids, fronts, strict=True)
     }
     ranks_tuple = descending_positions(

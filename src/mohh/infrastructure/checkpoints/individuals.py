@@ -23,10 +23,21 @@ _MAPPING_FIELDS = {
 
 
 def read_individual(value: Any, *, codon_values: int | None = None) -> Individual:
-    if not isinstance(value, dict) or set(value) != {"genome", "mapping", "fitness"}:
+    if not isinstance(value, dict) or set(value) != {
+        "candidate_id",
+        "genome",
+        "mapping",
+        "fitness",
+    }:
         raise ValueError("checkpoint individual is invalid")
     genome, mapping = value["genome"], value["mapping"]
-    if not _ints(genome) or not isinstance(mapping, dict):
+    candidate_id = value["candidate_id"]
+    if (
+        not isinstance(candidate_id, str)
+        or not candidate_id.strip()
+        or not _ints(genome)
+        or not isinstance(mapping, dict)
+    ):
         raise ValueError("checkpoint individual values are invalid")
     if set(mapping) != _MAPPING_FIELDS or not _valid_mapping(mapping, genome):
         raise ValueError("checkpoint individual values are invalid")
@@ -56,7 +67,7 @@ def read_individual(value: Any, *, codon_values: int | None = None) -> Individua
     domain = codon_values if codon_values is not None else 256
     if any(item >= domain for item in genome):
         raise ValueError("checkpoint genome exceeds codon domain")
-    return Individual(tuple(genome), result, fitness, domain)
+    return Individual(tuple(genome), result, fitness, domain, candidate_id)
 
 
 def read_event(value: Any) -> GEVariationEvent:

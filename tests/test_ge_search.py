@@ -14,7 +14,7 @@ from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
 from mohh.search.ge import (
     GESearchConfig,
-    evaluate_population,
+    HistoricalPermutationEvaluator,
     initialize,
     resume_ge,
     run_ge,
@@ -500,17 +500,18 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
 
     context = EvaluationContext("ge-smoke", ("smoke",), "moead", 3, "g1")
 
-    def evaluate(population):
-        return evaluate_population(population, instances, context, run_moea)
+    evaluate = HistoricalPermutationEvaluator(instances, context, run_moea)
 
     result = run_ge(
         grammar,
-        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        GESearchConfig(population_size=2, genome_length=2, generations=2),
         seed=3,
         evaluate=evaluate,
     )
-    assert result.evaluations == 4
+    assert result.evaluations == 6
+    assert evaluate.evaluation_count == 12
     assert all(item.fitness is not None for item in result.population)
+    assert len({item.candidate_id for item in result.population}) == 2
 
 
 def test_shared_ge_evaluator_rejects_invalid_mappings_before_execution():
