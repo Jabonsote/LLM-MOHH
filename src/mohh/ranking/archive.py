@@ -57,7 +57,7 @@ class ArchiveState:
                 raise ValueError("empty archive derived values are inconsistent")
             return restored
         for candidate_id, front in fronts.items():
-            if not isinstance(candidate_id, str):
+            if not isinstance(candidate_id, str) or not candidate_id.strip():
                 raise ValueError("archive candidate identity is invalid")
             restored = add_front(restored, candidate_id, np.asarray(front))
         if not np.array_equal(
@@ -76,7 +76,7 @@ class ArchiveState:
 
 def empty_archive(context_id: str) -> ArchiveState:
     """Create an empty archive that cannot be queried as a scientific result."""
-    if not context_id:
+    if not isinstance(context_id, str) or not context_id.strip():
         raise ValueError("context_id must not be empty")
     empty = np.empty((0, 0), dtype=np.float64)
     empty.setflags(write=False)
@@ -91,7 +91,7 @@ def add_front(
     front: NDArray[np.float64],
 ) -> ArchiveState:
     """Return a new archive with one candidate front consolidated."""
-    if not candidate_id:
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
         raise ValueError("candidate_id must not be empty")
     incoming = _front(front)
     if archive.fronts and any(

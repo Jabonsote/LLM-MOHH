@@ -26,13 +26,13 @@ def test_archive_rejects_incompatible_replacement():
         add_front(archive, "a", np.ones((1, 3)))
 
 
-@pytest.mark.parametrize("context_id", ["", None])
+@pytest.mark.parametrize("context_id", ["", " ", None, 1])
 def test_empty_archive_requires_context_identity(context_id):
     with pytest.raises(ValueError, match="context_id"):
         empty_archive(context_id)
 
 
-@pytest.mark.parametrize("candidate_id", ["", None])
+@pytest.mark.parametrize("candidate_id", ["", " ", None, 1])
 def test_archive_rejects_empty_candidate_identity(candidate_id):
     archive = empty_archive("context")
     with pytest.raises(ValueError, match="candidate_id"):
