@@ -20,6 +20,16 @@ def test_sandbox_policy_denies_network():
         SandboxPolicy(network=True)
 
 
+@pytest.mark.parametrize(
+    "field",
+    ["max_seconds", "max_output_bytes", "max_memory_bytes"],
+)
+def test_sandbox_policy_requires_positive_limits(field):
+    values = {field: 0}
+    with pytest.raises(ValueError, match="positive limits"):
+        SandboxPolicy(**values)
+
+
 def test_bubblewrap_sandbox_executes_validated_source_when_available():
     try:
         sandbox = BubblewrapSandbox()
