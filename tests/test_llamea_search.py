@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from mohh.evaluation import EvaluationContext
+from mohh.infrastructure import validate_source
 from mohh.infrastructure.llm import MockProvider
 from mohh.infrastructure.llm_contracts import LlmResponse
 from mohh.operators.permutation import cycle_pair, ordered_pair
@@ -128,3 +129,16 @@ def test_llamea_runs_with_provider_feedback_adapter():
     assert result.incumbent == 1
     assert result.feedback[0].context_id == "ctx-1"
     assert provider.request_records[0].prompt_sha256
+
+
+def test_provider_validates_generated_source_before_parsing():
+    provider = MockProvider(LlmResponse("import os\ndef op(x):\n    return x", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        render=lambda candidate: str(candidate),
+        parse=lambda text: text,
+        validate=validate_source,
+    )
+    with pytest.raises(ValueError, match="import"):
+        generator("candidate", 0)
