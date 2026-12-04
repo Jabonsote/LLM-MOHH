@@ -299,6 +299,11 @@ restaurado produce los mismos ranks e hipervolúmenes por instancia que la
 ejecución continua equivalente. La validación global ejecuta `297 passed`, con
 `91.30%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `e8a997b` el `rng_state` de `CheckpointState` se congela recursivamente,
+evitando mutaciones externas durante la recuperación de GE sin cambiar el
+estado utilizado por `resume_ge`. La validación global ejecuta `298 passed`,
+con `91.23%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
