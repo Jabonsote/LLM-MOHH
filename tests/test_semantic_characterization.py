@@ -20,6 +20,15 @@ def test_small_bank_is_reproducible_and_contains_control_cases():
     assert len(small_parent_bank()) == 4
 
 
+@pytest.mark.parametrize(
+    "parents",
+    [((0, 1), (0,)), ((0, 0), (0, 1)), ((0, 1), (1, 2))],
+)
+def test_parent_pair_rejects_invalid_permutations(parents):
+    with pytest.raises(ValueError, match="parent permutations"):
+        ParentPair(*parents)
+
+
 @pytest.mark.parametrize("name", ["cx", "pmx", "ox"])
 def test_classic_operator_summary_is_valid(name):
     summary = characterize_operator(name, permutation_pair(name), small_parent_bank())
