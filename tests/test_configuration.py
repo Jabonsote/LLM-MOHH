@@ -162,6 +162,17 @@ def test_experiment_config_rejects_non_mapping_sections(values):
             "moea": {"name": "nsga2"},
             "execution": {"backend": 1},
         },
+        {
+            "problem": {"name": " "},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+        },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "execution": {"backend": " "},
+        },
     ],
 )
 def test_experiment_config_rejects_invalid_component_values(mapping):
