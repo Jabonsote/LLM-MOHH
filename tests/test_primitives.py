@@ -37,3 +37,22 @@ def test_custom_primitive_uses_injected_registry_without_interpreter_changes():
     assert interpret_permutation(("alias",), custom) == alias
     with pytest.raises(ValueError, match="already registered"):
         custom.register(alias)
+
+
+@pytest.mark.parametrize(
+    "factory",
+    (
+        lambda: Primitive("", "permutation", 2, primitive("cx").implementation),
+        lambda: Primitive("x", "", 2, primitive("cx").implementation),
+        lambda: Primitive("x", "permutation", 0, primitive("cx").implementation),
+        lambda: Primitive("x", "permutation", 2, object()),
+    ),
+)
+def test_primitive_contract_rejects_invalid_definitions(factory):
+    with pytest.raises((ValueError, TypeError)):
+        factory()
+
+
+def test_primitive_registry_rejects_non_primitive_registration():
+    with pytest.raises(TypeError, match="Primitive"):
+        PrimitiveRegistry().register(object())
