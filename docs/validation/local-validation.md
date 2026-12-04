@@ -1,5 +1,37 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `66e14d86b445c28a807bc80833270b2871bb9fdb`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
+Entorno: Python 3.12.2; dependencias bloqueadas mediante `uv.lock`.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest -q` | PASS: 764 passed, 1 skipped |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term --cov-report=json:coverage.json` | PASS líneas: 90.24%; ramas: 82.03%; gate de ramas de 85% pendiente |
+| `uv run python scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos >150 líneas, 42 funciones >30 líneas y 3 clases >100 líneas |
+| `git diff --check` | PASS |
+
+Se añadieron dos pruebas de integración reducidas. La primera ejecuta una
+búsqueda GE de dos generaciones con población dos; cada evaluación usa
+MOEA/D real con una generación y semilla fija. Compara ejecución continua con
+checkpoint JSON y reanudación, incluidos resultados, ranking, archivo
+histórico y llamadas al operador. La segunda ejecuta LLaMEA con dos respuestas
+de replay enlazadas a solicitudes y hashes de prompt, evaluador de cohorte y
+MOEA/D real; compara la ejecución continua con la reanudada y comprueba que
+coincidan estado del ranking y contador de evaluaciones objetivo.
+
+Son smoke tests sintéticos de bajo presupuesto para verificar composición y
+recuperación. No miden calidad comparativa, no usan instancias externas y no
+demuestran equivalencia con protocolos científicos de referencia. No hubo
+llamadas a servicios LLM. La suite completa es exitosa; la meta de cobertura
+de ramas no se alcanza. Los hallazgos de tamaño son asuntos de revisión, no
+una razón para dividir módulos de forma mecánica.
+
 ## Validación del commit `8f7f5fbd13f40b0e473088d51159845df049c3e4`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
