@@ -86,6 +86,11 @@ class MoeaCapabilities:
             raise ValueError(
                 f"{self.name} supports at most {self.max_objectives} objectives"
             )
+        constraints = getattr(problem, "n_constr", 0)
+        if not _is_non_negative_integer(constraints):
+            raise ValueError("problem constraint count must be a non-negative integer")
+        if constraints and not self.supports_constraints:
+            raise ValueError(f"{self.name} does not support constrained problems")
 
 
 class AlgorithmFactory(Protocol):
@@ -112,6 +117,10 @@ def _is_integer(value: object) -> bool:
 
 def _is_positive_integer(value: object) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _is_non_negative_integer(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 class PymooMoeaAdapter:
