@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,9 +21,23 @@ def save_checkpoint(
     payload = _payload(identity, state)
     document = {**payload, "checkpoint_sha256": digest(encode(payload))}
     path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-        stream.write(encode(document))
+    if path.exists():
+        raise FileExistsError(path)
+    temporary = tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        delete=False,
+    )
+    try:
+        with temporary:
+            temporary.write(encode(document))
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.link(temporary.name, path)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)
     return cast(str, document["checkpoint_sha256"])
 
 
