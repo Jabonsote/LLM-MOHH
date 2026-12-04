@@ -5,6 +5,7 @@ import json
 from dataclasses import asdict
 
 from mohh.characterization.grammar import analyze_grammar
+from mohh.characterization.sampling import sample_genomes
 from mohh.grammar import parse_bnf
 from mohh.grammar.validation import validate_grammar
 
@@ -15,5 +16,29 @@ def run_grammar_command(args: argparse.Namespace) -> None:
     validate_grammar(grammar)
     if args.grammar_command == "validate":
         print("OK")
+        return
+    if args.grammar_command == "sample":
+        observations, summary = sample_genomes(
+            grammar,
+            samples=args.samples,
+            genome_length=args.genome_length,
+            seed=args.seed,
+        )
+        print(
+            json.dumps(
+                {
+                    "summary": {
+                        "attempts": summary.attempts,
+                        "valid": summary.valid,
+                        "invalid": summary.invalid,
+                        "unique_genomes": summary.unique_genomes,
+                        "unique_phenotypes": summary.unique_phenotypes,
+                        "failure_counts": dict(summary.failure_counts),
+                    },
+                    "observations": [asdict(item) for item in observations],
+                },
+                sort_keys=True,
+            )
+        )
         return
     print(json.dumps(asdict(analyze_grammar(grammar)), sort_keys=True))
