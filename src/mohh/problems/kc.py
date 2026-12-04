@@ -8,7 +8,11 @@ from numpy.typing import NDArray
 
 from mohh.problems.mqap import MQAP
 
-_HEADER = re.compile(r"facilities\s*[:=]\s*(\d+)\s+objectives\s*[:=]\s*(\d+)")
+_HEADER = re.compile(
+    r"^facilities\s*[:=]\s*(\d+)\s+objectives\s*[:=]\s*(\d+)"
+    r"(?:\s+[A-Za-z][A-Za-z0-9_]*(?:\s+[A-Za-z][A-Za-z0-9_]*)?"
+    r"\s*[:=]\s*\S+)*$"
+)
 
 
 def load_kc(path: Path) -> MQAP:
@@ -16,10 +20,12 @@ def load_kc(path: Path) -> MQAP:
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     header_index, header = _first_nonempty_line(lines)
-    match = _HEADER.match(header)
+    match = _HEADER.fullmatch(header)
     if match is None:
         raise ValueError(f"KC header not found: {path}")
     n, objectives = (int(value) for value in match.groups())
+    if n < 1 or objectives < 1:
+        raise ValueError("KC header dimensions must be positive")
     values = _matrix_values(lines[header_index + 1 :], n, objectives)
     distance = values[: n * n].reshape(n, n)
     flows = values[n * n :].reshape(objectives, n, n)
