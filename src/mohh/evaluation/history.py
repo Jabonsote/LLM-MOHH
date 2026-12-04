@@ -10,8 +10,8 @@ from mohh.evaluation.contracts import (
     EvaluationResult,
     validate_result,
 )
-from mohh.ranking import ArchiveState, RankingSnapshot, add_front, empty_archive
-from mohh.ranking.historical import rank_archives
+from mohh.ranking.archive import ArchiveState, add_front, empty_archive
+from mohh.ranking.models import RankingSnapshot
 
 
 class HistoricalRankingLedger:
@@ -40,6 +40,8 @@ class HistoricalRankingLedger:
         cohort_ids: tuple[str, ...],
     ) -> RankingSnapshot:
         """Atomically add completed results and rank the supplied cohort."""
+        from mohh.ranking.historical import rank_archives
+
         if not results:
             return self.rank(cohort_ids)
         updated = dict(self._archives)
@@ -66,6 +68,8 @@ class HistoricalRankingLedger:
 
     def rank(self, cohort_ids: tuple[str, ...]) -> RankingSnapshot:
         """Refresh fitnesses for an ordered active cohort without new evaluations."""
+        from mohh.ranking.historical import rank_archives
+
         return rank_archives(self._context, self._archives, cohort_ids)
 
     def restore(self, archives: Mapping[str, ArchiveState]) -> None:
