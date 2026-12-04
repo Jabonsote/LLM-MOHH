@@ -855,3 +855,8 @@ En `4cee829` el ciclo GE valida semillas no negativas y estrictamente enteras
 antes de crear o restaurar el generador aleatorio. La suite ejecuta `572
 passed, 1 skipped`; cobertura de líneas `92.72%`, ramas `86.07%`; Ruff, formato,
 Mypy y el gate de ramas pasan.
+
+En `738f14a` el límite público de experimentos reutiliza la validación común de
+semillas, evitando que llamadas directas a la API acepten valores ambiguos antes
+de resolver el algoritmo. La suite ejecuta `575 passed, 1 skipped`; cobertura de
+líneas `92.75%`, ramas `86.13%`; Ruff, formato, Mypy y el gate de ramas pasan.
