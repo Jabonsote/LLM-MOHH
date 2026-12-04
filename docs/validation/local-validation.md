@@ -872,3 +872,8 @@ identidades, dimensiones de objetivos y formas de frente/nadir. Se corrigió la
 representación del nadir de un archivo vacío. La suite ejecuta `577 passed, 1
 skipped`; cobertura de líneas `92.60%`, ramas `85.90%`; Ruff, formato, Mypy y el
 gate de ramas pasan.
+
+En `5cae004` `MappingResult` valida invariantes de contadores, cursor, posiciones
+de codones y coherencia entre estado válido o inválido y su motivo de fallo. La
+suite ejecuta `578 passed, 1 skipped`; cobertura de líneas `92.48%`, ramas
+`85.70%`; Ruff, formato, Mypy y el gate de ramas pasan.
