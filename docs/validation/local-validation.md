@@ -496,3 +496,10 @@ implementadas de probabilidades, matriz de reproducción, radio espectral y
 terminación. La suite ejecuta `324 passed, 1 skipped`; Ruff, formato y Mypy
 pasan. La métrica es descriptiva y no convierte por sí sola una gramática en
 adecuada para un protocolo científico.
+
+La medición de cobertura del HEAD posterior ejecutó `uv run pytest
+--cov=mohh --cov-branch --cov-report=term-missing` con `324 passed, 1 skipped`.
+La cobertura fue 90.27% de líneas (3,059/3,279) y 79.27% de ramas (715/902).
+El gate configurado de líneas alcanza el 90%; el objetivo científico de 85% de
+ramas aún no se alcanza. Los módulos con menor cobertura deben priorizarse con
+pruebas de comportamiento relevantes, sin pruebas artificiales.
