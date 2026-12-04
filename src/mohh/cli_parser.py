@@ -1,0 +1,46 @@
+"""Argument parser construction for the public CLI."""
+
+import argparse
+from pathlib import Path
+from typing import Any
+
+from mohh.operators.permutation import available_operators
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mohh")
+    commands = parser.add_subparsers(dest="command", required=True)
+    identify = commands.add_parser(
+        "identify", help="hash a resolved scientific JSON object"
+    )
+    identify.add_argument("configuration", type=Path)
+    demo = commands.add_parser(
+        "demo", help="run a small synthetic classical experiment"
+    )
+    demo.add_argument("--operator", choices=available_operators(), default="cx")
+    demo.add_argument("--seed", type=int, default=42)
+    demo.add_argument("--output-dir", type=Path, required=True)
+    verify = commands.add_parser("verify", help="verify a synthetic run manifest")
+    verify.add_argument("manifest", type=Path)
+    validate = commands.add_parser(
+        "validate", help="validate synthetic run configuration"
+    )
+    validate.add_argument("configuration", type=Path)
+    run = commands.add_parser("run", help="run a configured synthetic experiment")
+    run.add_argument("configuration", type=Path)
+    run.add_argument("--output-dir", type=Path, required=True)
+    _add_dataset_commands(commands)
+    return parser
+
+
+def _add_dataset_commands(commands: Any) -> None:
+    dataset = commands.add_parser(
+        "dataset-manifest", help="inspect a local dataset split"
+    )
+    dataset.add_argument("entries", type=Path)
+    dataset.add_argument("--root", type=Path, required=True)
+    verify = commands.add_parser("dataset-verify", help="verify a dataset manifest")
+    verify.add_argument("manifest", type=Path)
+    verify.add_argument("--root", type=Path, required=True)
+    verify.add_argument("--train-count", type=int)
+    verify.add_argument("--test-count", type=int)
