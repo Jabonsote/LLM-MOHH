@@ -522,3 +522,8 @@ NumPy multidimensionales mediante `tolist` antes de intentar escalares. Se
 añadieron pruebas de claves JSON duplicadas, raíces no objeto, valores no
 serializables y estados inválidos. La suite ejecuta `333 passed, 1 skipped`;
 Ruff, formato y Mypy pasan.
+
+En `b6abe4d` se cubrieron errores de frontera del parser BNF y del mapper:
+producciones malformadas, símbolos indefinidos, reglas no productivas y límite
+exacto de profundidad. La suite completa ejecuta `340 passed, 1 skipped`;
+Ruff, formato y Mypy pasan.
