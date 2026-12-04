@@ -1,10 +1,15 @@
 """Integration tests for injected operators and shared evaluation results."""
 
 import numpy as np
+import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.evaluation.contracts import EvaluationContext
+from mohh.evaluation.contracts import (
+    EvaluationContext,
+    EvaluationResult,
+    validate_result,
+)
 from mohh.evaluation.permutation import evaluate_permutation_operator
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
@@ -47,3 +52,34 @@ def test_injected_operators_produce_shared_evaluation_contract() -> None:
     assert snapshot.candidate_ids == ("cx", "ox")
     assert set(snapshot.fitness) == {"cx", "ox"}
     assert set(snapshot.instance_ranks) == {"a", "b"}
+
+
+def test_evaluation_contract_rejects_incomplete_results():
+    context = EvaluationContext("ctx", ("a",), "moead", 1, "budget")
+    base = np.ones((1, 2), dtype=float)
+    cases = (
+        EvaluationResult("candidate", context, {}, 1),
+        EvaluationResult("candidate", context, {"a": np.array([1.0, 2.0])}, 1),
+        EvaluationResult("candidate", context, {"a": np.array([[np.nan, 1.0]])}, 1),
+        EvaluationResult("candidate", context, {"a": base}, 0),
+        EvaluationResult("candidate", context, {"a": base}, 1, "failed"),
+    )
+    for result in cases:
+        with pytest.raises(ValueError):
+            validate_result(result)
+
+
+def test_evaluation_result_copies_fronts_and_rejects_dimension_mismatch():
+    context = EvaluationContext("ctx", ("a", "b"), "moead", 1, "budget")
+    first = np.ones((1, 2), dtype=float)
+    result = EvaluationResult(
+        "candidate", context, {"a": first, "b": np.ones((1, 2))}, 1
+    )
+    first[0, 0] = 99
+    assert result.fronts["a"][0, 0] == 1
+    with pytest.raises(ValueError, match="objective"):
+        validate_result(
+            EvaluationResult(
+                "candidate", context, {"a": np.ones((1, 2)), "b": np.ones((1, 3))}, 1
+            )
+        )
