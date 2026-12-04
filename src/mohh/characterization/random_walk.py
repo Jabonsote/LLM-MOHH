@@ -27,8 +27,21 @@ def random_walk(
     max_depth: int = 32,
 ) -> tuple[RandomWalkStep, ...]:
     """Mutate one codon per step without selection or shared RNG state."""
-    if not initial_genome or type(steps) is not int or steps < 1:
-        raise ValueError("initial genome and steps must be non-empty and positive")
+    if (
+        not initial_genome
+        or any(
+            type(value) is not int or not 0 <= value <= 255 for value in initial_genome
+        )
+        or type(steps) is not int
+        or steps < 1
+        or type(seed) is not int
+        or seed < 0
+        or type(max_wraps) is not int
+        or max_wraps < 0
+        or type(max_depth) is not int
+        or max_depth < 0
+    ):
+        raise ValueError("random walk profile is invalid and steps must be positive")
     rng = np.random.default_rng(seed)
     initial = tuple(initial_genome)
     current = initial

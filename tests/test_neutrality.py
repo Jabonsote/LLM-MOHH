@@ -29,3 +29,15 @@ def test_neutrality_rejects_empty_mutation_budget():
         measure_neutrality(
             parse_bnf("<start> ::= cx"), (), mutations_per_genome=1, seed=1
         )
+
+
+@pytest.mark.parametrize("kwargs", [{"seed": -1}, {"seed": True}, {"max_wraps": -1}])
+def test_neutrality_rejects_invalid_profile(kwargs):
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError, match="profile"):
+        measure_neutrality(
+            grammar,
+            ((1,),),
+            mutations_per_genome=1,
+            **{"seed": 1, **kwargs},
+        )
