@@ -35,6 +35,20 @@ def test_valid_payload_accepts_the_complete_structure():
     assert valid_payload(_payload())
 
 
+@pytest.mark.parametrize("field", ["run_id", "python", "platform", "machine"])
+def test_valid_payload_rejects_whitespace_identity_fields(field):
+    payload = _payload()
+    if field in {"python", "platform", "machine"}:
+        payload["provenance"][field] = " "
+    else:
+        payload[field] = " "
+    assert not valid_payload(payload)
+
+
+def test_valid_results_rejects_inconsistent_vector_dimensions():
+    assert not valid_results([[1, 2], [3]], [[1.0, 2.0], [2.0, 3.0]])
+
+
 @pytest.mark.parametrize("value", [None, [], "manifest"])
 def test_valid_payload_rejects_non_mapping_payloads(value):
     assert not valid_payload(value)
