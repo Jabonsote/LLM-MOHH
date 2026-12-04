@@ -50,3 +50,24 @@ El estado de los incrementos científicos no cambia por estas pruebas: son
 integraciones reducidas sintéticas y no demuestran equivalencia con una
 referencia externa, búsqueda de calidad, sandbox validado, proveedor LLM
 remoto, ni terminación de GE o LLaMEA bajo sus protocolos completos.
+
+### 2026-12-04 — corridas reducidas CLI y tres objetivos sobre `6a82da5`
+
+Se ejecutaron CX, PMX y OX con el comando `mohh demo`, semilla 42 y el
+presupuesto reducido de la configuración demo (tres generaciones solicitadas).
+Los tres manifiestos verifican. El manifiesto legado reporta cuatro en el
+contador interno `generations` y doce evaluaciones objetivo; esta diferencia
+queda registrada como limitación de presentación del presupuesto, no se
+interpreta como cuatro generaciones científicas completadas.
+
+Se ejecutó además MOEA/D real para tres objetivos con CX, PMX y OX, una
+población efectiva de tres, dos generaciones completadas y seis evaluaciones
+objetivo por corrida. Los tres artefactos tipados verifican. Los detalles y
+límites están en `docs/validation/local-validation.md`.
+
+La revisión supervisora del mismo HEAD encontró dos asuntos a mantener
+explícitos: la política GE ante mapeos inválidos es fail-fast y cualquier
+penalización/reintento alteraría el protocolo; además, los checkpoints aún no
+identifican todos los semánticos de mapper/primitivas y callbacks LLM. No se
+introdujo una política científica implícita. La unidad `candidate_evaluations`
+de GE debe mantenerse diferenciada de las evaluaciones objetivo MOEA.
