@@ -7,6 +7,7 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.evaluation.contracts import EvaluationResult, validate_result
 from mohh.fronts import nadir, nondominated
 from mohh.indicators import morales_hypervolume
 from mohh.ranking.positions import descending_positions
@@ -23,6 +24,7 @@ class RankingSnapshot:
     ranks: Mapping[str, float]
     fitness: Mapping[str, float]
     protocol_version: str = "search-hv-1"
+    instance_ranks: Mapping[str, Mapping[str, float]] = MappingProxyType({})
 
 
 def rank_cohort(
@@ -54,6 +56,53 @@ def rank_cohort(
         MappingProxyType(values),
         MappingProxyType(ranks),
         MappingProxyType(fitness),
+    )
+
+
+def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
+    """Rank a cohort of results evaluated under one identical context."""
+    if not results:
+        raise ValueError("evaluation cohort must not be empty")
+    for result in results:
+        validate_result(result)
+    context = results[0].context
+    if any(result.context != context for result in results):
+        raise ValueError("ranking requires one shared evaluation context")
+    candidate_ids = tuple(result.candidate_id for result in results)
+    instance_ranks: dict[str, dict[str, float]] = {}
+    values: dict[str, float] = {candidate: 0.0 for candidate in candidate_ids}
+    for instance_id in context.instance_ids:
+        fronts = {result.candidate_id: result.fronts[instance_id] for result in results}
+        instance_snapshot = rank_cohort(fronts)
+        instance_ranks[instance_id] = dict(instance_snapshot.ranks)
+        for candidate_id in candidate_ids:
+            values[candidate_id] += instance_snapshot.ranks[candidate_id]
+    count = len(context.instance_ids)
+    fitness = {candidate: value / count for candidate, value in values.items()}
+    ranks = MappingProxyType(
+        dict(
+            zip(
+                candidate_ids,
+                descending_positions(
+                    tuple(-fitness[candidate] for candidate in candidate_ids)
+                ),
+                strict=True,
+            )
+        )
+    )
+    return RankingSnapshot(
+        candidate_ids,
+        np.empty((0, 0), dtype=np.float64),
+        np.empty((0,), dtype=np.float64),
+        MappingProxyType({}),
+        ranks,
+        MappingProxyType(fitness),
+        instance_ranks=MappingProxyType(
+            {
+                instance: MappingProxyType(values)
+                for instance, values in instance_ranks.items()
+            }
+        ),
     )
 
 
