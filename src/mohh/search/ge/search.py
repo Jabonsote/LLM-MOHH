@@ -88,8 +88,62 @@ def run_ge(
         rng=rng,
     )
     population, evaluations = _evaluate(population, evaluate)
-    events: list[GEVariationEvent] = []
-    for generation in range(config.generations):
+    return _continue_ge(
+        grammar,
+        config,
+        population,
+        evaluations,
+        (),
+        0,
+        rng,
+        evaluate,
+        on_generation,
+        seed,
+    )
+
+
+def resume_ge(
+    grammar: Grammar,
+    config: GESearchConfig,
+    snapshot: GEGenerationSnapshot,
+    *,
+    seed: int,
+    evaluate: Evaluator,
+    on_generation: GenerationObserver | None = None,
+) -> GESearchResult:
+    """Resume GE from a validated generation snapshot."""
+    if snapshot.generation >= config.generations:
+        raise ValueError("snapshot generation must precede the configured budget")
+    rng = np.random.default_rng(seed)
+    rng.bit_generator.state = dict(snapshot.rng_state)
+    return _continue_ge(
+        grammar,
+        config,
+        snapshot.population,
+        snapshot.evaluations,
+        snapshot.variation_events,
+        snapshot.generation,
+        rng,
+        evaluate,
+        on_generation,
+        seed,
+    )
+
+
+def _continue_ge(
+    grammar: Grammar,
+    config: GESearchConfig,
+    population: tuple[Individual, ...],
+    evaluations: int,
+    previous_events: tuple[GEVariationEvent, ...],
+    start_generation: int,
+    rng: np.random.Generator,
+    evaluate: Evaluator,
+    on_generation: GenerationObserver | None,
+    seed: int,
+) -> GESearchResult:
+    events = list(previous_events)
+    for generation in range(start_generation, config.generations):
         parent_a = tournament(population, size=config.tournament_size, rng=rng)
         parent_b = tournament(population, size=config.tournament_size, rng=rng)
         parents = (parent_a, parent_b)
