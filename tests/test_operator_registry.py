@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from mohh.operators.registry import default_operator_registry
+from mohh.operators.registry import OperatorRegistry, default_operator_registry
 
 
 def test_custom_operator_registration_does_not_mutate_default_registry():
@@ -31,3 +31,8 @@ def test_operator_registry_rejects_duplicate_or_unknown_names():
         registry.register("cx", lambda *_: np.array([0]), lambda *_: ())
     with pytest.raises(ValueError, match="unsupported"):
         registry.pair("missing")
+
+
+def test_operator_registry_rejects_partial_initial_maps():
+    with pytest.raises(ValueError, match="same names"):
+        OperatorRegistry({"one": lambda *_: np.array([0])}, {})

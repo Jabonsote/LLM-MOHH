@@ -30,8 +30,14 @@ class OperatorRegistry:
         operators: Mapping[str, Operator] | None = None,
         pair_operators: Mapping[str, PairOperator] | None = None,
     ) -> None:
-        self._operators = MappingProxyType(dict(operators or {}))
-        self._pair_operators = MappingProxyType(dict(pair_operators or {}))
+        operator_values = dict(operators or {})
+        pair_values = dict(pair_operators or {})
+        if set(operator_values) != set(pair_values):
+            raise ValueError("operator and pair registries must declare the same names")
+        if any(not name for name in operator_values):
+            raise ValueError("operator names must be nonempty")
+        self._operators = MappingProxyType(operator_values)
+        self._pair_operators = MappingProxyType(pair_values)
 
     def register(
         self, name: str, operator: Operator, pair_operator: PairOperator
