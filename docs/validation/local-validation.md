@@ -126,6 +126,13 @@ contadores de tokens, evitando que el subtipo de Python `bool` se registre como
 consumo científico válido. La suite completa permanece en `248 passed` y
 `90.99%` de líneas; la cobertura de ramas sigue en `79.97%`.
 
+En `609b753` se añadieron pruebas de límites del contrato de evaluación:
+resultados incompletos, frentes no matriciales, valores no finitos, presupuestos
+inválidos, estados no completados, copia defensiva de frentes y dimensiones
+incompatibles. La suite actual ejecuta `250 passed` y alcanza `91.23%` de
+líneas con ramas instrumentadas; la puerta de ramas continúa pendiente en
+`79.97%` frente al objetivo de 85%.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
