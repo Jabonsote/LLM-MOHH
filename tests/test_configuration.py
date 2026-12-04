@@ -67,3 +67,30 @@ def test_experiment_config_rejects_missing_and_unknown_fields():
                 "extra": True,
             }
         )
+
+
+@pytest.mark.parametrize(
+    "mapping",
+    [
+        {
+            "problem": {"name": ""},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+        },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "budget": {"unit": "bad"},
+        },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "execution": {"workers": 0},
+        },
+    ],
+)
+def test_experiment_config_rejects_invalid_component_values(mapping):
+    with pytest.raises(ValueError):
+        ExperimentConfig.from_mapping(mapping)
