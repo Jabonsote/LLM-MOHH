@@ -1,5 +1,10 @@
 """Scientific characterization components kept outside search algorithms."""
 
+from mohh.characterization.distances import (
+    adjacency_distance,
+    hamming_distance,
+    kendall_tau_distance,
+)
 from mohh.characterization.semantic_contracts import (
     ParentPair,
     SemanticRecord,
@@ -18,4 +23,7 @@ __all__ = [
     "characterize_classics",
     "characterize_operator",
     "small_parent_bank",
+    "adjacency_distance",
+    "hamming_distance",
+    "kendall_tau_distance",
 ]
