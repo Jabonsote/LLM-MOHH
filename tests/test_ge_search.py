@@ -121,9 +121,7 @@ def test_ge_rejects_non_finite_fitness():
 
 
 def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
-    grammar = parse_bnf(
-        "<start> ::= <op> <op>\n<op> ::= cx | pmx | ox"
-    )
+    grammar = parse_bnf("<start> ::= <op> <op>\n<op> ::= cx | pmx | ox")
     distance = np.array([[0, 1], [1, 0]], dtype=np.int64)
     flows = np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]], dtype=np.int64)
     instances = {"smoke": MQAP(distance, flows)}

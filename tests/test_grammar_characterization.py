@@ -41,3 +41,11 @@ def test_multiple_direct_recursive_alternatives_are_counted_individually():
     metrics = analyze_grammar(grammar)
     assert metrics.directly_recursive_production_count == 2
     assert metrics.directly_recursive_symbol_count == 1
+
+
+def test_symbol_metrics_report_expected_pending_growth():
+    from mohh.characterization.symbols import analyze_symbols
+
+    grammar = parse_bnf("<start> ::= <a><a> | x")
+    metrics = analyze_symbols(grammar)["start"]
+    assert metrics.expected_pending_delta == 0.0
