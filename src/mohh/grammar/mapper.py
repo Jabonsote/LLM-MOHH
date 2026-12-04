@@ -1,5 +1,6 @@
 """Bounded, deterministic expansion of BNF genomes."""
 
+from collections import deque
 from collections.abc import Callable
 
 from mohh.grammar.mapping_support import (
@@ -31,12 +32,12 @@ def map_genome(
             observer,
             MappingResult(None, genome, 0, 0, (), 0, 0, 0, 0, True, "EMPTY_GENOME"),
         )
-    pending = [(f"<{grammar.start}>", 0)]
+    pending = deque([(f"<{grammar.start}>", 0)])
     output: list[str] = []
     cursor = consumed = wraps = depth = expansions = nodes = 0
     used_positions: set[int] = set()
     while pending:
-        token, node_depth = pending.pop(0)
+        token, node_depth = pending.popleft()
         nodes += 1
         depth = max(depth, node_depth)
         if not (token.startswith("<") and token.endswith(">")):
@@ -114,7 +115,7 @@ def map_genome(
         cursor += 1
         consumed += 1
         expansions += 1
-        pending[0:0] = [(item, node_depth + 1) for item in choice]
+        pending.extendleft((item, node_depth + 1) for item in reversed(choice))
     result = MappingResult(
         tuple(output),
         genome,

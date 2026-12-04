@@ -29,6 +29,12 @@ def test_mapper_reports_tree_depth_and_accumulated_wrapping():
     assert result.codon_cursor == 4
 
 
+def test_mapper_preserves_leftmost_derivation_order_with_queue_optimization():
+    grammar = parse_bnf("<start> ::= <left> <right>\n<left> ::= l\n<right> ::= r")
+    result = map_genome(grammar, (0, 0, 0))
+    assert result.phenotype == ("l", "r")
+
+
 def test_mapper_reports_accumulated_consumption_and_positions_after_wrap():
     grammar = parse_bnf("<start> ::= <a>\n<a> ::= <a> | cx")
     result = map_genome(grammar, (0,), max_wraps=3, max_depth=10)
