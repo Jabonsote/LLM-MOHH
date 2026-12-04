@@ -1,5 +1,25 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `01e7f32`
+
+Fecha: 2026-12-04. Python 3.12.2; instalación con dependencias bloqueadas.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite con cobertura de ramas | PASS: 771 passed, 1 skipped; líneas 90.37%, ramas 82.31% |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+
+La caracterización gramatical ahora distingue componentes recursivas
+completamente productivas, no productivas y parcialmente productivas. La
+prueba construye una componente mixta mediante una referencia indefinida y
+comprueba que no se confunda con los otros dos estados. El análisis de
+recursividad indirecta y la detección de símbolos BNF se concentran con las
+funciones de grafo; `grammar.py` queda en 139 líneas y `grammar_graph.py` en
+59. La cobertura de ramas continúa debajo del objetivo de 85%.
+
 ## Validación del commit `066c6c6`
 
 Fecha: 2026-12-04. Python 3.12.2; dependencias con lockfile.
