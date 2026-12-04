@@ -6,6 +6,10 @@ from mohh.infrastructure.checkpoints.ge import (
     load_checkpoint,
     save_checkpoint,
 )
+from mohh.infrastructure.checkpoints.llamea import (
+    load_llamea_checkpoint,
+    save_llamea_checkpoint,
+)
 from mohh.infrastructure.checkpoints.models import CheckpointIdentity, CheckpointState
 
 __all__ = [
@@ -15,4 +19,6 @@ __all__ = [
     "save_checkpoint",
     "checkpoint_state",
     "generation_snapshot",
+    "load_llamea_checkpoint",
+    "save_llamea_checkpoint",
 ]

@@ -2,9 +2,14 @@
 
 import pytest
 
+from mohh.infrastructure.checkpoints import (
+    CheckpointIdentity,
+    load_llamea_checkpoint,
+    save_llamea_checkpoint,
+)
 from mohh.infrastructure.llm import MockProvider, ReplayProvider
 from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
-from mohh.search.llamea import LlmProposalGenerator
+from mohh.search.llamea import LLaMEAConfig, LlmProposalGenerator, run_llamea
 from mohh.search.llamea.feedback import FeedbackArtifact
 
 
@@ -38,6 +43,121 @@ def test_provider_generator_supports_verified_replay():
     )
 
     assert generate("candidate-1", 0) == "candidate-2"
+
+
+def test_generator_checkpoint_resumes_matching_replay_position():
+    requests = (
+        LlmRequest("candidate-1", "mock", request_id="resume-0"),
+        LlmRequest("candidate-2", "mock", request_id="resume-1"),
+    )
+    responses = tuple(
+        LlmResponse(
+            f"proposal-{index}",
+            "mock",
+            request_id=request.request_id,
+            prompt_sha256=request.prompt_sha256,
+            effective_sha256=request.effective_sha256,
+            parameters=request.parameters,
+        )
+        for index, request in enumerate(requests)
+    )
+    generator = LlmProposalGenerator(
+        ReplayProvider(responses), "mock", str, str, request_id_prefix="resume"
+    )
+    assert generator("candidate-1", 0) == "proposal-0"
+    state = generator.snapshot_state()
+
+    resumed = LlmProposalGenerator(
+        ReplayProvider(responses), "mock", str, str, request_id_prefix="resume"
+    )
+    resumed.restore_state(state)
+    assert resumed("candidate-2", 1) == "proposal-1"
+    assert resumed.requests_used == 2
+
+    incompatible = LlmProposalGenerator(
+        ReplayProvider((responses[0], LlmResponse("different", "mock"))),
+        "mock",
+        str,
+        str,
+        request_id_prefix="resume",
+    )
+    with pytest.raises(ValueError, match="provider state"):
+        incompatible.restore_state(state)
+
+
+def test_replay_checkpoint_rejects_invalid_cursor_without_mutation():
+    request = LlmRequest("prompt", "mock", request_id="cursor-0")
+    response = LlmResponse(
+        "candidate",
+        "mock",
+        request_id=request.request_id,
+        prompt_sha256=request.prompt_sha256,
+        effective_sha256=request.effective_sha256,
+        parameters=request.parameters,
+    )
+    provider = ReplayProvider((response,))
+    invalid = {**provider.snapshot_state(), "index": 2}
+    with pytest.raises(ValueError, match="does not match"):
+        provider.restore_state(invalid)
+    assert provider.snapshot_state()["index"] == 0
+
+
+def test_llamea_json_checkpoint_resumes_replay_provider(tmp_path):
+    requests = (
+        LlmRequest("5", "mock", request_id="search-0"),
+        LlmRequest("4", "mock", request_id="search-1"),
+    )
+    responses = tuple(
+        LlmResponse(
+            str(4 - index),
+            "mock",
+            request_id=request.request_id,
+            prompt_sha256=request.prompt_sha256,
+            effective_sha256=request.effective_sha256,
+            parameters=request.parameters,
+        )
+        for index, request in enumerate(requests)
+    )
+
+    def generator():
+        return LlmProposalGenerator(
+            ReplayProvider(responses),
+            "mock",
+            str,
+            int,
+            request_id_prefix="search",
+        )
+
+    kwargs = {
+        "config": LLaMEAConfig(iterations=2),
+        "evaluate_cohort": lambda cohort: tuple(
+            float(item.candidate) for item in cohort
+        ),
+        "candidate_fingerprint": repr,
+    }
+    continuous = run_llamea(5, generate=generator(), **kwargs)
+    partial = run_llamea(5, generate=generator(), max_new_iterations=1, **kwargs)
+    identity = CheckpointIdentity("llm-replay", "protocol-1")
+    checkpoint = tmp_path / "replay.json"
+    assert partial.checkpoint_state is not None
+    save_llamea_checkpoint(
+        checkpoint,
+        identity=identity,
+        state=partial.checkpoint_state,
+        encode_candidate=int,
+    )
+    _, state = load_llamea_checkpoint(
+        checkpoint,
+        expected_identity=identity,
+        decode_candidate=int,
+    )
+    resumed = run_llamea(
+        5,
+        generate=generator(),
+        resume_state=state,
+        **kwargs,
+    )
+    assert resumed == continuous
 
 
 def test_provider_generator_rejects_missing_identity_configuration():

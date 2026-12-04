@@ -1,6 +1,6 @@
 """LLM-backed proposal generation without code execution or fitness logic."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
 from mohh.search.llamea.feedback import FeedbackArtifact
@@ -53,6 +53,55 @@ class LlmProposalGenerator:
     ) -> object:
         """Generate through the provider using an explicit feedback artifact."""
         return self._complete(self._render_feedback(incumbent, feedback))
+
+    def snapshot_state(self) -> dict[str, object]:
+        """Capture deterministic request numbering and replay state when supported."""
+        snapshot = getattr(self._provider, "snapshot_state", None)
+        provider_state = snapshot() if callable(snapshot) else None
+        if provider_state is not None and not isinstance(provider_state, Mapping):
+            raise ValueError("LLM provider checkpoint must be an object")
+        return {
+            "schema": "llm-proposal-generator-1",
+            "model": self._model,
+            "request_id_prefix": self._request_id_prefix,
+            "max_requests": self._max_requests,
+            "ordinal": self._ordinal,
+            "provider_state": provider_state,
+        }
+
+    def restore_state(self, state: Mapping[str, object]) -> None:
+        """Restore request sequencing only for an identical generator setup."""
+        if set(state) != {
+            "schema",
+            "model",
+            "request_id_prefix",
+            "max_requests",
+            "ordinal",
+            "provider_state",
+        }:
+            raise ValueError("LLM generator checkpoint has an invalid structure")
+        ordinal = state.get("ordinal")
+        provider_state = state.get("provider_state")
+        if (
+            state.get("schema") != "llm-proposal-generator-1"
+            or state.get("model") != self._model
+            or state.get("request_id_prefix") != self._request_id_prefix
+            or state.get("max_requests") != self._max_requests
+            or type(ordinal) is not int
+            or ordinal < 0
+            or (self._max_requests is not None and ordinal > self._max_requests)
+            or (provider_state is not None and not isinstance(provider_state, Mapping))
+        ):
+            raise ValueError("LLM generator checkpoint does not match configuration")
+        restore = getattr(self._provider, "restore_state", None)
+        snapshot = getattr(self._provider, "snapshot_state", None)
+        if provider_state is not None:
+            if not callable(restore):
+                raise ValueError("LLM provider cannot restore checkpoint state")
+            restore(provider_state)
+        elif callable(snapshot):
+            raise ValueError("LLM checkpoint is missing provider state")
+        self._ordinal = ordinal
 
     def _complete(self, prompt: str) -> object:
         if self._max_requests is not None and self._ordinal >= self._max_requests:

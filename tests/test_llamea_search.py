@@ -1,5 +1,7 @@
 """Tests for the provider-independent LLaMEA search core."""
 
+import json
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -9,6 +11,12 @@ from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation import EvaluationContext, EvaluationSubject
 from mohh.infrastructure import validate_source
+from mohh.infrastructure.checkpoints import (
+    CheckpointIdentity,
+    load_llamea_checkpoint,
+    save_llamea_checkpoint,
+)
+from mohh.infrastructure.checkpoints.codec import digest, encode, json_value
 from mohh.infrastructure.llm import MockProvider
 from mohh.infrastructure.llm_contracts import LlmResponse
 from mohh.moea.contracts import MoeaResult
@@ -206,6 +214,218 @@ def test_llamea_evaluator_failed_restore_does_not_change_live_state():
     with pytest.raises(ValueError, match="identities are inconsistent"):
         scorer.restore_state(invalid)
     assert scorer.snapshot_state() == before
+
+
+def test_llamea_checkpoint_resume_matches_continuous_real_moea_search(tmp_path):
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    context = EvaluationContext("resume", ("instance",), "moead", 5, "small")
+    operators = {"cx": cycle_pair, "pmx": ordered_pair, "ox": lambda x, y, rng: x}
+    fronts = {"cx": [[1.0, 4.0]], "pmx": [[2.0, 3.0]], "ox": [[3.0, 2.0]]}
+    config = LLaMEAConfig(iterations=2)
+
+    def evaluator():
+        def run(operator, _problem, seed):
+            name = next(key for key, value in operators.items() if value is operator)
+            return MoeaResult(
+                front=np.asarray(fronts[name]),
+                solutions=np.array([[0, 1]]),
+                evaluations=1,
+                generations=1,
+                requested_generations=1,
+                completed_generations=1,
+                population_size=1,
+                seed=seed,
+                status="completed",
+            )
+
+        return permutation_cohort_evaluator(
+            operators.__getitem__, {"instance": problem}, context, run
+        )
+
+    def generate(_candidate, iteration):
+        return ("pmx", "ox")[iteration]
+
+    def fingerprint(candidate):
+        return f"operator:{candidate}"
+
+    continuous_evaluator = evaluator()
+    continuous = run_llamea(
+        "cx",
+        config,
+        generate=generate,
+        evaluate_cohort=continuous_evaluator,
+        candidate_fingerprint=fingerprint,
+    )
+
+    partial_evaluator = evaluator()
+    partial = run_llamea(
+        "cx",
+        config,
+        generate=generate,
+        evaluate_cohort=partial_evaluator,
+        candidate_fingerprint=fingerprint,
+        max_new_iterations=1,
+    )
+    assert not partial.budget_complete
+    identity = CheckpointIdentity("llamea-resume", "llamea-protocol-1")
+    checkpoint = tmp_path / "llamea.json"
+    assert partial.checkpoint_state is not None
+    save_llamea_checkpoint(
+        checkpoint,
+        identity=identity,
+        state=partial.checkpoint_state,
+        encode_candidate=str,
+    )
+    _, restored_state = load_llamea_checkpoint(
+        checkpoint,
+        expected_identity=identity,
+        decode_candidate=str,
+    )
+    resumed_evaluator = evaluator()
+    resumed = run_llamea(
+        "cx",
+        config,
+        generate=generate,
+        evaluate_cohort=resumed_evaluator,
+        candidate_fingerprint=fingerprint,
+        resume_state=restored_state,
+    )
+
+    assert resumed == continuous
+    assert resumed.budget_complete
+    assert partial_evaluator.objective_evaluations == 2
+    assert resumed_evaluator.objective_evaluations == 3
+    assert continuous_evaluator.objective_evaluations == 3
+
+    with pytest.raises(ValueError, match="identity does not match"):
+        load_llamea_checkpoint(
+            checkpoint,
+            expected_identity=CheckpointIdentity("other-run", "llamea-protocol-1"),
+            decode_candidate=str,
+        )
+    document = json.loads(checkpoint.read_text(encoding="utf-8"))
+    document["state"]["unexpected"] = True
+    unsigned = {
+        key: value for key, value in document.items() if key != "checkpoint_sha256"
+    }
+    document["checkpoint_sha256"] = digest(encode(unsigned))
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid structure"):
+        load_llamea_checkpoint(
+            invalid,
+            expected_identity=identity,
+            decode_candidate=str,
+        )
+
+
+def test_llamea_resume_restores_callable_object_state():
+    class Generator:
+        def __init__(self):
+            self.calls = 0
+
+        def __call__(self, candidate, _iteration):
+            self.calls += 1
+            return candidate - 1
+
+        def snapshot_state(self):
+            return {"calls": self.calls}
+
+        def restore_state(self, state):
+            self.calls = state["calls"]
+
+    config = LLaMEAConfig(iterations=2)
+    continuous = run_llamea(
+        5,
+        config,
+        generate=Generator(),
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+    )
+    partial = run_llamea(
+        5,
+        config,
+        generate=Generator(),
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+        max_new_iterations=1,
+    )
+    resumed_generator = Generator()
+    resumed = run_llamea(
+        5,
+        config,
+        generate=resumed_generator,
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+        resume_state=partial.checkpoint_state,
+        max_new_iterations=5,
+    )
+    assert resumed == continuous
+    assert resumed_generator.calls == 2
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_llamea_rejects_invalid_resume_iteration_limit(limit):
+    with pytest.raises(ValueError, match="positive integer"):
+        run_llamea(
+            1,
+            LLaMEAConfig(),
+            generate=lambda candidate, _iteration: candidate,
+            evaluate_cohort=_candidate_scores,
+            candidate_fingerprint=repr,
+            max_new_iterations=limit,
+        )
+
+
+def test_checkpoint_json_codec_rejects_non_string_keys_and_key_collisions():
+    with pytest.raises(TypeError, match="keys must be strings"):
+        json_value({1: "integer", "1": "text"})
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"target_iterations": 0}, "target must be positive"),
+        ({"accept_equal": 1}, "policy must be boolean"),
+        ({"completed_iterations": 2}, "outside its budget"),
+        ({"candidate_fingerprints": ["a", "b"]}, "immutable tuples"),
+        ({"initial_fingerprint": ""}, "initial fingerprint is required"),
+        ({"incumbent_id": ""}, "incumbent identity is required"),
+        ({"candidate_fingerprints": ("x", "b")}, "inconsistent"),
+        (
+            {"initial_fingerprint": "a", "candidate_fingerprints": ("a", "")},
+            "must be nonempty",
+        ),
+        ({"scores": (1.0,)}, "scores are incomplete"),
+        ({"scores": (float("nan"), 1.0)}, "scores must be finite"),
+        ({"incumbent_score": float("inf")}, "incumbent score must be finite"),
+        ({"incumbent_score": 3.0}, "score is inconsistent"),
+        ({"accepted": ()}, "acceptance trace is incomplete"),
+        (
+            {"accepted": (1,), "incumbent_id": "llamea:proposal:1"},
+            "acceptance values must be boolean",
+        ),
+        ({"proposals": ()}, "proposal trace is incomplete"),
+        ({"feedback": ()}, "feedback trace is incomplete"),
+        ({"feedback": (None,)}, "feedback artifacts are invalid"),
+        ({"evaluator_state": []}, "evaluator checkpoint must be a mapping"),
+        ({"generation_state": {1: "value"}}, "keys must be strings"),
+    ],
+)
+def test_llamea_checkpoint_state_rejects_inconsistent_fields(changes, message):
+    state = run_llamea(
+        2,
+        LLaMEAConfig(),
+        generate=lambda candidate, _iteration: candidate,
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+    ).checkpoint_state
+    assert state is not None
+    with pytest.raises(ValueError, match=message):
+        replace(state, **changes)
 
 
 def test_llamea_candidate_uses_real_moead_through_shared_evaluator():

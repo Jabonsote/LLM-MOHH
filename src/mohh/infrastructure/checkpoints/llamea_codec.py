@@ -1,0 +1,140 @@
+"""JSON payload codec for LLaMEA checkpoint state."""
+
+from collections.abc import Callable, Mapping
+from typing import Any, Literal, TypeVar, cast
+
+from mohh.infrastructure.checkpoints.codec import json_value
+from mohh.infrastructure.checkpoints.values import (
+    boolean,
+    finite_float,
+    read_bool,
+    read_float,
+    read_int,
+    read_list,
+    read_string,
+    string,
+)
+from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.state import LLaMEASearchState
+
+Candidate = TypeVar("Candidate")
+CandidateEncoder = Callable[[Candidate], object]
+CandidateDecoder = Callable[[object], Candidate]
+_STATE_SCHEMA = "llamea-search-state-2"
+
+
+def encode_state_payload(
+    state: LLaMEASearchState[Candidate], encode_candidate: CandidateEncoder[Candidate]
+) -> dict[str, Any]:
+    encode_candidate = _validate_candidate_codec(encode_candidate)
+    return {
+        "schema": _STATE_SCHEMA,
+        "target_iterations": state.target_iterations,
+        "accept_equal": state.accept_equal,
+        "initial_candidate": json_value(encode_candidate(state.initial_candidate)),
+        "initial_fingerprint": state.initial_fingerprint,
+        "completed_iterations": state.completed_iterations,
+        "incumbent": json_value(encode_candidate(state.incumbent)),
+        "incumbent_id": state.incumbent_id,
+        "incumbent_score": state.incumbent_score,
+        "candidate_fingerprints": list(state.candidate_fingerprints),
+        "scores": list(state.scores),
+        "accepted": list(state.accepted),
+        "proposals": [json_value(encode_candidate(item)) for item in state.proposals],
+        "feedback": [
+            {
+                "policy": item.policy,
+                "context_id": item.context_id,
+                "values": dict(item.values),
+            }
+            for item in state.feedback
+        ],
+        "evaluator_state": json_value(state.evaluator_state),
+        "generation_state": json_value(state.generation_state),
+    }
+
+
+def decode_state_payload(
+    payload: Mapping[str, object], decode_candidate: CandidateDecoder[Candidate]
+) -> LLaMEASearchState[Candidate]:
+    decode_candidate = _validate_candidate_codec(decode_candidate)
+    if set(payload) != {
+        "schema",
+        "target_iterations",
+        "accept_equal",
+        "initial_candidate",
+        "initial_fingerprint",
+        "completed_iterations",
+        "incumbent",
+        "incumbent_id",
+        "incumbent_score",
+        "candidate_fingerprints",
+        "scores",
+        "accepted",
+        "proposals",
+        "feedback",
+        "evaluator_state",
+        "generation_state",
+    }:
+        raise ValueError("LLaMEA checkpoint state has an invalid structure")
+    if payload.get("schema") != _STATE_SCHEMA:
+        raise ValueError("unsupported LLaMEA search state schema")
+    try:
+        feedback = tuple(
+            _read_feedback(item) for item in read_list(payload, "feedback")
+        )
+        evaluator_state = payload.get("evaluator_state")
+        if evaluator_state is not None and not isinstance(evaluator_state, Mapping):
+            raise ValueError("LLaMEA evaluator checkpoint must be an object")
+        generation_state = payload.get("generation_state")
+        if generation_state is not None and not isinstance(generation_state, Mapping):
+            raise ValueError("LLaMEA generator checkpoint must be an object")
+        fingerprints = read_list(payload, "candidate_fingerprints")
+        scores = read_list(payload, "scores")
+        accepted = read_list(payload, "accepted")
+        proposals = read_list(payload, "proposals")
+        return LLaMEASearchState(
+            read_int(payload, "target_iterations"),
+            read_bool(payload, "accept_equal"),
+            decode_candidate(payload["initial_candidate"]),
+            read_string(payload, "initial_fingerprint"),
+            read_int(payload, "completed_iterations"),
+            decode_candidate(payload["incumbent"]),
+            read_string(payload, "incumbent_id"),
+            read_float(payload, "incumbent_score"),
+            tuple(string(item) for item in fingerprints),
+            tuple(finite_float(item) for item in scores),
+            tuple(boolean(item) for item in accepted),
+            tuple(decode_candidate(item) for item in proposals),
+            feedback,
+            evaluator_state,
+            generation_state,
+        )
+    except (KeyError, TypeError) as error:
+        raise ValueError("LLaMEA checkpoint state is incomplete") from error
+
+
+def _read_feedback(payload: object) -> FeedbackArtifact:
+    if not isinstance(payload, Mapping):
+        raise ValueError("LLaMEA checkpoint feedback is invalid")
+    values = payload.get("values")
+    if not isinstance(values, Mapping):
+        raise ValueError("LLaMEA checkpoint feedback values are invalid")
+    if set(payload) != {"policy", "context_id", "values"} or any(
+        not isinstance(key, str) for key in values
+    ):
+        raise ValueError("LLaMEA checkpoint feedback structure is invalid")
+    policy = payload.get("policy")
+    if policy not in ("disabled", "ranking"):
+        raise ValueError("LLaMEA checkpoint feedback policy is invalid")
+    return FeedbackArtifact(
+        cast(Literal["disabled", "ranking"], policy),
+        payload.get("context_id"),
+        {key: finite_float(value) for key, value in values.items()},
+    )
+
+
+def _validate_candidate_codec(codec: object) -> Any:
+    if not callable(codec):
+        raise ValueError("LLaMEA checkpoint candidate codec must be callable")
+    return codec

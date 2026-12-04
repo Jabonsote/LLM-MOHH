@@ -1,5 +1,8 @@
 """Deterministic LLM test doubles and compatibility exports."""
 
+import hashlib
+import json
+from collections.abc import Mapping
 from dataclasses import replace
 
 from mohh.infrastructure.llm_contracts import (
@@ -79,6 +82,28 @@ class ReplayProvider(RecordingProvider):
             raise LlmProviderError(response.error)
         return response
 
+    def snapshot_state(self) -> dict[str, object]:
+        """Capture the replay cursor and bind it to the exact response corpus."""
+        return {
+            "schema": "replay-provider-1",
+            "index": self._index,
+            "responses_sha256": _responses_digest(self._responses),
+        }
+
+    def restore_state(self, state: Mapping[str, object]) -> None:
+        """Restore only a cursor created for this exact replay corpus."""
+        if set(state) != {"schema", "index", "responses_sha256"}:
+            raise ValueError("replay checkpoint has an invalid structure")
+        index = state.get("index")
+        if (
+            state.get("schema") != "replay-provider-1"
+            or state.get("responses_sha256") != _responses_digest(self._responses)
+            or type(index) is not int
+            or not 0 <= index <= len(self._responses)
+        ):
+            raise ValueError("replay checkpoint does not match provider state")
+        self._index = index
+
     def _validate(self, request: LlmRequest, response: LlmResponse) -> None:
         if not request.request_id:
             raise ValueError("replay requests require an explicit request identity")
@@ -104,6 +129,32 @@ def _validate_response_identity(
         raise ValueError(f"{source} parameters do not match request")
     if response.effective_sha256 not in (None, request.effective_sha256):
         raise ValueError(f"{source} request hash does not match request")
+
+
+def _responses_digest(responses: tuple[LlmResponse, ...]) -> str:
+    records = [
+        {
+            "text": item.text,
+            "model": item.model,
+            "request_id": item.request_id,
+            "prompt_sha256": item.prompt_sha256,
+            "effective_sha256": item.effective_sha256,
+            "parameters": item.parameters,
+            "response_id": item.response_id,
+            "tokens": item.tokens,
+            "input_tokens": item.input_tokens,
+            "output_tokens": item.output_tokens,
+            "latency_ms": item.latency_ms,
+            "error": (
+                None
+                if item.error is None
+                else {"code": item.error.code, "message": item.error.message}
+            ),
+        }
+        for item in responses
+    ]
+    payload = json.dumps(records, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 __all__ = [
