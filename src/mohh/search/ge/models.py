@@ -63,6 +63,7 @@ class GEGenerationSnapshot:
     evaluations: int
     rng_state: Mapping[str, object]
     variation_events: tuple[GEVariationEvent, ...]
+    seed: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.generation) is not int or self.generation < 0:
@@ -73,6 +74,8 @@ class GEGenerationSnapshot:
             raise ValueError("snapshot population must not be empty")
         if any(not isinstance(item, Individual) for item in self.population):
             raise ValueError("snapshot population must contain individuals")
+        if self.seed is not None and (type(self.seed) is not int or self.seed < 0):
+            raise ValueError("snapshot seed must be a non-negative integer")
         if any(
             item.fitness is None
             or not math.isfinite(item.fitness)

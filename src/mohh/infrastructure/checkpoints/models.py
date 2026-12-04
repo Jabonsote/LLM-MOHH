@@ -36,6 +36,7 @@ class CheckpointState:
     completed_tasks: tuple[str, ...] = ()
     pending_tasks: tuple[str, ...] = ()
     variation_events: tuple[GEVariationEvent, ...] = ()
+    seed: int | None = None
 
     def __post_init__(self) -> None:
         _validate_state(self)
@@ -57,6 +58,7 @@ def _validate_state(state: CheckpointState) -> None:
         raise ValueError("checkpoint population must not be empty")
     if not isinstance(state.rng_state, Mapping):
         raise ValueError("checkpoint RNG state must be a mapping")
+    _validate_seed(state.seed)
     tasks = (*state.completed_tasks, *state.pending_tasks)
     if not all(isinstance(item, str) for item in tasks):
         raise ValueError("checkpoint tasks must be strings")
@@ -64,6 +66,11 @@ def _validate_state(state: CheckpointState) -> None:
         raise ValueError("checkpoint variation events are invalid")
     if any(event.generation >= state.generation for event in state.variation_events):
         raise ValueError("checkpoint variation event is ahead of the checkpoint")
+
+
+def _validate_seed(seed: int | None) -> None:
+    if seed is not None and (type(seed) is not int or seed < 0):
+        raise ValueError("checkpoint seed must be a non-negative integer")
 
 
 def _freeze(value: Any) -> Any:
