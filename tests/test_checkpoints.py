@@ -120,3 +120,12 @@ def test_checkpoint_rejects_events_ahead_of_generation(tmp_path):
     path.write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="ahead"):
         load_checkpoint(path, expected_identity=identity)
+
+
+def test_checkpoint_models_reject_impossible_states():
+    with pytest.raises(ValueError, match="identity"):
+        CheckpointIdentity("")
+    with pytest.raises(ValueError, match="population"):
+        CheckpointState(0, (), {})
+    with pytest.raises(ValueError, match="tasks"):
+        CheckpointState(0, _state().population, {}, ("x",), ("x",))
