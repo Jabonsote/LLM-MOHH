@@ -37,6 +37,14 @@ class GEVariationEvent:
     parent_genomes: tuple[tuple[int, ...], ...]
     child_genomes: tuple[tuple[int, ...], ...]
 
+    def __post_init__(self) -> None:
+        if type(self.generation) is not int or self.generation < 0:
+            raise ValueError("variation generation must be non-negative")
+        if not self.parent_genomes or not self.child_genomes:
+            raise ValueError("variation event genomes must not be empty")
+        if any(not genome for genome in (*self.parent_genomes, *self.child_genomes)):
+            raise ValueError("variation event genomes must not be empty")
+
 
 @dataclass(frozen=True)
 class GEGenerationSnapshot:
@@ -53,6 +61,21 @@ class GEGenerationSnapshot:
             raise ValueError("snapshot evaluations must be non-negative")
         if not self.population:
             raise ValueError("snapshot population must not be empty")
+        if any(not isinstance(item, Individual) for item in self.population):
+            raise ValueError("snapshot population must contain individuals")
+        if any(
+            item.fitness is None
+            or not math.isfinite(item.fitness)
+            or item.mapping.genome != item.genome
+            for item in self.population
+        ):
+            raise ValueError("snapshot population must be evaluated and consistent")
+        if len(self.variation_events) != self.generation:
+            raise ValueError("snapshot variation history is incomplete")
+        if tuple(event.generation for event in self.variation_events) != tuple(
+            range(self.generation)
+        ):
+            raise ValueError("snapshot variation history is not ordered")
         object.__setattr__(self, "rng_state", _freeze(self.rng_state))
 
 
