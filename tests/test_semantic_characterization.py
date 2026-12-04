@@ -26,6 +26,11 @@ def test_classic_operator_summary_is_valid(name):
     assert summary.valid_offspring == 16
     assert summary.invalid_offspring == 0
     assert summary.unique_offspring >= 1
+    assert all(
+        distance >= 0
+        for record in summary.records
+        for distance in (*record.kendall_to_first, *record.adjacency_to_first)
+    )
 
 
 def test_classics_share_one_characterization_path():

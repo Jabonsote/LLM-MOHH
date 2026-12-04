@@ -1,10 +1,16 @@
 """Execution and aggregation helpers for semantic characterization."""
 
+from collections.abc import Callable, Sequence
 from hashlib import sha256
 
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.characterization.distances import (
+    adjacency_distance,
+    hamming_distance,
+    kendall_tau_distance,
+)
 from mohh.characterization.semantic_contracts import (
     ParentPair,
     SemanticRecord,
@@ -45,8 +51,12 @@ def observe_call(
                 _is_clone(first_child, first, second),
                 _is_clone(second_child, first, second),
             ),
-            (_hamming(first_child, first), _hamming(second_child, first)),
-            (_hamming(first_child, second), _hamming(second_child, second)),
+            _distance_pair(first_child, second_child, first, hamming_distance),
+            _distance_pair(first_child, second_child, second, hamming_distance),
+            _distance_pair(first_child, second_child, first, kendall_tau_distance),
+            _distance_pair(first_child, second_child, second, kendall_tau_distance),
+            _distance_pair(first_child, second_child, first, adjacency_distance),
+            _distance_pair(first_child, second_child, second, adjacency_distance),
             signature((first_child, second_child)),
             None,
         )
@@ -63,6 +73,10 @@ def error_record(
         repetition,
         (False, False),
         (False, False),
+        (0, 0),
+        (0, 0),
+        (0, 0),
+        (0, 0),
         (0, 0),
         (0, 0),
         "",
@@ -88,10 +102,15 @@ def _is_permutation(values: Permutation, size: int) -> bool:
     )
 
 
-def _hamming(first: Permutation, second: Permutation) -> int:
-    if first.shape != second.shape:
-        return max(first.size, second.size)
-    return int(np.count_nonzero(first != second))
+def _distance_pair(
+    first: Permutation,
+    second: Permutation,
+    parent: Permutation,
+    distance: Callable[[Sequence[int], Sequence[int]], int],
+) -> tuple[int, int]:
+    return distance(first.tolist(), parent.tolist()), distance(
+        second.tolist(), parent.tolist()
+    )
 
 
 def signature(children: tuple[Permutation, Permutation]) -> str:
