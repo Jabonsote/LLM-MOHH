@@ -76,9 +76,7 @@ def _validate_seed(seed: int | None) -> None:
 
 
 def _validate_codon_values(codon_values: int | None) -> None:
-    if codon_values is not None and (
-        type(codon_values) is not int or codon_values < 1
-    ):
+    if codon_values is not None and (type(codon_values) is not int or codon_values < 1):
         raise ValueError("checkpoint codon values must be positive")
 
 

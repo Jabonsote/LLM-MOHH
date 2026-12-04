@@ -10,7 +10,7 @@ from mohh.evaluation.permutation import MoeaRunner, evaluate_permutation_cohort
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
 from mohh.ranking import aggregate_mean_ranks
-from mohh.ranking.original import RankingSnapshot
+from mohh.ranking.models import RankingSnapshot
 
 Aggregator = Callable[[Mapping[str, RankingSnapshot]], Mapping[str, float]]
 
