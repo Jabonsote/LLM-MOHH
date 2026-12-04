@@ -115,6 +115,12 @@ Validación ejecutada sobre `03a2820`: `247 passed`; cobertura de líneas
 formato, Mypy y `git diff --check` pasaron. La puerta de ramas continúa
 pendiente porque el objetivo del plan es 85%.
 
+En `de7cfdc` se corrigió el campo agregado de producciones recursivas para
+contabilizar tanto recursividad directa como indirecta, manteniendo ambas
+dimensiones disponibles por separado. La validación posterior ejecutó `248
+passed`, con `90.99%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
+pasaron.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
