@@ -24,8 +24,16 @@ def bootstrap_mean_ci(
     seed: int = 0,
 ) -> ConfidenceInterval:
     """Estimate a percentile bootstrap CI without mutating scientific RNG state."""
-    if not values or not 0.0 < confidence < 1.0 or resamples < 1:
+    if (
+        not values
+        or not 0.0 < confidence < 1.0
+        or type(resamples) is not int
+        or resamples < 1
+        or type(seed) is not int
+    ):
         raise ValueError("values, confidence and resamples must be valid")
+    if any(isinstance(value, bool) for value in values):
+        raise ValueError("bootstrap values must not be booleans")
     observations = np.asarray(values, dtype=np.float64)
     if not np.isfinite(observations).all():
         raise ValueError("bootstrap values must be finite")
