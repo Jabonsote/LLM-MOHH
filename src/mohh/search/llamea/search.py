@@ -35,6 +35,20 @@ class LLaMEAResult(Generic[Candidate]):
     feedback: tuple[FeedbackArtifact, ...] = ()
     proposals: tuple[Candidate, ...] = ()
 
+    def __post_init__(self) -> None:
+        if self.iterations < 1:
+            raise ValueError("result iterations must be positive")
+        if len(self.scores) != self.iterations + 1:
+            raise ValueError("result scores must include the initial score")
+        if len(self.accepted) != self.iterations:
+            raise ValueError("result acceptance trace is incomplete")
+        if len(self.proposals) != self.iterations:
+            raise ValueError("result proposal trace is incomplete")
+        if self.feedback and len(self.feedback) != self.iterations:
+            raise ValueError("result feedback trace is incomplete")
+        if any(not math.isfinite(float(score)) for score in self.scores):
+            raise ValueError("result scores must be finite")
+
 
 def run_llamea(
     initial: Candidate,
