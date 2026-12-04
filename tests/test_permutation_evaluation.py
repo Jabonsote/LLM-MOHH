@@ -1,0 +1,37 @@
+"""Integration tests for injected operators and shared evaluation results."""
+
+import numpy as np
+
+from mohh.evaluation.contracts import EvaluationContext
+from mohh.evaluation.permutation import evaluate_permutation_operator
+from mohh.moea.moead import MoeadConfig
+from mohh.operators.permutation import cycle_pair, ordered_pair
+from mohh.problems.mqap import MQAP
+
+
+def _problem(scale: int) -> MQAP:
+    distance = np.array([[0, 1, 2], [1, 0, 1], [2, 1, 0]], dtype=np.int64)
+    flows = np.array(
+        [
+            [[0, 1, 2], [1, 0, 1], [2, 1, 0]],
+            [[0, 2, 1], [2, 0, 2], [1, 2, 0]],
+        ],
+        dtype=np.int64,
+    )
+    return MQAP(distance, flows * scale)
+
+
+def test_injected_operators_produce_shared_evaluation_contract() -> None:
+    context = EvaluationContext("smoke", ("a", "b"), "moead", 7, "g1")
+    instances = {"a": _problem(1), "b": _problem(2)}
+    config = MoeadConfig(partitions=2, neighbors=2, generations=1)
+
+    first = evaluate_permutation_operator("cx", cycle_pair, instances, context, config)
+    second = evaluate_permutation_operator(
+        "ox", ordered_pair, instances, context, config
+    )
+
+    assert set(first.fronts) == {"a", "b"}
+    assert first.evaluations > 0
+    assert first.context == second.context
+    assert all(front.shape[1] == 2 for front in first.fronts.values())
