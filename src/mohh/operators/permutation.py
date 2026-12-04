@@ -116,7 +116,9 @@ def pmx_pair(
 
 def _validate_parents(first: Permutation, second: Permutation) -> None:
     if (
-        first.ndim != 1
+        first.dtype.kind not in "iu"
+        or second.dtype.kind not in "iu"
+        or first.ndim != 1
         or second.ndim != 1
         or len(first) != len(second)
         or not len(first)
