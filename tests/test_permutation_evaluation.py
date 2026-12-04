@@ -10,7 +10,10 @@ from mohh.evaluation.contracts import (
     EvaluationResult,
     validate_result,
 )
-from mohh.evaluation.permutation import evaluate_permutation_operator
+from mohh.evaluation.permutation import (
+    evaluate_permutation_cohort,
+    evaluate_permutation_operator,
+)
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import cycle_pair, ordered_pair
@@ -52,6 +55,23 @@ def test_injected_operators_produce_shared_evaluation_contract() -> None:
     assert snapshot.candidate_ids == ("cx", "ox")
     assert set(snapshot.fitness) == {"cx", "ox"}
     assert set(snapshot.instance_ranks) == {"a", "b"}
+
+
+def test_permutation_cohort_uses_shared_ranking_context():
+    context = EvaluationContext("smoke", ("a",), "moead", 7, "g1")
+    instances = {"a": _problem(1)}
+    config = MoeadConfig(partitions=2, neighbors=2, generations=1)
+
+    def run(operator, problem, seed):
+        return MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(
+            PymooProblem(problem), config, seed
+        )
+
+    snapshot = evaluate_permutation_cohort(
+        {"cx": cycle_pair, "ox": ordered_pair}, instances, context, run
+    )
+    assert snapshot.candidate_ids == ("cx", "ox")
+    assert set(snapshot.fitness) == {"cx", "ox"}
 
 
 def test_evaluation_contract_rejects_incomplete_results():
