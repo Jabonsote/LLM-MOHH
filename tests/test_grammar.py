@@ -172,3 +172,34 @@ def test_interpreter_rejects_incompatible_primitive_capabilities():
     )
     with pytest.raises(ValueError, match="arity"):
         interpret_permutation(("pair", "unary"), registry)
+
+
+def test_interpreter_rejects_incompatible_primitive_representations():
+    from mohh.grammar.interpreter import interpret_permutation
+    from mohh.operators.primitives import Primitive, PrimitiveRegistry
+
+    registry = PrimitiveRegistry(
+        {
+            "permutation": Primitive(
+                "permutation", "permutation", 2, lambda a, b, r: (a, b)
+            ),
+            "real": Primitive("real", "real", 2, lambda a, b, r: (a, b)),
+        }
+    )
+    with pytest.raises(ValueError, match="representation"):
+        interpret_permutation(("permutation", "real"), registry)
+
+
+def test_interpreter_returns_single_trusted_primitive():
+    from mohh.grammar.interpreter import interpret_permutation
+
+    operator = interpret_permutation(("cx",))
+    assert operator.name == "cx"
+
+
+@pytest.mark.parametrize("phenotype", (None, ()))
+def test_interpreter_rejects_empty_phenotypes(phenotype):
+    from mohh.grammar.interpreter import interpret_permutation
+
+    with pytest.raises(ValueError, match="primitives"):
+        interpret_permutation(phenotype)

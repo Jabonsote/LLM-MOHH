@@ -123,6 +123,26 @@ def test_sampling_payload_rejects_ambiguous_configuration(field):
         sampling_payload(observations, summary, **values)
 
 
+def test_sampling_payload_rejects_invalid_codon_domain():
+    grammar = parse_bnf("<start> ::= cx")
+    observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
+    with pytest.raises(ValueError):
+        sampling_payload(
+            observations,
+            summary,
+            grammar_id="g1",
+            seed=3,
+            genome_length=2,
+            codon_values=0,
+        )
+
+
+def test_sampling_rejects_invalid_codon_domain_before_rng():
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError, match="positive"):
+        sample_genomes(grammar, samples=1, genome_length=2, seed=3, codon_values=0)
+
+
 def test_save_sampling_publishes_once(tmp_path):
     grammar = parse_bnf("<start> ::= cx")
     observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
@@ -144,12 +164,19 @@ def test_load_sampling_rejects_duplicate_keys(tmp_path):
         load_sampling(path)
 
 
+def test_load_sampling_rejects_non_object_root(tmp_path):
+    path = tmp_path / "list.json"
+    path.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="object"):
+        load_sampling(path)
+
+
 def test_load_sampling_rejects_inconsistent_observations(tmp_path):
     path = tmp_path / "invalid.json"
     path.write_text(
         '{"schema_version": 1, "grammar_id": "g", "seed": 1, '
-            '"genome_length": 2, "codon_values": 256, '
-            '"summary": {"attempts": 1}, '
+        '"genome_length": 2, "codon_values": 256, '
+        '"summary": {"attempts": 1}, '
         '"observations": []}',
         encoding="utf-8",
     )
