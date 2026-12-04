@@ -25,7 +25,7 @@ def mutate_genome(
     genome: Sequence[int], *, probability: float, rng: np.random.Generator
 ) -> tuple[int, ...]:
     """Mutate codons independently with values in the configured byte range."""
-    if not 0.0 <= probability <= 1.0:
+    if not np.isfinite(probability) or not 0.0 <= probability <= 1.0:
         raise ValueError("mutation probability must be between zero and one")
     values = list(genome)
     for index in range(len(values)):
@@ -47,4 +47,8 @@ def make_children(
         mutate_genome(genome, probability=mutation_probability, rng=rng)
         for genome in genomes
     )
-    return tuple(Individual(genome, map_genome(grammar, genome)) for genome in mutated)  # type: ignore[return-value]
+    first, second = mutated
+    return (
+        Individual(first, map_genome(grammar, first)),
+        Individual(second, map_genome(grammar, second)),
+    )

@@ -24,6 +24,11 @@ def test_mutation_probability_zero_is_identity():
     )
 
 
+def test_mutation_rejects_non_finite_probability():
+    with np.testing.assert_raises(ValueError):
+        mutate_genome((1, 2), probability=float("nan"), rng=np.random.default_rng(1))
+
+
 def test_make_children_maps_real_genotypes():
     grammar = parse_bnf("<start> ::= cx | pmx | ox")
     parents = initialize(grammar, size=2, genome_length=4, rng=np.random.default_rng(3))
