@@ -262,6 +262,11 @@ ejecución, sin crear un camino alternativo de evaluación. La validación globa
 ejecuta `289 passed`, con `91.70%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `c75ac6b` el caso de uso de instancia verificada se exporta desde
+`mohh.experiments`, manteniendo una única API pública para ejecución por
+configuración. La validación global conserva `289 passed`, `91.70%` de líneas
+y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
