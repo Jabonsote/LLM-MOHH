@@ -142,6 +142,25 @@ def test_summary_uses_nearest_parent_for_each_offspring():
     assert summary.mean_hamming_to_nearest_parent == 1.5
 
 
+def test_summary_excludes_invalid_offspring_from_distance_mean():
+    record = SemanticRecord(
+        "test",
+        0,
+        0,
+        (True, False),
+        (False, False),
+        (2, 100),
+        (4, 100),
+        (0, 0),
+        (0, 0),
+        (0, 0),
+        (0, 0),
+        "signature",
+        None,
+    )
+    assert summarize("test", [record]).mean_hamming_to_nearest_parent == 2.0
+
+
 def test_semantic_record_rejects_inconsistent_successful_measurement():
     with pytest.raises(ValueError, match="signature"):
         SemanticRecord(
