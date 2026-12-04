@@ -10,7 +10,7 @@ from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
 from mohh.ranking.original import rank_evaluations
-from mohh.search.ge import GESearchConfig, run_ge
+from mohh.search.ge import GESearchConfig, resume_ge, run_ge
 
 
 def test_ge_runs_generations_with_reproducible_evaluation_count():
@@ -45,6 +45,32 @@ def test_ge_generation_observer_receives_checkpointable_snapshots():
     assert snapshots[-1].evaluations == 6
     assert snapshots[-1].rng_state
     assert len(snapshots[-1].variation_events) == 2
+
+
+def test_ge_resume_matches_continuous_run():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(population_size=4, genome_length=3, generations=4)
+
+    def evaluate(population):
+        return tuple(float(i) for i, _ in enumerate(population))
+
+    continuous = run_ge(grammar, config, seed=9, evaluate=evaluate)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=9,
+        evaluate=evaluate,
+        on_generation=snapshots.append,
+    )
+    resumed = resume_ge(
+        grammar,
+        config,
+        snapshots[1],
+        seed=9,
+        evaluate=evaluate,
+    )
+    assert resumed == continuous
 
 
 def test_ge_evaluator_must_return_a_complete_cohort():

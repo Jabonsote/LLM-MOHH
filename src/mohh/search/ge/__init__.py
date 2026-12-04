@@ -6,6 +6,7 @@ from mohh.search.ge.search import (
     GESearchConfig,
     GESearchResult,
     GEVariationEvent,
+    resume_ge,
     run_ge,
 )
 
@@ -14,6 +15,7 @@ __all__ = [
     "GEGenerationSnapshot",
     "GESearchResult",
     "GEVariationEvent",
+    "resume_ge",
     "Individual",
     "initialize",
     "replace",
