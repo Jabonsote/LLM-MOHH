@@ -243,6 +243,28 @@ def test_effective_request_identity_changes_with_parameters():
     assert first.effective_sha256 != second.effective_sha256
 
 
+def test_request_record_validates_effective_hash_when_prompt_is_retained():
+    request = LlmRequest("prompt", "test", request_id="request-1")
+    record = LlmRequestRecord(
+        request.request_id,
+        request.model,
+        request.prompt_sha256,
+        request.effective_sha256,
+        request.parameters,
+        request.prompt,
+    )
+    assert record.effective_sha256 == request.effective_sha256
+    with pytest.raises(ValueError, match="effective hash"):
+        LlmRequestRecord(
+            request.request_id,
+            request.model,
+            request.prompt_sha256,
+            "0" * 64,
+            request.parameters,
+            request.prompt,
+        )
+
+
 def test_replay_rejected_attempt_is_recorded_without_advancing():
     request = LlmRequest("expected", "test", request_id="replay-0")
     response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)

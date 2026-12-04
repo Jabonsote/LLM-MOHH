@@ -36,16 +36,7 @@ class LlmRequest:
 
     @property
     def effective_sha256(self) -> str:
-        value = json.dumps(
-            {
-                "model": self.model,
-                "prompt": self.prompt_sha256,
-                "parameters": self.parameters,
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-        return sha256(value.encode("utf-8")).hexdigest()
+        return _effective_hash(self.model, self.prompt_sha256, self.parameters)
 
 
 @dataclass(frozen=True)
@@ -104,6 +95,9 @@ class LlmRequestRecord:
                 raise ValueError("LLM request record prompt must be nonempty")
             if sha256(self.prompt.encode("utf-8")).hexdigest() != self.prompt_sha256:
                 raise ValueError("LLM request record prompt hash does not match")
+            expected = _effective_hash(self.model, self.prompt_sha256, self.parameters)
+            if expected != self.effective_sha256:
+                raise ValueError("LLM request record effective hash does not match")
 
 
 @dataclass(frozen=True)
@@ -244,3 +238,14 @@ def _is_sha256(value: str) -> bool:
     return len(value) == 64 and all(
         character in "0123456789abcdef" for character in value
     )
+
+
+def _effective_hash(
+    model: str, prompt_sha256: str, parameters: tuple[Parameter, ...]
+) -> str:
+    value = json.dumps(
+        {"model": model, "prompt": prompt_sha256, "parameters": parameters},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return sha256(value.encode("utf-8")).hexdigest()
