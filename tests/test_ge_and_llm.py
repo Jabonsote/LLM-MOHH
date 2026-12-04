@@ -57,6 +57,21 @@ def test_replay_rejects_generation_parameters_without_consuming_response():
     assert provider._index == 0
 
 
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
+        (LlmResponse("<start>", "other"), "model"),
+        (LlmResponse("<start>", "test", request_id="other"), "identity"),
+    ],
+)
+def test_replay_rejects_response_identity_mismatches(response, message):
+    provider = ReplayProvider((response,))
+    request = LlmRequest("prompt", "test", request_id="replay-0")
+    with pytest.raises(ValueError, match=message):
+        provider.complete(request)
+    assert provider._index == 0
+
+
 def test_mock_records_optional_usage_latency_and_request():
     provider = MockProvider(
         LlmResponse(
