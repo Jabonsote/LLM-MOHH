@@ -4,5 +4,11 @@ from mohh.experiments.classical import (
     run_configured_experiment,
     run_configured_instance,
 )
+from mohh.experiments.persistence import save_result, verify_result
 
-__all__ = ["run_configured_experiment", "run_configured_instance"]
+__all__ = [
+    "run_configured_experiment",
+    "run_configured_instance",
+    "save_result",
+    "verify_result",
+]

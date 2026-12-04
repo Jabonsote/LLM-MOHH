@@ -1,0 +1,83 @@
+"""Persistence of typed MOEA results as immutable scientific artifacts."""
+
+import hashlib
+import json
+import uuid
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from mohh.moea.contracts import MoeaResult
+from mohh.storage import write_new_text
+
+
+def save_result(
+    directory: Path,
+    result: MoeaResult,
+    metadata: dict[str, Any] | None = None,
+) -> Path:
+    """Publish one result artifact without replacing an existing artifact."""
+    if not directory.is_dir():
+        raise ValueError("result directory must already exist")
+    payload = result_payload(result, metadata)
+    payload["artifact_id"] = str(uuid.uuid4())
+    payload["content_sha256"] = artifact_hash(payload)
+    path = directory / f"{payload['artifact_id']}.result.json"
+    write_new_text(path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    return path
+
+
+def result_payload(
+    result: MoeaResult, metadata: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Convert a typed result into a JSON-compatible, schema-stable payload."""
+    return {
+        "schema_version": "moea-result-1",
+        "metadata": dict(metadata or {}),
+        "status": result.status,
+        "seed": result.seed,
+        "evaluations": result.evaluations,
+        "generations": result.generations,
+        "requested_generations": result.requested_generations,
+        "completed_generations": result.completed_generations,
+        "population_size": result.population_size,
+        "solutions": np.asarray(result.solutions).tolist(),
+        "front": np.asarray(result.front).tolist(),
+    }
+
+
+def verify_result(path: Path) -> bool:
+    """Verify checksum and shape coherence of one persisted result."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            return False
+        if payload.get("content_sha256") != artifact_hash(payload):
+            return False
+        if payload.get("schema_version") != "moea-result-1":
+            return False
+        front = np.asarray(payload["front"], dtype=np.float64)
+        solutions = np.asarray(payload["solutions"])
+        return (
+            front.ndim == 2
+            and front.shape[0] > 0
+            and solutions.ndim > 0
+            and len(solutions) == len(front)
+            and bool(np.isfinite(front).all())
+        )
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return False
+
+
+def artifact_hash(payload: dict[str, Any]) -> str:
+    """Hash an artifact without including its own checksum."""
+    unsigned = {key: value for key, value in payload.items() if key != "content_sha256"}
+    encoded = json.dumps(
+        unsigned,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
