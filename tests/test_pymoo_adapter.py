@@ -110,6 +110,17 @@ def test_capabilities_rejects_objective_limits_and_unsupported_problem():
         )
 
 
+def test_capabilities_rejects_ambiguous_identity_and_problem_objectives():
+    with pytest.raises(ValueError, match="name"):
+        MoeaCapabilities(" ", ("binary",))
+    with pytest.raises(ValueError, match="unique"):
+        MoeaCapabilities("dummy", ("binary", "binary"))
+    with pytest.raises(ValueError, match="objective count"):
+        MoeaCapabilities("dummy", ("binary",)).validate(
+            SimpleNamespace(n_obj=0, representation="binary")
+        )
+
+
 @pytest.mark.parametrize("missing", ["F", "X"])
 def test_translate_result_rejects_missing_final_solutions(missing):
     values = {"F": [[1.0, 2.0]], "X": [[0, 1]]}
