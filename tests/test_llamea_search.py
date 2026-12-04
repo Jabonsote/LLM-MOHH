@@ -135,6 +135,23 @@ def test_llamea_result_rejects_inconsistent_incumbent_score():
         )
 
 
+def test_llamea_result_rejects_malformed_trace_types():
+    from mohh.search.llamea.search import LLaMEAResult
+
+    with pytest.raises(ValueError, match="acceptance trace"):
+        LLaMEAResult("candidate", 1.0, (1.0, 1.0), (1,), 1, proposals=("next",))
+    with pytest.raises(ValueError, match="feedback trace"):
+        LLaMEAResult(
+            "candidate",
+            1.0,
+            (1.0, 1.0),
+            (False,),
+            1,
+            feedback=(object(),),
+            proposals=("next",),
+        )
+
+
 def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite"):
         run_llamea(
