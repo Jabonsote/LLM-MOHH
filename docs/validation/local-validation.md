@@ -920,3 +920,8 @@ En `1324b49` el análisis por símbolo caracteriza reglas sin alternativas como
 no productivas sin fallar al calcular probabilidades de expansión. La suite
 ejecuta `588 passed, 1 skipped`; cobertura de líneas `92.46%`, ramas `85.77%`;
 Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `d3bf116` los modelos probabilísticos de gramáticas manejan reglas vacías
+como no reproductivas y con terminación cero, y el radio espectral rechaza
+matrices no finitas. La suite ejecuta `590 passed, 1 skipped`; cobertura de
+líneas `92.48%`, ramas `85.84%`; Ruff, formato, Mypy y el gate de ramas pasan.
