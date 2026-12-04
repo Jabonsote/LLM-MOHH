@@ -4,7 +4,10 @@ import json
 import math
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import Protocol
+from typing import Protocol, TypeAlias
+
+ParameterValue: TypeAlias = str | int | float | bool | None
+Parameter = tuple[str, ParameterValue]
 
 
 @dataclass(frozen=True)
@@ -44,7 +47,7 @@ class LlmRequest:
     prompt: str
     model: str
     request_id: str = ""
-    parameters: tuple[tuple[str, str], ...] = ()
+    parameters: tuple[Parameter, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.prompt, str) or not self.prompt:
@@ -84,7 +87,7 @@ class LlmResponse:
     request_id: str | None = None
     prompt_sha256: str | None = None
     effective_sha256: str | None = None
-    parameters: tuple[tuple[str, str], ...] | None = None
+    parameters: tuple[Parameter, ...] | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
     latency_ms: float | None = None
@@ -150,7 +153,7 @@ class LlmRequestRecord:
     model: str
     prompt_sha256: str
     effective_sha256: str
-    parameters: tuple[tuple[str, str], ...]
+    parameters: tuple[Parameter, ...]
 
     def __post_init__(self) -> None:
         _validate_record_identity(
@@ -206,17 +209,27 @@ class LlmProvider(Protocol):
     def attempt_records(self) -> tuple[LlmAttemptRecord, ...]: ...
 
 
-def _validate_parameters(parameters: tuple[tuple[str, str], ...]) -> None:
+def _validate_parameters(parameters: tuple[Parameter, ...]) -> None:
     if not isinstance(parameters, tuple) or any(
         not isinstance(item, tuple)
         or len(item) != 2
-        or not all(isinstance(value, str) and value for value in item)
+        or not isinstance(item[0], str)
+        or not item[0]
+        or not _valid_parameter_value(item[1])
         for item in parameters
     ):
-        raise ValueError("LLM parameters must be nonempty string pairs")
+        raise ValueError("LLM parameters must contain JSON scalar values")
     keys = [key for key, _ in parameters]
     if len(keys) != len(set(keys)):
         raise ValueError("LLM parameters must not contain duplicate keys")
+
+
+def _valid_parameter_value(value: object) -> bool:
+    if value is None or isinstance(value, (bool, int)):
+        return True
+    if isinstance(value, str):
+        return bool(value)
+    return isinstance(value, float) and math.isfinite(value)
 
 
 def _validate_record_identity(
