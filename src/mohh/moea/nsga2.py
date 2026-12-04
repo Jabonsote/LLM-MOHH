@@ -63,7 +63,7 @@ def nsga2_adapter(
         factory=_build_nsga2,
         crossover=crossover,
         mutation=mutation,
-        sampling=sampling or PermutationRandomSampling(),
+        sampling=sampling if sampling is not None else PermutationRandomSampling(),
     )
 
 

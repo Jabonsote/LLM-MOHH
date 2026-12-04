@@ -87,6 +87,73 @@ def test_ge_resume_matches_continuous_run():
     assert resumed == continuous
 
 
+@pytest.mark.parametrize(
+    ("config_change", "message"),
+    [
+        ({"population_size": 2}, "population size"),
+        ({"genome_length": 4}, "genome length"),
+    ],
+)
+def test_ge_resume_rejects_snapshot_from_another_configuration(config_change, message):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    original = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    snapshots = []
+    run_ge(
+        grammar,
+        original,
+        seed=7,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    changed = GESearchConfig(**{**original.__dict__, **config_change})
+
+    with pytest.raises(ValueError, match=message):
+        resume_ge(
+            grammar,
+            changed,
+            snapshots[0],
+            seed=7,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
+def test_ge_resume_rejects_unevaluated_snapshot_population():
+    grammar = parse_bnf("<start> ::= cx")
+    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=8,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    invalid = snapshots[0]
+    invalid_population = tuple(
+        type(item)(item.genome, item.mapping, None) for item in invalid.population
+    )
+    invalid = type(invalid)(
+        invalid.generation,
+        invalid_population,
+        invalid.evaluations,
+        invalid.rng_state,
+        invalid.variation_events,
+    )
+
+    with pytest.raises(ValueError, match="finite fitness"):
+        resume_ge(
+            grammar,
+            config,
+            invalid,
+            seed=8,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
 def test_ge_evaluator_must_return_a_complete_cohort():
     grammar = parse_bnf("<start> ::= cx")
     config = GESearchConfig(population_size=2, genome_length=2)

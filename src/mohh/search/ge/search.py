@@ -62,6 +62,7 @@ def resume_ge(
     """Resume GE from a validated generation snapshot."""
     if snapshot.generation >= config.generations:
         raise ValueError("snapshot generation must precede the configured budget")
+    _validate_snapshot(snapshot, config)
     rng = np.random.default_rng(seed)
     rng.bit_generator.state = dict(snapshot.rng_state)
     return _continue_ge(
@@ -76,6 +77,27 @@ def resume_ge(
         on_generation,
         seed,
     )
+
+
+def _validate_snapshot(snapshot: GEGenerationSnapshot, config: GESearchConfig) -> None:
+    """Check that a snapshot belongs to the configured GE state machine."""
+    if len(snapshot.population) != config.population_size:
+        raise ValueError(
+            "snapshot population size must match the configured population"
+        )
+    if len(snapshot.variation_events) != snapshot.generation:
+        raise ValueError("snapshot variation history is incomplete")
+    if tuple(event.generation for event in snapshot.variation_events) != tuple(
+        range(snapshot.generation)
+    ):
+        raise ValueError("snapshot variation history is not ordered")
+    for individual in snapshot.population:
+        if len(individual.genome) != config.genome_length:
+            raise ValueError("snapshot genome length must match the configured genome")
+        if individual.mapping.genome != individual.genome:
+            raise ValueError("snapshot mapping does not match its genome")
+        if individual.fitness is None or not math.isfinite(individual.fitness):
+            raise ValueError("snapshot population must contain finite fitness values")
 
 
 def _continue_ge(

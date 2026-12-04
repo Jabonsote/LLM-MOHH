@@ -599,3 +599,14 @@ En `3024117` `validate_result` exige IDs de candidato textuales, estados
 completados y contadores de evaluaciones enteros estrictos; además se exporta
 el contrato desde `mohh.evaluation`. La suite completa ejecuta `366 passed, 1
 skipped`; Ruff, formato y Mypy pasan.
+
+En el estado posterior a `51996ea`, se reforzaron las validaciones del registro
+de MOEAs y la composición de algoritmos compatibles con pymoo, la validación de
+snapshots de reanudación GE y los contratos de replay LLM. Tras la integración
+de estas correcciones y el ajuste de nombres para mypy, la suite ejecuta `381
+passed, 1 skipped`; `uv run ruff check src scripts tests`, `uv run ruff format
+--check src scripts tests` y `uv run mypy` pasan. El entorno se sincronizó con
+`uv sync --locked --group dev`. La auditoría mantiene como pendientes la
+cobertura de ramas objetivo del 85%, la reducción de complejidad de módulos
+científicos grandes y la ejecución del sandbox host cuando el kernel no permite
+crear el namespace requerido.

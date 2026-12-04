@@ -72,3 +72,17 @@ def test_pymoo_run_config_rejects_boolean_budgets(field):
     values[field] = True
     with pytest.raises(ValueError, match="integers"):
         PymooRunConfig(**values)
+
+
+def test_pymoo_run_config_rejects_non_boolean_duplicate_setting():
+    with pytest.raises(ValueError, match="boolean"):
+        PymooRunConfig(eliminate_duplicates=1)
+
+
+def test_moea_capabilities_reject_invalid_objective_bounds():
+    from mohh.moea.pymoo_adapter import MoeaCapabilities
+
+    with pytest.raises(ValueError, match="at least min_objectives"):
+        MoeaCapabilities(
+            "invalid", ("permutation",), min_objectives=3, max_objectives=2
+        )
