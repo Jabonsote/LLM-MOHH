@@ -43,6 +43,8 @@ class MoeaResult:
             raise ValueError("MOEA counters and seed must be integers")
         if self.evaluations < 0 or self.population_size < 1:
             raise ValueError("evaluations and population size must be non-negative")
+        if self.seed < 0:
+            raise ValueError("seed must be non-negative")
         if self.requested_generations < 1:
             raise ValueError("requested generations must be positive")
         if not 0 <= self.completed_generations <= self.requested_generations:

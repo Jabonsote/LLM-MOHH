@@ -74,6 +74,7 @@ def test_common_moea_result_rejects_boolean_counters_and_seed():
         ("requested_generations", 0, "positive"),
         ("completed_generations", 2, "requested budget"),
         ("generations", 0, "precede"),
+        ("seed", -1, "seed"),
         ("status", "", "required"),
         ("status", " ", "required"),
     ],
