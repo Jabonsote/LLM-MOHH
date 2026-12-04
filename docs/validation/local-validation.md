@@ -240,6 +240,12 @@ contrato de dominio y ejecuta el mismo límite público usado por la API. La
 validación global ejecuta `283 passed`, con `91.63%` de líneas y `79.97%` de
 ramas; Ruff, formato y Mypy pasan.
 
+En `13c24d7` la composición puede resolver un problema desde
+`default_problem_registry` y los parámetros de `ComponentConfig`, manteniendo
+la inyección directa para problemas externos. La validación global ejecuta
+`285 passed`, con `91.65%` de líneas y `79.97%` de ramas; Ruff, formato y
+Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
