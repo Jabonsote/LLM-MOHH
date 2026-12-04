@@ -2,7 +2,7 @@
 
 import pytest
 
-from mohh.grammar import map_genome, parse_bnf
+from mohh.grammar import Grammar, map_genome, parse_bnf
 from mohh.grammar.validation import validate_grammar
 
 
@@ -80,3 +80,32 @@ def test_mapper_observer_is_passive_and_structured():
 def test_parser_splits_adjacent_nonterminals():
     grammar = parse_bnf("<start> ::= <left><right>\n<left> ::= x\n<right> ::= y")
     assert grammar.productions["start"] == (("<left>", "<right>"),)
+
+
+@pytest.mark.parametrize(
+    "text",
+    (
+        "not a production",
+        "start ::= cx",
+        "<start> cx",
+        "<start> ::= ",
+        "<start> ::= <bad token>",
+    ),
+)
+def test_parser_rejects_malformed_bnf(text):
+    with pytest.raises(ValueError):
+        parse_bnf(text)
+
+
+def test_mapper_reports_undefined_and_nonproductive_rules():
+    undefined = Grammar({"start": (("<missing>",),)}, "start")
+    assert map_genome(undefined, (0,)).failure_reason == "UNDEFINED_SYMBOL"
+    empty_rule = Grammar({"start": ()}, "start")
+    assert map_genome(empty_rule, (0,)).failure_reason == "NONPRODUCTIVE_RULE"
+
+
+def test_mapper_reports_exact_depth_limit():
+    grammar = parse_bnf("<start> ::= <next>\n<next> ::= cx")
+    result = map_genome(grammar, (0, 0), max_depth=1)
+    assert result.invalid
+    assert result.failure_reason == "DEPTH_LIMIT"
