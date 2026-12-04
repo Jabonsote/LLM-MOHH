@@ -60,7 +60,7 @@ def observe_call(
             signature((first_child, second_child)),
             None,
         )
-    except (TypeError, ValueError, IndexError) as error:
+    except Exception as error:  # noqa: BLE001 - operator failures are observations
         return error_record(name, pair_index, repetition, str(error))
 
 
