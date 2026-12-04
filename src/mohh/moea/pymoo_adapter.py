@@ -23,18 +23,13 @@ class PymooRunConfig:
     eliminate_duplicates: bool = True
 
     def __post_init__(self) -> None:
-        if (
-            not isinstance(self.population_size, int)
-            or isinstance(self.population_size, bool)
-            or not isinstance(self.generations, int)
-            or isinstance(self.generations, bool)
-        ):
+        if not _is_integer(self.population_size) or not _is_integer(self.generations):
             raise ValueError("population_size and generations must be integers")
         if self.population_size < 2:
             raise ValueError("population_size must be at least 2")
         if self.generations < 1:
             raise ValueError("generations must be positive")
-        if not isinstance(self.eliminate_duplicates, bool):
+        if type(self.eliminate_duplicates) is not bool:
             raise ValueError("eliminate_duplicates must be a boolean")
 
 
@@ -56,10 +51,10 @@ class MoeaCapabilities:
             not isinstance(value, str) or not value for value in self.representations
         ):
             raise ValueError("MOEA representations must contain non-empty names")
-        if type(self.min_objectives) is not int or self.min_objectives < 1:
+        if not _is_positive_integer(self.min_objectives):
             raise ValueError("min_objectives must be a positive integer")
         if self.max_objectives is not None and (
-            type(self.max_objectives) is not int
+            not _is_integer(self.max_objectives)
             or self.max_objectives < self.min_objectives
         ):
             raise ValueError(
@@ -98,6 +93,22 @@ class AlgorithmFactory(Protocol):
     ) -> Any: ...
 
 
+class PymooResult(Protocol):
+    """Minimum result shape consumed from pymoo."""
+
+    F: Any
+    X: Any
+    algorithm: Any
+
+
+def _is_integer(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_positive_integer(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
 class PymooMoeaAdapter:
     """Compose a pymoo algorithm without exposing pymoo to the domain."""
 
@@ -119,12 +130,9 @@ class PymooMoeaAdapter:
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
         self.capabilities.validate(problem)
-        pymoo_problem = PymooProblem(problem)
-        algorithm = self.factory(
-            self.config, self.sampling, self.crossover, self.mutation
-        )
+        algorithm = self._build_algorithm()
         result = minimize(
-            pymoo_problem,
+            PymooProblem(problem),
             algorithm,
             ("n_gen", self.config.generations),
             seed=seed,
@@ -132,8 +140,15 @@ class PymooMoeaAdapter:
         )
         return _translate_result(result, self.config, seed)
 
+    def _build_algorithm(self) -> Any:
+        """Build the configured pymoo algorithm with the injected operators."""
+        return self.factory(self.config, self.sampling, self.crossover, self.mutation)
 
-def _translate_result(result: Any, config: PymooRunConfig, seed: int) -> MoeaResult:
+
+def _translate_result(
+    result: PymooResult, config: PymooRunConfig, seed: int
+) -> MoeaResult:
+    """Translate pymoo's final state into the domain result contract."""
     if result.F is None or result.X is None:
         raise RuntimeError("pymoo returned no final solutions")
     internal_generations = int(result.algorithm.n_gen)
