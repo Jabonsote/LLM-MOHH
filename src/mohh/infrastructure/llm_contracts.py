@@ -24,7 +24,9 @@ class TokenUsage:
 
     def __post_init__(self) -> None:
         for value in (self.input_tokens, self.output_tokens):
-            if value is not None and (not isinstance(value, int) or value < 0):
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value < 0
+            ):
                 raise ValueError("token counts must be non-negative integers")
 
 
@@ -63,7 +65,9 @@ class LlmResponse:
         if not self.model:
             raise ValueError("LLM response model is required")
         if self.tokens is not None and (
-            not isinstance(self.tokens, int) or self.tokens < 0
+            isinstance(self.tokens, bool)
+            or not isinstance(self.tokens, int)
+            or self.tokens < 0
         ):
             raise ValueError("legacy token count must be non-negative")
         TokenUsage(self.input_tokens, self.output_tokens)
