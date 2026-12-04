@@ -15,6 +15,7 @@ from mohh.characterization.semantics import (
     characterize_operator,
     small_parent_bank,
 )
+from mohh.characterization.symbols import SymbolMetrics, analyze_symbols
 
 __all__ = [
     "ParentPair",
@@ -26,4 +27,6 @@ __all__ = [
     "adjacency_distance",
     "hamming_distance",
     "kendall_tau_distance",
+    "SymbolMetrics",
+    "analyze_symbols",
 ]
