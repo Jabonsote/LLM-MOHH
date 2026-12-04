@@ -278,6 +278,12 @@ como `MoeaResult` tipado, rechazando archivos alterados o estructuralmente
 inválidos. La validación global ejecuta `292 passed`, con `91.60%` de líneas y
 `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `8e4a0ac` los resultados persistidos pueden convertirse explícitamente en
+`EvaluationResult` mediante un contexto e instancia declarados, quedando
+compatibles con el ranking compartido sin mezclar identidades ni inventar
+contexto. La validación global ejecuta `293 passed`, con `91.57%` de líneas y
+`79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
