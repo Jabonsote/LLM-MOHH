@@ -11,7 +11,7 @@ class ComponentConfig:
     parameters: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
-        if not self.name:
+        if not isinstance(self.name, str) or not self.name:
             raise ValueError("component name is required")
         if self.parameters is not None and not isinstance(self.parameters, Mapping):
             raise ValueError("component parameters must be a mapping")
@@ -38,7 +38,12 @@ class ExecutionConfig:
     workers: int = 1
 
     def __post_init__(self) -> None:
-        if not self.backend or type(self.workers) is not int or self.workers < 1:
+        if (
+            not isinstance(self.backend, str)
+            or not self.backend
+            or type(self.workers) is not int
+            or self.workers < 1
+        ):
             raise ValueError("execution backend and workers must be valid")
 
 

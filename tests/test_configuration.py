@@ -137,6 +137,17 @@ def test_experiment_config_rejects_missing_and_unknown_fields():
             "moea": {"name": "nsga2"},
             "execution": {"workers": True},
         },
+        {
+            "problem": {"name": 1},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+        },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "execution": {"backend": 1},
+        },
     ],
 )
 def test_experiment_config_rejects_invalid_component_values(mapping):
