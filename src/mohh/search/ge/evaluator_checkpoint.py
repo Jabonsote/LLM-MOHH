@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from mohh.evaluation import EvaluationContext
 from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
 
-_SCHEMA = "ge-historical-evaluator-2"
+_SCHEMA = "ge-historical-evaluator-3"
 
 
 def encode_state(
@@ -14,6 +14,7 @@ def encode_state(
     genomes: Mapping[str, tuple[int, ...]],
     evaluations_by_candidate: Mapping[str, int],
     evaluation_count: int,
+    active_cohort: tuple[str, ...],
 ) -> Mapping[str, object]:
     """Return a detached state document suitable for checkpoint serialization."""
     return {
@@ -29,6 +30,7 @@ def encode_state(
         "genomes": {key: list(value) for key, value in genomes.items()},
         "evaluations_by_candidate": dict(evaluations_by_candidate),
         "evaluation_count": evaluation_count,
+        "active_cohort": list(active_cohort),
     }
 
 
@@ -38,6 +40,7 @@ def decode_state(
     dict[str, ArchiveState],
     dict[str, tuple[int, ...]],
     dict[str, int],
+    tuple[str, ...],
     RankingSnapshot | None,
 ]:
     """Validate a state document and reconstruct its ranking snapshot."""
@@ -49,10 +52,12 @@ def decode_state(
     raw_genomes = state.get("genomes")
     raw_evaluations = state.get("evaluations_by_candidate")
     count = state.get("evaluation_count")
+    raw_cohort = state.get("active_cohort")
     if (
         not isinstance(raw_archives, Mapping)
         or not isinstance(raw_genomes, Mapping)
         or not isinstance(raw_evaluations, Mapping)
+        or not isinstance(raw_cohort, (list, tuple))
     ):
         raise ValueError("historical evaluator state is incomplete")
     if type(count) is not int or count < 0:
@@ -60,13 +65,25 @@ def decode_state(
     archives = _restore_archives(raw_archives, context)
     genomes = _restore_genomes(raw_genomes)
     evaluations = _restore_evaluations(raw_evaluations)
+    active_cohort = _restore_active_cohort(raw_cohort, genomes)
     cohorts = {frozenset(archive.fronts) for archive in archives.values()}
     if len(cohorts) != 1 or next(iter(cohorts)) != set(genomes):
         raise ValueError("historical evaluator archives and genomes disagree")
     if set(evaluations) != set(genomes) or sum(evaluations.values()) != count:
         raise ValueError("historical evaluator counts and candidates disagree")
-    ranking = rank_archives(context, archives) if genomes else None
-    return archives, genomes, evaluations, ranking
+    ranking = rank_archives(context, archives, active_cohort) if active_cohort else None
+    return archives, genomes, evaluations, active_cohort, ranking
+
+
+def _restore_active_cohort(
+    raw: list[object] | tuple[object, ...], genomes: Mapping[str, tuple[int, ...]]
+) -> tuple[str, ...]:
+    cohort = tuple(candidate for candidate in raw if isinstance(candidate, str))
+    if len(cohort) != len(raw):
+        raise ValueError("historical evaluator active cohort is invalid")
+    if len(set(cohort)) != len(cohort) or not set(cohort).issubset(genomes):
+        raise ValueError("historical evaluator active cohort is inconsistent")
+    return cohort
 
 
 def _restore_archives(

@@ -146,7 +146,11 @@ def test_persisted_candidates_run_through_historical_ranking(tmp_path):
             context=context,
         ),
     )
-    snapshot = rank_historical(results, {"instance-a": empty_archive("ctx/instance-a")})
+    snapshot = rank_historical(
+        results,
+        {"instance-a": empty_archive("ctx/instance-a")},
+        ("candidate-a", "candidate-b"),
+    )
     assert snapshot.candidate_ids == ("candidate-a", "candidate-b")
     assert set(snapshot.instance_ranks["instance-a"]) == {
         "candidate-a",

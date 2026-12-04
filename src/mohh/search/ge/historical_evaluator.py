@@ -44,19 +44,23 @@ class HistoricalPermutationEvaluator:
         self._genomes: dict[str, tuple[int, ...]] = {}
         self._evaluations_by_candidate: dict[str, int] = {}
         self._ranking: RankingSnapshot | None = None
+        self._active_cohort: tuple[str, ...] = ()
 
     def __call__(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
         """Evaluate unseen individuals, then return current historical ranks."""
         self._validate_population(population)
         pending, identities = self._pending_results(population)
         if pending:
-            self._publish(pending, identities)
+            self._publish(
+                pending, identities, tuple(item.candidate_id for item in population)
+            )
+        else:
+            self._rank_active(tuple(item.candidate_id for item in population))
         return self.refresh(population)
 
     def refresh(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
-        """Return updated ranks without repeating any MOEA evaluations."""
-        if self._ranking is None:
-            raise ValueError("historical evaluator has no ranked candidates")
+        """Recompute ranks for a requested cohort without repeating evaluations."""
+        self._rank_active(tuple(item.candidate_id for item in population))
         try:
             return tuple(self._fitness(item) for item in population)
         except KeyError as error:
@@ -76,7 +80,7 @@ class HistoricalPermutationEvaluator:
 
     @property
     def ranking_snapshot(self) -> RankingSnapshot | None:
-        """Latest immutable ranking, including candidates no longer active."""
+        """Latest immutable ranking for the active cohort."""
         return self._ranking
 
     def snapshot_state(self) -> Mapping[str, object]:
@@ -87,14 +91,18 @@ class HistoricalPermutationEvaluator:
             self._genomes,
             self._evaluations_by_candidate,
             self.evaluation_count,
+            self._active_cohort,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore and validate historical state before a resumed search."""
-        archives, genomes, evaluations, ranking = decode_state(state, self._context)
+        archives, genomes, evaluations, active_cohort, ranking = decode_state(
+            state, self._context
+        )
         self._archives = archives
         self._genomes = genomes
         self._evaluations_by_candidate = evaluations
+        self._active_cohort = active_cohort
         self._results = {}
         self._ranking = ranking
 
@@ -146,6 +154,7 @@ class HistoricalPermutationEvaluator:
         self,
         pending: list[EvaluationResult],
         identities: Mapping[str, tuple[int, ...]],
+        active_cohort: tuple[str, ...],
     ) -> None:
         archives = dict(self._archives)
         for result in pending:
@@ -153,11 +162,20 @@ class HistoricalPermutationEvaluator:
                 archives[instance] = add_front(
                     archives[instance], result.candidate_id, result.fronts[instance]
                 )
-        ranking = rank_archives(self._context, archives)
+        ranking = rank_archives(self._context, archives, active_cohort)
         self._archives = archives
         self._results.update({result.candidate_id: result for result in pending})
         self._genomes.update(identities)
         self._evaluations_by_candidate.update(
             {result.candidate_id: result.evaluations for result in pending}
         )
+        self._active_cohort = active_cohort
         self._ranking = ranking
+
+    def _rank_active(self, candidate_ids: tuple[str, ...]) -> None:
+        if not self._archives or not candidate_ids:
+            raise ValueError("historical evaluator requires an active cohort")
+        if any(candidate not in self._genomes for candidate in candidate_ids):
+            raise ValueError("active cohort contains an unevaluated candidate")
+        self._active_cohort = candidate_ids
+        self._ranking = rank_archives(self._context, self._archives, candidate_ids)

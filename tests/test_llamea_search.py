@@ -55,7 +55,7 @@ def test_llamea_accepts_only_improvements_by_default():
         4,
         LLaMEAConfig(iterations=3),
         generate=lambda _candidate, _iteration: next(proposals),
-        evaluate=float,
+        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
     )
     assert result.incumbent == 1
     assert result.scores == (4.0, 3.0, 1.0, 1.0)
@@ -68,7 +68,7 @@ def test_llamea_can_accept_equal_scores_when_configured():
         1,
         LLaMEAConfig(iterations=1, accept_equal=True),
         generate=lambda _candidate, _iteration: 2,
-        evaluate=lambda _candidate: 1.0,
+        evaluate_cohort=lambda candidates: (1.0,) * len(candidates),
     )
     assert result.incumbent == 2
     assert result.accepted == (True,)
@@ -79,7 +79,7 @@ def test_llamea_uses_disabled_feedback_when_no_feedback_generator_is_given():
         1,
         LLaMEAConfig(),
         generate=lambda _candidate, _iteration: 0,
-        evaluate=float,
+        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
     )
     assert result.feedback == (FeedbackArtifact("disabled", None, {}),)
 
@@ -95,24 +95,29 @@ def test_llamea_can_compare_incumbent_and_proposal_in_one_cohort():
         4,
         LLaMEAConfig(iterations=1),
         generate=lambda _candidate, _iteration: 2,
-        evaluate=float,
         evaluate_cohort=evaluate_cohort,
     )
     assert result.incumbent == 2
-    assert calls == [(4, 2)]
+    assert calls == [(4,), (4, 2)]
     assert result.scores == (4.0, 2.0)
 
 
 def test_llamea_uses_cohort_incumbent_score_for_acceptance():
+    calls = 0
+
+    def evaluate_cohort(candidates):
+        nonlocal calls
+        calls += 1
+        return (10.0,) if len(candidates) == 1 else (10.0, 11.0)
+
     result = run_llamea(
         4,
         LLaMEAConfig(iterations=1),
         generate=lambda _candidate, _iteration: 3,
-        evaluate=lambda _candidate: 0.0,
-        evaluate_cohort=lambda _candidates: (10.0, 11.0),
+        evaluate_cohort=evaluate_cohort,
     )
     assert result.accepted == (False,)
-    assert result.scores == (0.0, 10.0)
+    assert result.scores == (10.0, 10.0)
 
 
 def test_llamea_rejects_invalid_budget():
@@ -166,14 +171,27 @@ def test_llamea_result_rejects_malformed_trace_types():
 def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite"):
         run_llamea(
-            1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: float("nan")
+            1,
+            LLaMEAConfig(),
+            generate=lambda *_: 2,
+            evaluate_cohort=lambda _candidates: (float("nan"),),
         )
 
     with pytest.raises(ValueError, match="finite numeric score"):
-        run_llamea(1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: "bad")
+        run_llamea(
+            1,
+            LLaMEAConfig(),
+            generate=lambda *_: 2,
+            evaluate_cohort=lambda _candidates: ("bad",),
+        )
 
     with pytest.raises(ValueError, match="numeric score"):
-        run_llamea(1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: "1")
+        run_llamea(
+            1,
+            LLaMEAConfig(),
+            generate=lambda *_: 2,
+            evaluate_cohort=lambda _candidates: ("1",),
+        )
 
 
 def test_llamea_rejects_cohort_with_wrong_number_of_scores():
@@ -182,7 +200,6 @@ def test_llamea_rejects_cohort_with_wrong_number_of_scores():
             1,
             LLaMEAConfig(),
             generate=lambda *_: 2,
-            evaluate=float,
             evaluate_cohort=lambda _candidates: (1.0,),
         )
 
@@ -193,7 +210,7 @@ def test_llamea_rejects_invalid_feedback_artifact():
             1,
             LLaMEAConfig(),
             generate=lambda *_: 2,
-            evaluate=float,
+            evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
             feedback_factory=lambda *_: None,
         )
 
@@ -204,7 +221,7 @@ def test_llamea_records_feedback_without_changing_evaluation():
         2,
         LLaMEAConfig(iterations=2),
         generate=lambda candidate, _iteration: candidate - 1,
-        evaluate=float,
+        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
         feedback_factory=lambda candidate, score, iteration: FeedbackArtifact(
             "ranking", f"context-{iteration}", {str(candidate): score}
         ),
@@ -239,7 +256,7 @@ def test_llamea_runs_with_provider_feedback_adapter():
         feedback_factory=lambda _candidate, _score, _iteration: FeedbackArtifact(
             "ranking", "ctx-1", {"1": 1.0}
         ),
-        evaluate=float,
+        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
     )
     assert result.incumbent == 1
     assert result.feedback[0].context_id == "ctx-1"

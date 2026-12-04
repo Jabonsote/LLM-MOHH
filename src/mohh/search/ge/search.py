@@ -6,7 +6,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from mohh.grammar import Grammar, fingerprint_grammar
-from mohh.search.ge.contracts import Evaluator, GenerationObserver, RefreshableEvaluator
+from mohh.search.ge.contracts import Evaluator, GenerationObserver
 from mohh.search.ge.core import Individual, initialize, replace, tournament
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
@@ -88,11 +88,11 @@ def _continue_ge(
                 tuple(child.genome for child in children),
             )
         )
-        evaluated_children, count = _evaluate(children, evaluate)
-        if isinstance(evaluate, RefreshableEvaluator):
-            population, _ = _evaluate(population, evaluate.refresh)
-        population = replace(population, evaluated_children)
-        evaluations += count
+        evaluated_cohort, _ = _evaluate((*population, *children), evaluate)
+        evaluated_parents = evaluated_cohort[: len(population)]
+        evaluated_children = evaluated_cohort[len(population) :]
+        population = replace(evaluated_parents, evaluated_children)
+        evaluations += len(children)
         if on_generation is not None:
             evaluation_state = _snapshot_evaluator(evaluate)
             on_generation(

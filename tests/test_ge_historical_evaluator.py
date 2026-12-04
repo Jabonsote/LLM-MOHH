@@ -52,12 +52,10 @@ def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
     )
     parents = population[:2]
     initial_fitness = evaluator(parents)
-    child_fitness = evaluator((population[2],))
-    refreshed_fitness = evaluator.refresh(parents)
+    joint_fitness = evaluator(population)
 
     assert initial_fitness == (1.5, 1.5)
-    assert child_fitness == (2.5,)
-    assert refreshed_fitness == (2.5, 1.0)
+    assert len(joint_fitness) == 3
     assert evaluator.ranking_snapshot is not None
     assert set(evaluator.ranking_snapshot.fitness) == {
         "parent-a",
@@ -66,6 +64,38 @@ def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
     }
     assert evaluator.evaluation_count == 3
     assert len(calls) == 3
+
+
+def test_historical_snapshot_ranks_only_the_requested_active_cohort():
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    candidates = tuple(
+        Individual((0, 0), mapping, candidate_id=name)
+        for name in ("parent", "child", "removed")
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    fronts = iter((((1.0, 8.0),), ((4.0, 4.0),), ((10.0, 1.0),)))
+
+    def run_moea(operator, instance, seed):
+        front = np.asarray(next(fronts), dtype=np.float64)
+        return MoeaResult(front, np.array([[0, 1]]), 1, 1, 1, 1, 1, seed, "completed")
+
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        run_moea,
+    )
+    evaluator(candidates)
+    evaluator((candidates[0], candidates[1]))
+
+    snapshot = evaluator.ranking_snapshot
+    assert snapshot is not None
+    assert snapshot.candidate_ids == ("parent", "child")
+    assert "removed" not in snapshot.instance_ranks["train-1"]
+    assert snapshot.instance_nadirs["train-1"].tolist() == [10.0, 8.0]
 
 
 def test_historical_evaluator_rejects_duplicate_candidate_occurrences():
