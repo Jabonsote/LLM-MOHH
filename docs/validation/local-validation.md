@@ -184,6 +184,11 @@ En `00d3b69` la configuración rechaza booleanos usados como `seed`,
 presupuesto o número de workers, evitando la coerción implícita de Python. La
 suite ejecuta `270 passed`, con `91.46%` de líneas y `79.97%` de ramas.
 
+En `319fc0a` se incorporó un `OperatorRegistry` persistente e inyectable para
+operadores de permutación. Una extensión registrada no modifica el registro
+por defecto y se prueba mediante ejecución real del operador. La suite
+ejecuta `272 passed`, con `91.42%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
