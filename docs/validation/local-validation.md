@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `95aef29`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `f21cca0`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 692 tests, 1 skipped |
+| Suite reproducible (`uv run pytest -q`) | PASS: 701 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS: 120 source files |
@@ -19,7 +19,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.95% líneas; 85.10% ramas; 692 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=term-missing -q`) | PASS: 91.95% líneas; 85.14% ramas; 701 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -66,6 +66,15 @@ el subcomponente. No se declara ninguna entrega científica completa.
 La validación estructural de manifiestos también rechaza formas inválidas con
 checksum internamente consistente, incluyendo procedencia incompleta,
 resultados desalineados y objetivos no numéricos.
+
+En `f21cca0`, la reanudación de GE vuelve a mapear los genomas guardados bajo
+la gramática activa y valida el dominio de codones por individuo antes de
+restaurar el RNG. Las pruebas rechazan snapshots cuyo fenotipo ya no coincide
+con la gramática solicitada y mantienen la equivalencia continua/reanudada
+para configuraciones compatibles. Validación en Python 3.12.2: 701 pruebas
+aprobadas, 1 omitida, 91.95% de líneas y 85.14% de ramas; `uv sync --locked
+--group dev`, Ruff, formato Ruff y Mypy pasaron. La suite de GE tuvo 33
+pruebas aprobadas. No se verificó equivalencia con el oráculo histórico.
 
 Los contratos de evaluación y ranking rechazan contextos con identidades
 duplicadas, resultados incompletos, indicadores no finitos y candidatos
