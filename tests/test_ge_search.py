@@ -25,6 +25,8 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
     assert first == second
     assert first.generations == 3
     assert first.evaluations == 12
+    assert len(first.variation_events) == 3
+    assert first.variation_events == second.variation_events
     assert all(item.fitness is not None for item in first.population)
     assert first.best.fitness <= first.middle.fitness <= first.worst.fitness
 
