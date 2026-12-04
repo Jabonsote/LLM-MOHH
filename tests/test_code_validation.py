@@ -24,6 +24,8 @@ def test_validation_reports_functions_without_execution():
         "def op(x):\n    return eval(x)",
         "def op(x):\n    return __import__('os')",
         "def op(x):\n    return x.system()",
+        "def op(x):\n    return getattr(x, 'system')",
+        "def op(x):\n    return x.__class__",
     ],
 )
 def test_validation_rejects_unsafe_source(source):

@@ -5,7 +5,21 @@ import re
 from dataclasses import dataclass
 
 _FENCE = re.compile(r"```(?:python|py)?\s*(.*?)```", re.DOTALL | re.IGNORECASE)
-_FORBIDDEN_CALLS = frozenset({"__import__", "compile", "eval", "exec", "input", "open"})
+_FORBIDDEN_CALLS = frozenset(
+    {
+        "__import__",
+        "compile",
+        "eval",
+        "exec",
+        "getattr",
+        "globals",
+        "input",
+        "locals",
+        "open",
+        "setattr",
+        "vars",
+    }
+)
 _FORBIDDEN_ATTRIBUTES = frozenset({"popen", "system", "__import__"})
 
 
@@ -45,8 +59,12 @@ def validate_source(response: str) -> CodeValidation:
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _call_name(node) in _FORBIDDEN_CALLS:
             raise ValueError("generated source contains a forbidden call")
-        if isinstance(node, ast.Attribute) and node.attr in _FORBIDDEN_ATTRIBUTES:
+        if isinstance(node, ast.Attribute) and (
+            node.attr in _FORBIDDEN_ATTRIBUTES or node.attr.startswith("__")
+        ):
             raise ValueError("generated source contains a forbidden attribute")
+        if isinstance(node, ast.Name) and node.id == "__builtins__":
+            raise ValueError("generated source contains a forbidden name")
     functions = tuple(
         node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
     )
