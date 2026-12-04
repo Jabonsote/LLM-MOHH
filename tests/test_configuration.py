@@ -100,6 +100,20 @@ def test_experiment_config_rejects_missing_and_unknown_fields():
 
 
 @pytest.mark.parametrize(
+    "values",
+    [
+        None,
+        {"problem": [], "operator": {}, "moea": {}},
+        {"problem": {}, "operator": {}, "moea": {}, "budget": []},
+        {"problem": {}, "operator": {}, "moea": {}, "execution": []},
+    ],
+)
+def test_experiment_config_rejects_non_mapping_sections(values):
+    with pytest.raises(ValueError, match="mapping|configuration"):
+        ExperimentConfig.from_mapping(values)
+
+
+@pytest.mark.parametrize(
     "mapping",
     [
         {
