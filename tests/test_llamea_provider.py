@@ -51,3 +51,26 @@ def test_provider_generator_supports_explicit_feedback_in_llamea_contract():
     feedback = FeedbackArtifact("ranking", "ctx-1", {"candidate-1": 1.0})
     assert generate.generate_with_feedback("candidate-1", 0, feedback) == "candidate-2"
     assert provider.request_records[0].prompt_sha256
+
+
+def test_provider_generator_enforces_request_budget():
+    provider = MockProvider(LlmResponse("candidate", "mock"))
+    generator = LlmProposalGenerator(
+        provider, "mock", str, lambda text: text, max_requests=1
+    )
+    assert generator("parent", 0) == "candidate"
+    assert generator.requests_used == 1
+    with pytest.raises(RuntimeError, match="budget"):
+        generator("parent", 1)
+
+
+@pytest.mark.parametrize("value", (0, -1, True, 1.5))
+def test_provider_generator_rejects_invalid_request_budget(value):
+    with pytest.raises(ValueError, match="positive integer"):
+        LlmProposalGenerator(
+            MockProvider(LlmResponse("candidate", "mock")),
+            "mock",
+            str,
+            lambda text: text,
+            max_requests=value,
+        )
