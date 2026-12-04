@@ -421,3 +421,9 @@ En `42be55b` `LLaMEAResult` valida la consistencia de sus trazas: scores,
 decisiones, propuestas y feedback deben cubrir exactamente las iteraciones y
 contener valores finitos. La suite completa ejecuta `313 passed, 1 skipped`;
 Mypy, Ruff y formato pasan.
+
+En `2f3d8dc` se endureció `validate_source` contra introspección indirecta y
+atributos dunder (`getattr`, `globals`, `locals`, `vars`, `setattr` y accesos
+dunder). La suite completa ejecuta `315 passed, 1 skipped`; Mypy, Ruff y
+formato pasan. Esto es validación estática complementaria, no un reemplazo del
+aislamiento del sandbox.
