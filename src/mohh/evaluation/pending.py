@@ -20,7 +20,11 @@ def evaluate_pending(
     for candidate_id in candidate_ids:
         key = (context.context_id, candidate_id)
         if key in known:
-            results.append(known[key])
+            cached = known[key]
+            validate_result(cached)
+            if cached.context != context or cached.candidate_id != candidate_id:
+                raise ValueError("cached evaluator result is incompatible")
+            results.append(cached)
             continue
         result = evaluate(candidate_id, context)
         validate_result(result)

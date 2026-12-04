@@ -59,3 +59,20 @@ def test_moead_accepts_three_objectives_with_general_reference_count():
     assert result.front.shape[1] == 3
     assert result.population_size == 10
     assert result.completed_generations == 1
+
+
+def test_moea_result_arrays_are_read_only_copies():
+    result = MoeadAdapter(
+        PermutationCrossover(permutation_pair("cx")), NoMutation()
+    ).run(
+        PymooMQAP(
+            MQAP(
+                np.array([[0, 1], [1, 0]]),
+                np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+            )
+        ),
+        MoeadConfig(partitions=1, neighbors=2, generations=1),
+        seed=3,
+    )
+    with np.testing.assert_raises(ValueError):
+        result.front[0, 0] = 99
