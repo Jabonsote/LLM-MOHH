@@ -227,8 +227,8 @@ resultados desalineados y objetivos no numéricos.
 En `f21cca0`, la reanudación de GE vuelve a mapear los genomas guardados bajo
 la gramática activa y valida el dominio de codones por individuo antes de
 restaurar el RNG. Las pruebas rechazan snapshots cuyo fenotipo ya no coincide
-con la gramática solicitada y mantienen la equivalencia continua/reanudada
-para configuraciones compatibles. Validación en Python 3.12.2: 701 pruebas
+con la gramática solicitada y comparan los resultados de ejecución continua
+y reanudada para configuraciones compatibles. Validación en Python 3.12.2: 701 pruebas
 aprobadas, 1 omitida, 91.95% de líneas y 85.14% de ramas; `uv sync --locked
 --group dev`, Ruff, formato Ruff y Mypy pasaron. La suite de GE tuvo 33
 pruebas aprobadas. No se verificó equivalencia con el oráculo histórico.
@@ -376,8 +376,8 @@ operadores de permutación. Una extensión registrada no modifica el registro
 por defecto y se prueba mediante ejecución real del operador. La suite
 ejecuta `272 passed`, con `91.42%` de líneas y `79.97%` de ramas.
 
-En `8c04a6f` el registro rechaza mapas parciales entre operadores individuales
-y operadores por pareja, garantizando composición atómica. La suite ejecuta
+En `8c04a6f` la prueba verifica que el registro rechaza mapas parciales entre
+operadores individuales y operadores por pareja. La suite ejecuta
 `273 passed`, con `91.39%` de líneas y `79.97%` de ramas.
 
 En la validación del cambio posterior al registro de problemas, `ProblemRegistry`

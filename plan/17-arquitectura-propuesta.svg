@@ -201,15 +201,15 @@
 <!-- ranking -->
 <g id="node10" class="node">
 <title>ranking</title>
-<path fill="#d7f3e7" stroke="#9aaec2" stroke-width="1.1" d="M217.5,-380C217.5,-380 50.5,-380 50.5,-380 44.5,-380 38.5,-374 38.5,-368 38.5,-368 38.5,-348 38.5,-348 38.5,-342 44.5,-336 50.5,-336 50.5,-336 217.5,-336 217.5,-336 223.5,-336 229.5,-342 229.5,-348 229.5,-348 229.5,-368 229.5,-368 229.5,-374 223.5,-380 217.5,-380"/>
-<text text-anchor="middle" x="134" y="-361.4" font-family="DejaVu Sans" font-size="12.00" fill="#183153">ranking/original</text>
-<text text-anchor="middle" x="134" y="-348.4" font-family="DejaVu Sans" font-size="12.00" fill="#183153">Morales: nadir · HV · rangos</text>
+<path fill="#d7f3e7" stroke="#9aaec2" stroke-width="1.1" d="M226.5,-380C226.5,-380 39.5,-380 39.5,-380 33.5,-380 27.5,-374 27.5,-368 27.5,-368 27.5,-348 27.5,-348 27.5,-342 33.5,-336 39.5,-336 39.5,-336 226.5,-336 226.5,-336 232.5,-336 238.5,-342 238.5,-348 238.5,-348 238.5,-368 238.5,-368 238.5,-374 232.5,-380 226.5,-380"/>
+<text text-anchor="middle" x="133" y="-361.4" font-family="DejaVu Sans" font-size="12.00" fill="#183153">ranking/original</text>
+<text text-anchor="middle" x="133" y="-348.4" font-family="DejaVu Sans" font-size="12.00" fill="#183153">Referencia: punto · HV · rangos</text>
 </g>
 <!-- evaluator&#45;&gt;ranking -->
 <g id="edge6" class="edge">
 <title>evaluator&#45;&gt;ranking</title>
-<path fill="none" stroke="#7890aa" stroke-width="1.2" d="M260.94,-461.87C223.84,-449.22 188,-437 188,-437 188,-437 168.4,-408.69 152.82,-386.18"/>
-<polygon fill="#7890aa" stroke="#7890aa" stroke-width="1.2" points="154.75,-384.67 148.76,-380.31 150.73,-387.46 154.75,-384.67"/>
+<path fill="none" stroke="#7890aa" stroke-width="1.2" d="M261.99,-461.87C225.38,-449.22 190,-437 190,-437 190,-437 169.31,-408.69 152.87,-386.18"/>
+<polygon fill="#7890aa" stroke="#7890aa" stroke-width="1.2" points="154.68,-384.52 148.58,-380.31 150.73,-387.41 154.68,-384.52"/>
 </g>
 <!-- moea -->
 <g id="node14" class="node">
@@ -236,8 +236,8 @@
 <!-- ranking&#45;&gt;aggregate -->
 <g id="edge7" class="edge">
 <title>ranking&#45;&gt;aggregate</title>
-<path fill="none" stroke="#7890aa" stroke-width="1.2" d="M133.8,-335.82C133.67,-320.93 133.48,-300.66 133.32,-283.4"/>
-<polygon fill="#7890aa" stroke="#7890aa" stroke-width="1.2" points="135.77,-283.18 133.26,-276.21 130.87,-283.23 135.77,-283.18"/>
+<path fill="none" stroke="#7890aa" stroke-width="1.2" d="M133,-335.82C133,-320.93 133,-300.66 133,-283.4"/>
+<polygon fill="#7890aa" stroke="#7890aa" stroke-width="1.2" points="135.45,-283.21 133,-276.21 130.55,-283.21 135.45,-283.21"/>
 </g>
 <!-- snapshot -->
 <g id="node12" class="node">
@@ -250,7 +250,7 @@
 <!-- ranking&#45;&gt;snapshot -->
 <g id="edge9" class="edge">
 <title>ranking&#45;&gt;snapshot</title>
-<path fill="none" stroke="#7890aa" stroke-width="1.2" d="M156.86,-335.72C182.63,-311.72 221,-276 221,-276 221,-276 221,-219 221,-219 221,-219 177,-194 177,-194 177,-194 169.25,-184.58 160.26,-173.65"/>
+<path fill="none" stroke="#7890aa" stroke-width="1.2" d="M156.12,-335.72C182.19,-311.72 221,-276 221,-276 221,-276 221,-219 221,-219 221,-219 177,-194 177,-194 177,-194 169.25,-184.58 160.26,-173.65"/>
 <polygon fill="#7890aa" stroke="#7890aa" stroke-width="1.2" points="162.11,-172.04 155.77,-168.19 158.33,-175.15 162.11,-172.04"/>
 <text text-anchor="middle" x="243" y="-245.3" font-family="DejaVu Sans" font-size="9.00" fill="#526a80">individual</text>
 </g>
@@ -263,16 +263,16 @@
 <!-- snapshot&#45;&gt;ge -->
 <g id="edge18" class="edge">
 <title>snapshot&#45;&gt;ge</title>
-<path fill="none" stroke="#3d9375" stroke-width="1.2" d="M175.96,-168.19C196.21,-181.24 216,-194 216,-194 216,-194 271,-219 271,-219 271,-219 271,-276 271,-276 271,-276 247,-427 247,-427 247,-427 247,-437 247,-437 247,-437 482,-460.5 482,-460.5 482,-460.5 482,-558 482,-558 482,-558 474,-576 474,-576 474,-576 440.76,-587.24 407.15,-598.61"/>
+<path fill="none" stroke="#3d9375" stroke-width="1.2" d="M175.96,-168.19C196.21,-181.24 216,-194 216,-194 216,-194 271,-219 271,-219 271,-219 271,-276 271,-276 271,-276 251,-427 251,-427 251,-427 251,-437 251,-437 251,-437 482,-460.5 482,-460.5 482,-460.5 482,-558 482,-558 482,-558 474,-576 474,-576 474,-576 440.76,-587.24 407.15,-598.61"/>
 <polygon fill="#3d9375" stroke="#3d9375" stroke-width="1.2" points="406.27,-596.32 400.43,-600.88 407.84,-600.96 406.27,-596.32"/>
-<text text-anchor="middle" x="277.5" y="-355.8" font-family="DejaVu Sans" font-size="9.00" fill="#526a80">fitness</text>
+<text text-anchor="middle" x="278.5" y="-355.8" font-family="DejaVu Sans" font-size="9.00" fill="#526a80">fitness</text>
 </g>
 <!-- snapshot&#45;&gt;llamea -->
 <g id="edge19" class="edge">
 <title>snapshot&#45;&gt;llamea</title>
-<path fill="none" stroke="#3d9375" stroke-width="1.2" d="M188.7,-168.18C234.19,-190.78 291,-219 291,-219 291,-219 299,-336 299,-336 299,-336 299,-419 299,-419 299,-419 293,-427 293,-427 293,-427 293,-437 293,-437 293,-437 502,-460.5 502,-460.5 502,-460.5 536.64,-547.91 554.95,-594.11"/>
+<path fill="none" stroke="#3d9375" stroke-width="1.2" d="M188.7,-168.18C234.19,-190.78 291,-219 291,-219 291,-219 300,-336 300,-336 300,-336 300,-419 300,-419 300,-419 298,-427 298,-427 298,-427 298,-437 298,-437 298,-437 502,-460.5 502,-460.5 502,-460.5 536.64,-547.91 554.95,-594.11"/>
 <polygon fill="#3d9375" stroke="#3d9375" stroke-width="1.2" points="552.78,-595.28 557.63,-600.89 557.33,-593.48 552.78,-595.28"/>
-<text text-anchor="middle" x="314.5" y="-355.8" font-family="DejaVu Sans" font-size="9.00" fill="#526a80">fitness</text>
+<text text-anchor="middle" x="315.5" y="-355.8" font-family="DejaVu Sans" font-size="9.00" fill="#526a80">fitness</text>
 </g>
 <!-- feedback -->
 <g id="node13" class="node">
