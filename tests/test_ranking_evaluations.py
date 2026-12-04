@@ -24,6 +24,8 @@ def test_rank_evaluations_averages_instance_ranks():
     snapshot = rank_evaluations(results)
     assert set(snapshot.instance_ranks) == {"i1", "i2"}
     assert snapshot.fitness["b"] < snapshot.fitness["a"]
+    assert not snapshot.consolidated_front.flags.writeable
+    assert not snapshot.nadir.flags.writeable
 
 
 def test_rank_evaluations_rejects_mixed_contexts():

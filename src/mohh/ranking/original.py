@@ -92,8 +92,8 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
     )
     return RankingSnapshot(
         candidate_ids,
-        np.empty((0, 0), dtype=np.float64),
-        np.empty((0,), dtype=np.float64),
+        _readonly(np.empty((0, 0), dtype=np.float64)),
+        _readonly(np.empty((0,), dtype=np.float64)),
         MappingProxyType({}),
         ranks,
         MappingProxyType(fitness),

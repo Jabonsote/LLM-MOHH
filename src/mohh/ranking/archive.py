@@ -27,7 +27,9 @@ def empty_archive(context_id: str) -> ArchiveState:
         raise ValueError("context_id must not be empty")
     empty = np.empty((0, 0), dtype=np.float64)
     empty.setflags(write=False)
-    return ArchiveState(context_id, MappingProxyType({}), empty, empty.copy())
+    nadir_value = empty.copy()
+    nadir_value.setflags(write=False)
+    return ArchiveState(context_id, MappingProxyType({}), empty, nadir_value)
 
 
 def add_front(
