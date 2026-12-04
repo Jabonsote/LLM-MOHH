@@ -38,22 +38,6 @@ def _run_dataset(args: argparse.Namespace) -> None:
     _verify_dataset_manifest(args, document)
 
 
-def _run_analysis_report(args: argparse.Namespace) -> None:
-    from mohh.analysis import build_report, summarize_numeric
-
-    document = load_json(args.observations)
-    if not isinstance(document, dict) or not all(
-        isinstance(values, list) for values in document.values()
-    ):
-        raise ValueError("observations must map metric names to lists")
-    report = build_report(
-        args.experiment_id,
-        args.commit,
-        {name: summarize_numeric(values) for name, values in document.items()},
-    )
-    print(json.dumps(report, sort_keys=True))
-
-
 def _print_dataset_manifest(root: Path, document: Any) -> None:
     from mohh.datasets import build_manifest
 
@@ -97,7 +81,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command in {"dataset-manifest", "dataset-verify"}:
             _run_dataset(args)
         elif args.command == "analysis-report":
-            _run_analysis_report(args)
+            from mohh.cli_analysis import run_analysis_report
+
+            run_analysis_report(args)
         else:
             _run_configuration(args)
     except (OSError, ValueError) as error:
