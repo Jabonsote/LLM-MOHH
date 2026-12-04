@@ -17,7 +17,7 @@ Fecha de ejecución: 2026-12-03. Entorno reproducible: Python 3.12.2,
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura | BLOCKED: `pytest-cov` no está declarado ni instalado |
+| Cobertura (`pytest-cov`, ramas) | PASS: 91% líneas, 81% ramas |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
 resultados de investigación. `configs/validation/` contiene las dos
@@ -51,8 +51,6 @@ parcial (demo sintético MOEA/D) y no equivale a la entrega clásica del plan.
 - La CLI disponible es `identify`, `demo`, `verify`, `validate`, `run`,
   `dataset-manifest` y `dataset-verify`; `plan`, `status`, `resume`,
   `compare`, `report` y `replay` no existen.
-- La suite no puede medir cobertura hasta declarar una herramienta de cobertura
-  en las dependencias de desarrollo.
 - El arnés de caracterización añade regresiones para procedencia, rutas
   externas, contaminación por `PYTHONPATH` y protección de fixtures; todavía
   no constituye una comparación contra Morales porque no se ha ejecutado un
@@ -69,3 +67,8 @@ y `cli.py` (117) superan el objetivo interno de 100 líneas. Ruff, mypy y los
 tests de ciclos de imports pasan. No se afirma comparación directa con cluster
 porque no se ejecutó la misma herramienta, versión y alcance sobre esa
 referencia.
+La cobertura total actual es 91% de líneas y 81% de ramas. El núcleo
+matemático (`classical`, `fronts`, `identity`, `configuration`, `storage`)
+supera el objetivo de líneas del plan, aunque los adaptadores CLI/datasets
+quedan por debajo y requieren casos adicionales antes de declarar un gate de
+calidad completo.
