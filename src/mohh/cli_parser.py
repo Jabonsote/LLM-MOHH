@@ -66,6 +66,7 @@ def _add_operator_commands(commands: Any) -> None:
     )
     characterize.add_argument("--repetitions", type=int, default=2)
     characterize.add_argument("--seed", type=int, default=11)
+    characterize.add_argument("--output", type=Path)
 
 
 def _add_dataset_commands(commands: Any) -> None:

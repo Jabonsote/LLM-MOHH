@@ -9,6 +9,7 @@ from mohh.characterization.semantics import (
     small_parent_bank,
 )
 from mohh.operators.permutation import permutation_pair
+from mohh.storage import write_new_text
 
 
 def run_operator_command(args: argparse.Namespace) -> None:
@@ -22,4 +23,10 @@ def run_operator_command(args: argparse.Namespace) -> None:
         repetitions=args.repetitions,
         seed=args.seed,
     )
-    print(json.dumps(asdict(result), sort_keys=True))
+    payload = json.dumps(asdict(result), sort_keys=True)
+    if args.output is None:
+        print(payload)
+        return
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    write_new_text(args.output, payload + "\n")
+    print(args.output)
