@@ -744,3 +744,8 @@ contextos no vacíos, mapas de valores y claves textuales antes de exponer
 información de desempeño. La suite ejecuta `526 passed, 1 skipped`; cobertura
 de líneas `92.76%`, ramas `85.95%`; Ruff, formato, Mypy y el gate de ramas
 pasan.
+
+En `e664d36` los registros de trazabilidad LLM validan IDs, hashes SHA-256,
+ordinales, estados, latencias, tokens y errores antes de persistirse. La suite
+ejecuta `527 passed, 1 skipped`; cobertura de líneas `92.57%`, ramas `85.66%`;
+Ruff, formato, Mypy y el gate de ramas pasan.
