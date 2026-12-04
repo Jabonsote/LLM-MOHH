@@ -262,6 +262,12 @@ ejecución, sin crear un camino alternativo de evaluación. La validación globa
 ejecuta `289 passed`, con `91.70%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `5d61a64` se reforzó el parseo de configuración componible: se rechazan
+secciones no-mapping y errores estructurales antes de construir problemas,
+operadores o MOEAs. Se añadieron pruebas de entradas nulas y secciones inválidas.
+La suite ejecuta `503 passed, 1 skipped`; cobertura de líneas `92.99%`, ramas
+`86.12%`; Ruff, formato y Mypy pasan.
+
 En `60d17cc` el registro de problemas valida nombres, builders invocables y
 resultados compatibles con el contrato estructural de problema. Se añadieron
 pruebas de registros iniciales inválidos y builders incompatibles. La suite
