@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 
 from mohh.grammar import interpret_permutation
-from mohh.operators.primitives import available_primitives, primitive
+from mohh.operators.primitives import (
+    Primitive,
+    PrimitiveRegistry,
+    available_primitives,
+    primitive,
+)
 
 
 def test_builtin_primitives_are_explicit_and_callable():
@@ -20,3 +25,12 @@ def test_interpreter_rejects_unknown_or_composed_code():
         primitive("eval('bad')")
     with pytest.raises(ValueError):
         interpret_permutation(("cx", "pmx"))
+
+
+def test_custom_primitive_uses_injected_registry_without_interpreter_changes():
+    custom = PrimitiveRegistry().register(primitive("cx"))
+    alias = Primitive("alias", "permutation", 2, primitive("pmx").implementation)
+    custom = custom.register(alias)
+    assert interpret_permutation(("alias",), custom) == alias
+    with pytest.raises(ValueError, match="already registered"):
+        custom.register(alias)
