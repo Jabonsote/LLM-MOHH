@@ -104,6 +104,15 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
         LlmResponse("text", "test", input_tokens=True)
 
 
+@pytest.mark.parametrize(
+    "parameters",
+    ((("temperature", "0"), ("temperature", "1")), (("temperature", ""),)),
+)
+def test_llm_contracts_reject_ambiguous_parameters(parameters):
+    with pytest.raises(ValueError, match="parameters"):
+        LlmRequest("prompt", "test", parameters=parameters)
+
+
 def test_replay_rejected_attempt_is_recorded_without_advancing():
     request = LlmRequest("expected", "test", request_id="replay-0")
     response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)

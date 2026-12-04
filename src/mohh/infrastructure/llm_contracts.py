@@ -40,6 +40,7 @@ class LlmRequest:
     def __post_init__(self) -> None:
         if not self.prompt or not self.model:
             raise ValueError("LLM prompt and model are required")
+        _validate_parameters(self.parameters)
 
     @property
     def prompt_sha256(self) -> str:
@@ -71,6 +72,8 @@ class LlmResponse:
         ):
             raise ValueError("legacy token count must be non-negative")
         TokenUsage(self.input_tokens, self.output_tokens)
+        if self.parameters is not None:
+            _validate_parameters(self.parameters)
         if self.latency_ms is not None and (
             not math.isfinite(self.latency_ms) or self.latency_ms < 0
         ):
@@ -110,3 +113,16 @@ class LlmProvider(Protocol):
 
     @property
     def attempt_records(self) -> tuple[LlmAttemptRecord, ...]: ...
+
+
+def _validate_parameters(parameters: tuple[tuple[str, str], ...]) -> None:
+    if not isinstance(parameters, tuple) or any(
+        not isinstance(item, tuple)
+        or len(item) != 2
+        or not all(isinstance(value, str) and value for value in item)
+        for item in parameters
+    ):
+        raise ValueError("LLM parameters must be nonempty string pairs")
+    keys = [key for key, _ in parameters]
+    if len(keys) != len(set(keys)):
+        raise ValueError("LLM parameters must not contain duplicate keys")
