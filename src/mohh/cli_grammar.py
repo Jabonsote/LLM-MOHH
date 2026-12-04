@@ -16,6 +16,7 @@ from mohh.grammar import parse_bnf
 from mohh.grammar.identity import identify_grammar
 from mohh.grammar.parser import Grammar
 from mohh.grammar.validation import validate_grammar
+from mohh.storage import write_new_text
 
 
 def run_grammar_command(args: argparse.Namespace) -> None:
@@ -56,13 +57,31 @@ def run_grammar_command(args: argparse.Namespace) -> None:
         print(json.dumps(_comparison(grammar, other), sort_keys=True))
         return
     if args.grammar_command == "random-walk":
-        steps = random_walk(
+        walk_steps = random_walk(
             grammar,
             tuple(args.genome),
             steps=args.steps,
             seed=args.seed,
         )
-        print(json.dumps([asdict(item) for item in steps], sort_keys=True))
+        payload = {
+            "schema_version": 1,
+            "grammar_id": identify_grammar(
+                args.grammar.read_text(encoding="utf-8"),
+                grammar,
+                representation="permutation",
+                mapper_version="bounded-v1",
+                primitive_registry_id="default",
+            ).grammar_id,
+            "seed": args.seed,
+            "initial_genome": list(args.genome),
+            "steps": args.steps,
+            "observations": [asdict(item) for item in walk_steps],
+        }
+        serialized = json.dumps(payload, sort_keys=True)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            write_new_text(args.output, serialized + "\n")
+        print(serialized)
         return
     print(json.dumps(asdict(analyze_grammar(grammar)), sort_keys=True))
 

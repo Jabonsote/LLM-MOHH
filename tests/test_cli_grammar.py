@@ -110,4 +110,37 @@ def test_cli_runs_reproducible_grammar_random_walk(tmp_path, capsys):
     assert main(arguments) == 0
     second = json.loads(capsys.readouterr().out)
     assert first == second
-    assert len(first) == 3
+    assert first["schema_version"] == 1
+    assert len(first["observations"]) == 3
+
+
+def test_cli_persists_random_walk_with_grammar_identity(tmp_path, capsys):
+    grammar = Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
+    output = tmp_path / "walk.json"
+    assert (
+        main(
+            [
+                "grammar",
+                "random-walk",
+                str(grammar),
+                "--genome",
+                "22",
+                "198",
+                "167",
+                "112",
+                "--steps",
+                "5",
+                "--seed",
+                "42",
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    saved = json.loads(output.read_text(encoding="utf-8"))
+    assert saved == result
+    assert result["grammar_id"]
+    assert result["steps"] == 5
+    assert len(result["observations"]) == 6
