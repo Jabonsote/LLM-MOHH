@@ -708,3 +708,8 @@ estructurados y hashes SHA-256 hexadecimales antes de resolver rutas. Se
 añadieron pruebas de entradas no-mapping, hashes malformados y resoluciones
 ambiguas. La suite ejecuta `508 passed, 1 skipped`; cobertura de líneas
 `93.00%`, ramas `86.17%`; Ruff, formato y Mypy pasan.
+
+En `57a08aa` la evaluación pendiente valida las identidades de candidatos antes
+de consultar la caché: rechaza valores vacíos, no textuales y duplicados. La
+suite ejecuta `513 passed, 1 skipped`; cobertura de líneas `93.03%`, ramas
+`86.30%`; Ruff, formato y Mypy pasan.
