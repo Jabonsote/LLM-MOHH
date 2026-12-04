@@ -546,3 +546,9 @@ muestreo. `sampling.py` queda en 96 líneas, `sampling_generation.py` en 69 y
 `sampling_models.py` en 30; la validación permanece aislada en 132 líneas. Se
 conserva la API pública existente y la suite completa mantiene `343 passed, 1
 skipped`; Ruff, formato y Mypy pasan.
+
+En `e010007` el registro LLM rechaza la reutilización de un `request_id` con
+prompt, modelo o parámetros diferentes, pero conserva los reintentos con la
+misma identidad efectiva. La prueba de colisión protege la trazabilidad lógica
+de solicitudes. La suite completa ejecuta `344 passed, 1 skipped`; Ruff,
+formato y Mypy pasan.
