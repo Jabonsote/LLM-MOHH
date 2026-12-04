@@ -29,7 +29,14 @@ class PrimitiveRegistry:
     """Immutable registry of trusted primitive implementations."""
 
     def __init__(self, values: Mapping[str, Primitive] | None = None) -> None:
-        self._values = MappingProxyType(dict(values or {}))
+        entries = dict(values or {})
+        if any(not isinstance(name, str) or not name.strip() for name in entries):
+            raise ValueError("primitive registry names must be nonempty strings")
+        if any(not isinstance(value, Primitive) for value in entries.values()):
+            raise TypeError("primitive registry values must be Primitives")
+        if any(name != value.name for name, value in entries.items()):
+            raise ValueError("primitive registry names must match primitive values")
+        self._values = MappingProxyType(entries)
 
     def register(self, value: Primitive) -> "PrimitiveRegistry":
         if not isinstance(value, Primitive):
