@@ -590,3 +590,7 @@ En `82a07c3` la configuración componible exige nombres de componentes y
 backends como strings no vacíos, evitando identidades ambiguas durante la
 composición. La suite completa ejecuta `361 passed, 1 skipped`; Ruff, formato
 y Mypy pasan.
+
+En `9ace5fd` `rank_cohort` rechaza identidades de candidatos vacías o no
+textuales antes de construir snapshots y fitness. La suite completa ejecuta
+`363 passed, 1 skipped`; Ruff, formato y Mypy pasan.
