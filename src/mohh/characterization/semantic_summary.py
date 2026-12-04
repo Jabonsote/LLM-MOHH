@@ -9,9 +9,12 @@ def summarize(name: str, records: list[SemanticRecord]) -> SemanticSummary:
     """Aggregate validity, clones, uniqueness and Hamming distances."""
     valid = [flag for record in records for flag in record.valid]
     distances = [
-        min(first, second)
+        nearest
         for record in records
-        for first, second in zip(record.hamming_to_first, record.hamming_to_second)
+        for nearest in (
+            min(record.hamming_to_first[index], record.hamming_to_second[index])
+            for index in range(2)
+        )
         if record.error is None
     ]
     signatures = {
