@@ -1,5 +1,33 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `fc799bb66c7bf841ff4e9118f3ba0db46724b16d`
+
+Fecha: 2026-12-04. Python 3.12.2; instalación `uv sync --locked --group dev`.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite completa | PASS: 766 passed, 1 skipped |
+| Cobertura líneas / ramas | 90.25% / 82.09%; gate de ramas 85% pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+
+La gramática de prueba `tests/fixtures/grammars/synthetic_composition_v1.bnf`
+es un artefacto sintético propio, no la gramática de un protocolo publicado.
+SHA-256 del BNF: `b958611e9dbdd5ed08c30b8f3fcf0b8414ff9626ba0248115121e8d2b6729d2f`;
+identidad efectiva calculada por el sistema: `b40f4f2329862ca9f677264af58abf72f32031e9d93916541129550ffa18dd0a`.
+La prueba carga el recurso desde archivo para el smoke GE y verifica que la
+CLI de caracterización puede muestrearlo y persistirlo sin cambios del mapper.
+
+Corrida reducida: 64 genotipos, longitud 4, semilla 42; 64/64 mapeos válidos,
+64 genotipos únicos y 9 fenotipos únicos. Cada mapeo usó 3 codones, tuvo
+profundidad 2, 5 nodos y cero wraps. Se conserva observación por observación
+en `.artifacts/grammar-sampling/composition-v1.json` (local, no versionado).
+La cardinalidad de 9 corresponde a las dos elecciones independientes de tres
+primitivas de esta gramática sintética; no es cobertura del espacio de GE en
+general ni evidencia de adecuación científica.
+
 ## Validación del commit `b934f13`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.

@@ -96,3 +96,17 @@ iguales a algún padre: 30, 14 y 20. Esto solo verifica el flujo del
 caracterizador y sus salidas para ese banco pequeño; no demuestra propiedades
 generales de los operadores ni superioridad relativa. El reporte JSON se
 conserva localmente bajo `.artifacts/operator-characterization/`.
+
+### Gramática versionada y muestreo — `fc799bb`
+
+Se añadió una BNF sintética pequeña como fixture versionado y se reutiliza en
+la prueba GE→ranking→MOEA/D con checkpoint. La CLI la muestreó con 64 genomas
+de longitud 4 y semilla 42: 64 mapeos válidos, 64 genotipos únicos y 9
+fenotipos. Las observaciones detalladas y los hashes están en
+`docs/validation/local-validation.md`; el JSON de corrida no se versiona.
+
+Validación del commit: `uv sync --locked --group dev`, 766 pruebas aprobadas y
+1 omitida, 90.25% de líneas y 82.09% de ramas; Ruff, formato y Mypy pasan. La
+gramática es exclusivamente sintética para integrar mapeo/caracterización; no
+representa una reproducción de una gramática publicada. La falta de una
+política aprobada para mapeos inválidos se mantiene fail-fast.
