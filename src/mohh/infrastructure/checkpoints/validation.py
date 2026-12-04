@@ -60,8 +60,8 @@ def read_state(value: Any) -> CheckpointState:
     if not isinstance(population, list):
         raise ValueError("checkpoint population is invalid")
     parsed_events = tuple(read_event(item) for item in events)
-    if any(event.generation > generation for event in parsed_events):
-        raise ValueError("checkpoint event is ahead of the checkpoint generation")
+    if tuple(event.generation for event in parsed_events) != tuple(range(generation)):
+        raise ValueError("checkpoint variation history is incomplete or unordered")
     return CheckpointState(
         generation,
         tuple(read_individual(item, codon_values=codon_values) for item in population),

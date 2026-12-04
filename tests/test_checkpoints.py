@@ -48,7 +48,9 @@ def _state() -> CheckpointState:
         evaluations=7,
         completed_tasks=("train-0",),
         pending_tasks=("train-1",),
-        variation_events=(GEVariationEvent(2, ((1, 2),), ((2, 1),)),),
+        variation_events=tuple(
+            GEVariationEvent(index, ((1, 2),), ((2, 1),)) for index in range(3)
+        ),
         seed=11,
         codon_values=16,
     )
@@ -87,6 +89,7 @@ def test_checkpoint_round_trip_preserves_large_codon_domain(tmp_path):
         population=population,
         rng_state=np.random.default_rng(11).bit_generator.state,
         evaluations=2,
+        variation_events=(GEVariationEvent(0, ((1, 2),), ((2, 1),)),),
         seed=11,
         codon_values=512,
     )
@@ -112,9 +115,22 @@ def test_checkpoint_rejects_tampering(tmp_path):
     payload = json.loads(path.read_text())
     payload["state"]["generation"] = 4
     path.write_text(json.dumps(payload), encoding="utf-8")
-
     with pytest.raises(ValueError, match="hash"):
         load_checkpoint(path, expected_identity=CheckpointIdentity("experiment-1"))
+
+
+@pytest.mark.parametrize("generations", [(0, 2), (1,), (1, 0)])
+def test_checkpoint_rejects_incomplete_or_unordered_variation_history(generations):
+    events = tuple(
+        GEVariationEvent(value, ((1, 2),), ((2, 1),)) for value in generations
+    )
+    with pytest.raises(ValueError, match="history"):
+        CheckpointState(
+            generation=2,
+            population=_state().population,
+            rng_state=np.random.default_rng(1).bit_generator.state,
+            variation_events=events,
+        )
 
 
 def test_checkpoint_is_exclusive(tmp_path):
@@ -196,7 +212,7 @@ def test_checkpoint_rejects_events_ahead_of_generation(tmp_path):
     }
     payload["checkpoint_sha256"] = digest(encode(unsigned))
     path.write_text(json.dumps(payload), encoding="utf-8")
-    with pytest.raises(ValueError, match="ahead"):
+    with pytest.raises(ValueError, match="history"):
         load_checkpoint(path, expected_identity=identity)
 
 

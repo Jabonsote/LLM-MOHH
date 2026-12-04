@@ -66,8 +66,13 @@ def _validate_state(state: CheckpointState) -> None:
         raise ValueError("checkpoint tasks must be strings")
     if any(not isinstance(event, GEVariationEvent) for event in state.variation_events):
         raise ValueError("checkpoint variation events are invalid")
-    if any(event.generation >= state.generation for event in state.variation_events):
-        raise ValueError("checkpoint variation event is ahead of the checkpoint")
+    _validate_variation_history(state)
+
+
+def _validate_variation_history(state: CheckpointState) -> None:
+    generations = tuple(event.generation for event in state.variation_events)
+    if generations != tuple(range(state.generation)):
+        raise ValueError("checkpoint variation history is incomplete or unordered")
 
 
 def _validate_seed(seed: int | None) -> None:
