@@ -36,4 +36,15 @@ def test_replay_rejects_prompt_without_consuming_response():
     provider = ReplayProvider((response,))
     with pytest.raises(ValueError, match="prompt"):
         provider.complete(LlmRequest("wrong", "test", request_id="replay-0"))
-    assert provider.complete(request).text == "<start>"
+    assert provider._index == 0
+
+
+def test_replay_rejects_generation_parameters_without_consuming_response():
+    request = LlmRequest(
+        "expected", "test", request_id="replay-0", parameters=(("temperature", "0"),)
+    )
+    response = LlmResponse("<start>", "test", parameters=(("temperature", "1"),))
+    provider = ReplayProvider((response,))
+    with pytest.raises(ValueError, match="parameters"):
+        provider.complete(request)
+    assert provider._index == 0
