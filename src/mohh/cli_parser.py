@@ -41,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _add_grammar_commands(commands: Any) -> None:
     grammar = commands.add_parser("grammar", help="inspect BNF grammars")
     subcommands = grammar.add_subparsers(dest="grammar_command", required=True)
-    for name in ("inspect", "validate", "sample", "compare"):
+    for name in ("inspect", "validate", "sample", "compare", "random-walk"):
         command = subcommands.add_parser(name)
         command.add_argument("grammar", type=Path)
         if name == "compare":
@@ -49,6 +49,10 @@ def _add_grammar_commands(commands: Any) -> None:
         if name == "sample":
             command.add_argument("--samples", type=int, default=100)
             command.add_argument("--genome-length", type=int, default=16)
+            command.add_argument("--seed", type=int, default=42)
+        if name == "random-walk":
+            command.add_argument("--genome", nargs="+", type=int, required=True)
+            command.add_argument("--steps", type=int, default=10)
             command.add_argument("--seed", type=int, default=42)
 
 

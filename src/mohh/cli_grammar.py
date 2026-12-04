@@ -6,6 +6,7 @@ from dataclasses import asdict
 
 from mohh.characterization.grammar import analyze_grammar
 from mohh.characterization.probabilities import modulo_probabilities
+from mohh.characterization.random_walk import random_walk
 from mohh.characterization.sampling import sample_genomes
 from mohh.grammar import parse_bnf
 from mohh.grammar.parser import Grammar
@@ -47,6 +48,15 @@ def run_grammar_command(args: argparse.Namespace) -> None:
         other = parse_bnf(args.other.read_text(encoding="utf-8"))
         validate_grammar(other)
         print(json.dumps(_comparison(grammar, other), sort_keys=True))
+        return
+    if args.grammar_command == "random-walk":
+        steps = random_walk(
+            grammar,
+            tuple(args.genome),
+            steps=args.steps,
+            seed=args.seed,
+        )
+        print(json.dumps([asdict(item) for item in steps], sort_keys=True))
         return
     print(json.dumps(asdict(analyze_grammar(grammar)), sort_keys=True))
 
