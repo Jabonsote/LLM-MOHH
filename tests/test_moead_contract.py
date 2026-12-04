@@ -122,6 +122,25 @@ def test_common_moea_result_rejects_zero_objective_front():
         MoeaResult(**values)
 
 
+@pytest.mark.parametrize(
+    "solutions",
+    (np.array([[np.nan, 1.0]]), np.array([[np.inf, 1.0]]), np.array([["a", "b"]])),
+)
+def test_common_moea_result_rejects_non_numeric_or_non_finite_solutions(solutions):
+    with pytest.raises(ValueError, match="solutions"):
+        MoeaResult(
+            front=np.ones((1, 2)),
+            solutions=solutions,
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=1,
+            status="completed",
+        )
+
+
 @pytest.mark.parametrize("field", ("population_size", "generations"))
 def test_pymoo_run_config_rejects_boolean_budgets(field):
     values = {"population_size": 2, "generations": 1}
