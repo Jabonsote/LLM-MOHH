@@ -5,7 +5,13 @@ import json
 import numpy as np
 import pytest
 
-from mohh.experiments.persistence import load_result, save_result, verify_result
+from mohh.evaluation.contracts import EvaluationContext
+from mohh.experiments.persistence import (
+    load_evaluation,
+    load_result,
+    save_result,
+    verify_result,
+)
 from mohh.moea.contracts import MoeaResult
 
 
@@ -43,6 +49,18 @@ def test_load_result_rejects_tampered_artifact(tmp_path):
     path.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid"):
         load_result(path)
+
+
+def test_persisted_result_enters_shared_ranking_contract(tmp_path):
+    path = save_result(tmp_path, _result())
+    context = EvaluationContext("ctx", ("instance-a",), "nsga2", 7, "g1")
+    evaluation = load_evaluation(
+        path,
+        candidate_id="candidate-a",
+        instance_id="instance-a",
+        context=context,
+    )
+    assert evaluation.fronts["instance-a"].tolist() == [[1.0, 2.0]]
 
 
 def test_result_artifact_does_not_overwrite(tmp_path):

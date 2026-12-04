@@ -8,6 +8,11 @@ from typing import Any
 
 import numpy as np
 
+from mohh.evaluation.contracts import (
+    EvaluationContext,
+    EvaluationResult,
+    validate_result,
+)
 from mohh.moea.contracts import MoeaResult
 from mohh.storage import write_new_text
 
@@ -86,6 +91,28 @@ def load_result(path: Path) -> MoeaResult:
         seed=payload["seed"],
         status=payload["status"],
     )
+
+
+def load_evaluation(
+    path: Path,
+    *,
+    candidate_id: str,
+    instance_id: str,
+    context: EvaluationContext,
+) -> EvaluationResult:
+    """Load one persisted front into the shared ranking evaluation contract."""
+    if instance_id not in context.instance_ids:
+        raise ValueError("instance_id must belong to the evaluation context")
+    result = load_result(path)
+    evaluation = EvaluationResult(
+        candidate_id,
+        context,
+        {instance_id: result.front},
+        result.evaluations,
+        result.status,
+    )
+    validate_result(evaluation)
+    return evaluation
 
 
 def artifact_hash(payload: dict[str, Any]) -> str:
