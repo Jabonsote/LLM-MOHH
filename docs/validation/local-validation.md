@@ -1,5 +1,35 @@
 # Validación local y estado de ingeniería
 
+## Búsquedas reducidas ejecutadas sobre `6a82da5`
+
+Fecha: 2026-12-04. Entorno: Python 3.12.2, dependencias del lockfile.
+
+Se ejecutaron y verificaron tres corridas clásicas independientes por CLI:
+
+```text
+uv run mohh demo --operator cx --seed 42 --output-dir .artifacts/reduced-classical/cx
+uv run mohh demo --operator pmx --seed 42 --output-dir .artifacts/reduced-classical/pmx
+uv run mohh demo --operator ox --seed 42 --output-dir .artifacts/reduced-classical/ox
+```
+
+Cada manifiesto pasó `uv run mohh verify <manifest>`. La configuración pidió
+tres generaciones; el campo legado `generations` registró el contador interno
+de pymoo como cuatro y las evaluaciones objetivo como doce. La configuración
+efectiva permite identificar el presupuesto pedido, pero el manifiesto demo
+no expone por separado `completed_generations`; no usar esta salida como
+comparación de presupuesto hasta completar ese contrato.
+
+También se ejecutó MOEA/D con tres objetivos, `partitions=1`, dos vecinos,
+dos generaciones solicitadas, semilla 42 y operadores CX, PMX y OX. En las
+tres corridas el tamaño efectivo fue tres, se completaron dos generaciones,
+se registraron seis evaluaciones objetivo y el frente tuvo forma `(3, 3)`.
+Cada artefacto `moea-result-1` pasó `verify_result`. Los artefactos están bajo
+`.artifacts/reduced-three-objective/` y son sintéticos; no están versionados.
+
+Las corridas comprueban que estas rutas se pueden ejecutar con presupuestos
+pequeños. No constituyen comparación de calidad, análisis estadístico ni
+validación contra un protocolo externo.
+
 ## Validación del commit `66e14d86b445c28a807bc80833270b2871bb9fdb`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
