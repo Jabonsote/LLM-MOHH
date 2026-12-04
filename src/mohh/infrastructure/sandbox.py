@@ -45,7 +45,7 @@ class RejectingSandbox:
     """Safe default that never evaluates generated source in-process."""
 
     def execute(self, source: str, policy: SandboxPolicy) -> object:
-        del source, policy
+        _validate_execution_inputs(source, policy)
         raise SandboxUnavailable("validated sandbox backend is not configured")
 
 
@@ -67,6 +67,7 @@ class BubblewrapSandbox:
             raise SandboxUnavailable("bubblewrap is not installed")
 
     def execute(self, source: str, policy: SandboxPolicy) -> SandboxResult:
+        _validate_execution_inputs(source, policy)
         validate_source(source)
         try:
             completed = subprocess.run(
@@ -122,3 +123,10 @@ def _set_limits(policy: SandboxPolicy) -> None:
     cpu_seconds = max(1, int(policy.max_seconds))
     setrlimit(RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     setrlimit(RLIMIT_AS, (policy.max_memory_bytes, policy.max_memory_bytes))
+
+
+def _validate_execution_inputs(source: str, policy: SandboxPolicy) -> None:
+    if not isinstance(source, str):
+        raise TypeError("sandbox source must be text")
+    if not isinstance(policy, SandboxPolicy):
+        raise TypeError("sandbox policy must be a SandboxPolicy")

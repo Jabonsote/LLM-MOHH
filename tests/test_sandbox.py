@@ -15,6 +15,15 @@ def test_default_sandbox_rejects_untrusted_source():
         RejectingSandbox().execute("raise SystemExit", SandboxPolicy())
 
 
+@pytest.mark.parametrize(
+    ("source", "policy"),
+    [(b"print(1)", SandboxPolicy()), ("print(1)", object())],
+)
+def test_sandbox_rejects_invalid_execution_inputs(source, policy):
+    with pytest.raises(TypeError, match="sandbox"):
+        RejectingSandbox().execute(source, policy)
+
+
 def test_sandbox_policy_denies_network():
     with pytest.raises(ValueError, match="deny network"):
         SandboxPolicy(network=True)
