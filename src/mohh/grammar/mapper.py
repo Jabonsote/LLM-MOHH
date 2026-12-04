@@ -101,6 +101,9 @@ def _select_production(
     state.used_positions.add(state.cursor)
     codon = genome[state.cursor]
     choice_index = codon % len(choices)
+    state.cursor += 1
+    state.consumed += 1
+    state.expansions += 1
     emit(
         observer,
         MappingEvent(
@@ -110,11 +113,13 @@ def _select_production(
             codon,
             choice_index,
             len(pending),
+            consumed=state.consumed,
+            codon_cursor=state.cursor,
+            wraps=state.wraps,
+            depth=state.depth,
+            nodes=state.nodes,
         ),
     )
-    state.cursor += 1
-    state.consumed += 1
-    state.expansions += 1
     return choices[choice_index]
 
 
