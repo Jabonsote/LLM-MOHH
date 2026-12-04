@@ -360,3 +360,10 @@ generadas, incluyendo las rechazadas, para permitir reconstruir la trayectoria
 del núcleo `(1+1)`. Las pruebas específicas y la suite completa mantienen
 `300 passed`; Mypy pasa. Esto no constituye todavía la integración LLaMEA con
 ejecución segura de operadores generados ni el protocolo científico completo.
+
+En `157bc5c` se añadió `evaluate_permutation_cohort`, que ejecuta varios
+operadores bajo un único `EvaluationContext` y los entrega al ranking compartido.
+La prueba compara una cohorte CX/OX sin duplicar la evaluación por estrategia.
+La validación ejecuta `301 passed`; Mypy, Ruff y formato pasan. Esta API prepara
+la reutilización por LLaMEA, pero no implica que exista todavía un sandbox real
+ni ejecución autorizada de código generado.
