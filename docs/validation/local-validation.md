@@ -893,3 +893,9 @@ En `e03d9be` `EvaluationContext` exige identidades no vacías y no ambiguas y
 semillas no negativas, evitando asociar resultados de ranking a contextos
 inválidos. La suite ejecuta `584 passed, 1 skipped`; cobertura de líneas
 `92.51%`, ramas `85.80%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `83214fe` `EvaluationResult` valida su identidad, estado y contador básico
+durante la construcción, mientras `validate_result` conserva las políticas más
+estrictas de completitud científica. La suite ejecuta `584 passed, 1 skipped`;
+cobertura de líneas `92.45%`, ramas `85.70%`; Ruff, formato, Mypy y el gate de
+ramas pasan.
