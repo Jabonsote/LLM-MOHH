@@ -13,7 +13,7 @@ from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-4"
+_SCHEMA = "ge-checkpoint-5"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -27,6 +27,7 @@ def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
         seed=snapshot.seed,
         codon_values=snapshot.codon_values,
         search_config=snapshot.search_config,
+        grammar_fingerprint=snapshot.grammar_fingerprint,
     )
 
 
@@ -41,6 +42,7 @@ def generation_snapshot(state: CheckpointState) -> GEGenerationSnapshot:
         seed=state.seed,
         codon_values=state.codon_values,
         search_config=state.search_config,
+        grammar_fingerprint=state.grammar_fingerprint,
     )
 
 
@@ -106,6 +108,7 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
             "seed": state.seed,
             "codon_values": state.codon_values,
             "search_config": _serialize_search_config(state.search_config),
+            "grammar_fingerprint": state.grammar_fingerprint,
             "variation_events": [
                 {
                     "generation": event.generation,

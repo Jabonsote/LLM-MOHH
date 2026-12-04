@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from mohh.grammar import Grammar, map_genome
+from mohh.grammar import Grammar, fingerprint_grammar, map_genome
 from mohh.search.ge.core import Individual, initialize, replace, tournament
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
@@ -73,6 +73,8 @@ def resume_ge(
     ):
         raise ValueError("snapshot codon values do not match the requested experiment")
     _validate_snapshot(grammar, snapshot, config)
+    if snapshot.grammar_fingerprint != fingerprint_grammar(grammar):
+        raise ValueError("snapshot grammar fingerprint does not match the request")
     if snapshot.search_config is None or _dynamics(snapshot.search_config) != _dynamics(
         config
     ):
@@ -137,6 +139,7 @@ def _continue_ge(
     on_generation: GenerationObserver | None,
     seed: int,
 ) -> GESearchResult:
+    grammar_fingerprint = fingerprint_grammar(grammar)
     events = list(previous_events)
     for generation in range(start_generation, config.generations):
         parent_a = tournament(population, size=config.tournament_size, rng=rng)
@@ -170,6 +173,7 @@ def _continue_ge(
                     seed,
                     config.codon_values,
                     config,
+                    grammar_fingerprint,
                 )
             )
     return GESearchResult(

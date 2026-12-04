@@ -69,6 +69,7 @@ class GEGenerationSnapshot:
     seed: int | None = None
     codon_values: int | None = None
     search_config: GESearchConfig | None = None
+    grammar_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         _validate_snapshot_metadata(self)
@@ -103,6 +104,16 @@ def _validate_snapshot_metadata(snapshot: GEGenerationSnapshot) -> None:
         snapshot.search_config, GESearchConfig
     ):
         raise ValueError("snapshot search configuration is invalid")
+    if snapshot.grammar_fingerprint is not None and (
+        not isinstance(snapshot.grammar_fingerprint, str)
+        or len(snapshot.grammar_fingerprint) != 64
+        or any(char not in "0123456789abcdef" for char in snapshot.grammar_fingerprint)
+    ):
+        raise ValueError("snapshot grammar fingerprint is invalid")
+    if snapshot.search_config is not None and snapshot.generation > (
+        snapshot.search_config.generations
+    ):
+        raise ValueError("snapshot generation exceeds its original budget")
 
 
 def _validate_snapshot_population(population: tuple[Individual, ...]) -> None:

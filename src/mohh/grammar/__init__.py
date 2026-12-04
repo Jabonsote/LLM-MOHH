@@ -1,6 +1,6 @@
 """BNF grammar model and deterministic genome mapping."""
 
-from mohh.grammar.identity import GrammarIdentity, identify_grammar
+from mohh.grammar.identity import GrammarIdentity, fingerprint_grammar, identify_grammar
 from mohh.grammar.interpreter import interpret_permutation
 from mohh.grammar.mapper import MappingResult, map_genome
 from mohh.grammar.observability import MappingEvent, MappingObserver
@@ -14,6 +14,7 @@ __all__ = [
     "MappingObserver",
     "interpret_permutation",
     "identify_grammar",
+    "fingerprint_grammar",
     "map_genome",
     "parse_bnf",
 ]

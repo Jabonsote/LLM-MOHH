@@ -1,5 +1,7 @@
 """Vertical tests for the injected-evaluator GE loop."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -273,6 +275,48 @@ def test_ge_resume_rejects_snapshot_mapped_with_another_grammar():
         )
 
 
+def test_ge_resume_rejects_grammar_change_outside_current_derivations():
+    original = parse_bnf("<start> ::= cx")
+    changed = parse_bnf("<start> ::= cx\n<unused> ::= extra")
+    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    snapshots = []
+    run_ge(
+        original,
+        config,
+        seed=13,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+
+    with pytest.raises(ValueError, match="grammar fingerprint"):
+        resume_ge(
+            changed,
+            config,
+            snapshots[0],
+            seed=13,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
+@pytest.mark.parametrize("fingerprint", ["short", "g" * 64])
+def test_ge_snapshot_rejects_invalid_grammar_fingerprint(fingerprint):
+    grammar = parse_bnf("<start> ::= cx")
+    config = GESearchConfig(population_size=2, genome_length=2, generations=1)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=16,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+
+    with pytest.raises(ValueError, match="grammar fingerprint"):
+        replace(snapshots[0], grammar_fingerprint=fingerprint)
+
+
 def test_ge_resume_rejects_individual_with_different_codon_domain():
     grammar = parse_bnf("<start> ::= cx")
     config = GESearchConfig(population_size=2, genome_length=2, generations=2)
@@ -299,6 +343,7 @@ def test_ge_resume_rejects_individual_with_different_codon_domain():
         snapshot.seed,
         snapshot.codon_values,
         snapshot.search_config,
+        snapshot.grammar_fingerprint,
     )
 
     with pytest.raises(ValueError, match="individual codon values"):

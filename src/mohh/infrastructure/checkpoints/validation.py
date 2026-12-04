@@ -19,6 +19,7 @@ _STATE_FIELDS = {
     "seed",
     "codon_values",
     "search_config",
+    "grammar_fingerprint",
     "variation_events",
 }
 
@@ -56,6 +57,13 @@ def read_state(value: Any) -> CheckpointState:
     if codon_values is not None and (type(codon_values) is not int or codon_values < 1):
         raise ValueError("checkpoint codon values are invalid")
     search_config = _read_search_config(value["search_config"])
+    grammar_fingerprint = value["grammar_fingerprint"]
+    if grammar_fingerprint is not None and (
+        not isinstance(grammar_fingerprint, str)
+        or len(grammar_fingerprint) != 64
+        or any(char not in "0123456789abcdef" for char in grammar_fingerprint)
+    ):
+        raise ValueError("checkpoint grammar fingerprint is invalid")
     if (
         not all(_tasks(items) for items in tasks)
         or not isinstance(value["rng_state"], dict)
@@ -80,6 +88,7 @@ def read_state(value: Any) -> CheckpointState:
         seed,
         codon_values,
         search_config,
+        grammar_fingerprint,
     )
 
 

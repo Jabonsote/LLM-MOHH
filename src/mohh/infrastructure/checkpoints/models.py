@@ -39,6 +39,7 @@ class CheckpointState:
     seed: int | None = None
     codon_values: int | None = None
     search_config: GESearchConfig | None = None
+    grammar_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         _validate_state(self)
@@ -62,16 +63,30 @@ def _validate_state(state: CheckpointState) -> None:
         raise ValueError("checkpoint RNG state must be a mapping")
     _validate_seed(state.seed)
     _validate_codon_values(state.codon_values)
-    if state.search_config is not None and not isinstance(
-        state.search_config, GESearchConfig
-    ):
-        raise ValueError("checkpoint search configuration is invalid")
+    _validate_search_identity(state)
     tasks = (*state.completed_tasks, *state.pending_tasks)
     if not all(isinstance(item, str) for item in tasks):
         raise ValueError("checkpoint tasks must be strings")
     if any(not isinstance(event, GEVariationEvent) for event in state.variation_events):
         raise ValueError("checkpoint variation events are invalid")
     _validate_variation_history(state)
+
+
+def _validate_search_identity(state: CheckpointState) -> None:
+    if state.search_config is not None and not isinstance(
+        state.search_config, GESearchConfig
+    ):
+        raise ValueError("checkpoint search configuration is invalid")
+    if state.search_config is not None and state.generation > (
+        state.search_config.generations
+    ):
+        raise ValueError("checkpoint generation exceeds its original budget")
+    if state.grammar_fingerprint is not None and (
+        not isinstance(state.grammar_fingerprint, str)
+        or len(state.grammar_fingerprint) != 64
+        or any(char not in "0123456789abcdef" for char in state.grammar_fingerprint)
+    ):
+        raise ValueError("checkpoint grammar fingerprint is invalid")
 
 
 def _validate_variation_history(state: CheckpointState) -> None:

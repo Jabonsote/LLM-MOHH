@@ -2,7 +2,7 @@
 
 import pytest
 
-from mohh.grammar import identify_grammar, parse_bnf
+from mohh.grammar import Grammar, fingerprint_grammar, identify_grammar, parse_bnf
 
 
 def test_grammar_identity_is_stable_and_path_independent():
@@ -56,3 +56,24 @@ def test_grammar_identity_requires_effective_metadata():
             mapper_version="mapper-1",
             primitive_registry_id="primitives-1",
         )
+
+
+def test_grammar_fingerprint_captures_all_productions_and_alternative_order():
+    base = parse_bnf("<start> ::= cx | pmx\n<unused> ::= x")
+    same = Grammar({"unused": (("x",),), "start": (("cx",), ("pmx",))}, "start")
+    reordered = parse_bnf("<start> ::= pmx | cx\n<unused> ::= x")
+    extended = parse_bnf("<start> ::= cx | pmx\n<unused> ::= x | y")
+
+    assert fingerprint_grammar(base) == fingerprint_grammar(same)
+    assert fingerprint_grammar(base) != fingerprint_grammar(reordered)
+    assert fingerprint_grammar(base) != fingerprint_grammar(extended)
+
+
+def test_grammar_copies_and_freezes_production_mapping():
+    productions = {"start": (("cx",),)}
+    grammar = Grammar(productions, "start")
+    productions["start"] = (("pmx",),)
+
+    assert grammar.productions["start"] == (("cx",),)
+    with pytest.raises(TypeError):
+        grammar.productions["start"] = (("ox",),)
