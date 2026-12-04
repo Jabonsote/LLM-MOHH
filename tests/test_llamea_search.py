@@ -2,8 +2,11 @@
 
 import pytest
 
+from mohh.infrastructure.llm import MockProvider
+from mohh.infrastructure.llm_contracts import LlmResponse
 from mohh.search.llamea import LLaMEAConfig, run_llamea
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.provider import LlmProposalGenerator
 
 
 def test_llamea_accepts_only_improvements_by_default():
@@ -51,3 +54,29 @@ def test_llamea_records_feedback_without_changing_evaluation():
         "context-1",
     )
     assert observed == list(result.feedback)
+
+
+def test_llamea_runs_with_provider_feedback_adapter():
+    provider = MockProvider(LlmResponse("2", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        render=lambda candidate: str(candidate),
+        render_feedback=lambda candidate, feedback: (
+            f"{candidate}:{feedback.context_id}"
+        ),
+        parse=int,
+    )
+    result = run_llamea(
+        1,
+        LLaMEAConfig(),
+        generate=generator,
+        generate_with_feedback=generator.generate_with_feedback,
+        feedback_factory=lambda _candidate, _score, _iteration: FeedbackArtifact(
+            "ranking", "ctx-1", {"1": 1.0}
+        ),
+        evaluate=float,
+    )
+    assert result.incumbent == 1
+    assert result.feedback[0].context_id == "ctx-1"
+    assert provider.request_records[0].prompt_sha256
