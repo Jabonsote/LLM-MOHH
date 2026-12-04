@@ -35,7 +35,15 @@ def evaluate_permutation_operator(
     fronts = {}
     evaluations = 0
     for offset, instance_id in enumerate(context.instance_ids):
-        result = run_moea(operator, instances[instance_id], context.seed + offset)
+        seed = context.seed + offset
+        result = run_moea(operator, instances[instance_id], seed)
+        if result.status != "completed":
+            raise RuntimeError(
+                f"MOEA evaluation for instance {instance_id!r} "
+                f"ended with status {result.status!r}"
+            )
+        if result.seed != seed:
+            raise ValueError("MOEA result seed does not match the requested seed")
         fronts[instance_id] = result.front
         evaluations += result.evaluations
     return EvaluationResult(candidate_id, context, fronts, evaluations)

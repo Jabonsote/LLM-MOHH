@@ -9,6 +9,7 @@ from mohh.evaluation import EvaluationContext
 from mohh.infrastructure import validate_source
 from mohh.infrastructure.llm import MockProvider
 from mohh.infrastructure.llm_contracts import LlmResponse
+from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import cycle_pair, ordered_pair
 from mohh.search.llamea import (
     LLaMEAConfig,
@@ -23,9 +24,19 @@ def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
     context = EvaluationContext("ctx", ("instance",), "moead", 1, "budget")
     instances = {"instance": SimpleNamespace(n_var=2, n_obj=2)}
 
-    def run(operator, _problem, _seed):
+    def run(operator, _problem, seed):
         value = 0.0 if operator is cycle_pair else 1.0
-        return SimpleNamespace(front=np.array([[value, value]]), evaluations=1)
+        return MoeaResult(
+            front=np.array([[value, value]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            status="completed",
+        )
 
     scorer = permutation_cohort_evaluator(
         lambda candidate: candidate,
