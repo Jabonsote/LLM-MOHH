@@ -20,14 +20,16 @@ class EvaluationContext:
 
     def __post_init__(self) -> None:
         identities = (self.context_id, self.moea_id, self.budget_id)
-        if any(not isinstance(value, str) or not value for value in identities):
+        if any(not isinstance(value, str) or not value.strip() for value in identities):
             raise ValueError("context identities are required")
         if not isinstance(self.seed, int) or isinstance(self.seed, bool):
             raise ValueError("context seed must be an integer")
+        if self.seed < 0:
+            raise ValueError("context seed must be non-negative")
         if not isinstance(self.instance_ids, tuple) or not self.instance_ids:
             raise ValueError("instance identities must be a nonempty tuple")
         if any(
-            not isinstance(instance_id, str) or not instance_id
+            not isinstance(instance_id, str) or not instance_id.strip()
             for instance_id in self.instance_ids
         ):
             raise ValueError("instance identities must be nonempty")

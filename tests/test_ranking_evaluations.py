@@ -12,6 +12,12 @@ def test_rank_evaluations_rejects_empty_cohort():
         rank_evaluations(())
 
 
+@pytest.mark.parametrize("seed", [-1, 1.0, True])
+def test_evaluation_context_rejects_invalid_seed(seed):
+    with pytest.raises(ValueError, match="seed"):
+        EvaluationContext("ctx", ("i1",), "moead", seed, "budget")
+
+
 def test_rank_evaluations_averages_instance_ranks():
     context = EvaluationContext("ctx", ("i1", "i2"), "moead", 1, "b1")
     results = tuple(
