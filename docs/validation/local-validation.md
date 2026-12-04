@@ -480,3 +480,11 @@ compatibles de pymoo mediante capacidades, factory y configuración inyectadas.
 Una prueba registra un NSGA-II externo y lo ejecuta sin modificar GE, LLaMEA ni
 el coordinador. La suite ejecuta `316 passed, 1 skipped`; Mypy, Ruff y formato
 pasan.
+
+En `d7d0384` la prueba vertical de GE se amplió para usar una gramática que
+compone dos primitivas registradas (`<op> <op>`), en lugar de ejercitar sólo
+primitivas individuales. El flujo atraviesa mapeo, composición segura,
+evaluación MOEA y ranking compartido. La validación del HEAD ejecutó `323
+passed, 1 skipped`; Ruff, formato y Mypy pasan. La prueba no ejecuta código
+arbitrario y no constituye todavía el cierre del algoritmo GE completo ni de
+la ejecución LLaMEA.
