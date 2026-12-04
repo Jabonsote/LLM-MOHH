@@ -68,29 +68,11 @@ class GEGenerationSnapshot:
     variation_events: tuple[GEVariationEvent, ...]
     seed: int | None = None
     codon_values: int | None = None
+    search_config: GESearchConfig | None = None
 
     def __post_init__(self) -> None:
-        if type(self.generation) is not int or self.generation < 0:
-            raise ValueError("snapshot generation must be non-negative")
-        if type(self.evaluations) is not int or self.evaluations < 0:
-            raise ValueError("snapshot evaluations must be non-negative")
-        if not self.population:
-            raise ValueError("snapshot population must not be empty")
-        if any(not isinstance(item, Individual) for item in self.population):
-            raise ValueError("snapshot population must contain individuals")
-        if self.seed is not None and (type(self.seed) is not int or self.seed < 0):
-            raise ValueError("snapshot seed must be a non-negative integer")
-        if self.codon_values is not None and (
-            type(self.codon_values) is not int or self.codon_values < 1
-        ):
-            raise ValueError("snapshot codon values must be positive")
-        if any(
-            item.fitness is None
-            or not math.isfinite(item.fitness)
-            or item.mapping.genome != item.genome
-            for item in self.population
-        ):
-            raise ValueError("snapshot population must be evaluated and consistent")
+        _validate_snapshot_metadata(self)
+        _validate_snapshot_population(self.population)
         if len(self.variation_events) != self.generation:
             raise ValueError("snapshot variation history is incomplete")
         if tuple(event.generation for event in self.variation_events) != tuple(
@@ -98,6 +80,39 @@ class GEGenerationSnapshot:
         ):
             raise ValueError("snapshot variation history is not ordered")
         object.__setattr__(self, "rng_state", _freeze(self.rng_state))
+
+
+def _validate_snapshot_metadata(snapshot: GEGenerationSnapshot) -> None:
+    if type(snapshot.generation) is not int or snapshot.generation < 0:
+        raise ValueError("snapshot generation must be non-negative")
+    if type(snapshot.evaluations) is not int or snapshot.evaluations < 0:
+        raise ValueError("snapshot evaluations must be non-negative")
+    if not snapshot.population or any(
+        not isinstance(item, Individual) for item in snapshot.population
+    ):
+        raise ValueError("snapshot population must contain individuals")
+    if snapshot.seed is not None and (
+        type(snapshot.seed) is not int or snapshot.seed < 0
+    ):
+        raise ValueError("snapshot seed must be a non-negative integer")
+    if snapshot.codon_values is not None and (
+        type(snapshot.codon_values) is not int or snapshot.codon_values < 1
+    ):
+        raise ValueError("snapshot codon values must be positive")
+    if snapshot.search_config is not None and not isinstance(
+        snapshot.search_config, GESearchConfig
+    ):
+        raise ValueError("snapshot search configuration is invalid")
+
+
+def _validate_snapshot_population(population: tuple[Individual, ...]) -> None:
+    if any(
+        item.fitness is None
+        or not math.isfinite(item.fitness)
+        or item.mapping.genome != item.genome
+        for item in population
+    ):
+        raise ValueError("snapshot population must be evaluated and consistent")
 
 
 @dataclass(frozen=True)

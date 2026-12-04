@@ -5,7 +5,7 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from mohh.search.ge.core import Individual
-from mohh.search.ge.models import GEVariationEvent
+from mohh.search.ge.models import GESearchConfig, GEVariationEvent
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ class CheckpointState:
     variation_events: tuple[GEVariationEvent, ...] = ()
     seed: int | None = None
     codon_values: int | None = None
+    search_config: GESearchConfig | None = None
 
     def __post_init__(self) -> None:
         _validate_state(self)
@@ -61,6 +62,10 @@ def _validate_state(state: CheckpointState) -> None:
         raise ValueError("checkpoint RNG state must be a mapping")
     _validate_seed(state.seed)
     _validate_codon_values(state.codon_values)
+    if state.search_config is not None and not isinstance(
+        state.search_config, GESearchConfig
+    ):
+        raise ValueError("checkpoint search configuration is invalid")
     tasks = (*state.completed_tasks, *state.pending_tasks)
     if not all(isinstance(item, str) for item in tasks):
         raise ValueError("checkpoint tasks must be strings")

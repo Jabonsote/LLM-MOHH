@@ -4,6 +4,8 @@ from typing import Any
 
 import numpy as np
 
+from mohh.search.ge.models import GESearchConfig
+
 from .individuals import read_event, read_individual
 from .models import CheckpointIdentity, CheckpointState
 
@@ -16,6 +18,7 @@ _STATE_FIELDS = {
     "pending_tasks",
     "seed",
     "codon_values",
+    "search_config",
     "variation_events",
 }
 
@@ -52,6 +55,7 @@ def read_state(value: Any) -> CheckpointState:
     codon_values = value["codon_values"]
     if codon_values is not None and (type(codon_values) is not int or codon_values < 1):
         raise ValueError("checkpoint codon values are invalid")
+    search_config = _read_search_config(value["search_config"])
     if (
         not all(_tasks(items) for items in tasks)
         or not isinstance(value["rng_state"], dict)
@@ -75,7 +79,27 @@ def read_state(value: Any) -> CheckpointState:
         parsed_events,
         seed,
         codon_values,
+        search_config,
     )
+
+
+def _read_search_config(value: Any) -> GESearchConfig | None:
+    if value is None:
+        return None
+    fields = {
+        "population_size",
+        "genome_length",
+        "generations",
+        "tournament_size",
+        "mutation_probability",
+        "codon_values",
+    }
+    if not isinstance(value, dict) or set(value) != fields:
+        raise ValueError("checkpoint search configuration is invalid")
+    try:
+        return GESearchConfig(**value)
+    except (TypeError, ValueError) as error:
+        raise ValueError("checkpoint search configuration is invalid") from error
 
 
 def _tasks(value: Any) -> bool:

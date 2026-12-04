@@ -73,6 +73,10 @@ def resume_ge(
     ):
         raise ValueError("snapshot codon values do not match the requested experiment")
     _validate_snapshot(grammar, snapshot, config)
+    if snapshot.search_config is None or _dynamics(snapshot.search_config) != _dynamics(
+        config
+    ):
+        raise ValueError("snapshot search configuration does not match the request")
     rng = np.random.default_rng(seed)
     rng.bit_generator.state = dict(snapshot.rng_state)
     return _continue_ge(
@@ -165,6 +169,7 @@ def _continue_ge(
                     tuple(events),
                     seed,
                     config.codon_values,
+                    config,
                 )
             )
     return GESearchResult(
@@ -187,3 +192,14 @@ def _evaluate(
     ):
         raise ValueError("evaluator must return finite fitness values")
     return evaluated, len(evaluated)
+
+
+def _dynamics(config: GESearchConfig) -> tuple[int, int, int, float, int]:
+    """Return evolution parameters; the generation budget may be extended."""
+    return (
+        config.population_size,
+        config.genome_length,
+        config.tournament_size,
+        float(config.mutation_probability),
+        config.codon_values,
+    )

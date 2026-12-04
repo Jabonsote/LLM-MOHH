@@ -7,13 +7,13 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
-from mohh.search.ge.models import GEGenerationSnapshot
+from mohh.search.ge.models import GEGenerationSnapshot, GESearchConfig
 
 from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-3"
+_SCHEMA = "ge-checkpoint-4"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -26,6 +26,7 @@ def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
         variation_events=snapshot.variation_events,
         seed=snapshot.seed,
         codon_values=snapshot.codon_values,
+        search_config=snapshot.search_config,
     )
 
 
@@ -39,6 +40,7 @@ def generation_snapshot(state: CheckpointState) -> GEGenerationSnapshot:
         variation_events=state.variation_events,
         seed=state.seed,
         codon_values=state.codon_values,
+        search_config=state.search_config,
     )
 
 
@@ -103,6 +105,7 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
             "pending_tasks": list(state.pending_tasks),
             "seed": state.seed,
             "codon_values": state.codon_values,
+            "search_config": _serialize_search_config(state.search_config),
             "variation_events": [
                 {
                     "generation": event.generation,
@@ -112,6 +115,19 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
                 for event in state.variation_events
             ],
         },
+    }
+
+
+def _serialize_search_config(config: GESearchConfig | None) -> dict[str, Any] | None:
+    if config is None:
+        return None
+    return {
+        "population_size": config.population_size,
+        "genome_length": config.genome_length,
+        "generations": config.generations,
+        "tournament_size": config.tournament_size,
+        "mutation_probability": config.mutation_probability,
+        "codon_values": config.codon_values,
     }
 
 
