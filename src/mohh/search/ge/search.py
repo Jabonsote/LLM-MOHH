@@ -1,6 +1,6 @@
 """Minimal complete GE loop over an injected scientific evaluator."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -35,6 +35,15 @@ class GEVariationEvent:
 
 
 @dataclass(frozen=True)
+class GEGenerationSnapshot:
+    generation: int
+    population: tuple[Individual, ...]
+    evaluations: int
+    rng_state: Mapping[str, object]
+    variation_events: tuple[GEVariationEvent, ...]
+
+
+@dataclass(frozen=True)
 class GESearchResult:
     population: tuple[Individual, ...]
     generations: int
@@ -59,10 +68,16 @@ class GESearchResult:
 
 
 Evaluator = Callable[[tuple[Individual, ...]], tuple[float, ...]]
+GenerationObserver = Callable[[GEGenerationSnapshot], None]
 
 
 def run_ge(
-    grammar: Grammar, config: GESearchConfig, *, seed: int, evaluate: Evaluator
+    grammar: Grammar,
+    config: GESearchConfig,
+    *,
+    seed: int,
+    evaluate: Evaluator,
+    on_generation: GenerationObserver | None = None,
 ) -> GESearchResult:
     """Run GE using an injected evaluator and lower fitness as better."""
     rng = np.random.default_rng(seed)
@@ -94,6 +109,16 @@ def run_ge(
         evaluated_children, count = _evaluate(children, evaluate)
         population = replace(population, evaluated_children)
         evaluations += count
+        if on_generation is not None:
+            on_generation(
+                GEGenerationSnapshot(
+                    generation + 1,
+                    population,
+                    evaluations,
+                    rng.bit_generator.state,
+                    tuple(events),
+                )
+            )
     return GESearchResult(
         population, config.generations, evaluations, seed, tuple(events)
     )

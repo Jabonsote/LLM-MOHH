@@ -2,6 +2,7 @@
 
 from mohh.search.ge.core import Individual, initialize, replace, tournament
 from mohh.search.ge.search import (
+    GEGenerationSnapshot,
     GESearchConfig,
     GESearchResult,
     GEVariationEvent,
@@ -10,6 +11,7 @@ from mohh.search.ge.search import (
 
 __all__ = [
     "GESearchConfig",
+    "GEGenerationSnapshot",
     "GESearchResult",
     "GEVariationEvent",
     "Individual",

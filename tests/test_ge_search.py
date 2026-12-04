@@ -31,6 +31,22 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
     assert first.best.fitness <= first.middle.fitness <= first.worst.fitness
 
 
+def test_ge_generation_observer_receives_checkpointable_snapshots():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    snapshots = []
+    run_ge(
+        grammar,
+        GESearchConfig(population_size=2, genome_length=2, generations=2),
+        seed=4,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    assert [item.generation for item in snapshots] == [1, 2]
+    assert snapshots[-1].evaluations == 6
+    assert snapshots[-1].rng_state
+    assert len(snapshots[-1].variation_events) == 2
+
+
 def test_ge_evaluator_must_return_a_complete_cohort():
     grammar = parse_bnf("<start> ::= cx")
     config = GESearchConfig(population_size=2, genome_length=2)
