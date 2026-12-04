@@ -51,7 +51,4 @@ def _first_nonempty_line(lines: list[str]) -> tuple[int, str]:
 
 
 def _is_integer(token: str) -> bool:
-    try:
-        return int(token) == float(token)
-    except ValueError:
-        return False
+    return bool(re.fullmatch(r"[+-]?\d+", token))

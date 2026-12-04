@@ -46,6 +46,14 @@ def test_kc_loader_rejects_extra_matrix_values(tmp_path: Path):
         load_kc(path)
 
 
+@pytest.mark.parametrize("token", ["1.0", "1e0", "nan"])
+def test_kc_loader_rejects_non_integer_matrix_tokens(tmp_path: Path, token: str):
+    path = tmp_path / "invalid-token.txt"
+    path.write_text(f"facilities = 1 objectives = 1\n{token}\n0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="matrix row"):
+        load_kc(path)
+
+
 def test_kc_loader_requires_header_as_first_nonempty_record(tmp_path: Path):
     path = tmp_path / "invalid-header.txt"
     path.write_text(
