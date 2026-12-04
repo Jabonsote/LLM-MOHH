@@ -416,3 +416,8 @@ alcanzarse. El reporte identificó como módulos de mayor tamaño
 `grammar/mapper.py` (132 líneas), `ranking/original.py` (163),
 `search/llamea/search.py` (144) y `search/ge/search.py` (143). Estas cifras son
 de diagnóstico y no se presentan como cumplimiento de los límites objetivo.
+
+En `42be55b` `LLaMEAResult` valida la consistencia de sus trazas: scores,
+decisiones, propuestas y feedback deben cubrir exactamente las iteraciones y
+contener valores finitos. La suite completa ejecuta `313 passed, 1 skipped`;
+Mypy, Ruff y formato pasan.
