@@ -39,6 +39,13 @@ def test_mutation_supports_configured_codon_domain():
     assert all(0 <= value < 16 for value in result)
 
 
+def test_mutation_rejects_invalid_codon_domain():
+    with np.testing.assert_raises(ValueError):
+        mutate_genome(
+            (1, 2), probability=0.0, rng=np.random.default_rng(1), codon_values=0
+        )
+
+
 def test_mutation_rejects_boolean_probability_and_invalid_codons():
     with np.testing.assert_raises(ValueError):
         mutate_genome((1, 2), probability=True, rng=np.random.default_rng(1))
