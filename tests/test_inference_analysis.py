@@ -17,3 +17,8 @@ def test_bootstrap_rejects_invalid_observations():
         bootstrap_mean_ci([], resamples=2)
     with pytest.raises(ValueError, match="finite"):
         bootstrap_mean_ci([float("inf")])
+
+
+def test_bootstrap_rejects_negative_seed():
+    with pytest.raises(ValueError, match="seed"):
+        bootstrap_mean_ci([1.0, 2.0], seed=-1)
