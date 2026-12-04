@@ -818,3 +818,8 @@ En `b56a659` los artefactos de muestreo gramatical exigen una identidad textual
 no vacía y tipos estrictos para semilla y longitud genómica. La suite ejecuta
 `555 passed, 1 skipped`; cobertura de líneas `92.82%`, ramas `86.16%`; Ruff,
 formato, Mypy y el gate de ramas pasan.
+
+En `d5f6597` los snapshots GE exigen población evaluada y consistente, eventos
+de variación con genomas válidos e historial completo y ordenado antes de ser
+persistidos o reanudados. La suite ejecuta `556 passed, 1 skipped`; cobertura de
+líneas `92.61%`, ramas `85.81%`; Ruff, formato, Mypy y el gate de ramas pasan.
