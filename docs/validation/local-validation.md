@@ -580,3 +580,8 @@ En `290d602` `EvaluationContext` valida identidades como strings no vacíos,
 semillas enteras estrictas e IDs de instancia canónicos. Esto protege el
 contexto compartido usado por evaluación individual y cooperativa. La suite
 completa ejecuta `356 passed, 1 skipped`; Ruff, formato y Mypy pasan.
+
+En `093d577` `MoeadConfig` rechaza valores booleanos en particiones, vecinos y
+generaciones, preservando una interpretación estricta del presupuesto y de las
+direcciones Das--Dennis. La suite completa ejecuta `359 passed, 1 skipped`;
+Ruff, formato y Mypy pasan.
