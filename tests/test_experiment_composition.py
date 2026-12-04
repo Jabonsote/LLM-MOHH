@@ -4,7 +4,7 @@ import numpy as np
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.experiments.classical import run_problem
+from mohh.experiments.classical import run_experiment, run_problem
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
@@ -23,3 +23,6 @@ def test_experiment_boundary_accepts_injected_components():
     )
     result = run_problem(PymooProblem(problem), algorithm, seed=2)
     assert result.status == "completed"
+    assert (
+        run_experiment(PymooProblem(problem), algorithm, seed=2).status == "completed"
+    )

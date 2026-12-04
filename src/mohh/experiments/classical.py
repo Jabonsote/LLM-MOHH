@@ -15,6 +15,7 @@ from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
+from mohh.problems.contracts import Problem
 from mohh.problems.mqap import MQAP
 from mohh.provenance import experiment_provenance
 
@@ -55,11 +56,16 @@ def run_classical(settings: DemoConfig) -> dict[str, Any]:
     }
 
 
-def run_problem(problem: Any, algorithm: Moea, *, seed: int) -> MoeaResult:
+def run_problem(problem: Problem, algorithm: Moea, *, seed: int) -> MoeaResult:
     """Run injected components through the public experiment boundary."""
     if seed < 0:
         raise ValueError("seed must be non-negative")
     return algorithm.run(problem, seed)
+
+
+def run_experiment(problem: Problem, algorithm: Moea, *, seed: int) -> MoeaResult:
+    """Execute injected scientific components through the public use case."""
+    return run_problem(problem, algorithm, seed=seed)
 
 
 def _experiment_id(config: dict[str, Any], provenance: dict[str, Any]) -> str | None:
