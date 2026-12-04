@@ -1,71 +1,18 @@
 """Minimal complete GE loop over an injected scientific evaluator."""
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable
 
 import numpy as np
 
 from mohh.grammar import Grammar
 from mohh.search.ge.core import Individual, initialize, replace, tournament
+from mohh.search.ge.models import (
+    GEGenerationSnapshot,
+    GESearchConfig,
+    GESearchResult,
+    GEVariationEvent,
+)
 from mohh.search.ge.variation import make_children
-
-
-@dataclass(frozen=True)
-class GESearchConfig:
-    population_size: int = 6
-    genome_length: int = 16
-    generations: int = 2
-    tournament_size: int = 2
-    mutation_probability: float = 0.05
-
-    def __post_init__(self) -> None:
-        if self.population_size < 2 or self.genome_length < 2:
-            raise ValueError("population and genome sizes must be at least two")
-        if self.generations < 1:
-            raise ValueError("generations must be positive")
-        if not 1 <= self.tournament_size <= self.population_size:
-            raise ValueError("tournament size must fit the population")
-
-
-@dataclass(frozen=True)
-class GEVariationEvent:
-    generation: int
-    parent_genomes: tuple[tuple[int, ...], ...]
-    child_genomes: tuple[tuple[int, ...], ...]
-
-
-@dataclass(frozen=True)
-class GEGenerationSnapshot:
-    generation: int
-    population: tuple[Individual, ...]
-    evaluations: int
-    rng_state: Mapping[str, object]
-    variation_events: tuple[GEVariationEvent, ...]
-
-
-@dataclass(frozen=True)
-class GESearchResult:
-    population: tuple[Individual, ...]
-    generations: int
-    evaluations: int
-    seed: int
-    variation_events: tuple[GEVariationEvent, ...] = ()
-
-    @property
-    def best(self) -> Individual:
-        """Return the lowest-fitness individual in the ordered population."""
-        return self.population[0]
-
-    @property
-    def middle(self) -> Individual:
-        """Return the middle individual using the population order."""
-        return self.population[len(self.population) // 2]
-
-    @property
-    def worst(self) -> Individual:
-        """Return the highest-fitness individual in the ordered population."""
-        return self.population[-1]
-
 
 Evaluator = Callable[[tuple[Individual, ...]], tuple[float, ...]]
 GenerationObserver = Callable[[GEGenerationSnapshot], None]

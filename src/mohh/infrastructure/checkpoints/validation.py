@@ -5,7 +5,7 @@ from typing import Any
 
 from mohh.grammar.mapper import MappingResult
 from mohh.search.ge.core import Individual
-from mohh.search.ge.search import GEVariationEvent
+from mohh.search.ge.models import GEVariationEvent
 
 from .models import CheckpointIdentity, CheckpointState
 
