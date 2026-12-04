@@ -3,6 +3,7 @@
 from mohh.moea.composition import default_moea_registry
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.moead_contract import MoeadContractAdapter, MoeadRunConfig
 from mohh.moea.nsga2 import NSGA2Config, nsga2_adapter, nsga2_registry
 from mohh.moea.pymoo_adapter import (
     MoeaCapabilities,
@@ -19,6 +20,8 @@ __all__ = [
     "MoeaResult",
     "MoeadAdapter",
     "MoeadConfig",
+    "MoeadContractAdapter",
+    "MoeadRunConfig",
     "MoeadResult",
     "MoeaCapabilities",
     "MoeaRegistration",
