@@ -10,6 +10,21 @@ class ParentPair:
     first: tuple[int, ...]
     second: tuple[int, ...]
 
+    def __post_init__(self) -> None:
+        if not self.first or len(self.first) != len(self.second):
+            raise ValueError("parent permutations must have equal nonzero length")
+        if any(
+            not isinstance(value, int) or isinstance(value, bool)
+            for value in (*self.first, *self.second)
+        ):
+            raise ValueError("parent permutations must contain integers")
+        if len(set(self.first)) != len(self.first) or len(set(self.second)) != len(
+            self.second
+        ):
+            raise ValueError("parent permutations must not contain duplicates")
+        if set(self.first) != set(self.second):
+            raise ValueError("parent permutations must contain the same values")
+
 
 @dataclass(frozen=True)
 class SemanticRecord:
