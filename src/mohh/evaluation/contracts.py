@@ -7,6 +7,8 @@ from typing import Generic, Mapping, TypeVar
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.identity import config_id
+
 Candidate = TypeVar("Candidate")
 
 
@@ -65,6 +67,21 @@ class EvaluationContext:
                 "instance_id must belong to the evaluation context"
             ) from error
         return self.seed + offset
+
+    def archive_id(self, instance_id: str) -> str:
+        """Identify an archive by every evaluation condition and its instance."""
+        if instance_id not in self.instance_ids:
+            raise ValueError("archive instance must belong to the evaluation context")
+        return "evaluation-archive-v1:" + config_id(
+            {
+                "context_id": self.context_id,
+                "instance_ids": list(self.instance_ids),
+                "instance_id": instance_id,
+                "moea_id": self.moea_id,
+                "seed": self.seed,
+                "budget_id": self.budget_id,
+            }
+        )
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from mohh.evaluation import EvaluationContext, HistoricalRankingLedger
 from mohh.ranking import ArchiveState, RankingSnapshot
 
-_SCHEMA = "historical-ranking-ledger-3"
+_SCHEMA = "historical-ranking-ledger-4"
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from mohh.evaluation import EvaluationContext
 from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
 
-_SCHEMA = "ge-historical-evaluator-3"
+_SCHEMA = "ge-historical-evaluator-4"
 
 
 def encode_state(
@@ -97,7 +97,7 @@ def _restore_archives(
     if set(archives) != set(context.instance_ids) or len(archives) != len(raw):
         raise ValueError("historical evaluator archives are invalid")
     if any(
-        archive.context_id != f"{context.context_id}/{context.moea_id}/{instance}"
+        archive.context_id != context.archive_id(instance)
         for instance, archive in archives.items()
     ):
         raise ValueError("historical evaluator archive context does not match")

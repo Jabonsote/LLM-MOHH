@@ -20,9 +20,7 @@ class HistoricalRankingLedger:
     def __init__(self, context: EvaluationContext) -> None:
         self._context = context
         self._archives = {
-            instance: empty_archive(
-                f"{context.context_id}/{context.moea_id}/{instance}"
-            )
+            instance: empty_archive(context.archive_id(instance))
             for instance in context.instance_ids
         }
 
@@ -75,7 +73,7 @@ class HistoricalRankingLedger:
         if set(archives) != set(self._context.instance_ids):
             raise ValueError("historical archives do not match evaluation instances")
         for instance, archive in archives.items():
-            expected = f"{self._context.context_id}/{self._context.moea_id}/{instance}"
+            expected = self._context.archive_id(instance)
             if archive.context_id != expected:
                 raise ValueError("historical archive context does not match")
         cohorts = {frozenset(item.fronts) for item in archives.values()}
