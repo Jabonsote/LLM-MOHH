@@ -1,5 +1,37 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `8f7f5fbd13f40b0e473088d51159845df049c3e4`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
+Entorno: Python 3.12.2; dependencias verificadas con `uv sync --locked --group dev`.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest -q` | PASS: 762 passed, 1 skipped |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json --cov-report=term` | PASS líneas: 90.12%; ramas: 81.80% (objetivo de 85% pendiente) |
+| `git diff --check` | PASS |
+| `uv run python scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos >150 líneas, 42 funciones >30 líneas y 3 clases >100 líneas; los módulos nuevos de checkpoint/LLaMEA cumplen el límite de 150 líneas |
+
+Este incremento completa checkpoints JSON para LLaMEA en límites de iteración.
+El estado conserva la cohorte evaluada, las trazas de propuestas/aceptación,
+el estado del evaluador histórico y el contador acumulado de evaluaciones
+objetivo. `LlmProposalGenerator` conserva el ordinal de solicitudes; cuando
+usa `ReplayProvider`, también restaura el cursor y valida el hash del corpus de
+respuestas. Se añadieron pruebas de equivalencia entre ejecución continua y
+reanudada, incluida una ruta con MOEA real y otra con replay serializado.
+
+La reanudación de llamadas a proveedores remotos no ofrece semántica exactly-
+once: una interrupción después de que el servicio procese una solicitud pero
+antes de publicar el checkpoint puede repetir la consulta y su costo. Los
+registros de intentos remotos requieren persistencia/eventos adicionales.
+La cobertura de ramas permanece bajo el gate y no se considera aprobada. No se
+demostró equivalencia con protocolos científicos externos ni se ejecutaron
+consultas LLM pagadas.
+
 ## Validación del commit `052f57d`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
