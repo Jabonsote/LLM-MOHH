@@ -1,8 +1,7 @@
 """Small structural contracts for optimization problems."""
 
-from typing import Protocol
+from typing import Any, Protocol
 
-import numpy as np
 from numpy.typing import NDArray
 
 
@@ -12,4 +11,4 @@ class Problem(Protocol):
     n_var: int
     n_obj: int
 
-    def evaluate(self, solution: NDArray[np.int64]) -> NDArray[np.int64]: ...
+    def evaluate(self, solution: NDArray[Any]) -> NDArray[Any]: ...
