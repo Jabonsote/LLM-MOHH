@@ -56,3 +56,13 @@ def test_primitive_contract_rejects_invalid_definitions(factory):
 def test_primitive_registry_rejects_non_primitive_registration():
     with pytest.raises(TypeError, match="Primitive"):
         PrimitiveRegistry().register(object())
+
+
+def test_primitive_registry_validates_initial_entries():
+    value = primitive("cx")
+    with pytest.raises(ValueError, match="names"):
+        PrimitiveRegistry({" ": value})
+    with pytest.raises(TypeError, match="Primitives"):
+        PrimitiveRegistry({"cx": object()})
+    with pytest.raises(ValueError, match="match"):
+        PrimitiveRegistry({"alias": value})
