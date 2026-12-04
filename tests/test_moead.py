@@ -6,6 +6,7 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooMQAP
 from mohh.moea import MoeadAdapter, MoeadConfig
+from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
 
 
@@ -24,9 +25,9 @@ def test_moead_adapter_returns_typed_scientific_result():
             ]
         ),
     )
-    result = MoeadAdapter(PermutationCrossover("cx"), NoMutation()).run(
-        PymooMQAP(domain), MoeadConfig(), seed=42
-    )
+    result = MoeadAdapter(
+        PermutationCrossover(permutation_pair("cx")), NoMutation()
+    ).run(PymooMQAP(domain), MoeadConfig(), seed=42)
     assert result.status == "completed"
     assert result.evaluations > 0
     assert result.generations == 4  # pymoo counts the initialized generation
