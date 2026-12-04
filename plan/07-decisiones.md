@@ -3,7 +3,7 @@
 | ADR | Estado | Decisión / justificación |
 |---|---|---|
 | 001 | Propuesta | Monolito modular en repo independiente, con puertos para MOEA, búsqueda, ejecución y ranking. El repo ya existe: no crear uno nuevo ni borrar su contenido. |
-| 002 | Condición obligatoria | Ranking de Morales del commit de referencia como baseline; fixtures antes de portar. Confirmar revisión de los experimentos históricos. |
+| 002 | Condición obligatoria | Procedimiento de ranking del commit de referencia como baseline; fixtures antes de portar. Confirmar revisión de los experimentos históricos. |
 | 003 | Condición obligatoria | Evaluador compartido y ranking individual por MOEA; identidad completa para un MOEA. |
 | 004 | Pendiente | Agregación para múltiples MOEAs: comparar alternativas y obtener aprobación científica; no habilitar fórmula por omisión. |
 | 005 | Condición obligatoria | Código no confiable solo en aislamiento real y probado; fail-closed por entorno. |

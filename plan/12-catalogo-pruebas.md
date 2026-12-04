@@ -215,7 +215,7 @@ En todas las filas usar fixtures mínimos, referencia Morales fijada, respuestas
 | LL-GE-03 | Resolver split para ambas búsquedas | Mismo manifiesto y lista efectiva train; test reservado. |
 | LL-GE-04 | Inyectar evaluador espía en ambas búsquedas | Ambas invocan el mismo contrato/implementación configurada. |
 | LL-RANK-01 | Incorporar candidato a cohorte controlada | Rankings de todos los comparados recalculados en snapshot común. |
-| LL-RANK-02 | Agregar frente que modifica nadir | Recalcular HV históricos según Morales y registrar snapshot nuevo. |
+| LL-RANK-02 | Agregar frente que modifica el punto de referencia | Recalcular los valores HV históricos según el procedimiento de búsqueda fijado y registrar un snapshot nuevo. |
 | LL-RANK-03 | Comparar fitness de dos snapshots incompatibles | Comparación prohibida o recálculo en cohorte aprobada. |
 | LL-RANK-04 | Seleccionar con ranks 1 y 2 en mismo snapshot | Preferir 1, incluyendo adaptador de maximización. |
 | LL-RANK-05 | Empates exactos de HV | Promedio de posiciones según original. |

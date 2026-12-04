@@ -25,7 +25,7 @@ digraph LLM_MOHH {
   subgraph cluster_cientifico {
     label="EVALUACIÓN Y FITNESS COMPARTIDAS"; labelloc=t; color="#abd8ca"; style="rounded,filled"; fillcolor="#f2fbf7"; fontname="DejaVu Sans Bold"; fontcolor="#246855";
     evaluator [label="evaluation/\ncohortes · evaluación · estado\narchivo de frentes por MOEA/instancia", fillcolor="#c9eee0", color="#5ca98e"];
-    ranking [label="ranking/original\nMorales: nadir · HV · rangos", fillcolor="#d7f3e7"];
+    ranking [label="ranking/original\nReferencia: punto · HV · rangos", fillcolor="#d7f3e7"];
     aggregate [label="ranking/aggregation\ncooperativa opcional\nfórmula pendiente", fillcolor="#edf9f4", style="rounded,filled,dashed"];
     snapshot [label="ranking/snapshot\nfitness + contexto versionado\nmenor es mejor", fillcolor="#c9eee0"];
     feedback [label="feedback/\nproyección opcional del snapshot", fillcolor="#e4f7ef"];

@@ -1,5 +1,33 @@
 # Validación local y estado de ingeniería
 
+## Última validación ejecutada
+
+Fecha: 2026-12-04. Commit de implementación evaluado: `903ab8d`.
+Entorno: Python 3.12.2, `uv.lock`, instalación mediante
+`uv sync --locked --group dev`.
+
+| Comprobación | Resultado |
+|---|---|
+| Instalación (`uv sync --locked --group dev`) | PASS |
+| Suite (`uv run pytest -q`) | PASS: 717 passed, 1 skipped |
+| Cobertura líneas, ramas (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | MEASURED: 91.18% líneas; 83.71% ramas; gate de ramas PENDING |
+| Ruff (`uv run ruff check src scripts tests`) | PASS |
+| Formato (`uv run ruff format --check src scripts tests`) | PASS: 193 archivos |
+| Mypy (`uv run mypy`) | PASS: 124 archivos fuente |
+| Diff (`git diff --check`) | PASS |
+| Tamaño (`uv run python scripts/check_code_size.py src/mohh`) | REVIEW: 13 módulos >150 líneas; 37 definiciones >30 líneas; un tipo >100 líneas |
+
+La cobertura de ramas está debajo de la meta de 85%; no se presenta como
+aprobada. Los tamaños se reportan como oportunidades de revisión, no se
+resuelven mediante exclusiones. La suite incluye una prueba de equivalencia
+entre ejecución GE continua y reanudada; no representa equivalencia con el
+protocolo científico histórico.
+
+## Evidencia histórica
+
+Las entradas siguientes corresponden a commits anteriores y se conservan como
+historial; no son resultados del commit `903ab8d`.
+
 Fecha de ejecución: 2026-12-04. Commit evaluado: `e32b2eb`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
@@ -38,7 +66,7 @@ parser y mapper BNF acotado, GE reducido, ranking compartido, checkpoints,
 proveedores LLM mock/replay, LLaMEA `(1+1)` con feedback auditable, sandbox rechazador, MOEA/D,
 NSGA-II, SMS-EMOA, indicadores auxiliares, telemetría y configuración
 componible, caracterización estática y semántica reducida de gramáticas y
-operadores. La equivalencia histórica con Morales, sandbox real, proveedores
+operadores. La equivalencia con el protocolo histórico de referencia, sandbox real, proveedores
 de pago, SLURM, evaluación final y experimentos completos siguen sin validarse.
 
 ## Estado de incrementos y entregas
@@ -56,7 +84,7 @@ el subcomponente. No se declara ninguna entrega científica completa.
   `plan`, `status`, `resume`, `report` y `replay` no existen.
 - El arnés de caracterización añade regresiones para procedencia, rutas
   externas, contaminación por `PYTHONPATH` y protección de fixtures; todavía
-  no constituye una comparación contra Morales porque no se ha ejecutado un
+  no constituye una comparación contra la referencia histórica porque no se ha ejecutado un
   checkout autorizado de esa referencia.
 - El sandbox disponible rechaza código no confiable; no hay backend de
   aislamiento real validado.
@@ -110,7 +138,7 @@ externos.
 
 El ranking dispone ahora de una ruta histórica explícita que recalcula
 hipervolúmenes y ranks de la cohorte acumulada por instancia cuando cambia el
-nadir; la equivalencia con el protocolo histórico de Morales sigue pendiente.
+nadir; la equivalencia con el protocolo histórico de referencia sigue pendiente.
 
 GE rechaza probabilidades de mutación inválidas y fitness no finitas antes de
 ordenar o reemplazar individuos.

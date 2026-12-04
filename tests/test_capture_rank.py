@@ -1,4 +1,4 @@
-"""Tests for the harness, not scientific regression against Morales."""
+"""Tests for the harness, not scientific regression against a reference."""
 
 import subprocess
 import sys
