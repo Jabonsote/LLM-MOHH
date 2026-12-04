@@ -585,3 +585,8 @@ En `093d577` `MoeadConfig` rechaza valores booleanos en particiones, vecinos y
 generaciones, preservando una interpretación estricta del presupuesto y de las
 direcciones Das--Dennis. La suite completa ejecuta `359 passed, 1 skipped`;
 Ruff, formato y Mypy pasan.
+
+En `82a07c3` la configuración componible exige nombres de componentes y
+backends como strings no vacíos, evitando identidades ambiguas durante la
+composición. La suite completa ejecuta `361 passed, 1 skipped`; Ruff, formato
+y Mypy pasan.
