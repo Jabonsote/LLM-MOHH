@@ -1,0 +1,69 @@
+"""Deterministic genotype sampling independent of persistence."""
+
+from collections.abc import Callable
+
+import numpy as np
+
+from mohh.grammar import Grammar, map_genome
+
+from .sampling_models import MappingSample, SamplingSummary
+
+
+def sample_genomes(
+    grammar: Grammar,
+    *,
+    samples: int,
+    genome_length: int,
+    seed: int,
+    max_wraps: int = 2,
+    max_depth: int = 32,
+    observer: Callable[[MappingSample], None] | None = None,
+) -> tuple[tuple[MappingSample, ...], SamplingSummary]:
+    """Sample fixed-length genomes with an RNG local to characterization."""
+    if samples < 1 or genome_length < 1:
+        raise ValueError("samples and genome_length must be positive")
+    rng = np.random.default_rng(seed)
+    observations = tuple(
+        _observe(_map_one(grammar, rng, genome_length, max_wraps, max_depth), observer)
+        for _ in range(samples)
+    )
+    return observations, _summarize(observations)
+
+
+def _map_one(
+    grammar: Grammar,
+    rng: np.random.Generator,
+    length: int,
+    max_wraps: int,
+    max_depth: int,
+) -> MappingSample:
+    genome = tuple(int(value) for value in rng.integers(0, 256, length))
+    return MappingSample(
+        genome,
+        map_genome(grammar, genome, max_wraps=max_wraps, max_depth=max_depth),
+    )
+
+
+def _summarize(observations: tuple[MappingSample, ...]) -> SamplingSummary:
+    valid = [sample for sample in observations if not sample.result.invalid]
+    failures: dict[str, int] = {}
+    for sample in observations:
+        reason = sample.result.failure_reason
+        if reason is not None:
+            failures[reason] = failures.get(reason, 0) + 1
+    return SamplingSummary(
+        len(observations),
+        len(valid),
+        len(observations) - len(valid),
+        len({sample.genome for sample in observations}),
+        len({sample.result.phenotype for sample in valid}),
+        failures,
+    )
+
+
+def _observe(
+    sample: MappingSample, observer: Callable[[MappingSample], None] | None
+) -> MappingSample:
+    if observer is not None:
+        observer(sample)
+    return sample

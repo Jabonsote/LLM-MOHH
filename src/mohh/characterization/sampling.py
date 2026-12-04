@@ -1,42 +1,21 @@
 """Reproducible genotype sampling without MOEA or selection side effects."""
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
-from typing import Mapping, TypeAlias
 
-import numpy as np
-
+from mohh.characterization.sampling_generation import sample_genomes
+from mohh.characterization.sampling_models import MappingSample, SamplingSummary
 from mohh.characterization.sampling_validation import validate_payload
-from mohh.grammar.mapper import MappingResult, map_genome
-from mohh.grammar.parser import Grammar
 from mohh.storage import write_new_text
 
-Genome: TypeAlias = tuple[int, ...]
-
-
-@dataclass(frozen=True)
-class MappingSample:
-    genome: Genome
-    result: MappingResult
-
-
-@dataclass(frozen=True)
-class SamplingSummary:
-    attempts: int
-    valid: int
-    invalid: int
-    unique_genomes: int
-    unique_phenotypes: int
-    failure_counts: Mapping[str, int]
-
-    def __post_init__(self) -> None:
-        """Prevent callers from mutating published characterization data."""
-        object.__setattr__(
-            self, "failure_counts", MappingProxyType(dict(self.failure_counts))
-        )
+__all__ = [
+    "MappingSample",
+    "SamplingSummary",
+    "sample_genomes",
+    "sampling_payload",
+    "save_sampling",
+    "load_sampling",
+]
 
 
 def sampling_payload(
@@ -89,66 +68,6 @@ def load_sampling(path: Path) -> dict[str, object]:
         raise ValueError("sampling payload must be an object")
     validate_payload(payload)
     return payload
-
-
-def sample_genomes(
-    grammar: Grammar,
-    *,
-    samples: int,
-    genome_length: int,
-    seed: int,
-    max_wraps: int = 2,
-    max_depth: int = 32,
-    observer: Callable[[MappingSample], None] | None = None,
-) -> tuple[tuple[MappingSample, ...], SamplingSummary]:
-    """Sample fixed-length genomes with an RNG local to this characterization."""
-    if samples < 1 or genome_length < 1:
-        raise ValueError("samples and genome_length must be positive")
-    rng = np.random.default_rng(seed)
-    observations = tuple(
-        _observe(_map_one(grammar, rng, genome_length, max_wraps, max_depth), observer)
-        for _ in range(samples)
-    )
-    return observations, _summarize(observations)
-
-
-def _map_one(
-    grammar: Grammar,
-    rng: np.random.Generator,
-    length: int,
-    max_wraps: int,
-    max_depth: int,
-) -> MappingSample:
-    genome = tuple(int(value) for value in rng.integers(0, 256, length))
-    return MappingSample(
-        genome,
-        map_genome(grammar, genome, max_wraps=max_wraps, max_depth=max_depth),
-    )
-
-
-def _summarize(observations: tuple[MappingSample, ...]) -> SamplingSummary:
-    valid = [sample for sample in observations if not sample.result.invalid]
-    failures: dict[str, int] = {}
-    for sample in observations:
-        reason = sample.result.failure_reason
-        if reason is not None:
-            failures[reason] = failures.get(reason, 0) + 1
-    return SamplingSummary(
-        attempts=len(observations),
-        valid=len(valid),
-        invalid=len(observations) - len(valid),
-        unique_genomes=len({sample.genome for sample in observations}),
-        unique_phenotypes=len({sample.result.phenotype for sample in valid}),
-        failure_counts=failures,
-    )
-
-
-def _observe(
-    sample: MappingSample, observer: Callable[[MappingSample], None] | None
-) -> MappingSample:
-    if observer is not None:
-        observer(sample)
-    return sample
 
 
 def _observation_payload(sample: MappingSample) -> dict[str, object]:
