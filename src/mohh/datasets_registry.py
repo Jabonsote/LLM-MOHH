@@ -1,8 +1,11 @@
 """Identity-based dataset instance resolution."""
 
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
+
+T = TypeVar("T")
 
 
 def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> Path:
@@ -29,3 +32,15 @@ def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> 
     if digest != expected_hash:
         raise ValueError("instance content hash does not match manifest")
     return path
+
+
+def load_verified_instance(
+    root: Path,
+    manifest: dict[str, Any],
+    instance_id: str,
+    loader: Callable[[Path], T],
+) -> T:
+    """Resolve an identity-checked path and delegate parsing to an injected loader."""
+    if not callable(loader):
+        raise TypeError("instance loader must be callable")
+    return loader(resolve_instance(root, manifest, instance_id))
