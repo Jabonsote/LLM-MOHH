@@ -2,23 +2,30 @@
 
 import hashlib
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 
 def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> Path:
     """Resolve and verify one manifest entry by identity, not filename."""
+    raw_records = manifest.get("instances", [])
+    if not isinstance(raw_records, list):
+        raise ValueError("manifest instances must be a list")
     records = [
         record
-        for record in manifest.get("instances", [])
-        if record.get("id") == instance_id
+        for record in raw_records
+        if isinstance(record, dict) and record.get("id") == instance_id
     ]
     if len(records) != 1:
         raise ValueError(f"instance identity is not unique: {instance_id}")
     record = records[0]
-    path = (root / cast(str, record["path"])).resolve(strict=True)
+    relative_path = record.get("path")
+    expected_hash = record.get("sha256")
+    if not isinstance(relative_path, str) or not isinstance(expected_hash, str):
+        raise ValueError("manifest instance requires path and sha256")
+    path = (root / relative_path).resolve(strict=True)
     if not path.is_relative_to(root.resolve()) or not path.is_file():
         raise ValueError("manifest instance is outside dataset root")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if digest != record.get("sha256"):
+    if digest != expected_hash:
         raise ValueError("instance content hash does not match manifest")
     return path
