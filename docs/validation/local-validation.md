@@ -565,3 +565,8 @@ skipped`; Ruff, formato y Mypy pasan.
 En `706376f` se cubrieron las validaciones del núcleo GE para inicialización
 vacía, torneos inválidos, individuos sin fitness y exceso de descendientes. La
 suite completa ejecuta `349 passed, 1 skipped`; Ruff, formato y Mypy pasan.
+
+En `0e9c5b4` el archivo histórico del ranking valida explícitamente que los
+payloads sean mappings y rechaza valores derivados inconsistentes en archivos
+vacíos. La suite completa ejecuta `350 passed, 1 skipped`; Ruff, formato y
+Mypy pasan.
