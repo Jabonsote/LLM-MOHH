@@ -121,6 +121,11 @@ dimensiones disponibles por separado. La validación posterior ejecutó `248
 passed`, con `90.99%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasaron.
 
+En `f23aba5` los contratos LLM rechazan explícitamente booleanos usados como
+contadores de tokens, evitando que el subtipo de Python `bool` se registre como
+consumo científico válido. La suite completa permanece en `248 passed` y
+`90.99%` de líneas; la cobertura de ramas sigue en `79.97%`.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
