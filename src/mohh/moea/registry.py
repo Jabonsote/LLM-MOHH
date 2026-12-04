@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Callable, Mapping
+from typing import Callable, Mapping, cast
 
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
@@ -21,6 +21,7 @@ class MoeaRegistration:
     name: str
     capabilities: MoeaCapabilities
     builder: MoeaBuilder
+    config_type: type[PymooRunConfig] = PymooRunConfig
 
 
 class MoeaRegistry:
@@ -55,6 +56,19 @@ class MoeaRegistry:
         sampling: Sampling | None = None,
     ) -> Moea:
         return self._registration(name).builder(config, crossover, mutation, sampling)
+
+    def build_from_parameters(
+        self,
+        name: str,
+        parameters: Mapping[str, object],
+        crossover: Crossover,
+        mutation: Mutation,
+        sampling: Sampling | None = None,
+    ) -> Moea:
+        registration = self._registration(name)
+        config_factory = cast(Callable[..., PymooRunConfig], registration.config_type)
+        config = config_factory(**dict(parameters))
+        return registration.builder(config, crossover, mutation, sampling)
 
     def _registration(self, name: str) -> MoeaRegistration:
         try:
