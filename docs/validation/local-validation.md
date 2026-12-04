@@ -961,3 +961,9 @@ procedencia compuestas solo por espacios, además de exigir dimensiones
 consistentes para soluciones y objetivos. La suite ejecuta `603 passed, 1
 skipped`; cobertura de líneas `92.56%`, ramas `86.00%`; Ruff, formato, Mypy y el
 gate de ramas pasan.
+
+En `c28fd4b` la procedencia solo incorpora `uv.lock` cuando el directorio raíz
+contiene un `pyproject.toml` cuyo proyecto es `llm-mohh`; se ignoran lockfiles
+de proyectos ascendientes no relacionados. La suite ejecuta `605 passed, 1
+skipped`; cobertura de líneas `92.57%`, ramas `86.08%`; Ruff, formato, Mypy y el
+gate de ramas pasan.
