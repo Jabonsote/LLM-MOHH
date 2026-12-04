@@ -1,5 +1,6 @@
 """Stable contracts and records for deterministic LLM integrations."""
 
+import json
 import math
 from dataclasses import dataclass
 from hashlib import sha256
@@ -46,6 +47,19 @@ class LlmRequest:
     def prompt_sha256(self) -> str:
         return sha256(self.prompt.encode("utf-8")).hexdigest()
 
+    @property
+    def effective_sha256(self) -> str:
+        value = json.dumps(
+            {
+                "model": self.model,
+                "prompt": self.prompt_sha256,
+                "parameters": self.parameters,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return sha256(value.encode("utf-8")).hexdigest()
+
 
 @dataclass(frozen=True)
 class LlmResponse:
@@ -55,6 +69,7 @@ class LlmResponse:
     tokens: int | None = None
     request_id: str | None = None
     prompt_sha256: str | None = None
+    effective_sha256: str | None = None
     parameters: tuple[tuple[str, str], ...] | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
@@ -89,6 +104,7 @@ class LlmRequestRecord:
     request_id: str
     model: str
     prompt_sha256: str
+    effective_sha256: str
     parameters: tuple[tuple[str, str], ...]
 
 

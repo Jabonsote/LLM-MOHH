@@ -42,6 +42,7 @@ class RecordingProvider:
                     request_id,
                     request.model,
                     request.prompt_sha256,
+                    request.effective_sha256,
                     request.parameters,
                 )
             )

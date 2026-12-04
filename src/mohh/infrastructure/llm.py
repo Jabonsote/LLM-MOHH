@@ -72,6 +72,8 @@ class ReplayProvider(RecordingProvider):
             raise ValueError("replay model does not match request")
         if response.prompt_sha256 not in (None, request.prompt_sha256):
             raise ValueError("replay prompt does not match request")
+        if response.effective_sha256 not in (None, request.effective_sha256):
+            raise ValueError("replay request hash does not match request")
         if response.parameters not in (None, request.parameters):
             raise ValueError("replay parameters do not match request")
         if response.request_id not in (None, request.request_id):
