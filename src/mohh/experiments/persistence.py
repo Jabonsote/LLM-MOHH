@@ -71,7 +71,7 @@ def result_payload(
 def verify_result(path: Path) -> bool:
     """Verify checksum and shape coherence of one persisted result."""
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = _read_payload(path)
         return bool(
             isinstance(payload, dict)
             and set(payload) == _RESULT_FIELDS
@@ -139,7 +139,7 @@ def load_result(path: Path) -> MoeaResult:
     """Verify and reconstruct one persisted result artifact."""
     if not verify_result(path):
         raise ValueError("result artifact is invalid")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = _read_payload(path)
     return MoeaResult(
         front=np.asarray(payload["front"], dtype=np.float64),
         solutions=np.asarray(payload["solutions"]),
@@ -186,3 +186,21 @@ def artifact_hash(payload: dict[str, Any]) -> str:
         allow_nan=False,
     ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
+
+
+def _read_payload(path: Path) -> dict[str, Any]:
+    payload = json.loads(
+        path.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys
+    )
+    if not isinstance(payload, dict):
+        raise ValueError("result artifact must contain a JSON object")
+    return payload
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
