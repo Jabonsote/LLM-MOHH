@@ -13,6 +13,7 @@ from mohh.experiments.persistence import (
     verify_result,
 )
 from mohh.moea.contracts import MoeaResult
+from mohh.ranking import empty_archive, rank_historical
 
 
 def _result() -> MoeaResult:
@@ -61,6 +62,58 @@ def test_persisted_result_enters_shared_ranking_contract(tmp_path):
         context=context,
     )
     assert evaluation.fronts["instance-a"].tolist() == [[1.0, 2.0]]
+
+
+def test_persisted_candidates_run_through_historical_ranking(tmp_path):
+    first = save_result(
+        tmp_path,
+        MoeaResult(
+            front=np.array([[1.0, 4.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=4,
+            generations=2,
+            requested_generations=2,
+            completed_generations=2,
+            population_size=2,
+            seed=1,
+            status="completed",
+        ),
+    )
+    second = save_result(
+        tmp_path,
+        MoeaResult(
+            front=np.array([[2.0, 2.0]]),
+            solutions=np.array([[1, 0]]),
+            evaluations=4,
+            generations=2,
+            requested_generations=2,
+            completed_generations=2,
+            population_size=2,
+            seed=2,
+            status="completed",
+        ),
+    )
+    context = EvaluationContext("ctx", ("instance-a",), "nsga2", 7, "g1")
+    results = (
+        load_evaluation(
+            first,
+            candidate_id="candidate-a",
+            instance_id="instance-a",
+            context=context,
+        ),
+        load_evaluation(
+            second,
+            candidate_id="candidate-b",
+            instance_id="instance-a",
+            context=context,
+        ),
+    )
+    snapshot = rank_historical(results, {"instance-a": empty_archive("ctx/instance-a")})
+    assert snapshot.candidate_ids == ("candidate-a", "candidate-b")
+    assert set(snapshot.instance_ranks["instance-a"]) == {
+        "candidate-a",
+        "candidate-b",
+    }
 
 
 def test_result_artifact_does_not_overwrite(tmp_path):
