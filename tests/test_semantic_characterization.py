@@ -85,6 +85,15 @@ def test_invalid_repetition_count_is_rejected():
         characterize_operator("cx", permutation_pair("cx"), small_parent_bank(), 0)
 
 
+@pytest.mark.parametrize(
+    ("parents", "repetitions", "seed"),
+    [((), 1, 1), (small_parent_bank(), True, 1), (small_parent_bank(), 1, -1)],
+)
+def test_characterization_rejects_invalid_profile(parents, repetitions, seed):
+    with pytest.raises(ValueError, match="parents|repetitions|seed"):
+        characterize_operator("cx", permutation_pair("cx"), parents, repetitions, seed)
+
+
 def test_unique_offspring_counts_distinct_output_pairs_not_record_positions():
     def identity(first: np.ndarray, second: np.ndarray, _: object):
         return first.copy(), second.copy()
