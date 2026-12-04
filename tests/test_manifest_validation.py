@@ -109,6 +109,7 @@ def test_valid_payload_rejects_invalid_sha256_values(field, value):
         ({"numpy": "", "pymoo": "2"}, False),
         ({"numpy": "1", "pymoo": 2}, False),
         ({"numpy": "1", "pymoo": "2"}, True),
+        ({"numpy": " ", "pymoo": "2"}, False),
     ],
 )
 def test_valid_dependencies_checks_type_keys_and_values(value, expected):
@@ -139,6 +140,7 @@ def test_valid_provenance_rejects_invalid_checksums(field):
         ([[1]], [[float("inf")]]),
         ([[1]], [["1"]]),
         ([[1]], [[1.0], [2.0]]),
+        ([[1]], [[10**400]]),
     ],
 )
 def test_valid_results_rejects_structural_type_and_alignment_errors(solutions, front):

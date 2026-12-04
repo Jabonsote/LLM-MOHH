@@ -55,7 +55,7 @@ def valid_provenance(value: Any) -> bool:
 def valid_dependencies(value: Any) -> bool:
     """Validate the dependency versions required by the prototype."""
     return _has_fields(value, _DEPENDENCY_FIELDS) and all(
-        isinstance(item, str) and item for item in value.values()
+        isinstance(item, str) and item.strip() for item in value.values()
     )
 
 
@@ -118,11 +118,15 @@ def _finite_vector(value: Any) -> bool:
     return (
         isinstance(value, list)
         and bool(value)
-        and all(
-            isinstance(item, (int, float))
-            and not isinstance(item, bool)
-            and float(item) == float(item)
-            and abs(float(item)) != float("inf")
-            for item in value
-        )
+        and all(_finite_number(item) for item in value)
     )
+
+
+def _finite_number(value: Any) -> bool:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        converted = float(value)
+    except (OverflowError, ValueError):
+        return False
+    return converted == converted and abs(converted) != float("inf")
