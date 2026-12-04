@@ -733,6 +733,15 @@ distancias no negativas. La suite actual ejecuta `523 passed, 1 skipped`; la
 cobertura es `92.83%` de líneas y `86.01%` de ramas; Ruff, formato, Mypy y el
 gate de ramas pasan.
 
+El medidor `scripts/check_code_size.py` se ejecuta como informe, no como una
+regla ciega: identifica módulos, clases y funciones que superan los umbrales
+de revisión sin forzar fragmentación artificial. En el estado actual destaca
+como deuda técnica priorizable `llm_contracts.py` (270 líneas), `ranking/original.py`
+(195), `pymoo_adapter.py` (180), `llamea/search.py` (179), `persistence.py`
+(177), `ge/search.py` (172), `probabilities.py` (165) y `grammar/mapper.py`
+(162). Estos tamaños requieren refactorización por responsabilidad cuando se
+toquen funcionalmente, no una división automática.
+
 En `a549fef` los análisis descriptivos, bootstrap y reportes validan entradas
 científicas: rechazan booleanos como mediciones, parámetros inválidos, nombres
 de resumen vacíos y valores que no son `NumericSummary`. La suite ejecuta `525
