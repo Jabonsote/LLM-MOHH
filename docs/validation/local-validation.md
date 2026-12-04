@@ -829,3 +829,8 @@ genomas, generaciones, torneos y probabilidad de mutación, evitando coerciones
 booleanas en presupuestos científicos. La suite ejecuta `560 passed, 1 skipped`;
 cobertura de líneas `92.69%`, ramas `85.99%`; Ruff, formato, Mypy y el gate de
 ramas pasan.
+
+En `f58223a` la variación GE valida codones byte y tipos estrictos de la
+probabilidad antes de ejecutar cruce o mutación. La suite ejecuta `561 passed,
+1 skipped`; cobertura de líneas `92.67%`, ramas `85.95%`; Ruff, formato, Mypy y
+el gate de ramas pasan.
