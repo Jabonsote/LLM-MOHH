@@ -43,3 +43,12 @@ def test_default_problem_registry_isolated_and_explicit():
     second = default_problem_registry()
     assert first.names() == ("mqap",)
     assert first.names() == second.names()
+
+
+def test_problem_registry_rejects_invalid_initial_values_and_build_results():
+    with pytest.raises(ValueError, match="names"):
+        ProblemRegistry({1: MQAP})
+    with pytest.raises(TypeError, match="callable"):
+        ProblemRegistry({"invalid": object()})
+    with pytest.raises(TypeError, match="incompatible"):
+        ProblemRegistry().register("invalid", lambda: object()).build("invalid")
