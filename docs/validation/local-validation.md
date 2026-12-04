@@ -1,6 +1,35 @@
 # Validación local y estado de ingeniería
 
-## Última validación ejecutada
+## Validación del commit `052f57d`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
+Entorno: Python 3.12.2; dependencias bloqueadas con `uv.lock`.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest -q` | PASS: 726 passed, 1 skipped |
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term-missing` | PASS líneas: 91.22%; ramas: 83.83% (gate de 85% pendiente) |
+| `uv run ruff check src tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 193 archivos |
+| `uv run mypy` | PASS: 124 archivos fuente |
+| `git diff --check` | PASS |
+| `uv run python scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos >150 líneas; 37 definiciones >30 líneas; un tipo >100 líneas |
+
+Este commit separa la cohorte activa del archivo histórico en el ranking:
+los candidatos históricos siguen aportando al nadir, pero no reciben posición
+si no pertenecen a la cohorte solicitada. El ciclo GE entrega padres e hijos al
+evaluador en una misma cohorte antes del reemplazo; el estado del checkpoint
+preserva el contexto de ranking de esa decisión. LLaMEA exige evaluación de
+cohorte tanto para el incumbent inicial como para comparar incumbent y propuesta.
+
+La prueba completa incluye flujos reducidos unitarios y de integración. No se
+ejecutó un experimento de búsqueda independiente por CLI en este commit ni se
+demostró equivalencia con las referencias científicas congeladas. La
+evaluación histórica persistente compartida con LLaMEA y la dinámica GE completa
+siguen pendientes.
+
+## Validación del commit previo `7175ee6`
 
 Fecha: 2026-12-04. Commit de implementación evaluado: `7175ee6`.
 Entorno: Python 3.12.2, `uv.lock`, instalación mediante
