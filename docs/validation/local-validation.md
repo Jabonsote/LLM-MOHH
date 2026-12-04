@@ -823,3 +823,9 @@ En `d5f6597` los snapshots GE exigen población evaluada y consistente, eventos
 de variación con genomas válidos e historial completo y ordenado antes de ser
 persistidos o reanudados. La suite ejecuta `556 passed, 1 skipped`; cobertura de
 líneas `92.61%`, ramas `85.81%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `e4ab1a2` la configuración GE valida tipos estrictos para población,
+genomas, generaciones, torneos y probabilidad de mutación, evitando coerciones
+booleanas en presupuestos científicos. La suite ejecuta `560 passed, 1 skipped`;
+cobertura de líneas `92.69%`, ramas `85.99%`; Ruff, formato, Mypy y el gate de
+ramas pasan.
