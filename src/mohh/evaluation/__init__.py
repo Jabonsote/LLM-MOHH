@@ -2,5 +2,11 @@
 
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.evaluation.pending import evaluate_pending
+from mohh.evaluation.permutation import evaluate_permutation_operator
 
-__all__ = ["EvaluationContext", "EvaluationResult", "evaluate_pending"]
+__all__ = [
+    "EvaluationContext",
+    "EvaluationResult",
+    "evaluate_pending",
+    "evaluate_permutation_operator",
+]
