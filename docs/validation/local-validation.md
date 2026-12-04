@@ -262,6 +262,12 @@ ejecución, sin crear un camino alternativo de evaluación. La validación globa
 ejecuta `289 passed`, con `91.70%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `60d17cc` el registro de problemas valida nombres, builders invocables y
+resultados compatibles con el contrato estructural de problema. Se añadieron
+pruebas de registros iniciales inválidos y builders incompatibles. La suite
+ejecuta `499 passed, 1 skipped`; cobertura de líneas `93.00%`, ramas `86.14%`;
+Ruff, formato y Mypy pasan.
+
 En `c113277` el registro de indicadores valida nombres textuales, valores
 iniciales y funciones invocables, permitiendo extender indicadores sin tocar
 evaluación ni búsqueda. Se añadieron pruebas de registros iniciales inválidos.
