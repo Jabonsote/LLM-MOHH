@@ -71,3 +71,18 @@ penalización/reintento alteraría el protocolo; además, los checkpoints aún n
 identifican todos los semánticos de mapper/primitivas y callbacks LLM. No se
 introdujo una política científica implícita. La unidad `candidate_evaluations`
 de GE debe mantenerse diferenciada de las evaluaciones objetivo MOEA.
+
+### 2026-12-04 — `b934f13`
+
+`GESearchResult` distingue las entradas de candidatos de las evaluaciones
+objetivo; el segundo contador es `None` cuando un evaluador genérico no lo
+expone. Prueba vertical: 10 entradas y 12 evaluaciones objetivo. Validación:
+765 aprobadas, 1 omitida, 90.23% de líneas y 82.03% de ramas; Ruff, formato y
+Mypy aprobados. Los umbrales de revisión siguen registrando 13 módulos, 42
+funciones y 3 clases excedidas.
+
+Se corrigió un rótulo del diagrama de arquitectura que atribuía
+«nadir · HV · rangos» en conjunto a un autor. La redacción actual refiere al
+procedimiento observado y mantiene HV como indicador general. La búsqueda
+textual adicional no encontró otras atribuciones directas de HV a ese autor en
+el código, documentos versionados y diagramas inspeccionados.

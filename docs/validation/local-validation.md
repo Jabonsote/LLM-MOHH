@@ -1,5 +1,36 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `b934f13`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`.
+Entorno: Python 3.12.2, `uv.lock`.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term --cov-report=json:coverage.json` | PASS: 765 passed, 1 skipped; líneas 90.23%, ramas 82.03% |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+| `uv run python scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos >150 líneas, 42 funciones >30 líneas y 3 clases >100 líneas |
+
+GE mantiene el contador compatible `evaluations`/`candidate_evaluations`
+para entradas entregadas al evaluador y expone `objective_evaluations`
+separadamente cuando el evaluador aporta ese contador. Para callbacks genéricos
+sin esa información se conserva `None`; no se interpreta como cero. La prueba
+vertical confirma diez entradas de candidato frente a doce evaluaciones
+objetivo MOEA en la configuración reducida.
+
+La revisión de la representación SVG corrigió el texto «Morales: nadir · HV ·
+rangos» por «Referencia: punto · HV · rangos», acorde al diagrama fuente y sin
+atribuir el indicador hipervolumen a un autor. Las menciones históricas a una
+persona deben referirse únicamente a artefactos y procedimientos concretos
+verificados, no a indicadores generales.
+
+La suite y las comprobaciones de tipos/estilo pasan. La cobertura de ramas está
+2.97 puntos porcentuales debajo de la meta de 85%. Las alertas de tamaño siguen
+abiertas y requieren revisión por responsabilidad, no división mecánica.
+
 ## Búsquedas reducidas ejecutadas sobre `6a82da5`
 
 Fecha: 2026-12-04. Entorno: Python 3.12.2, dependencias del lockfile.
