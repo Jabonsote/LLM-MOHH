@@ -131,6 +131,12 @@ def test_verify_rejects_non_finite_front_with_valid_checksum(tmp_path):
     assert not verify_run(path)
 
 
+def test_verify_rejects_duplicate_json_keys(tmp_path):
+    path = tmp_path / "duplicate.json"
+    path.write_text('{"content_sha256": "a", "content_sha256": "b"}')
+    assert not verify_run(path)
+
+
 def test_cli_writes_a_synthetic_manifest(tmp_path):
     completed = subprocess.run(
         [
