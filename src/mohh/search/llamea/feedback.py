@@ -29,6 +29,8 @@ class FeedbackArtifact:
             raise ValueError("ranking feedback requires a context identity")
         if self.policy == "disabled" and self.context_id is not None:
             raise ValueError("disabled feedback cannot expose a context")
+        if self.policy == "disabled" and self.values:
+            raise ValueError("disabled feedback cannot expose performance values")
         if any(not isinstance(key, str) or not key for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
