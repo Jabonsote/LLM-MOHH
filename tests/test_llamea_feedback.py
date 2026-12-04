@@ -43,3 +43,5 @@ def test_feedback_artifact_rejects_unknown_policy_and_invalid_keys():
         FeedbackArtifact("unknown", None, {})
     with pytest.raises(ValueError, match="candidate identities"):
         FeedbackArtifact("ranking", "context", {1: 1.0})
+    with pytest.raises(ValueError, match="candidate identities"):
+        FeedbackArtifact("ranking", "context", {" ": 1.0})

@@ -20,7 +20,7 @@ class FeedbackArtifact:
         if self.policy not in ("disabled", "ranking"):
             raise ValueError("unsupported feedback policy")
         if self.context_id is not None and (
-            not isinstance(self.context_id, str) or not self.context_id
+            not isinstance(self.context_id, str) or not self.context_id.strip()
         ):
             raise ValueError("feedback context identity must be non-empty")
         if not isinstance(self.values, Mapping):
@@ -31,7 +31,7 @@ class FeedbackArtifact:
             raise ValueError("disabled feedback cannot expose a context")
         if self.policy == "disabled" and self.values:
             raise ValueError("disabled feedback cannot expose performance values")
-        if any(not isinstance(key, str) or not key for key in self.values):
+        if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
             isinstance(value, bool)
