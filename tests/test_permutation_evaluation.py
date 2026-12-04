@@ -10,6 +10,7 @@ from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import cycle_pair, ordered_pair
 from mohh.problems.mqap import MQAP
+from mohh.ranking.original import rank_evaluations
 
 
 def _problem(scale: int) -> MQAP:
@@ -41,3 +42,8 @@ def test_injected_operators_produce_shared_evaluation_contract() -> None:
     assert first.evaluations > 0
     assert first.context == second.context
     assert all(front.shape[1] == 2 for front in first.fronts.values())
+
+    snapshot = rank_evaluations((first, second))
+    assert snapshot.candidate_ids == ("cx", "ox")
+    assert set(snapshot.fitness) == {"cx", "ox"}
+    assert set(snapshot.instance_ranks) == {"a", "b"}
