@@ -68,6 +68,15 @@ def test_sampling_summary_rejects_inconsistent_direct_construction():
         SamplingSummary(2, 2, 1, 1, 1, {})
 
 
+def test_mapping_sample_rejects_mismatched_genome():
+    from mohh.characterization.sampling_models import MappingSample
+
+    grammar = parse_bnf("<start> ::= cx")
+    observations, _ = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
+    with pytest.raises(ValueError, match="must match"):
+        MappingSample((0, 0), observations[0].result)
+
+
 def test_sampling_payload_preserves_individual_mapping_evidence():
     grammar = parse_bnf("<start> ::= cx")
     observations, summary = sample_genomes(grammar, samples=2, genome_length=2, seed=3)
