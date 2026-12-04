@@ -151,3 +151,10 @@ def test_replay_keeps_logical_request_and_counts_retries():
     assert len(provider.request_records) == 1
     assert len(provider.attempt_records) == 2
     assert provider.attempt_records[1].ordinal == 1
+
+
+def test_recording_rejects_request_identity_collisions():
+    provider = MockProvider(LlmResponse("ok", "test"))
+    provider.complete(LlmRequest("first", "test", request_id="request-1"))
+    with pytest.raises(ValueError, match="reused"):
+        provider.complete(LlmRequest("second", "test", request_id="request-1"))

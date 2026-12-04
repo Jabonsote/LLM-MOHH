@@ -27,7 +27,16 @@ class RecordingProvider:
         self, request: LlmRequest, response: LlmResponse, status: str
     ) -> None:
         request_id = request.request_id or f"request-{len(self._requests)}"
-        if request_id not in {item.request_id for item in self._requests}:
+        existing = next(
+            (item for item in self._requests if item.request_id == request_id), None
+        )
+        if existing is not None and (
+            existing.model != request.model
+            or existing.prompt_sha256 != request.prompt_sha256
+            or existing.parameters != request.parameters
+        ):
+            raise ValueError("request identity was reused with different content")
+        if existing is None:
             self._requests.append(
                 LlmRequestRecord(
                     request_id,
