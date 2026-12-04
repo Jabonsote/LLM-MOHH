@@ -86,3 +86,13 @@ Se corrigió un rótulo del diagrama de arquitectura que atribuía
 procedimiento observado y mantiene HV como indicador general. La búsqueda
 textual adicional no encontró otras atribuciones directas de HV a ese autor en
 el código, documentos versionados y diagramas inspeccionados.
+
+### Caracterización semántica de operadores — corridas reducidas
+
+Sobre el banco determinista de cuatro parejas, CX, PMX y OX se ejecutaron 20
+veces cada uno (40 descendientes por operador), con semilla 42. Se observaron
+40/40 descendientes válidos por operador; salidas únicas: 4, 12 y 16; clones
+iguales a algún padre: 30, 14 y 20. Esto solo verifica el flujo del
+caracterizador y sus salidas para ese banco pequeño; no demuestra propiedades
+generales de los operadores ni superioridad relativa. El reporte JSON se
+conserva localmente bajo `.artifacts/operator-characterization/`.

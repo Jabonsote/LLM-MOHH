@@ -57,6 +57,15 @@ se registraron seis evaluaciones objetivo y el frente tuvo forma `(3, 3)`.
 Cada artefacto `moea-result-1` pasó `verify_result`. Los artefactos están bajo
 `.artifacts/reduced-three-objective/` y son sintéticos; no están versionados.
 
+Como smoke de caracterización semántica se ejecutó `mohh operator characterize`
+para CX, PMX y OX con `--repetitions 5 --seed 42`. Cada resultado cubre cuatro
+parejas del banco determinista `small_parent_bank()` y 20 llamadas (40
+descendientes). Todos los descendientes fueron permutaciones válidas. En este
+banco, las salidas únicas fueron CX 4, PMX 12 y OX 16; los descendientes
+idénticos a un padre fueron 30, 14 y 20, respectivamente. Son observaciones
+descriptivas de un banco pequeño y no estimaciones generalizables de calidad.
+Los JSON están en `.artifacts/operator-characterization/` y no se versionan.
+
 Las corridas comprueban que estas rutas se pueden ejecutar con presupuestos
 pequeños. No constituyen comparación de calidad, análisis estadístico ni
 validación contra un protocolo externo.
