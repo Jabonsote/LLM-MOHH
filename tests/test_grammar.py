@@ -69,3 +69,8 @@ def test_mapper_observer_is_passive_and_structured():
         "production_selected",
         "mapping_completed",
     ]
+
+
+def test_parser_splits_adjacent_nonterminals():
+    grammar = parse_bnf("<start> ::= <left><right>\n<left> ::= x\n<right> ::= y")
+    assert grammar.productions["start"] == (("<left>", "<right>"),)

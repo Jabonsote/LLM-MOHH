@@ -1,5 +1,6 @@
 """Small, ordered BNF parser for trusted grammar resources."""
 
+import re
 from dataclasses import dataclass
 
 
@@ -22,10 +23,7 @@ def parse_bnf(text: str) -> Grammar:
         if not left.startswith("<") or not left.endswith(">"):
             raise ValueError(f"invalid nonterminal at line {line_number}")
         symbol = left[1:-1]
-        choices = tuple(
-            tuple(token for token in choice.split() if token)
-            for choice in right.split("|")
-        )
+        choices = tuple(_tokenize(choice) for choice in right.split("|"))
         if not symbol or not choices or any(not choice for choice in choices):
             raise ValueError(f"empty production at line {line_number}")
         if symbol in productions:
@@ -34,3 +32,11 @@ def parse_bnf(text: str) -> Grammar:
     if not productions:
         raise ValueError("grammar must contain at least one production")
     return Grammar(productions, next(iter(productions)))
+
+
+def _tokenize(choice: str) -> tuple[str, ...]:
+    """Split adjacent nonterminals while preserving terminal tokens."""
+    tokens = tuple(re.findall(r"<[^>]+>|[^\s<>]+", choice))
+    if "".join(tokens) != choice.replace(" ", ""):
+        raise ValueError("invalid token in BNF production")
+    return tokens
