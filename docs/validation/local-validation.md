@@ -206,6 +206,13 @@ la forma del manifiesto antes de resolver rutas. La suite actual ejecuta `276
 passed`, con `91.45%` de líneas y `79.97%` de ramas; la puerta de ramas sigue
 pendiente.
 
+En `b299f78` la verificación de manifiestos rechaza claves JSON duplicadas
+antes de validar el checksum. En `f66e0fd` la variación GE rechaza
+probabilidades no finitas y elimina una supresión de tipos sin cambiar su
+semántica. La validación posterior ejecuta `278 passed`, con `91.59%` de
+líneas y `79.97%` de ramas. Ruff, formato y Mypy pasan; la puerta de ramas de
+85% continúa pendiente.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
