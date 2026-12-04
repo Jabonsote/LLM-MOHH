@@ -156,6 +156,16 @@ def test_validate_sampling_payload_rejects_invalid_top_level_fields(field, value
         validate_payload(payload)
 
 
+def test_sampling_rejects_whitespace_identity_and_ambiguous_seed():
+    payload = _sampling_payload()
+    payload["grammar_id"] = " "
+    with pytest.raises(ValueError):
+        validate_payload(payload)
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError):
+        sample_genomes(grammar, samples=1, genome_length=2, seed=True)
+
+
 def test_validate_sampling_payload_rejects_inconsistent_observation_status():
     payload = _sampling_payload()
     observation = payload["observations"][0]

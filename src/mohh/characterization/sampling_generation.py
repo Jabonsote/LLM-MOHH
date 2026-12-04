@@ -20,7 +20,14 @@ def sample_genomes(
     observer: Callable[[MappingSample], None] | None = None,
 ) -> tuple[tuple[MappingSample, ...], SamplingSummary]:
     """Sample fixed-length genomes with an RNG local to characterization."""
-    if samples < 1 or genome_length < 1:
+    if (
+        type(samples) is not int
+        or type(genome_length) is not int
+        or type(seed) is not int
+        or samples < 1
+        or genome_length < 1
+        or seed < 0
+    ):
         raise ValueError("samples and genome_length must be positive")
     rng = np.random.default_rng(seed)
     observations = tuple(
