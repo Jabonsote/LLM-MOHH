@@ -649,6 +649,12 @@ La suite ejecuta `469 passed, 1 skipped`; `llm_contracts.py` alcanza 98% de
 cobertura de líneas; Ruff, formato y Mypy pasan. El objetivo agregado de ramas
 del 85% continúa pendiente.
 
+En `6f791d7` el registro de primitivas valida nombre, representación, aridad e
+implementación invocable, y rechaza registros que no sean `Primitive`. Se
+añadieron pruebas de contratos inválidos y registro seguro. La suite ejecuta
+`497 passed, 1 skipped`; cobertura de líneas `92.95%`, ramas `86.00%`; Ruff,
+formato y Mypy pasan.
+
 En `662ab92` se añadieron pruebas de validación de artefactos de muestreo para
 esquema, identidad, semillas, longitud genómica, observaciones y estados de
 fallo. La suite ejecuta `488 passed, 1 skipped`; cobertura de líneas `92.90%` y
