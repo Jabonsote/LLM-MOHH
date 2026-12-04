@@ -1,6 +1,15 @@
 """Vertical tests for the injected-evaluator GE loop."""
 
-from mohh.grammar import parse_bnf
+import numpy as np
+
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.evaluation import EvaluationContext, evaluate_permutation_operator
+from mohh.grammar import interpret_permutation, parse_bnf
+from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.mutation import NoMutation
+from mohh.problems.mqap import MQAP
+from mohh.ranking.original import rank_evaluations
 from mohh.search.ge import GESearchConfig, run_ge
 
 
@@ -32,3 +41,40 @@ def test_ge_evaluator_must_return_a_complete_cohort():
         assert "one fitness" in str(error)
     else:
         raise AssertionError("incomplete evaluator result must be rejected")
+
+
+def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
+    grammar = parse_bnf("<start> ::= cx | pmx | ox")
+    distance = np.array([[0, 1], [1, 0]], dtype=np.int64)
+    flows = np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]], dtype=np.int64)
+    instances = {"smoke": MQAP(distance, flows)}
+    moea_config = MoeadConfig(partitions=1, neighbors=2, generations=1)
+
+    def run_moea(operator, problem, seed):
+        return MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(
+            PymooProblem(problem), moea_config, seed
+        )
+
+    def evaluate(population):
+        context = EvaluationContext("ge-smoke", ("smoke",), "moead", 3, "g1")
+        results = tuple(
+            evaluate_permutation_operator(
+                str(index),
+                interpret_permutation(item.mapping.phenotype).implementation,
+                instances,
+                context,
+                run_moea,
+            )
+            for index, item in enumerate(population)
+        )
+        fitness = rank_evaluations(results).fitness
+        return tuple(fitness[str(index)] for index in range(len(results)))
+
+    result = run_ge(
+        grammar,
+        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        seed=3,
+        evaluate=evaluate,
+    )
+    assert result.evaluations == 4
+    assert all(item.fitness is not None for item in result.population)
