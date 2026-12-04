@@ -28,6 +28,7 @@ def run_ge(
     on_generation: GenerationObserver | None = None,
 ) -> GESearchResult:
     """Run GE using an injected evaluator and lower fitness as better."""
+    _validate_seed(seed)
     rng = np.random.default_rng(seed)
     population = initialize(
         grammar,
@@ -60,6 +61,7 @@ def resume_ge(
     on_generation: GenerationObserver | None = None,
 ) -> GESearchResult:
     """Resume GE from a validated generation snapshot."""
+    _validate_seed(seed)
     if snapshot.generation >= config.generations:
         raise ValueError("snapshot generation must precede the configured budget")
     _validate_snapshot(snapshot, config)
@@ -98,6 +100,11 @@ def _validate_snapshot(snapshot: GEGenerationSnapshot, config: GESearchConfig) -
             raise ValueError("snapshot mapping does not match its genome")
         if individual.fitness is None or not math.isfinite(individual.fitness):
             raise ValueError("snapshot population must contain finite fitness values")
+
+
+def _validate_seed(seed: int) -> None:
+    if type(seed) is not int or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
 
 
 def _continue_ge(
