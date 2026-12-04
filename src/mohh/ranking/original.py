@@ -109,7 +109,9 @@ def rank_cohort(
 def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
     """Rank a cohort of results evaluated under one identical context."""
     context, candidate_ids = _validated_results(results)
-    instance_ranks, fitness = _rank_instances(results, context, candidate_ids)
+    instance_ranks, fitness, instance_hypervolumes, instance_nadirs = _rank_instances(
+        results, context, candidate_ids
+    )
     return RankingSnapshot(
         candidate_ids,
         _readonly(np.empty((0, 0), dtype=np.float64)),
@@ -124,6 +126,13 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
             }
         ),
         evaluation_context=context,
+        instance_hypervolumes=MappingProxyType(
+            {
+                instance: MappingProxyType(values)
+                for instance, values in instance_hypervolumes.items()
+            }
+        ),
+        instance_nadirs=MappingProxyType(instance_nadirs),
     )
 
 
@@ -170,18 +179,28 @@ def _rank_instances(
     results: tuple[EvaluationResult, ...],
     context: EvaluationContext,
     candidate_ids: tuple[str, ...],
-) -> tuple[dict[str, dict[str, float]], dict[str, float]]:
+) -> tuple[
+    dict[str, dict[str, float]],
+    dict[str, float],
+    dict[str, dict[str, float]],
+    dict[str, NDArray[np.float64]],
+]:
     instance_ranks: dict[str, dict[str, float]] = {}
+    instance_hypervolumes: dict[str, dict[str, float]] = {}
+    instance_nadirs: dict[str, NDArray[np.float64]] = {}
     values = dict.fromkeys(candidate_ids, 0.0)
     for instance_id in context.instance_ids:
         fronts = {result.candidate_id: result.fronts[instance_id] for result in results}
-        ranks = rank_cohort(fronts).ranks
+        snapshot = rank_cohort(fronts)
+        ranks = snapshot.ranks
         instance_ranks[instance_id] = dict(ranks)
+        instance_hypervolumes[instance_id] = dict(snapshot.hypervolumes)
+        instance_nadirs[instance_id] = snapshot.nadir
         for candidate_id in candidate_ids:
             values[candidate_id] += ranks[candidate_id]
     count = len(context.instance_ids)
     fitness = {candidate: value / count for candidate, value in values.items()}
-    return instance_ranks, fitness
+    return instance_ranks, fitness, instance_hypervolumes, instance_nadirs
 
 
 def _rank_fitness(
