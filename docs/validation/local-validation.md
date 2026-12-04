@@ -636,3 +636,9 @@ Tras `39dabb2`, la suite completa del HEAD publicado ejecuta `444 passed, 1
 skipped`; Ruff, formato y Mypy pasan. Este resultado sustituye la cifra
 intermedia de `433 passed` de `0c7fd28`; la cobertura de ramas continúa bajo el
 objetivo del 85% y permanece registrada como pendiente.
+
+En `4bc032d` se ampliaron las pruebas de validación de checkpoints para
+identidades, generaciones, evaluaciones, tareas, RNG, población y eventos
+estructuralmente inválidos. La suite ejecuta `459 passed, 1 skipped`; cobertura
+de líneas con ramas `91.93%`; Ruff, formato y Mypy pasan. La cobertura agregada
+de ramas continúa por debajo del objetivo del 85%.
