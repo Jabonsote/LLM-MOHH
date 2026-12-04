@@ -71,6 +71,18 @@ def test_llamea_can_compare_incumbent_and_proposal_in_one_cohort():
     assert result.scores == (4.0, 2.0)
 
 
+def test_llamea_uses_cohort_incumbent_score_for_acceptance():
+    result = run_llamea(
+        4,
+        LLaMEAConfig(iterations=1),
+        generate=lambda _candidate, _iteration: 3,
+        evaluate=lambda _candidate: 0.0,
+        evaluate_cohort=lambda _candidates: (10.0, 11.0),
+    )
+    assert result.accepted == (False,)
+    assert result.scores == (0.0, 10.0)
+
+
 def test_llamea_rejects_invalid_budget():
     with pytest.raises(ValueError, match="positive"):
         LLaMEAConfig(iterations=0)
