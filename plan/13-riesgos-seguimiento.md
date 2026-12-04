@@ -118,3 +118,12 @@ Validación del commit: `uv sync --locked --group dev`, 766 pruebas aprobadas y
 gramática es exclusivamente sintética para integrar mapeo/caracterización; no
 representa una reproducción de una gramática publicada. La falta de una
 política aprobada para mapeos inválidos se mantiene fail-fast.
+
+### Productividad de componentes recursivas — `01e7f32`
+
+La clasificación ahora distingue componentes totalmente productivas,
+totalmente no productivas y parcialmente productivas; se agregó una prueba
+con resultado calculable manualmente. Se movió el conteo de recursividad
+indirecta al módulo de grafos y el analizador quedó en 139 líneas. Validación:
+771 aprobadas, 1 omitida; líneas 90.37%, ramas 82.31%; Ruff, formato y Mypy
+aprobados. El gate de ramas de 85% sigue pendiente.
