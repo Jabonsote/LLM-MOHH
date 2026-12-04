@@ -570,3 +570,8 @@ En `0e9c5b4` el archivo histórico del ranking valida explícitamente que los
 payloads sean mappings y rechaza valores derivados inconsistentes en archivos
 vacíos. La suite completa ejecuta `350 passed, 1 skipped`; Ruff, formato y
 Mypy pasan.
+
+En `f66077b` `matches_split_counts` rechaza manifests malformados devolviendo
+`False` de forma controlada, sin propagar errores de estructura fuera de la
+frontera de datasets. La suite completa ejecuta `351 passed, 1 skipped`; Ruff,
+formato y Mypy pasan.
