@@ -267,6 +267,12 @@ En `c75ac6b` el caso de uso de instancia verificada se exporta desde
 configuración. La validación global conserva `289 passed`, `91.70%` de líneas
 y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `862e1f5` se añadió persistencia de `MoeaResult` como artefacto JSON
+canónico, con metadata, checksum SHA-256, publicación atómica y verificación
+de coherencia entre soluciones y frente. La validación global ejecuta `291
+passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
+pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
