@@ -175,6 +175,11 @@ En `cd0e640` los parámetros de componentes de `ExperimentConfig` se copian y
 congelan, evitando mutaciones posteriores de la configuración efectiva. La
 suite ejecuta `266 passed`, con `91.35%` de líneas y `79.97%` de ramas.
 
+En `00fc615` `ComponentConfig` acepta cualquier `Mapping` compatible y lo
+convierte en una vista inmutable, manteniendo copia defensiva de la
+configuración. La suite ejecuta `267 passed`, con `91.35%` de líneas y
+`79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
