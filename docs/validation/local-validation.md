@@ -171,6 +171,10 @@ mismo registro inyectable que MOEA/D, confirmando compatibilidad del contrato
 común sin modificar GE ni LLaMEA. La suite ejecuta `265 passed`, con `91.39%`
 de líneas y `79.97%` de ramas.
 
+En `cd0e640` los parámetros de componentes de `ExperimentConfig` se copian y
+congelan, evitando mutaciones posteriores de la configuración efectiva. La
+suite ejecuta `266 passed`, con `91.35%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
