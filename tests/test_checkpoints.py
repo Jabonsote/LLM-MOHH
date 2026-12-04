@@ -1,0 +1,72 @@
+"""Round-trip and integrity tests for versioned GE checkpoints."""
+
+import json
+
+import numpy as np
+import pytest
+
+from mohh.grammar import parse_bnf
+from mohh.infrastructure.checkpoints import (
+    CheckpointIdentity,
+    CheckpointState,
+    load_checkpoint,
+    save_checkpoint,
+)
+from mohh.search.ge import initialize
+
+
+def _state() -> CheckpointState:
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    population = initialize(
+        grammar, size=2, genome_length=3, rng=np.random.default_rng(7)
+    )
+    return CheckpointState(
+        generation=3,
+        population=population,
+        rng_state=np.random.default_rng(11).bit_generator.state,
+        completed_tasks=("train-0",),
+        pending_tasks=("train-1",),
+    )
+
+
+def test_checkpoint_round_trip_preserves_state(tmp_path):
+    identity = CheckpointIdentity("experiment-1")
+    path = tmp_path / "run.checkpoint.json"
+    digest = save_checkpoint(path, identity=identity, state=_state())
+
+    restored_identity, restored = load_checkpoint(path, expected_identity=identity)
+
+    assert restored_identity == identity
+    assert digest == json.loads(path.read_text())["checkpoint_sha256"]
+    assert restored.generation == 3
+    assert restored.population == _state().population
+    assert restored.rng_state == _state().rng_state
+    assert restored.completed_tasks == ("train-0",)
+
+
+def test_checkpoint_rejects_wrong_identity_without_mutating_file(tmp_path):
+    path = tmp_path / "run.checkpoint.json"
+    save_checkpoint(path, identity=CheckpointIdentity("experiment-1"), state=_state())
+
+    with pytest.raises(ValueError, match="identity"):
+        load_checkpoint(path, expected_identity=CheckpointIdentity("experiment-2"))
+
+
+def test_checkpoint_rejects_tampering(tmp_path):
+    path = tmp_path / "run.checkpoint.json"
+    save_checkpoint(path, identity=CheckpointIdentity("experiment-1"), state=_state())
+    payload = json.loads(path.read_text())
+    payload["state"]["generation"] = 4
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="hash"):
+        load_checkpoint(path, expected_identity=CheckpointIdentity("experiment-1"))
+
+
+def test_checkpoint_is_exclusive(tmp_path):
+    path = tmp_path / "run.checkpoint.json"
+    identity = CheckpointIdentity("experiment-1")
+    save_checkpoint(path, identity=identity, state=_state())
+
+    with pytest.raises(FileExistsError):
+        save_checkpoint(path, identity=identity, state=_state())
