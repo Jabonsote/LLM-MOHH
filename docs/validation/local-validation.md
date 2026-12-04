@@ -792,3 +792,9 @@ En `065e82d` la identidad de datasets rechaza IDs vacíos o compuestos solo por
 espacios y los conteos de split requieren enteros estrictos, no booleanos. La
 suite ejecuta `548 passed, 1 skipped`; cobertura de líneas `92.76%`, ramas
 `86.03%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `87763e2` la configuración componible valida que los nombres de componentes
+y backends de ejecución sean identificadores textuales no vacíos, evitando
+selecciones ambiguas por espacios. La suite ejecuta `550 passed, 1 skipped`;
+cobertura de líneas `92.76%`, ramas `86.03%`; Ruff, formato, Mypy y el gate de
+ramas pasan.
