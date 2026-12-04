@@ -7,17 +7,14 @@ from typing import Any
 
 import numpy as np
 
-from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration import DemoConfig
-from mohh.configuration_models import ComponentConfig, ExperimentConfig
+from mohh.configuration_models import BudgetConfig, ComponentConfig, ExperimentConfig
 from mohh.datasets_registry import load_verified_instance
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
-from mohh.moea import MoeadAdapter, MoeadConfig, build_moea
+from mohh.moea import build_moea
 from mohh.moea.contracts import Moea, MoeaResult, validate_seed
-from mohh.moea.mutation import NoMutation
-from mohh.operators.permutation import permutation_pair
 from mohh.problems import default_problem_registry
 from mohh.problems.contracts import Problem
 from mohh.problems.mqap import MQAP
@@ -27,17 +24,23 @@ from mohh.provenance import experiment_provenance
 def run_classical(settings: DemoConfig) -> dict[str, Any]:
     distance, flows = synthetic_mqap()
     config = synthetic_configuration(distance, flows, settings)
-    problem = PymooProblem(MQAP(np.array(distance), np.array(flows)))
-    result = MoeadAdapter(
-        PermutationCrossover(permutation_pair(settings.operator)), NoMutation()
-    ).run(
-        problem,
-        MoeadConfig(
-            partitions=settings.partitions,
-            neighbors=settings.neighbors,
-            generations=settings.generations,
+    experiment_config = ExperimentConfig(
+        ComponentConfig(
+            "mqap", {"distance": np.array(distance), "flows": np.array(flows)}
         ),
+        ComponentConfig(settings.operator),
+        ComponentConfig(
+            "moead",
+            {
+                "partitions": settings.partitions,
+                "neighbors": settings.neighbors,
+            },
+        ),
+        budget=BudgetConfig(value=settings.generations),
         seed=settings.seed,
+    )
+    result = run_configured_experiment(
+        experiment_config, MQAP(np.array(distance), np.array(flows))
     )
     provenance = experiment_provenance(
         Path(__file__).resolve().parents[1], distance, flows
