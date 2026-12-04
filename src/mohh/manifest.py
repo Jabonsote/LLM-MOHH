@@ -43,7 +43,7 @@ def verify_run(path: Path) -> bool:
     """Verify manifest structure, identities, and synthetic data provenance."""
     try:
         with path.open(encoding="utf-8") as stream:
-            payload = json.load(stream)
+            payload = json.load(stream, object_pairs_hook=_reject_duplicates)
         checksum_valid = isinstance(payload, dict) and payload.get(
             "content_sha256"
         ) == manifest_hash(payload)
@@ -66,3 +66,13 @@ def verify_run(path: Path) -> bool:
         )
     except (OSError, ValueError, KeyError, TypeError):
         return False
+
+
+def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject ambiguous JSON objects before structural verification."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate manifest key: {key}")
+        result[key] = value
+    return result
