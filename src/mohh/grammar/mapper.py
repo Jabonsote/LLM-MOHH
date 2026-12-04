@@ -10,9 +10,14 @@ class MappingResult:
     phenotype: tuple[str, ...] | None
     genome: tuple[int, ...]
     used_codons: int
+    codon_cursor: int
+    unique_codon_positions_used: tuple[int, ...]
+    expansions: int
+    nodes: int
     wraps: int
     depth: int
     invalid: bool
+    failure_reason: str | None = None
 
 
 def map_genome(
@@ -24,25 +29,99 @@ def map_genome(
 ) -> MappingResult:
     """Expand a genome without evaluating generated code."""
     if not genome:
-        return MappingResult(None, genome, 0, 0, 0, True)
-    pending = [f"<{grammar.start}>"]
+        return MappingResult(None, genome, 0, 0, (), 0, 0, 0, 0, True, "EMPTY_GENOME")
+    pending = [(f"<{grammar.start}>", 0)]
     output: list[str] = []
-    cursor = wraps = depth = 0
+    cursor = consumed = wraps = depth = expansions = nodes = 0
+    used_positions: set[int] = set()
     while pending:
-        token = pending.pop(0)
+        token, node_depth = pending.pop(0)
+        nodes += 1
+        depth = max(depth, node_depth)
         if not (token.startswith("<") and token.endswith(">")):
             output.append(token)
             continue
         choices = grammar.productions.get(token[1:-1])
-        if choices is None or depth >= max_depth:
-            return MappingResult(None, genome, cursor, wraps, depth, True)
+        if choices is None:
+            return _failure(
+                genome,
+                consumed,
+                cursor,
+                used_positions,
+                expansions,
+                nodes,
+                wraps,
+                depth,
+                "UNDEFINED_SYMBOL",
+            )
+        if node_depth >= max_depth:
+            return _failure(
+                genome,
+                consumed,
+                cursor,
+                used_positions,
+                expansions,
+                nodes,
+                wraps,
+                depth,
+                "DEPTH_LIMIT",
+            )
         if cursor >= len(genome):
             wraps += 1
             cursor = 0
             if wraps > max_wraps:
-                return MappingResult(None, genome, cursor, wraps, depth, True)
+                return _failure(
+                    genome,
+                    consumed,
+                    cursor,
+                    used_positions,
+                    expansions,
+                    nodes,
+                    wraps,
+                    depth,
+                    "WRAP_LIMIT",
+                )
+        used_positions.add(cursor)
         choice = choices[genome[cursor] % len(choices)]
         cursor += 1
-        pending[0:0] = list(choice)
-        depth = max(depth, len(output) + len(pending))
-    return MappingResult(tuple(output), genome, cursor, wraps, depth, False)
+        consumed += 1
+        expansions += 1
+        pending[0:0] = [(item, node_depth + 1) for item in choice]
+    return MappingResult(
+        tuple(output),
+        genome,
+        consumed,
+        cursor,
+        tuple(sorted(used_positions)),
+        expansions,
+        nodes,
+        wraps,
+        depth,
+        False,
+    )
+
+
+def _failure(
+    genome: tuple[int, ...],
+    consumed: int,
+    cursor: int,
+    used: set[int],
+    expansions: int,
+    nodes: int,
+    wraps: int,
+    depth: int,
+    reason: str,
+) -> MappingResult:
+    return MappingResult(
+        None,
+        genome,
+        consumed,
+        cursor,
+        tuple(sorted(used)),
+        expansions,
+        nodes,
+        wraps,
+        depth,
+        True,
+        reason,
+    )

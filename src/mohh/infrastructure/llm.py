@@ -1,5 +1,6 @@
 """Provider contracts and deterministic test doubles for LLM integration."""
 
+import hashlib
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -8,13 +9,21 @@ from typing import Protocol
 class LlmRequest:
     prompt: str
     model: str
+    request_id: str = ""
+    parameters: tuple[tuple[str, str], ...] = ()
+
+    @property
+    def prompt_sha256(self) -> str:
+        return hashlib.sha256(self.prompt.encode()).hexdigest()
 
 
 @dataclass(frozen=True)
 class LlmResponse:
     text: str
     model: str
-    tokens: int = 0
+    tokens: int | None = None
+    request_id: str | None = None
+    prompt_sha256: str | None = None
 
 
 class LlmProvider(Protocol):
@@ -31,8 +40,15 @@ class ReplayProvider:
     def complete(self, request: LlmRequest) -> LlmResponse:
         if self._index >= len(self._responses):
             raise RuntimeError("replay provider exhausted")
-        response = self._responses[self._index]
-        self._index += 1
+        index = self._index
+        response = self._responses[index]
         if response.model != request.model:
             raise ValueError("replay model does not match request")
+        if request.request_id and response.request_id not in (None, request.request_id):
+            raise ValueError("replay request identity does not match request")
+        if response.prompt_sha256 not in (None, request.prompt_sha256):
+            raise ValueError("replay prompt does not match request")
+        if request.request_id and request.request_id != f"replay-{index}":
+            raise ValueError("replay request order does not match request")
+        self._index += 1
         return response

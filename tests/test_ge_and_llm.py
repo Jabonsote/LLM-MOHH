@@ -28,3 +28,12 @@ def test_replay_provider_is_finite_and_model_bound():
     assert provider.complete(LlmRequest("prompt", "test")).text == "<start>"
     with pytest.raises(RuntimeError, match="exhausted"):
         provider.complete(LlmRequest("prompt", "test"))
+
+
+def test_replay_rejects_prompt_without_consuming_response():
+    request = LlmRequest("expected", "test", request_id="replay-0")
+    response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)
+    provider = ReplayProvider((response,))
+    with pytest.raises(ValueError, match="prompt"):
+        provider.complete(LlmRequest("wrong", "test", request_id="replay-0"))
+    assert provider.complete(request).text == "<start>"
