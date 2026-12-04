@@ -304,6 +304,11 @@ evitando mutaciones externas durante la recuperación de GE sin cambiar el
 estado utilizado por `resume_ge`. La validación global ejecuta `298 passed`,
 con `91.23%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `d988300` el contrato `MoeaResult` rechaza booleanos usados como contadores
+de evaluaciones, generaciones, población o semilla. La validación global
+ejecuta `299 passed`, con `91.24%` de líneas y `79.97%` de ramas; Ruff,
+formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
