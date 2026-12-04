@@ -5,6 +5,7 @@ import pytest
 
 from mohh.evaluation import EvaluationContext, EvaluationResult
 from mohh.ranking import add_front, empty_archive, rank_cohort, rank_historical
+from mohh.ranking.original import RankingSnapshot
 
 
 def test_rank_cohort_uses_one_consolidated_reference_and_preserves_ties():
@@ -99,3 +100,15 @@ def test_ranking_snapshot_defensively_freezes_arrays_and_mappings():
         snapshot.consolidated_front[0, 0] = 9.0
     with pytest.raises(TypeError):
         snapshot.fitness["new"] = 1.0
+
+
+def test_ranking_snapshot_rejects_misaligned_candidate_maps():
+    with pytest.raises(ValueError, match="keys must match"):
+        RankingSnapshot(
+            ("a",),
+            np.ones((1, 2)),
+            np.ones(2),
+            {"b": 1.0},
+            {"a": 1.0},
+            {"a": 1.0},
+        )
