@@ -33,3 +33,8 @@ def test_aggregation_requires_matching_cohorts():
     object.__setattr__(second, "candidate_ids", ("a", "c"))
     with pytest.raises(ValueError, match="same ordered cohort"):
         aggregate_mean_ranks({"a": first, "b": second})
+
+
+def test_aggregation_rejects_empty_input():
+    with pytest.raises(ValueError, match="at least one"):
+        aggregate_mean_ranks({})

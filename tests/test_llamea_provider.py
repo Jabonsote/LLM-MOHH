@@ -1,5 +1,7 @@
 """Tests for provider-backed, non-executing LLaMEA proposal generation."""
 
+import pytest
+
 from mohh.infrastructure.llm import MockProvider, ReplayProvider
 from mohh.infrastructure.llm_contracts import LlmResponse
 from mohh.search.llamea import LlmProposalGenerator
@@ -26,3 +28,9 @@ def test_provider_generator_supports_verified_replay():
     )
 
     assert generate("candidate-1", 0) == "candidate-2"
+
+
+def test_provider_generator_rejects_missing_identity_configuration():
+    provider = MockProvider(LlmResponse("candidate", "mock"))
+    with pytest.raises(ValueError, match="model"):
+        LlmProposalGenerator(provider, "", str, lambda text: text)
