@@ -2,7 +2,13 @@
 
 import pytest
 
-from mohh.characterization.probabilities import modulo_probabilities
+from mohh.characterization.probabilities import (
+    modulo_probabilities,
+    reproduction_matrix,
+    spectral_radius,
+    termination_probabilities,
+)
+from mohh.grammar import parse_bnf
 
 
 def test_modulo_probabilities_match_known_256_codon_counts():
@@ -17,3 +23,18 @@ def test_single_alternative_has_zero_entropy_and_no_normalization():
     assert result.counts == (256,)
     assert result.entropy_bits == 0
     assert result.normalized_entropy is None
+
+
+def test_reproduction_matrix_and_radius_capture_recursive_growth():
+    grammar = parse_bnf("<start> ::= <start> | x")
+    symbols, matrix = reproduction_matrix(grammar, codon_values=4)
+    assert symbols == ("start",)
+    assert matrix[0, 0] == 0.5
+    assert spectral_radius(matrix) == 0.5
+
+
+def test_termination_probabilities_reach_one_for_productive_grammar():
+    grammar = parse_bnf("<start> ::= <start> | x")
+    result = termination_probabilities(grammar, codon_values=4)
+    assert result.converged
+    assert result.probabilities == pytest.approx((1.0,))
