@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from mohh.evaluation import (
     EvaluationContext,
@@ -36,6 +37,17 @@ def test_single_cooperative_context_matches_individual_evaluation():
         candidates, instances, {"moead": (context, _runner)}
     )
     assert cooperative.fitness == individual.fitness
+
+
+def test_cooperative_result_rejects_inconsistent_aggregation():
+    contexts = {"moead": (EvaluationContext("a", ("i",), "moead", 1, "b"), _runner)}
+    with pytest.raises(ValueError, match="finite"):
+        evaluate_cooperative(
+            {"cx": cycle_pair, "ox": ordered_pair},
+            {"i": SimpleNamespace(n_var=2, n_obj=2)},
+            contexts,
+            aggregate=lambda _snapshots: {"cx": float("nan"), "ox": 1.0},
+        )
 
 
 def _runner(operator, _problem, _seed):

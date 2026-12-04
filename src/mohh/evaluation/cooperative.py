@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from math import isfinite
 from types import MappingProxyType
 
 from mohh.evaluation.contracts import EvaluationContext
@@ -22,6 +23,13 @@ class CooperativeEvaluation:
     fitness: Mapping[str, float]
 
     def __post_init__(self) -> None:
+        if not self.snapshots:
+            raise ValueError("cooperative evaluation requires snapshots")
+        candidate_ids = set(next(iter(self.snapshots.values())).candidate_ids)
+        if set(self.fitness) != candidate_ids:
+            raise ValueError("cooperative fitness must match snapshot candidates")
+        if any(not isfinite(float(value)) for value in self.fitness.values()):
+            raise ValueError("cooperative fitness must be finite")
         object.__setattr__(self, "snapshots", MappingProxyType(dict(self.snapshots)))
         object.__setattr__(self, "fitness", MappingProxyType(dict(self.fitness)))
 
