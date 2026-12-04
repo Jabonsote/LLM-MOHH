@@ -81,7 +81,7 @@ def run_configured_experiment(
         config.problem.name, **dict(config.problem.parameters or {})
     )
     parameters = dict(config.moea.parameters or {})
-    parameters.setdefault("generations", config.budget.value)
+    parameters["generations"] = config.budget.value
     moea_config = ComponentConfig(config.moea.name, parameters)
     algorithm = build_moea(config.operator, moea_config)
     return run_experiment(PymooProblem(selected_problem), algorithm, seed=config.seed)

@@ -75,6 +75,26 @@ def test_configured_experiment_resolves_budget_and_components():
     assert result.seed == 9
 
 
+def test_configured_budget_overrides_algorithm_generation_parameter():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    config = ExperimentConfig.from_mapping(
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {
+                "name": "nsga2",
+                "parameters": {"population_size": 6, "generations": 9},
+            },
+            "budget": {"unit": "generations", "value": 2},
+        }
+    )
+    result = run_configured_experiment(config, problem)
+    assert result.requested_generations == 2
+
+
 def test_configured_experiment_can_build_problem_from_registry():
     config = ExperimentConfig(
         ComponentConfig(
