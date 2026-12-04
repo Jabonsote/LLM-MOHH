@@ -35,12 +35,13 @@ Strategy: protocolos/agregaciones; Adapter: MOEA/LLM/ejecutor; Factory + Registr
 | Medida | Objetivo inicial / tratamiento |
 |---|---|
 | SLOC | Monitorizar por módulo, sin umbral global. |
-| Función/módulo | ≤50/≤400 LOC, definición y exclusiones fijadas por herramienta; excepciones justificadas. |
-| Ciclomática/cognitiva/anidamiento | ≤10/≤15/≤3; elegir analizador compatible y declarar su fórmula; no confundir complejidad cognitiva con ciclomática. |
+| Tamaño | Objetivo módulo/función/clase/CLI: 100/20/60/50 líneas; revisión a 150/30/100/100. Aplicar `21-plan-ingenieria-software-clean-code.md`. |
+| Ciclomática/cognitiva/anidamiento | Objetivo CCN/cognitiva/anidamiento: 5/7/2; revisión a 10/15/3. Fijar herramienta y fórmula; no confundir métricas. |
+| Parámetros | Objetivo 4, revisión a 5; justificar excepciones de contratos públicos. |
 | Maintainability Index | ≥65 según fórmula/herramienta elegida; indicador orientativo. |
 | Duplicación | ≤3%, definir tokens, alcance y exclusiones; fragmentos generados/datos fuera del denominador. |
 | Ciclos | 0; fan-in/fan-out y dependencias directas/transitivas monitorizar. |
-| Cobertura | ≥85% líneas, ≥80% ramas, ≥95% líneas del núcleo científico; definir rutas/denominador y excluir solo código no ejecutable justificado. |
+| Cobertura | ≥90% líneas, ≥85% ramas, ≥95% líneas del núcleo científico; definir alcance/denominador y excluir solo código no ejecutable justificado. |
 | Mutación y seguridad | Medir supervivientes de mutantes no equivalentes y hallazgos; sin objetivo numérico inventado antes del baseline. |
 
 Metas iniciales, no normas universales ni mediciones actuales. Cualquier excepción registra ruta, valor, motivo, responsable y revisión; no dividir código artificialmente. Si la herramienta de cognitiva/duplicación no está disponible, registrar como no medida, no inferir. Definir qué hacer con proyectos iniciales minúsculos y suites sin ramas antes de activar gates globales.

@@ -1,5 +1,39 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `196194d`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Entorno: Python
+3.12.2; dependencias de `uv.lock`.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite con cobertura de ramas | PASS: 787 passed, 1 skipped; líneas 90.52%, ramas 82.49% (1475/1788) |
+| Gate de ramas, mínimo 85% | FAIL: 82.49% |
+| Ruff check y formato | PASS: 204 archivos formateados |
+| Mypy | PASS: 136 archivos fuente |
+| `git diff --check` | PASS |
+| Tamaño de código | REVIEW: 14 módulos >150 líneas, 42 funciones >30 líneas y 3 clases >100 líneas |
+| Lizard 1.22.1, CCN >10 | 8.808 NLOC, 553 funciones, CCN media 4.7, 50 advertencias |
+
+Se incorporó `run_configured_ge`, una composición de búsqueda GE con ranking
+histórico compartido y selección del MOEA por registro. Cuatro pruebas
+ejecutaron MOEA/D, NSGA-II y SMS-EMOA con una gramática y un problema mQAP
+sintéticos de bajo presupuesto; una prueba adicional rechaza un contexto
+incompatible. El snapshot se identifica como `selection_ranking` porque refleja
+la cohorte padre-hijo utilizada para el reemplazo, que puede incluir candidatos
+que no sobreviven. Esto prueba integración API bajo estas configuraciones; no
+es una búsqueda CLI persistida, una evaluación del split 80/20, ni evidencia de
+calidad o equivalencia con un protocolo de referencia.
+
+Las refactorizaciones de `analysis/report.py` y
+`grammar/mapping_support.py` redujeron complejidad local sin alterar el formato
+del reporte ni el orden de validación del mapper. La primera pasó de CCN 15 a
+2 en `build_report`; `MappingResult.__post_init__` dejó de superar CCN 10. El
+conteo de funciones >30 líneas bajó de 43 a 42. Los 50 avisos ciclomáticos y
+los módulos/clases sobre umbral siguen necesitando revisión por cohesión. La
+complejidad cognitiva, duplicación actual, fan-in/fan-out y ciclos siguen sin
+medirse con herramientas fijadas.
+
 ## Validación del commit `75f7427`
 
 Fecha: 2026-12-04. Python 3.12.2. Cobertura guardada temporalmente fuera del
