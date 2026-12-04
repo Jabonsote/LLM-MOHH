@@ -26,6 +26,28 @@ def test_archive_rejects_incompatible_replacement():
         add_front(archive, "a", np.ones((1, 3)))
 
 
+@pytest.mark.parametrize("context_id", ["", None])
+def test_empty_archive_requires_context_identity(context_id):
+    with pytest.raises(ValueError, match="context_id"):
+        empty_archive(context_id)
+
+
+@pytest.mark.parametrize("candidate_id", ["", None])
+def test_archive_rejects_empty_candidate_identity(candidate_id):
+    archive = empty_archive("context")
+    with pytest.raises(ValueError, match="candidate_id"):
+        add_front(archive, candidate_id, np.ones((1, 2)))
+
+
+@pytest.mark.parametrize(
+    "front",
+    [np.ones(2), np.empty((0, 2)), np.array([[np.inf, 1.0]])],
+)
+def test_archive_rejects_invalid_front_matrices(front):
+    with pytest.raises(ValueError, match="front"):
+        add_front(empty_archive("context"), "candidate", front)
+
+
 def test_replacing_a_candidate_recomputes_from_all_candidate_fronts():
     archive = empty_archive("context")
     archive = add_front(archive, "a", np.array([[1.0, 4.0]]))
