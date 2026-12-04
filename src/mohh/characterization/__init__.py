@@ -1,5 +1,9 @@
 """Scientific characterization components kept outside search algorithms."""
 
+from mohh.characterization.bloat import (
+    PopulationStructure,
+    measure_population_structure,
+)
 from mohh.characterization.distances import (
     adjacency_distance,
     hamming_distance,
@@ -35,4 +39,6 @@ __all__ = [
     "random_walk",
     "NeutralitySummary",
     "measure_neutrality",
+    "PopulationStructure",
+    "measure_population_structure",
 ]
