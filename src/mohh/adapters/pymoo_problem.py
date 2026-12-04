@@ -12,6 +12,10 @@ class PymooProblem(ElementwiseProblem):  # type: ignore[misc]
     """Generic adapter that delegates calculation to a domain problem."""
 
     def __init__(self, problem: Problem):
+        if not _is_positive_integer(getattr(problem, "n_var", None)):
+            raise ValueError("problem variable count must be a positive integer")
+        if not _is_positive_integer(getattr(problem, "n_obj", None)):
+            raise ValueError("problem objective count must be a positive integer")
         self.domain_problem = problem
         lower = getattr(problem, "lower_bounds", 0)
         upper = getattr(problem, "upper_bounds", problem.n_var - 1)
@@ -32,6 +36,10 @@ class PymooProblem(ElementwiseProblem):  # type: ignore[misc]
         ):
             raise ValueError("problem evaluation must return finite objective values")
         out["F"] = values
+
+
+def _is_positive_integer(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
 class PymooMQAP(PymooProblem):
