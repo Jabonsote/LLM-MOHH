@@ -782,3 +782,8 @@ En `111c3fa` el archivo histórico del ranking valida identidades textuales y no
 vacías para contextos y candidatos, evitando estados de archivo ambiguos. La
 suite ejecuta `543 passed, 1 skipped`; cobertura de líneas `92.68%`, ramas
 `85.94%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `3fdaac8` el cargador KC exige tokens enteros textuales en las matrices y
+rechaza decimales, notación científica y valores no numéricos. La suite ejecuta
+`546 passed, 1 skipped`; cobertura de líneas `92.72%`, ramas `85.94%`; Ruff,
+formato, Mypy y el gate de ramas pasan.
