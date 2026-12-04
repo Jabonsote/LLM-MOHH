@@ -45,6 +45,8 @@ class MappingResult:
             raise ValueError("mapping invalid flag must be boolean")
         if self.invalid and not self.failure_reason:
             raise ValueError("invalid mappings require a failure reason")
+        if not self.invalid and self.phenotype is None:
+            raise ValueError("valid mappings require a phenotype")
         if not self.invalid and self.failure_reason is not None:
             raise ValueError("valid mappings cannot have a failure reason")
 

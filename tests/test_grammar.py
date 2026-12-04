@@ -144,3 +144,5 @@ def test_mapping_result_rejects_inconsistent_counters_and_status():
         MappingResult(*values[:-2], True, None)
     with pytest.raises(ValueError, match="codon counters"):
         MappingResult(values[0], values[1], 0, 1, values[4], 1, 2, 0, 1, False)
+    with pytest.raises(ValueError, match="phenotype"):
+        MappingResult(None, values[1], 1, 1, values[4], 1, 2, 0, 1, False)
