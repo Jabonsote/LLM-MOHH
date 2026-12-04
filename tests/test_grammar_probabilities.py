@@ -38,3 +38,15 @@ def test_termination_probabilities_reach_one_for_productive_grammar():
     result = termination_probabilities(grammar, codon_values=4)
     assert result.converged
     assert result.probabilities == pytest.approx((1.0,))
+
+
+@pytest.mark.parametrize("value", [0, -1, 1.5, True])
+def test_probability_metrics_reject_invalid_codon_domains(value):
+    with pytest.raises(ValueError, match="codon_values"):
+        modulo_probabilities(2, codon_values=value)
+
+
+def test_termination_probabilities_reject_non_finite_tolerance():
+    grammar = parse_bnf("<start> ::= x")
+    with pytest.raises(ValueError, match="tolerance"):
+        termination_probabilities(grammar, tolerance=float("nan"))
