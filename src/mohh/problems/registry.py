@@ -12,11 +12,16 @@ class ProblemRegistry:
     """Explicit composition registry without global mutable state."""
 
     def __init__(self, values: Mapping[str, ProblemBuilder] | None = None) -> None:
-        self._values = MappingProxyType(dict(values or {}))
+        entries = dict(values or {})
+        if any(not isinstance(name, str) or not name for name in entries):
+            raise ValueError("problem names must be nonempty strings")
+        if any(not callable(builder) for builder in entries.values()):
+            raise TypeError("problem builder must be callable")
+        self._values = MappingProxyType(entries)
 
     def register(self, name: str, builder: ProblemBuilder) -> "ProblemRegistry":
-        if not name:
-            raise ValueError("problem name is required")
+        if not isinstance(name, str) or not name:
+            raise ValueError("problem name must be a nonempty string")
         if name in self._values:
             raise ValueError(f"problem already registered: {name}")
         if not callable(builder):
@@ -35,7 +40,23 @@ class ProblemRegistry:
             raise ValueError(
                 f"unknown problem {name!r}; available: {self.names()}"
             ) from error
-        return builder(**parameters)
+        problem = builder(**parameters)
+        if not _is_problem(problem):
+            raise TypeError("problem builder returned an incompatible object")
+        return problem
+
+
+def _is_problem(value: object) -> bool:
+    evaluate = getattr(value, "evaluate", None)
+    n_var = getattr(value, "n_var", None)
+    n_obj = getattr(value, "n_obj", None)
+    return (
+        callable(evaluate)
+        and type(n_var) is int
+        and type(n_obj) is int
+        and n_var > 0
+        and n_obj > 0
+    )
 
 
 def default_problem_registry() -> ProblemRegistry:
