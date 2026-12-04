@@ -144,10 +144,8 @@ def modulo_probabilities(
     _validate_codon_values(codon_values)
     if alternatives < 1:
         raise ValueError("alternatives and codon_values must be positive")
-    counts = tuple(
-        sum(value % alternatives == choice for value in range(codon_values))
-        for choice in range(alternatives)
-    )
+    quotient, remainder = divmod(codon_values, alternatives)
+    counts = tuple(quotient + (choice < remainder) for choice in range(alternatives))
     probabilities = tuple(count / codon_values for count in counts)
     entropy = -sum(
         probability * log2(probability) for probability in probabilities if probability

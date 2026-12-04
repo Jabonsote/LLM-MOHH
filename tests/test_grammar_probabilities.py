@@ -26,6 +26,29 @@ def test_single_alternative_has_zero_entropy_and_no_normalization():
     assert result.normalized_entropy is None
 
 
+def test_modulo_distribution_matches_exhaustive_small_domains():
+    for codon_values in range(1, 9):
+        for alternatives in range(1, 10):
+            result = modulo_probabilities(alternatives, codon_values=codon_values)
+            expected = tuple(
+                sum(codon % alternatives == choice for codon in range(codon_values))
+                for choice in range(alternatives)
+            )
+            assert result.counts == expected
+
+
+def test_modulo_distribution_scales_to_32_bit_codon_domains():
+    result = modulo_probabilities(5, codon_values=2**32)
+    assert result.counts == (
+        858_993_460,
+        858_993_459,
+        858_993_459,
+        858_993_459,
+        858_993_459,
+    )
+    assert sum(result.counts) == 2**32
+
+
 def test_reproduction_matrix_and_radius_capture_recursive_growth():
     grammar = parse_bnf("<start> ::= <start> | x")
     symbols, matrix = reproduction_matrix(grammar, codon_values=4)
