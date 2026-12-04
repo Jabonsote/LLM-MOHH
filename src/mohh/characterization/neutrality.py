@@ -31,8 +31,25 @@ def measure_neutrality(
     max_depth: int = 32,
 ) -> NeutralitySummary:
     """Measure mapped phenotype stability under one-codon mutations."""
-    if not genomes or type(mutations_per_genome) is not int or mutations_per_genome < 1:
-        raise ValueError("mutations_per_genome must be positive")
+    if (
+        not genomes
+        or any(
+            not genome
+            or any(type(value) is not int or not 0 <= value <= 255 for value in genome)
+            for genome in genomes
+        )
+        or type(mutations_per_genome) is not int
+        or mutations_per_genome < 1
+        or type(seed) is not int
+        or seed < 0
+        or type(max_wraps) is not int
+        or max_wraps < 0
+        or type(max_depth) is not int
+        or max_depth < 0
+    ):
+        raise ValueError(
+            "neutrality profile is invalid and mutation budget must be positive"
+        )
     rng = np.random.default_rng(seed)
     counters = [0, 0, 0, 0, 0]
     for genome in genomes:
