@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `f10214b`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `e32b2eb`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 705 tests, 1 skipped |
+| Suite reproducible (`uv run pytest -q`) | PASS: 711 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS: 120 source files |
@@ -19,7 +19,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json --cov-report=term -q`) | PASS: 91.96% líneas; 85.13% ramas; 705 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.91% líneas; 85.05% ramas; 711 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -84,6 +84,16 @@ parámetros inválidos aunque el checksum sea recalculado. Validación: 705
 pruebas aprobadas, 1 omitida; 91.96% de líneas y 85.13% de ramas. Ruff,
 formato, Mypy y `uv sync --locked --group dev` pasan. Estas pruebas no
 demuestran equivalencia científica con protocolos históricos.
+
+En `e32b2eb`, los checkpoints también registran una huella del modelo BNF
+parseado, incluyendo el símbolo inicial, todas las producciones y el orden de
+alternativas. La huella rechaza cambios en reglas no usadas por la población
+actual; `Grammar` copia y congela el mapa de producciones para impedir cambios
+durante una ejecución. El esquema se actualizó a `ge-checkpoint-5`. Validación
+en Python 3.12.2: 711 pruebas aprobadas, 1 omitida; cobertura 91.91% de líneas
+y 85.05% de ramas; Ruff, formato y Mypy pasan. La huella estructural no
+sustituye la identidad científica completa de gramática, mapper y registro de
+primitivas descrita en los planes.
 
 Los contratos de evaluación y ranking rechazan contextos con identidades
 duplicadas, resultados incompletos, indicadores no finitos y candidatos
