@@ -3,8 +3,9 @@
 import numpy as np
 import pytest
 
-from mohh.classical import PermutationCrossover, cycle_child, ordered_child, pmx_child
+from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.mqap import MQAP
+from mohh.operators.permutation import cycle_child, ordered_child, pmx_child
 
 
 def test_mqap_manual_cost():
