@@ -68,8 +68,7 @@ def sampling_payload(
 
 def save_sampling(path: Path, payload: dict[str, object]) -> None:
     """Publish one sampling payload without replacing an existing artifact."""
-    if payload.get("schema_version") != 1:
-        raise ValueError("unsupported sampling payload schema")
+    _validate_payload(payload)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_new_text(
         path,
@@ -85,7 +84,14 @@ def load_sampling(path: Path) -> dict[str, object]:
         )
     except (OSError, json.JSONDecodeError, ValueError) as error:
         raise ValueError(f"cannot read sampling artifact: {path}") from error
-    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+    if not isinstance(payload, dict):
+        raise ValueError("sampling payload must be an object")
+    _validate_payload(payload)
+    return payload
+
+
+def _validate_payload(payload: dict[str, object]) -> None:
+    if payload.get("schema_version") != 1:
         raise ValueError("unsupported sampling payload schema")
     required = {
         "schema_version",
@@ -99,6 +105,12 @@ def load_sampling(path: Path) -> dict[str, object]:
         raise ValueError("sampling payload has an invalid structure")
     if not isinstance(payload["grammar_id"], str) or not payload["grammar_id"]:
         raise ValueError("sampling grammar identity is invalid")
+    seed = payload["seed"]
+    genome_length = payload["genome_length"]
+    if type(seed) is not int or seed < 0 or type(genome_length) is not int:
+        raise ValueError("sampling configuration is invalid")
+    if genome_length < 1:
+        raise ValueError("sampling configuration is invalid")
     if not isinstance(payload["summary"], dict) or not isinstance(
         payload["observations"], list
     ):
@@ -120,6 +132,17 @@ def load_sampling(path: Path) -> dict[str, object]:
         for field in summary_fields - {"failure_counts"}
     ) or not isinstance(summary["failure_counts"], dict):
         raise ValueError("sampling summary values are invalid")
+    if summary["valid"] + summary["invalid"] != summary["attempts"]:
+        raise ValueError("sampling summary counts are inconsistent")
+    failures = summary["failure_counts"]
+    if (
+        any(
+            not isinstance(key, str) or type(value) is not int or value < 0
+            for key, value in failures.items()
+        )
+        or sum(failures.values()) != summary["invalid"]
+    ):
+        raise ValueError("sampling failure counts are inconsistent")
     observation_fields = {
         "genome",
         "phenotype",
@@ -136,7 +159,61 @@ def load_sampling(path: Path) -> dict[str, object]:
     for observation in observations:
         if not isinstance(observation, dict) or set(observation) != observation_fields:
             raise ValueError("sampling observation is invalid")
-    return payload
+        _validate_observation(observation, genome_length)
+
+
+def _validate_observation(observation: dict[str, object], genome_length: int) -> None:
+    genome = observation["genome"]
+    positions = observation["unique_codon_positions_used"]
+    phenotype = observation["phenotype"]
+    if (
+        not isinstance(genome, list)
+        or len(genome) != genome_length
+        or any(type(value) is not int for value in genome)
+        or not isinstance(positions, list)
+        or any(
+            type(value) is not int or value < 0 or value >= len(genome)
+            for value in positions
+        )
+        or positions != sorted(set(positions))
+        or (
+            phenotype is not None
+            and (
+                not isinstance(phenotype, list)
+                or not all(isinstance(value, str) for value in phenotype)
+            )
+        )
+    ):
+        raise ValueError("sampling observation values are invalid")
+    counters = {
+        field: _counter(observation[field])
+        for field in (
+            "used_codons",
+            "codon_cursor",
+            "expansions",
+            "nodes",
+            "wraps",
+            "depth",
+        )
+    }
+    if counters["codon_cursor"] > len(genome) or counters["used_codons"] < len(
+        positions
+    ):
+        raise ValueError("sampling observation counters are inconsistent")
+    invalid = observation["invalid"]
+    reason = observation["failure_reason"]
+    if (
+        not isinstance(invalid, bool)
+        or (invalid and (phenotype is not None or not isinstance(reason, str)))
+        or (not invalid and (phenotype is None or reason is not None))
+    ):
+        raise ValueError("sampling observation status is inconsistent")
+
+
+def _counter(value: object) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError("sampling observation counters are invalid")
+    return value
 
 
 def sample_genomes(
