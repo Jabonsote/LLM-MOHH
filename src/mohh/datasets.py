@@ -64,7 +64,12 @@ def matches_split_counts(manifest: dict[str, Any], *, train: int, test: int) -> 
     """Check explicit counts after the manifest has been verified."""
     if train < 0 or test < 0:
         raise ValueError("expected counts must be nonnegative")
-    records = manifest["instances"]
+    records = manifest.get("instances")
+    if not isinstance(records, list) or any(
+        not isinstance(record, dict) or not isinstance(record.get("split"), str)
+        for record in records
+    ):
+        return False
     return bool(
         sum(record["split"] == "train" for record in records) == train
         and sum(record["split"] == "test" for record in records) == test

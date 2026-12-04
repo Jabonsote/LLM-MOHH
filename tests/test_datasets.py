@@ -5,7 +5,7 @@ import json
 import pytest
 
 from mohh.cli import main
-from mohh.datasets import build_manifest, verify_manifest
+from mohh.datasets import build_manifest, matches_split_counts, verify_manifest
 
 
 def test_distinct_files_with_same_historical_name_are_distinct(tmp_path):
@@ -63,6 +63,12 @@ def test_missing_instance_is_detected(tmp_path):
     manifest = build_manifest(tmp_path, [{"id": "a", "path": "a", "split": "train"}])
     instance.unlink()
     assert not verify_manifest(tmp_path, manifest)
+
+
+def test_split_counts_reject_malformed_manifests():
+    assert not matches_split_counts({}, train=1, test=0)
+    assert not matches_split_counts({"instances": {}}, train=1, test=0)
+    assert not matches_split_counts({"instances": [{}]}, train=1, test=0)
 
 
 def test_symlink_outside_dataset_is_rejected(tmp_path):
