@@ -17,6 +17,11 @@ def aggregate_mean_ranks(
         raise ValueError("ranking snapshots must contain candidates")
     if any(snapshot.candidate_ids != candidate_ids for snapshot in snapshots.values()):
         raise ValueError("all snapshots must contain the same ordered cohort")
+    if any(snapshot.evaluation_context is None for snapshot in snapshots.values()):
+        if any(
+            snapshot.evaluation_context is not None for snapshot in snapshots.values()
+        ):
+            raise ValueError("snapshots must all declare an evaluation context")
     contexts = [
         snapshot.evaluation_context
         for snapshot in snapshots.values()
@@ -29,6 +34,8 @@ def aggregate_mean_ranks(
         for context in contexts[1:]
     ):
         raise ValueError("snapshots must share instances, seed, and budget")
+    if len({context.moea_id for context in contexts}) != len(contexts):
+        raise ValueError("cooperative snapshots must use distinct MOEAs")
     return {
         candidate: sum(snapshot.fitness[candidate] for snapshot in snapshots.values())
         / len(snapshots)
