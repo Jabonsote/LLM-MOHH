@@ -96,6 +96,22 @@ def test_common_moea_result_rejects_invalid_budget_and_status(field, value, mess
         MoeaResult(**values)
 
 
+def test_common_moea_result_rejects_zero_objective_front():
+    values = dict(
+        front=np.empty((2, 0)),
+        solutions=np.ones((2, 2)),
+        evaluations=1,
+        generations=1,
+        requested_generations=1,
+        completed_generations=1,
+        population_size=2,
+        seed=1,
+        status="completed",
+    )
+    with pytest.raises(ValueError, match="front"):
+        MoeaResult(**values)
+
+
 @pytest.mark.parametrize("field", ("population_size", "generations"))
 def test_pymoo_run_config_rejects_boolean_budgets(field):
     values = {"population_size": 2, "generations": 1}
