@@ -1,6 +1,7 @@
 """Verify the experiment use case accepts injected problem and MOEA."""
 
 import numpy as np
+import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
@@ -33,6 +34,12 @@ def test_experiment_boundary_accepts_injected_components():
     assert (
         run_experiment(PymooProblem(problem), algorithm, seed=2).status == "completed"
     )
+
+
+@pytest.mark.parametrize("seed", [-1, 1.0, True])
+def test_experiment_boundary_rejects_ambiguous_seed(seed):
+    with pytest.raises(ValueError, match="non-negative integer"):
+        run_problem(object(), object(), seed=seed)
 
 
 def test_build_moea_resolves_component_configs_without_algorithm_conditions():
