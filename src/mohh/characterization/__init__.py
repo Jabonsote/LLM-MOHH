@@ -10,6 +10,14 @@ from mohh.characterization.distances import (
     kendall_tau_distance,
 )
 from mohh.characterization.neutrality import NeutralitySummary, measure_neutrality
+from mohh.characterization.probabilities import (
+    AlternativeProbabilities,
+    TerminationAnalysis,
+    modulo_probabilities,
+    reproduction_matrix,
+    spectral_radius,
+    termination_probabilities,
+)
 from mohh.characterization.random_walk import RandomWalkStep, random_walk
 from mohh.characterization.sampling import (
     load_sampling,
@@ -47,6 +55,12 @@ __all__ = [
     "measure_neutrality",
     "PopulationStructure",
     "measure_population_structure",
+    "AlternativeProbabilities",
+    "TerminationAnalysis",
+    "modulo_probabilities",
+    "reproduction_matrix",
+    "spectral_radius",
+    "termination_probabilities",
     "sample_genomes",
     "sampling_payload",
     "load_sampling",

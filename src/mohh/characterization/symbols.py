@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from math import inf
 
+from mohh.characterization.probabilities import modulo_probabilities
 from mohh.grammar.parser import Grammar
 
 
@@ -15,6 +16,7 @@ class SymbolMetrics:
     recursive_alternatives: int
     minimum_derivation_depth: int | None
     minimum_codon_consumption: int | None
+    expected_pending_delta: float
 
 
 def analyze_symbols(grammar: Grammar) -> dict[str, SymbolMetrics]:
@@ -67,6 +69,15 @@ def _metrics(
         recursive_alternatives=sum(f"<{symbol}>" in choice for choice in choices),
         minimum_derivation_depth=_finite_value(depths[symbol]),
         minimum_codon_consumption=_finite_value(codons[symbol]),
+        expected_pending_delta=_expected_pending_delta(choices),
+    )
+
+
+def _expected_pending_delta(choices: tuple[tuple[str, ...], ...]) -> float:
+    probabilities = modulo_probabilities(len(choices)).probabilities
+    return sum(
+        probability * (sum(_is_nonterminal(token) for token in choice) - 1)
+        for probability, choice in zip(probabilities, choices, strict=True)
     )
 
 
