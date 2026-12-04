@@ -7,7 +7,11 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.evaluation.contracts import EvaluationResult, validate_result
+from mohh.evaluation.contracts import (
+    EvaluationContext,
+    EvaluationResult,
+    validate_result,
+)
 from mohh.fronts import nadir, nondominated
 from mohh.indicators import morales_hypervolume
 from mohh.ranking.positions import descending_positions
@@ -25,6 +29,7 @@ class RankingSnapshot:
     fitness: Mapping[str, float]
     protocol_version: str = "search-hv-1"
     instance_ranks: Mapping[str, Mapping[str, float]] = MappingProxyType({})
+    evaluation_context: EvaluationContext | None = None
 
 
 def rank_cohort(
@@ -105,6 +110,7 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
                 for instance, values in instance_ranks.items()
             }
         ),
+        evaluation_context=context,
     )
 
 
