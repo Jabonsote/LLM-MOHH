@@ -17,6 +17,7 @@ class LlmProposalGenerator:
         parse: Callable[[str], object],
         request_id_prefix: str = "llamea",
         render_feedback: Callable[[object, FeedbackArtifact], str] | None = None,
+        validate: Callable[[str], object] | None = None,
     ) -> None:
         if not model:
             raise ValueError("model is required")
@@ -29,6 +30,7 @@ class LlmProposalGenerator:
         self._render_feedback = render_feedback or (
             lambda candidate, _feedback: self._render(candidate)
         )
+        self._validate = validate
         self._request_id_prefix = request_id_prefix
         self._ordinal = 0
 
@@ -49,4 +51,6 @@ class LlmProposalGenerator:
         )
         self._ordinal += 1
         response = self._provider.complete(request)
+        if self._validate is not None:
+            self._validate(response.text)
         return self._parse(response.text)
