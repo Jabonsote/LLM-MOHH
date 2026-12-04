@@ -9,6 +9,7 @@ from mohh.operators.permutation import (
     available_operators,
     cycle_child,
     ordered_child,
+    permutation_pair,
     pmx_child,
 )
 
@@ -76,7 +77,7 @@ def test_operator_registry_is_the_configuration_source_of_truth():
 def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
     first = np.array([0, 1, 2, 3, 4])
     second = np.array([4, 3, 2, 1, 0])
-    crossover = PermutationCrossover("pmx")
+    crossover = PermutationCrossover(permutation_pair("pmx"))
 
     class CountingRng:
         calls = 0

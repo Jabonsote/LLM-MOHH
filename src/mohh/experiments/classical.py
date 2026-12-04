@@ -13,6 +13,7 @@ from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
 from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
+from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
 from mohh.provenance import experiment_provenance
 
@@ -21,7 +22,9 @@ def run_classical(settings: DemoConfig) -> dict[str, Any]:
     distance, flows = synthetic_mqap()
     config = synthetic_configuration(distance, flows, settings)
     problem = PymooProblem(MQAP(np.array(distance), np.array(flows)))
-    result = MoeadAdapter(PermutationCrossover(settings.operator), NoMutation()).run(
+    result = MoeadAdapter(
+        PermutationCrossover(permutation_pair(settings.operator)), NoMutation()
+    ).run(
         problem,
         MoeadConfig(
             partitions=settings.partitions,

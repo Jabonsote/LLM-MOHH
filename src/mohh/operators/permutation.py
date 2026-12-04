@@ -8,6 +8,9 @@ from numpy.typing import NDArray
 
 Permutation = NDArray[np.int64]
 Operator = Callable[[Permutation, Permutation, object], Permutation]
+PairOperator = Callable[
+    [Permutation, Permutation, object], tuple[Permutation, Permutation]
+]
 
 
 def cycle_child(first: Permutation, second: Permutation) -> Permutation:
@@ -73,6 +76,18 @@ def _ox(first: Permutation, second: Permutation, rng: object) -> Permutation:
     return ordered_child(first, second, rng)
 
 
+def cycle_pair(
+    first: Permutation, second: Permutation, _: object
+) -> tuple[Permutation, Permutation]:
+    return cycle_child(first, second), cycle_child(second, first)
+
+
+def ordered_pair(
+    first: Permutation, second: Permutation, rng: object
+) -> tuple[Permutation, Permutation]:
+    return ordered_child(first, second, rng), ordered_child(second, first, rng)
+
+
 OPERATORS: Mapping[str, Operator] = MappingProxyType(
     {"cx": _cycle, "pmx": _pmx, "ox": _ox}
 )
@@ -96,3 +111,15 @@ def pmx_pair(
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
     left, right = int(points[0]), int(points[1])
     return pmx_child(first, second, left, right), pmx_child(second, first, left, right)
+
+
+PAIR_OPERATORS: Mapping[str, PairOperator] = MappingProxyType(
+    {"cx": cycle_pair, "pmx": pmx_pair, "ox": ordered_pair}
+)
+
+
+def permutation_pair(name: str) -> PairOperator:
+    try:
+        return PAIR_OPERATORS[name]
+    except KeyError as error:
+        raise ValueError(f"unsupported crossover: {name}") from error
