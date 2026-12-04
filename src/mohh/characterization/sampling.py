@@ -27,7 +27,14 @@ def sampling_payload(
     genome_length: int,
 ) -> dict[str, object]:
     """Build a JSON-compatible document preserving observations."""
-    if not grammar_id or seed < 0 or genome_length < 1:
+    if (
+        not isinstance(grammar_id, str)
+        or not grammar_id.strip()
+        or type(seed) is not int
+        or seed < 0
+        or type(genome_length) is not int
+        or genome_length < 1
+    ):
         raise ValueError("sampling identity and configuration are required")
     return {
         "schema_version": 1,
