@@ -13,6 +13,11 @@ def interpret_permutation(
         raise ValueError("permutation phenotype must contain primitives")
     resolve = registry.resolve if registry is not None else primitive
     primitives = tuple(resolve(name) for name in phenotype)
+    representation = primitives[0].representation
+    if any(item.representation != representation for item in primitives):
+        raise ValueError("permutation primitives must share a representation")
+    if any(item.arity != 2 for item in primitives):
+        raise ValueError("permutation primitives must have arity two")
     if len(primitives) == 1:
         return primitives[0]
 
