@@ -4,19 +4,33 @@ from typing import Any
 
 from mohh.identity import config_id
 
+_PAYLOAD_FIELDS = {
+    "run_id",
+    "schema_version",
+    "config_id",
+    "experiment_id",
+    "configuration",
+    "provenance",
+    "dependencies",
+    "evaluations",
+    "generations",
+    "solutions",
+    "front",
+    "content_sha256",
+}
+_PROVENANCE_HASH_FIELDS = ("dataset_sha256", "code_sha256", "lock_sha256")
+_PROVENANCE_TEXT_FIELDS = ("python", "platform", "machine")
+_DEPENDENCY_FIELDS = {"numpy", "pymoo"}
+
 
 def valid_payload(payload: Any) -> bool:
     """Validate the schema-level invariants before identity checks."""
-    if not isinstance(payload, dict) or set(payload) != _fields():
+    if not _has_fields(payload, _PAYLOAD_FIELDS):
         return False
-    if payload.get("schema_version") != "prototype-1":
-        return False
-    if not all(_sha256(payload.get(name)) for name in ("config_id", "experiment_id")):
-        return False
-    configuration = payload.get("configuration")
     return (
-        isinstance(configuration, dict)
-        and payload["config_id"] == config_id(configuration)
+        payload["schema_version"] == "prototype-1"
+        and _valid_hash_fields(payload, ("config_id", "experiment_id"))
+        and _valid_configuration(payload)
         and _positive(payload.get("evaluations"))
         and _positive(payload.get("generations"))
         and valid_provenance(payload.get("provenance"))
@@ -27,22 +41,17 @@ def valid_payload(payload: Any) -> bool:
 
 def valid_provenance(value: Any) -> bool:
     """Validate environment and source hashes recorded by a run."""
-    hashes = ("dataset_sha256", "code_sha256", "lock_sha256")
-    text = ("python", "platform", "machine")
     return (
-        isinstance(value, dict)
-        and set(value) == set(hashes + text)
-        and all(isinstance(value[key], str) and value[key] for key in text)
-        and all(_sha256(value[key]) for key in hashes)
+        _has_fields(value, {*_PROVENANCE_HASH_FIELDS, *_PROVENANCE_TEXT_FIELDS})
+        and _all_non_empty_strings(value, _PROVENANCE_TEXT_FIELDS)
+        and _valid_hash_fields(value, _PROVENANCE_HASH_FIELDS)
     )
 
 
 def valid_dependencies(value: Any) -> bool:
     """Validate the dependency versions required by the prototype."""
-    return (
-        isinstance(value, dict)
-        and set(value) == {"numpy", "pymoo"}
-        and all(isinstance(item, str) and item for item in value.values())
+    return _has_fields(value, _DEPENDENCY_FIELDS) and all(
+        isinstance(item, str) and item for item in value.values()
     )
 
 
@@ -58,21 +67,23 @@ def valid_results(solutions: Any, front: Any) -> bool:
     )
 
 
-def _fields() -> set[str]:
-    return {
-        "run_id",
-        "schema_version",
-        "config_id",
-        "experiment_id",
-        "configuration",
-        "provenance",
-        "dependencies",
-        "evaluations",
-        "generations",
-        "solutions",
-        "front",
-        "content_sha256",
-    }
+def _has_fields(value: Any, fields: set[str]) -> bool:
+    return isinstance(value, dict) and set(value) == fields
+
+
+def _valid_hash_fields(value: dict[str, Any], fields: tuple[str, ...]) -> bool:
+    return all(_sha256(value[field]) for field in fields)
+
+
+def _all_non_empty_strings(value: dict[str, Any], fields: tuple[str, ...]) -> bool:
+    return all(isinstance(value[field], str) and value[field] for field in fields)
+
+
+def _valid_configuration(payload: dict[str, Any]) -> bool:
+    configuration = payload["configuration"]
+    return isinstance(configuration, dict) and payload["config_id"] == config_id(
+        configuration
+    )
 
 
 def _sha256(value: Any) -> bool:
