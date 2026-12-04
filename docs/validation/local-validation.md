@@ -631,3 +631,8 @@ resultados. Se añadieron pruebas de ramas para payloads malformados,
 capacidades, configuraciones y resultados incompletos. La suite ejecuta `433
 passed, 1 skipped`; cobertura de líneas con ramas `91.71%`; Ruff, formato y
 Mypy pasan. La cobertura de ramas agregada aún no alcanza el objetivo del 85%.
+
+Tras `39dabb2`, la suite completa del HEAD publicado ejecuta `444 passed, 1
+skipped`; Ruff, formato y Mypy pasan. Este resultado sustituye la cifra
+intermedia de `433 passed` de `0c7fd28`; la cobertura de ramas continúa bajo el
+objetivo del 85% y permanece registrada como pendiente.
