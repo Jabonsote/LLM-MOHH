@@ -31,6 +31,16 @@ class MoeaResult:
             raise ValueError("front must be a nonempty finite matrix")
         if solutions.ndim == 0 or len(solutions) != len(front):
             raise ValueError("solutions and front must have matching rows")
+        counters = (
+            self.evaluations,
+            self.generations,
+            self.requested_generations,
+            self.completed_generations,
+            self.population_size,
+            self.seed,
+        )
+        if any(type(value) is not int for value in counters):
+            raise ValueError("MOEA counters and seed must be integers")
         if self.evaluations < 0 or self.population_size < 1:
             raise ValueError("evaluations and population size must be non-negative")
         if self.requested_generations < 1:
