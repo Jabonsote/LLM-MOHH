@@ -36,8 +36,12 @@ def build_moea(
     moea_registry: MoeaRegistry | None = None,
 ) -> Moea:
     """Build a configured MOEA from injected registries."""
-    operators = operator_registry or default_operator_registry()
-    registry = moea_registry or default_moea_registry()
+    operators = (
+        operator_registry
+        if operator_registry is not None
+        else default_operator_registry()
+    )
+    registry = moea_registry if moea_registry is not None else default_moea_registry()
     crossover = PermutationCrossover(operators.pair(operator.name))
     return registry.build_from_parameters(
         moea.name,

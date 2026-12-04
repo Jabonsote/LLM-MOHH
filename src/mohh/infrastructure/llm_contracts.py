@@ -15,6 +15,14 @@ class LlmError:
     message: str
     retryable: bool | None = None
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.code, str) or not self.code.strip():
+            raise ValueError("LLM error code is required")
+        if not isinstance(self.message, str) or not self.message.strip():
+            raise ValueError("LLM error message is required")
+        if self.retryable is not None and not isinstance(self.retryable, bool):
+            raise ValueError("LLM error retryable flag must be boolean")
+
 
 @dataclass(frozen=True)
 class TokenUsage:
@@ -39,8 +47,14 @@ class LlmRequest:
     parameters: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
-        if not self.prompt or not self.model:
-            raise ValueError("LLM prompt and model are required")
+        if not isinstance(self.prompt, str) or not self.prompt:
+            raise ValueError("LLM prompt is required")
+        if not isinstance(self.model, str) or not self.model.strip():
+            raise ValueError("LLM model is required")
+        if not isinstance(self.request_id, str):
+            raise ValueError("LLM request id must be a string")
+        if not self.request_id.strip() and self.request_id:
+            raise ValueError("LLM request id must not be whitespace")
         _validate_parameters(self.parameters)
 
     @property
@@ -78,7 +92,9 @@ class LlmResponse:
     error: LlmError | None = None
 
     def __post_init__(self) -> None:
-        if not self.model:
+        if not isinstance(self.text, str):
+            raise ValueError("LLM response text must be a string")
+        if not isinstance(self.model, str) or not self.model.strip():
             raise ValueError("LLM response model is required")
         if self.tokens is not None and (
             isinstance(self.tokens, bool)
@@ -89,8 +105,37 @@ class LlmResponse:
         TokenUsage(self.input_tokens, self.output_tokens)
         if self.parameters is not None:
             _validate_parameters(self.parameters)
+        for name, value in (
+            ("request_id", self.request_id),
+            ("prompt_sha256", self.prompt_sha256),
+            ("effective_sha256", self.effective_sha256),
+            ("response_id", self.response_id),
+        ):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"LLM response {name} must be a nonempty string")
+        for name, digest in (
+            ("prompt_sha256", self.prompt_sha256),
+            ("effective_sha256", self.effective_sha256),
+        ):
+            if digest is not None and not _is_sha256(digest):
+                raise ValueError(f"LLM response {name} must be a SHA-256 hex digest")
+        for name, token_count in (
+            ("input", self.input_tokens),
+            ("output", self.output_tokens),
+        ):
+            if token_count is not None and (
+                isinstance(token_count, bool)
+                or not isinstance(token_count, int)
+                or token_count < 0
+            ):
+                raise ValueError(f"LLM {name} token count must be non-negative")
+        if self.error is not None and not isinstance(self.error, LlmError):
+            raise ValueError("LLM response error must be an LlmError")
         if self.latency_ms is not None and (
-            not math.isfinite(self.latency_ms) or self.latency_ms < 0
+            isinstance(self.latency_ms, bool)
+            or not isinstance(self.latency_ms, (int, float))
+            or not math.isfinite(self.latency_ms)
+            or self.latency_ms < 0
         ):
             raise ValueError("latency must be finite and non-negative")
 
@@ -142,3 +187,9 @@ def _validate_parameters(parameters: tuple[tuple[str, str], ...]) -> None:
     keys = [key for key, _ in parameters]
     if len(keys) != len(set(keys)):
         raise ValueError("LLM parameters must not contain duplicate keys")
+
+
+def _is_sha256(value: str) -> bool:
+    return len(value) == 64 and all(
+        character in "0123456789abcdef" for character in value
+    )

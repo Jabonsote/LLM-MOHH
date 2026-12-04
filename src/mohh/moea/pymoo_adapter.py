@@ -34,6 +34,8 @@ class PymooRunConfig:
             raise ValueError("population_size must be at least 2")
         if self.generations < 1:
             raise ValueError("generations must be positive")
+        if not isinstance(self.eliminate_duplicates, bool):
+            raise ValueError("eliminate_duplicates must be a boolean")
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,27 @@ class MoeaCapabilities:
     max_objectives: int | None = None
     supports_constraints: bool = False
     supports_checkpoints: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name:
+            raise ValueError("MOEA capability name is required")
+        if not self.representations or any(
+            not isinstance(value, str) or not value for value in self.representations
+        ):
+            raise ValueError("MOEA representations must contain non-empty names")
+        if type(self.min_objectives) is not int or self.min_objectives < 1:
+            raise ValueError("min_objectives must be a positive integer")
+        if self.max_objectives is not None and (
+            type(self.max_objectives) is not int
+            or self.max_objectives < self.min_objectives
+        ):
+            raise ValueError(
+                "max_objectives must be an integer at least min_objectives"
+            )
+        if not isinstance(self.supports_constraints, bool) or not isinstance(
+            self.supports_checkpoints, bool
+        ):
+            raise ValueError("capability flags must be booleans")
 
     def validate(self, problem: Problem) -> None:
         representation = getattr(problem, "representation", "permutation")

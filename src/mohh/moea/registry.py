@@ -36,12 +36,20 @@ class MoeaRegistry:
         self._registrations = MappingProxyType(dict(registrations or {}))
 
     def register(self, registration: MoeaRegistration) -> "MoeaRegistry":
-        if not registration.name:
+        if not isinstance(registration, MoeaRegistration):
+            raise TypeError("MOEA registration must be a MoeaRegistration")
+        if not isinstance(registration.name, str) or not registration.name:
             raise ValueError("MOEA name is required")
-        if registration.name in self._registrations:
-            raise ValueError(f"MOEA already registered: {registration.name}")
         if not callable(registration.builder):
             raise TypeError("MOEA builder must be callable")
+        if registration.capabilities.name != registration.name:
+            raise ValueError("registration name must match capability name")
+        if registration.name in self._registrations:
+            raise ValueError(f"MOEA already registered: {registration.name}")
+        if not isinstance(registration.config_type, type) or not issubclass(
+            registration.config_type, PymooRunConfig
+        ):
+            raise TypeError("MOEA config_type must extend PymooRunConfig")
         entries = dict(self._registrations)
         entries[registration.name] = registration
         return MoeaRegistry(entries)
@@ -57,6 +65,8 @@ class MoeaRegistry:
         config_type: type[PymooRunConfig] = PymooRunConfig,
     ) -> "MoeaRegistry":
         """Register any compatible pymoo algorithm without core changes."""
+        if not callable(factory):
+            raise TypeError("pymoo algorithm factory must be callable")
 
         def builder(
             config: PymooRunConfig,
@@ -83,7 +93,12 @@ class MoeaRegistry:
         mutation: Mutation,
         sampling: Sampling | None = None,
     ) -> Moea:
-        return self._registration(name).builder(config, crossover, mutation, sampling)
+        registration = self._registration(name)
+        if not isinstance(config, registration.config_type):
+            raise TypeError(
+                f"MOEA {name!r} requires {registration.config_type.__name__}"
+            )
+        return registration.builder(config, crossover, mutation, sampling)
 
     def build_from_parameters(
         self,

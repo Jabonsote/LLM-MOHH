@@ -1,12 +1,13 @@
 """Tests for the central, non-global MOEA composition registry."""
 
 import numpy as np
+import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import MoeadRunConfig, default_moea_registry
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
-from mohh.moea.registry import MoeaRegistry
+from mohh.moea.registry import MoeaRegistration, MoeaRegistry
 from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
 
@@ -80,3 +81,31 @@ def test_registry_registers_external_pymoo_algorithm_without_core_changes():
         PermutationRandomSampling(),
     )
     assert adapter.run(problem, seed=4).status == "completed"
+
+
+def test_registry_rejects_incompatible_registration_metadata():
+    capabilities = MoeaCapabilities("other", ("permutation",))
+    with pytest.raises(ValueError, match="match capability name"):
+        MoeaRegistry().register(
+            MoeaRegistration("custom", capabilities, lambda *_: None)
+        )
+
+
+def test_registry_validates_config_type_before_building():
+    registry = default_moea_registry()
+    with pytest.raises(TypeError, match="MoeadRunConfig"):
+        registry.build(
+            "moead",
+            PymooRunConfig(generations=1),
+            PermutationCrossover(permutation_pair("cx")),
+            NoMutation(),
+        )
+
+
+def test_registry_rejects_non_callable_pymoo_factory():
+    with pytest.raises(TypeError, match="factory must be callable"):
+        MoeaRegistry().register_pymoo(
+            "invalid",
+            MoeaCapabilities("invalid", ("permutation",)),
+            object(),
+        )

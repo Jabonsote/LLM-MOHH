@@ -128,6 +128,48 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
 
 
 @pytest.mark.parametrize(
+    "factory",
+    (
+        lambda: LlmRequest("prompt", "test", request_id=None),
+        lambda: LlmResponse("text", "test", response_id=" "),
+        lambda: LlmError("", "message"),
+    ),
+)
+def test_llm_contracts_reject_invalid_identity_and_error_fields(factory):
+    with pytest.raises(ValueError):
+        factory()
+
+
+def test_llm_response_rejects_malformed_request_hashes():
+    with pytest.raises(ValueError, match="SHA-256"):
+        LlmResponse("text", "test", prompt_sha256="not-a-hash")
+
+
+def test_mock_rejects_response_for_a_different_request_model_without_returning_it():
+    provider = MockProvider(LlmResponse("text", "other"))
+
+    with pytest.raises(ValueError, match="model"):
+        provider.complete(LlmRequest("prompt", "test"))
+
+    assert provider.attempt_records[0].status == "rejected"
+    assert provider.attempt_records[0].error is not None
+
+
+def test_replay_requires_an_immutable_response_sequence():
+    with pytest.raises(TypeError, match="tuple"):
+        ReplayProvider([LlmResponse("text", "test")])
+
+
+def test_replay_rejects_response_hash_without_consuming_it():
+    provider = ReplayProvider((LlmResponse("text", "test", effective_sha256="0" * 64),))
+
+    with pytest.raises(ValueError, match="hash"):
+        provider.complete(LlmRequest("prompt", "test", request_id="replay-0"))
+
+    assert provider._index == 0
+
+
+@pytest.mark.parametrize(
     "parameters",
     ((("temperature", "0"), ("temperature", "1")), (("temperature", ""),)),
 )

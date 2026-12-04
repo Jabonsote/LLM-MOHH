@@ -51,7 +51,7 @@ def smsemoa_adapter(
         _build_smsemoa,
         crossover,
         mutation,
-        sampling or PermutationRandomSampling(),
+        sampling if sampling is not None else PermutationRandomSampling(),
     )
 
 
