@@ -31,7 +31,7 @@ def measure_neutrality(
     max_depth: int = 32,
 ) -> NeutralitySummary:
     """Measure mapped phenotype stability under one-codon mutations."""
-    if mutations_per_genome < 1:
+    if not genomes or type(mutations_per_genome) is not int or mutations_per_genome < 1:
         raise ValueError("mutations_per_genome must be positive")
     rng = np.random.default_rng(seed)
     counters = [0, 0, 0, 0, 0]
