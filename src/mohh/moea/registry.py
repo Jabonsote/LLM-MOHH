@@ -38,7 +38,7 @@ class MoeaRegistry:
     def register(self, registration: MoeaRegistration) -> "MoeaRegistry":
         if not isinstance(registration, MoeaRegistration):
             raise TypeError("MOEA registration must be a MoeaRegistration")
-        if not isinstance(registration.name, str) or not registration.name:
+        if not isinstance(registration.name, str) or not registration.name.strip():
             raise ValueError("MOEA name is required")
         if not callable(registration.builder):
             raise TypeError("MOEA builder must be callable")

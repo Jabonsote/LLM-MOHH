@@ -13,14 +13,14 @@ class ProblemRegistry:
 
     def __init__(self, values: Mapping[str, ProblemBuilder] | None = None) -> None:
         entries = dict(values or {})
-        if any(not isinstance(name, str) or not name for name in entries):
+        if any(not isinstance(name, str) or not name.strip() for name in entries):
             raise ValueError("problem names must be nonempty strings")
         if any(not callable(builder) for builder in entries.values()):
             raise TypeError("problem builder must be callable")
         self._values = MappingProxyType(entries)
 
     def register(self, name: str, builder: ProblemBuilder) -> "ProblemRegistry":
-        if not isinstance(name, str) or not name:
+        if not isinstance(name, str) or not name.strip():
             raise ValueError("problem name must be a nonempty string")
         if name in self._values:
             raise ValueError(f"problem already registered: {name}")
