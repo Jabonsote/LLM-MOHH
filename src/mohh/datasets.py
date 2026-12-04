@@ -23,7 +23,7 @@ def build_manifest(root: Path, entries: list[dict[str, str]]) -> dict[str, Any]:
         if not all(isinstance(value, str) for value in entry.values()):
             raise ValueError("instance fields must be strings")
         identifier, relative, split = entry["id"], entry["path"], entry["split"]
-        if not identifier or identifier in ids:
+        if not identifier.strip() or identifier in ids:
             raise ValueError("instance IDs must be unique and nonempty")
         if split not in {"train", "test"}:
             raise ValueError("split must be train or test")
@@ -62,7 +62,7 @@ def verify_manifest(root: Path, manifest: dict[str, Any]) -> bool:
 
 def matches_split_counts(manifest: dict[str, Any], *, train: int, test: int) -> bool:
     """Check explicit counts after the manifest has been verified."""
-    if train < 0 or test < 0:
+    if type(train) is not int or type(test) is not int or train < 0 or test < 0:
         raise ValueError("expected counts must be nonnegative")
     records = manifest.get("instances")
     if not isinstance(records, list) or any(

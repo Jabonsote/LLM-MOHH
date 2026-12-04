@@ -44,7 +44,7 @@ def test_load_verified_instance_injects_format_loader(tmp_path):
         load_verified_instance(tmp_path, manifest, "one", object())
 
 
-@pytest.mark.parametrize("instance_id", ["", None, 1])
+@pytest.mark.parametrize("instance_id", ["", " ", None, 1])
 def test_resolve_instance_requires_nonempty_identity(tmp_path, instance_id):
     with pytest.raises(ValueError, match="identity"):
         resolve_instance(tmp_path, {}, instance_id)
