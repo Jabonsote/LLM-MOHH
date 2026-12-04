@@ -754,3 +754,9 @@ En `39115bf` el modo de feedback desactivado rechaza valores de desempeño,
 evitando que una configuración sin feedback filtre información de ranking al
 generador LLaMEA. La suite ejecuta `527 passed, 1 skipped`; cobertura de líneas
 `92.58%`, ramas `85.69%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `7b468e8` el adaptador genérico de pymoo valida nombres y representaciones
+de capacidades, evita representaciones duplicadas y rechaza problemas con un
+número de objetivos inválido. La suite ejecuta `528 passed, 1 skipped`;
+cobertura de líneas `92.64%`, ramas `85.83%`; Ruff, formato, Mypy y el gate de
+ramas pasan.
