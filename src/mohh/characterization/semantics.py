@@ -9,7 +9,8 @@ from mohh.characterization.semantic_contracts import (
     SemanticRecord,
     SemanticSummary,
 )
-from mohh.characterization.semantic_runtime import observe_call, summarize
+from mohh.characterization.semantic_runtime import observe_call
+from mohh.characterization.semantic_summary import summarize
 from mohh.operators.permutation import PairOperator, permutation_pair
 
 
