@@ -284,6 +284,11 @@ compatibles con el ranking compartido sin mezclar identidades ni inventar
 contexto. La validación global ejecuta `293 passed`, con `91.57%` de líneas y
 `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `f29438c` una prueba E2E persiste dos candidatos, los recupera como
+evaluaciones tipadas y ejecuta `rank_historical` sobre un archivo por instancia.
+La validación global ejecuta `294 passed`, con `91.57%` de líneas y `79.97%`
+de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
