@@ -30,6 +30,15 @@ def test_sandbox_policy_requires_positive_limits(field):
         SandboxPolicy(**values)
 
 
+@pytest.mark.parametrize(
+    "values",
+    [{"network": 1}, {"max_seconds": "1"}, {"max_output_bytes": True}],
+)
+def test_sandbox_policy_rejects_invalid_types(values):
+    with pytest.raises(ValueError, match="positive limits"):
+        SandboxPolicy(**values)
+
+
 def test_bubblewrap_sandbox_executes_validated_source_when_available():
     try:
         sandbox = BubblewrapSandbox()
