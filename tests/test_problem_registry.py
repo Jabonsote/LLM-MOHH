@@ -57,3 +57,15 @@ def test_problem_registry_rejects_invalid_initial_values_and_build_results():
         ProblemRegistry({"invalid": object()})
     with pytest.raises(TypeError, match="incompatible"):
         ProblemRegistry().register("invalid", lambda: object()).build("invalid")
+
+
+def test_problem_registry_requires_declared_representation():
+    class UnlabeledProblem:
+        n_var = 2
+        n_obj = 2
+
+        def evaluate(self, solution):
+            return np.asarray(solution)
+
+    with pytest.raises(TypeError, match="incompatible"):
+        ProblemRegistry().register("unlabeled", UnlabeledProblem).build("unlabeled")
