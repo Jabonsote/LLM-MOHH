@@ -1,5 +1,6 @@
 """Typed adapters for multiobjective evolutionary algorithms."""
 
+from mohh.moea.composition import default_moea_registry
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.nsga2 import NSGA2Config, nsga2_adapter, nsga2_registry
@@ -22,6 +23,7 @@ __all__ = [
     "MoeaCapabilities",
     "MoeaRegistration",
     "MoeaRegistry",
+    "default_moea_registry",
     "NSGA2Config",
     "PymooMoeaAdapter",
     "PymooRunConfig",
