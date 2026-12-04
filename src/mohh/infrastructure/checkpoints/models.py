@@ -1,6 +1,7 @@
 """Checkpoint data models."""
 
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Mapping
 
 from mohh.search.ge.core import Individual
@@ -42,5 +43,16 @@ class CheckpointState:
             raise ValueError("checkpoint population must not be empty")
         if not isinstance(self.rng_state, Mapping):
             raise ValueError("checkpoint RNG state must be a mapping")
+        object.__setattr__(self, "rng_state", _freeze(self.rng_state))
         if set(self.completed_tasks) & set(self.pending_tasks):
             raise ValueError("checkpoint tasks cannot be completed and pending")
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, tuple):
+        return tuple(_freeze(item) for item in value)
+    return value
