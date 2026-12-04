@@ -24,21 +24,7 @@ from mohh.provenance import experiment_provenance
 def run_classical(settings: DemoConfig) -> dict[str, Any]:
     distance, flows = synthetic_mqap()
     config = synthetic_configuration(distance, flows, settings)
-    experiment_config = ExperimentConfig(
-        ComponentConfig(
-            "mqap", {"distance": np.array(distance), "flows": np.array(flows)}
-        ),
-        ComponentConfig(settings.operator),
-        ComponentConfig(
-            "moead",
-            {
-                "partitions": settings.partitions,
-                "neighbors": settings.neighbors,
-            },
-        ),
-        budget=BudgetConfig(value=settings.generations),
-        seed=settings.seed,
-    )
+    experiment_config = _demo_experiment_config(distance, flows, settings)
     result = run_configured_experiment(
         experiment_config, MQAP(np.array(distance), np.array(flows))
     )
@@ -46,6 +32,32 @@ def run_classical(settings: DemoConfig) -> dict[str, Any]:
         Path(__file__).resolve().parents[1], distance, flows
     )
     experiment = _experiment_id(config, provenance)
+    return _demo_payload(config, provenance, experiment, result)
+
+
+def _demo_experiment_config(
+    distance: list[list[int]], flows: list[list[list[int]]], settings: DemoConfig
+) -> ExperimentConfig:
+    return ExperimentConfig(
+        ComponentConfig(
+            "mqap", {"distance": np.array(distance), "flows": np.array(flows)}
+        ),
+        ComponentConfig(settings.operator),
+        ComponentConfig(
+            "moead",
+            {"partitions": settings.partitions, "neighbors": settings.neighbors},
+        ),
+        budget=BudgetConfig(value=settings.generations),
+        seed=settings.seed,
+    )
+
+
+def _demo_payload(
+    config: dict[str, Any],
+    provenance: dict[str, Any],
+    experiment: str | None,
+    result: MoeaResult,
+) -> dict[str, Any]:
     return {
         "schema_version": "prototype-1",
         "config_id": config_id(config),
