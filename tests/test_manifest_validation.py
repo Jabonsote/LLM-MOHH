@@ -61,6 +61,13 @@ def test_valid_payload_rejects_invalid_field(field, value):
     assert not valid_payload(payload)
 
 
+@pytest.mark.parametrize("field", ["run_id", "content_sha256"])
+def test_valid_payload_rejects_invalid_identity_fields(field):
+    payload = _payload()
+    payload[field] = "" if field == "run_id" else "not-a-hash"
+    assert not valid_payload(payload)
+
+
 @pytest.mark.parametrize("field", ["content_sha256", "extra"])
 def test_valid_payload_requires_exact_top_level_keys(field):
     payload = _payload()
