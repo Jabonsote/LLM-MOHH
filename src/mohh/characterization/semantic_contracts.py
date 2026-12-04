@@ -22,6 +22,10 @@ class SemanticRecord:
     clones: tuple[bool, bool]
     hamming_to_first: tuple[int, int]
     hamming_to_second: tuple[int, int]
+    kendall_to_first: tuple[int, int]
+    kendall_to_second: tuple[int, int]
+    adjacency_to_first: tuple[int, int]
+    adjacency_to_second: tuple[int, int]
     signature: str
     error: str | None
 
