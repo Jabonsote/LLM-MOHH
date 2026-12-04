@@ -35,6 +35,7 @@ def run_ge(
         size=config.population_size,
         genome_length=config.genome_length,
         rng=rng,
+        codon_values=config.codon_values,
     )
     population, evaluations = _evaluate(population, evaluate)
     return _continue_ge(
@@ -130,6 +131,7 @@ def _continue_ge(
             grammar,
             parents,
             mutation_probability=config.mutation_probability,
+            codon_values=config.codon_values,
             rng=rng,
         )
         events.append(

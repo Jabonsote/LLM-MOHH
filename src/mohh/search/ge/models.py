@@ -16,6 +16,7 @@ class GESearchConfig:
     generations: int = 2
     tournament_size: int = 2
     mutation_probability: float = 0.05
+    codon_values: int = 256
 
     def __post_init__(self) -> None:
         if (
@@ -27,6 +28,8 @@ class GESearchConfig:
             raise ValueError("population and genome sizes must be at least two")
         if type(self.generations) is not int or self.generations < 1:
             raise ValueError("generations must be positive")
+        if type(self.codon_values) is not int or self.codon_values < 1:
+            raise ValueError("codon values must be positive")
         if (
             type(self.tournament_size) is not int
             or not 1 <= self.tournament_size <= self.population_size

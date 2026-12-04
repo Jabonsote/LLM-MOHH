@@ -34,14 +34,24 @@ class Individual:
 
 
 def initialize(
-    grammar: Grammar, *, size: int, genome_length: int, rng: np.random.Generator
+    grammar: Grammar,
+    *,
+    size: int,
+    genome_length: int,
+    rng: np.random.Generator,
+    codon_values: int = 256,
 ) -> tuple[Individual, ...]:
-    if size < 1 or genome_length < 1:
+    if (
+        size < 1
+        or genome_length < 1
+        or type(codon_values) is not int
+        or codon_values < 1
+    ):
         raise ValueError("population and genome lengths must be positive")
     return tuple(
         Individual(genome, map_genome(grammar, genome))
         for genome in (
-            tuple(int(x) for x in rng.integers(0, 256, genome_length))
+            tuple(int(x) for x in rng.integers(0, codon_values, genome_length))
             for _ in range(size)
         )
     )
