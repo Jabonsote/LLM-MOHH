@@ -44,8 +44,8 @@ def observe_call(
             pair_index,
             repetition,
             (
-                _is_permutation(first_child, len(first)),
-                _is_permutation(second_child, len(first)),
+                _is_permutation(first_child, first),
+                _is_permutation(second_child, first),
             ),
             (
                 _is_clone(first_child, first, second),
@@ -94,11 +94,11 @@ def _is_clone(child: Permutation, first: Permutation, second: Permutation) -> bo
     return bool(np.array_equal(child, first) or np.array_equal(child, second))
 
 
-def _is_permutation(values: Permutation, size: int) -> bool:
+def _is_permutation(values: Permutation, expected: Permutation) -> bool:
     return (
         values.ndim == 1
-        and len(values) == size
-        and np.array_equal(np.sort(values), np.arange(size, dtype=np.int64))
+        and len(values) == len(expected)
+        and np.array_equal(np.sort(values), np.sort(expected))
     )
 
 

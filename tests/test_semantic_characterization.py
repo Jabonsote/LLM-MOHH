@@ -29,6 +29,17 @@ def test_parent_pair_rejects_invalid_permutations(parents):
         ParentPair(*parents)
 
 
+def test_semantic_validation_accepts_nonzero_permutation_labels():
+    pair = ParentPair((10, 20, 30), (30, 10, 20))
+    summary = characterize_operator(
+        "identity",
+        lambda first, second, rng: (first, second),
+        (pair,),
+    )
+
+    assert summary.valid_offspring == 4
+
+
 @pytest.mark.parametrize("name", ["cx", "pmx", "ox"])
 def test_classic_operator_summary_is_valid(name):
     summary = characterize_operator(name, permutation_pair(name), small_parent_bank())
