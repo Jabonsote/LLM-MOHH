@@ -80,11 +80,15 @@ class ReplayProvider(RecordingProvider):
         return response
 
     def _validate(self, request: LlmRequest, response: LlmResponse) -> None:
+        if not request.request_id:
+            raise ValueError("replay requests require an explicit request identity")
+        if response.request_id is None:
+            raise ValueError("replay response is not bound to a request identity")
+        if response.prompt_sha256 is None or response.effective_sha256 is None:
+            raise ValueError("replay response is missing request hashes")
+        if response.parameters is None:
+            raise ValueError("replay response is missing generation parameters")
         _validate_response_identity(request, response, "replay")
-        if request.request_id and request.request_id != f"replay-{self._index}":
-            raise ValueError("replay request order does not match request")
-        if any(item.request_id == request.request_id for item in self._requests):
-            raise ValueError("replay request order does not match request")
 
 
 def _validate_response_identity(
@@ -96,10 +100,10 @@ def _validate_response_identity(
         raise ValueError(f"{source} request identity does not match request")
     if response.prompt_sha256 not in (None, request.prompt_sha256):
         raise ValueError(f"{source} prompt hash does not match request")
-    if response.effective_sha256 not in (None, request.effective_sha256):
-        raise ValueError(f"{source} request hash does not match request")
     if response.parameters not in (None, request.parameters):
         raise ValueError(f"{source} parameters do not match request")
+    if response.effective_sha256 not in (None, request.effective_sha256):
+        raise ValueError(f"{source} request hash does not match request")
 
 
 __all__ = [
