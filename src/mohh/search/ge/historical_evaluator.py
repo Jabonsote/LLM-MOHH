@@ -42,7 +42,7 @@ class HistoricalPermutationEvaluator:
         }
         self._results: dict[str, EvaluationResult] = {}
         self._genomes: dict[str, tuple[int, ...]] = {}
-        self._prior_evaluation_count = 0
+        self._evaluations_by_candidate: dict[str, int] = {}
         self._ranking: RankingSnapshot | None = None
 
     def __call__(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
@@ -72,9 +72,7 @@ class HistoricalPermutationEvaluator:
     @property
     def evaluation_count(self) -> int:
         """Number of unique operator-by-instance MOEA executions performed."""
-        return self._prior_evaluation_count + sum(
-            result.evaluations for result in self._results.values()
-        )
+        return sum(self._evaluations_by_candidate.values())
 
     @property
     def ranking_snapshot(self) -> RankingSnapshot | None:
@@ -84,16 +82,20 @@ class HistoricalPermutationEvaluator:
     def snapshot_state(self) -> Mapping[str, object]:
         """Serialize ranking history without provider or executable objects."""
         return encode_state(
-            self._context, self._archives, self._genomes, self.evaluation_count
+            self._context,
+            self._archives,
+            self._genomes,
+            self._evaluations_by_candidate,
+            self.evaluation_count,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore and validate historical state before a resumed search."""
-        archives, genomes, count, ranking = decode_state(state, self._context)
+        archives, genomes, evaluations, ranking = decode_state(state, self._context)
         self._archives = archives
         self._genomes = genomes
+        self._evaluations_by_candidate = evaluations
         self._results = {}
-        self._prior_evaluation_count = count
         self._ranking = ranking
 
     def _validate_population(self, population: tuple[Individual, ...]) -> None:
@@ -155,4 +157,7 @@ class HistoricalPermutationEvaluator:
         self._archives = archives
         self._results.update({result.candidate_id: result for result in pending})
         self._genomes.update(identities)
+        self._evaluations_by_candidate.update(
+            {result.candidate_id: result.evaluations for result in pending}
+        )
         self._ranking = ranking
