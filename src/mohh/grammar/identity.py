@@ -46,3 +46,16 @@ def identify_grammar(
         mapper_version=mapper_version,
         primitive_registry_id=primitive_registry_id,
     )
+
+
+def fingerprint_grammar(grammar: Grammar) -> str:
+    """Hash parsed grammar semantics, preserving production alternative order."""
+    payload = {
+        "start": grammar.start,
+        "productions": [
+            [symbol, [list(alternative) for alternative in grammar.productions[symbol]]]
+            for symbol in sorted(grammar.productions)
+        ],
+    }
+    canonical = json.dumps(payload, separators=(",", ":"), ensure_ascii=True)
+    return sha256(canonical.encode("utf-8")).hexdigest()

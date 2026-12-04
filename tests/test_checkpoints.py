@@ -1,6 +1,7 @@
 """Round-trip and integrity tests for versioned GE checkpoints."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -276,6 +277,23 @@ def test_checkpoint_models_reject_impossible_states():
         )
 
 
+def test_checkpoint_rejects_generation_beyond_saved_search_budget():
+    state = _state()
+    events = tuple(GEVariationEvent(index, ((1, 2),), ((2, 1),)) for index in range(4))
+    with pytest.raises(ValueError, match="original budget"):
+        replace(
+            state,
+            generation=4,
+            variation_events=events,
+            search_config=GESearchConfig(
+                population_size=2,
+                genome_length=3,
+                generations=3,
+                codon_values=16,
+            ),
+        )
+
+
 def test_checkpoint_rng_state_is_defensively_frozen():
     state = _state()
     with pytest.raises(TypeError):
@@ -412,6 +430,7 @@ def test_persisted_ge_snapshot_resumes_identically(tmp_path):
     )
     _, state = load_checkpoint(path, expected_identity=identity)
     assert state.search_config == config
+    assert state.grammar_fingerprint == snapshots[1].grammar_fingerprint
     resumed = resume_ge(
         grammar,
         config,

@@ -1,13 +1,22 @@
 """Small, ordered BNF parser for trusted grammar resources."""
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 
 @dataclass(frozen=True)
 class Grammar:
-    productions: dict[str, tuple[tuple[str, ...], ...]]
+    productions: Mapping[str, tuple[tuple[str, ...], ...]]
     start: str
+
+    def __post_init__(self) -> None:
+        immutable = {
+            symbol: tuple(tuple(alternative) for alternative in choices)
+            for symbol, choices in self.productions.items()
+        }
+        object.__setattr__(self, "productions", MappingProxyType(immutable))
 
 
 def parse_bnf(text: str) -> Grammar:
