@@ -38,3 +38,14 @@ def test_sampling_observer_does_not_change_results():
     assert traced == plain
     assert tuple(observed) == traced
     assert summary.attempts == 4
+
+
+def test_sampling_summary_failure_counts_are_immutable():
+    grammar = parse_bnf("<start> ::= cx")
+    _, summary = sample_genomes(grammar, samples=2, genome_length=1, seed=3)
+    try:
+        summary.failure_counts["NEW"] = 1
+    except TypeError:
+        pass
+    else:
+        raise AssertionError("failure counts must not be mutable")

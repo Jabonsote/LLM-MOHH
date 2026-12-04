@@ -2,7 +2,8 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeAlias
+from types import MappingProxyType
+from typing import Mapping, TypeAlias
 
 import numpy as np
 
@@ -25,7 +26,13 @@ class SamplingSummary:
     invalid: int
     unique_genomes: int
     unique_phenotypes: int
-    failure_counts: dict[str, int]
+    failure_counts: Mapping[str, int]
+
+    def __post_init__(self) -> None:
+        """Prevent callers from mutating published characterization data."""
+        object.__setattr__(
+            self, "failure_counts", MappingProxyType(dict(self.failure_counts))
+        )
 
 
 def sample_genomes(
