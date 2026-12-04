@@ -696,3 +696,9 @@ identidades vacías, matrices inválidas, valores no finitos y estados vacíos. 
 suite ejecuta `476 passed, 1 skipped`; `ranking/archive.py` alcanza 89% de
 cobertura de líneas; Ruff, formato y Mypy pasan. La cobertura agregada de ramas
 del 85% continúa pendiente.
+
+En `0c3e300` la resolución de instancias valida IDs no vacíos, manifiestos
+estructurados y hashes SHA-256 hexadecimales antes de resolver rutas. Se
+añadieron pruebas de entradas no-mapping, hashes malformados y resoluciones
+ambiguas. La suite ejecuta `508 passed, 1 skipped`; cobertura de líneas
+`93.00%`, ramas `86.17%`; Ruff, formato y Mypy pasan.
