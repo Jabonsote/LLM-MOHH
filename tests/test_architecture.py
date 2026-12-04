@@ -57,9 +57,14 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
     assert not has_cycle(graph)
     _assert_package_does_not_import(graph, "mohh.problems", "mohh.cli")
     _assert_package_does_not_import(graph, "mohh.problems", "mohh.adapters")
+    _assert_package_does_not_import(graph, "mohh.problems", "mohh.infrastructure")
     _assert_package_does_not_import(graph, "mohh.grammar", "mohh.moea")
+    _assert_package_does_not_import(graph, "mohh.grammar", "mohh.infrastructure")
     _assert_package_does_not_import(graph, "mohh.ranking", "mohh.search")
+    _assert_package_does_not_import(graph, "mohh.ranking", "mohh.infrastructure")
     _assert_package_does_not_import(graph, "mohh.operators", "pymoo", imports=imports)
+    _assert_package_does_not_import(graph, "mohh.operators", "mohh.infrastructure")
+    _assert_package_does_not_import(graph, "mohh.search", "mohh.cli")
     for domain in ("mohh.mqap", "mohh.fronts", "mohh.classical", "mohh.identity"):
         _assert_package_does_not_import(graph, domain, "mohh.cli")
 
