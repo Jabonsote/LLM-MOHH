@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -67,6 +68,20 @@ def test_experiment_config_copies_component_parameters():
         }
     )
     parameters["population_size"] = 99
+    assert config.moea.parameters["population_size"] == 4
+
+
+def test_component_config_accepts_read_only_mappings():
+    config = ExperimentConfig.from_mapping(
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {
+                "name": "nsga2",
+                "parameters": MappingProxyType({"population_size": 4}),
+            },
+        }
+    )
     assert config.moea.parameters["population_size"] == 4
 
 
