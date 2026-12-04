@@ -1,5 +1,29 @@
 """Dependency graph helpers for static grammar characterization."""
 
+from collections.abc import Mapping
+
+
+def is_nonterminal(token: str) -> bool:
+    """Return whether one BNF token references a nonterminal symbol."""
+    return token.startswith("<") and token.endswith(">")
+
+
+def indirect_recursion(
+    productions: Mapping[str, tuple[tuple[str, ...], ...]],
+    components: list[set[str]],
+) -> tuple[int, set[str]]:
+    """Count recursive alternatives that reference peers in an SCC."""
+    recursive_symbols: set[str] = set()
+    count = 0
+    for component in components:
+        for symbol in component:
+            for choice in productions[symbol]:
+                references = {token[1:-1] for token in choice if is_nonterminal(token)}
+                if references & component and f"<{symbol}>" not in choice:
+                    recursive_symbols.add(symbol)
+                    count += 1
+    return count, recursive_symbols
+
 
 def cycle_components(
     references: dict[str, set[str]], symbols: set[str]
