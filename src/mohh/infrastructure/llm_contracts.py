@@ -95,52 +95,20 @@ class LlmResponse:
     error: LlmError | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.text, str):
-            raise ValueError("LLM response text must be a string")
-        if not isinstance(self.model, str) or not self.model.strip():
-            raise ValueError("LLM response model is required")
-        if self.tokens is not None and (
-            isinstance(self.tokens, bool)
-            or not isinstance(self.tokens, int)
-            or self.tokens < 0
-        ):
-            raise ValueError("legacy token count must be non-negative")
+        _validate_response_header(self.text, self.model, self.tokens)
         TokenUsage(self.input_tokens, self.output_tokens)
         if self.parameters is not None:
             _validate_parameters(self.parameters)
-        for name, value in (
-            ("request_id", self.request_id),
-            ("prompt_sha256", self.prompt_sha256),
-            ("effective_sha256", self.effective_sha256),
-            ("response_id", self.response_id),
-        ):
-            if value is not None and (not isinstance(value, str) or not value.strip()):
-                raise ValueError(f"LLM response {name} must be a nonempty string")
-        for name, digest in (
-            ("prompt_sha256", self.prompt_sha256),
-            ("effective_sha256", self.effective_sha256),
-        ):
-            if digest is not None and not _is_sha256(digest):
-                raise ValueError(f"LLM response {name} must be a SHA-256 hex digest")
-        for name, token_count in (
-            ("input", self.input_tokens),
-            ("output", self.output_tokens),
-        ):
-            if token_count is not None and (
-                isinstance(token_count, bool)
-                or not isinstance(token_count, int)
-                or token_count < 0
-            ):
-                raise ValueError(f"LLM {name} token count must be non-negative")
+        _validate_response_identity_fields(
+            self.request_id,
+            self.prompt_sha256,
+            self.effective_sha256,
+            self.response_id,
+        )
+        _validate_token_fields(self.input_tokens, self.output_tokens)
         if self.error is not None and not isinstance(self.error, LlmError):
             raise ValueError("LLM response error must be an LlmError")
-        if self.latency_ms is not None and (
-            isinstance(self.latency_ms, bool)
-            or not isinstance(self.latency_ms, (int, float))
-            or not math.isfinite(self.latency_ms)
-            or self.latency_ms < 0
-        ):
-            raise ValueError("latency must be finite and non-negative")
+        _validate_latency(self.latency_ms)
 
     @property
     def token_usage(self) -> TokenUsage:
@@ -222,6 +190,59 @@ def _validate_parameters(parameters: tuple[Parameter, ...]) -> None:
     keys = [key for key, _ in parameters]
     if len(keys) != len(set(keys)):
         raise ValueError("LLM parameters must not contain duplicate keys")
+
+
+def _validate_response_header(text: str, model: str, tokens: int | None) -> None:
+    if not isinstance(text, str):
+        raise ValueError("LLM response text must be a string")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("LLM response model is required")
+    if tokens is not None and (
+        isinstance(tokens, bool) or not isinstance(tokens, int) or tokens < 0
+    ):
+        raise ValueError("legacy token count must be non-negative")
+
+
+def _validate_response_identity_fields(
+    request_id: str | None,
+    prompt_sha256: str | None,
+    effective_sha256: str | None,
+    response_id: str | None,
+) -> None:
+    for name, value in (
+        ("request_id", request_id),
+        ("prompt_sha256", prompt_sha256),
+        ("effective_sha256", effective_sha256),
+        ("response_id", response_id),
+    ):
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise ValueError(f"LLM response {name} must be a nonempty string")
+    for name, digest in (
+        ("prompt_sha256", prompt_sha256),
+        ("effective_sha256", effective_sha256),
+    ):
+        if digest is not None and not _is_sha256(digest):
+            raise ValueError(f"LLM response {name} must be a SHA-256 hex digest")
+
+
+def _validate_token_fields(input_tokens: int | None, output_tokens: int | None) -> None:
+    for name, token_count in (("input", input_tokens), ("output", output_tokens)):
+        if token_count is not None and (
+            isinstance(token_count, bool)
+            or not isinstance(token_count, int)
+            or token_count < 0
+        ):
+            raise ValueError(f"LLM {name} token count must be non-negative")
+
+
+def _validate_latency(latency_ms: float | None) -> None:
+    if latency_ms is not None and (
+        isinstance(latency_ms, bool)
+        or not isinstance(latency_ms, (int, float))
+        or not math.isfinite(latency_ms)
+        or latency_ms < 0
+    ):
+        raise ValueError("latency must be finite and non-negative")
 
 
 def _valid_parameter_value(value: object) -> bool:
