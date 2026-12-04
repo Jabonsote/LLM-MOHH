@@ -1,14 +1,20 @@
-"""Evaluate injected permutation operators through a selected MOEA adapter."""
+"""Evaluate injected permutation operators through a selected MOEA runner."""
 
 from collections.abc import Mapping
+from typing import Protocol
 
-from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
-from mohh.moea.moead import MoeadAdapter, MoeadConfig
-from mohh.moea.mutation import NoMutation
+from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
+
+
+class MoeaRunner(Protocol):
+    """Minimal adapter boundary required by candidate evaluation."""
+
+    def __call__(
+        self, operator: PairOperator, problem: Problem, seed: int
+    ) -> MoeaResult: ...
 
 
 def evaluate_permutation_operator(
@@ -16,7 +22,7 @@ def evaluate_permutation_operator(
     operator: PairOperator,
     instances: Mapping[str, Problem],
     context: EvaluationContext,
-    config: MoeadConfig,
+    run_moea: MoeaRunner,
 ) -> EvaluationResult:
     """Run one operator on every declared instance under one context."""
     if not instances or set(instances) != set(context.instance_ids):
@@ -24,10 +30,7 @@ def evaluate_permutation_operator(
     fronts = {}
     evaluations = 0
     for offset, instance_id in enumerate(context.instance_ids):
-        problem = PymooProblem(instances[instance_id])
-        result = MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(
-            problem, config, context.seed + offset
-        )
+        result = run_moea(operator, instances[instance_id], context.seed + offset)
         fronts[instance_id] = result.front
         evaluations += result.evaluations
     return EvaluationResult(candidate_id, context, fronts, evaluations)
