@@ -48,7 +48,7 @@ La fase 01 original de caracterización precede a código científico, aunque su
 | Entrega | Incrementos indispensables | Demostración y gate |
 |---|---|---|
 | 1. Clásica reproducible | 00–10 | mQAP → CX/PMX → MOEA/D → artefactos/manifiesto; E2E-01 y hashes. |
-| 2. Ranking original | 01, 09–11 | Frentes → consolidado/nadir/HV → ranking contra Morales; SCI-04/05. |
+| 2. Ranking de referencia | 01, 09–11 | Frentes → consolidado/punto de referencia/HV → ranking del procedimiento observado; SCI-04/05. |
 | 3. GE individual | 12–13 | BNF → mapper → evaluación/ranking → generaciones y recuperación; E2E-02 y PER-11. |
 | 4. LLaMEA individual | 14–16 | LLM simulado → sandbox → ranking común → selección; LL-E2E-01/02/05. |
 | 5. Cooperativa | 17–18 | MOEAs independientes y agregación aprobada; identidad con un MOEA, LL-RANK-06. |

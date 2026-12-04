@@ -1,4 +1,4 @@
-"""Independent mathematical examples, not a Morales regression oracle."""
+"""Independent mathematical examples, not a historical regression oracle."""
 
 import numpy as np
 import pytest

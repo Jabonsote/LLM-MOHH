@@ -1,4 +1,4 @@
-"""Mathematical/property tests, not Morales characterization."""
+"""Mathematical/property tests, not historical-protocol characterization."""
 
 import numpy as np
 import pytest

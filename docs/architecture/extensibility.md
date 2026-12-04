@@ -34,10 +34,10 @@ que hay flujo ejecutable reducido, pero no equivalencia científica completa.
 - El cálculo mQAP puede probarse sin importar pymoo; el adaptador es externo
   al problema de dominio.
 
-La equivalencia científica con Morales, el sandbox real, los proveedores de
-pago, SLURM, la evaluación final y los experimentos completos siguen sin
-demostrarse. Las pruebas sintéticas y de contrato no se contabilizan como
-caracterización histórica.
+La equivalencia científica con el protocolo histórico de referencia, el
+sandbox real, los proveedores de pago, SLURM, la evaluación final y los
+experimentos completos siguen sin demostrarse. Las pruebas sintéticas y de
+contrato no se contabilizan como caracterización histórica.
 
 ## Puertas siguientes
 
