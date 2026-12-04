@@ -1,5 +1,6 @@
 """Reproducible genotype sampling without MOEA or selection side effects."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeAlias
 
@@ -35,13 +36,14 @@ def sample_genomes(
     seed: int,
     max_wraps: int = 2,
     max_depth: int = 32,
+    observer: Callable[[MappingSample], None] | None = None,
 ) -> tuple[tuple[MappingSample, ...], SamplingSummary]:
     """Sample fixed-length genomes with an RNG local to this characterization."""
     if samples < 1 or genome_length < 1:
         raise ValueError("samples and genome_length must be positive")
     rng = np.random.default_rng(seed)
     observations = tuple(
-        _map_one(grammar, rng, genome_length, max_wraps, max_depth)
+        _observe(_map_one(grammar, rng, genome_length, max_wraps, max_depth), observer)
         for _ in range(samples)
     )
     return observations, _summarize(observations)
@@ -76,3 +78,11 @@ def _summarize(observations: tuple[MappingSample, ...]) -> SamplingSummary:
         unique_phenotypes=len({sample.result.phenotype for sample in valid}),
         failure_counts=failures,
     )
+
+
+def _observe(
+    sample: MappingSample, observer: Callable[[MappingSample], None] | None
+) -> MappingSample:
+    if observer is not None:
+        observer(sample)
+    return sample
