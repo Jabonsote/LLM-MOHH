@@ -866,3 +866,9 @@ la fuente de verdad: el valor de generaciones del algoritmo se sobrescribe con
 el presupuesto validado, evitando ejecuciones que excedan la configuración
 efectiva. La suite ejecuta `576 passed, 1 skipped`; cobertura de líneas
 `92.75%`, ramas `86.13%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `d57e525` `ArchiveState` valida también construcciones directas: contexto,
+identidades, dimensiones de objetivos y formas de frente/nadir. Se corrigió la
+representación del nadir de un archivo vacío. La suite ejecuta `577 passed, 1
+skipped`; cobertura de líneas `92.60%`, ramas `85.90%`; Ruff, formato, Mypy y el
+gate de ramas pasan.
