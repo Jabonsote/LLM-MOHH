@@ -199,6 +199,13 @@ propaga los errores internos del builder sin confundirlos con problemas
 desconocidos. La suite ejecuta `274 passed`, con `91.41%` de líneas y `79.97%`
 de ramas. La puerta de ramas de 85% continúa pendiente.
 
+En `65fe91d` `IndicatorRegistry` aplica las mismas garantías de composición
+explícita para indicadores auxiliares: nombres no vacíos, implementaciones
+invocables y estado inmutable. En `efeccc6` la resolución de instancias valida
+la forma del manifiesto antes de resolver rutas. La suite actual ejecuta `276
+passed`, con `91.45%` de líneas y `79.97%` de ramas; la puerta de ramas sigue
+pendiente.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
