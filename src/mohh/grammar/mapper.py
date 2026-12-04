@@ -1,7 +1,9 @@
 """Bounded, deterministic expansion of BNF genomes."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
+from mohh.grammar.observability import MappingEvent
 from mohh.grammar.parser import Grammar
 
 
@@ -32,12 +34,17 @@ def map_genome(
     *,
     max_wraps: int = 2,
     max_depth: int = 32,
+    observer: Callable[[MappingEvent], None] | None = None,
 ) -> MappingResult:
     """Expand a genome without evaluating generated code."""
     if max_wraps < 0 or max_depth < 0:
         raise ValueError("mapping limits must be non-negative")
+    _emit(observer, MappingEvent("mapping_started", 0, pending=1))
     if not genome:
-        return MappingResult(None, genome, 0, 0, (), 0, 0, 0, 0, True, "EMPTY_GENOME")
+        return _failed(
+            observer,
+            MappingResult(None, genome, 0, 0, (), 0, 0, 0, 0, True, "EMPTY_GENOME"),
+        )
     pending = [(f"<{grammar.start}>", 0)]
     output: list[str] = []
     cursor = consumed = wraps = depth = expansions = nodes = 0
@@ -61,6 +68,7 @@ def map_genome(
                 wraps,
                 depth,
                 "UNDEFINED_SYMBOL",
+                observer,
             )
         if not choices:
             return _failure(
@@ -73,6 +81,7 @@ def map_genome(
                 wraps,
                 depth,
                 "NONPRODUCTIVE_RULE",
+                observer,
             )
         if node_depth >= max_depth:
             return _failure(
@@ -85,6 +94,7 @@ def map_genome(
                 wraps,
                 depth,
                 "DEPTH_LIMIT",
+                observer,
             )
         if cursor >= len(genome):
             wraps += 1
@@ -100,14 +110,26 @@ def map_genome(
                     wraps,
                     depth,
                     "WRAP_LIMIT",
+                    observer,
                 )
         used_positions.add(cursor)
         choice = choices[genome[cursor] % len(choices)]
+        _emit(
+            observer,
+            MappingEvent(
+                "production_selected",
+                expansions,
+                token,
+                genome[cursor],
+                genome[cursor] % len(choices),
+                len(pending),
+            ),
+        )
         cursor += 1
         consumed += 1
         expansions += 1
         pending[0:0] = [(item, node_depth + 1) for item in choice]
-    return MappingResult(
+    result = MappingResult(
         tuple(output),
         genome,
         consumed,
@@ -119,6 +141,8 @@ def map_genome(
         depth,
         False,
     )
+    _emit(observer, MappingEvent("mapping_completed", expansions, pending=0))
+    return result
 
 
 def _failure(
@@ -131,17 +155,36 @@ def _failure(
     wraps: int,
     depth: int,
     reason: str,
+    observer: Callable[[MappingEvent], None] | None,
 ) -> MappingResult:
-    return MappingResult(
-        None,
-        genome,
-        consumed,
-        cursor,
-        tuple(sorted(used)),
-        expansions,
-        nodes,
-        wraps,
-        depth,
-        True,
-        reason,
+    return _failed(
+        observer,
+        MappingResult(
+            None,
+            genome,
+            consumed,
+            cursor,
+            tuple(sorted(used)),
+            expansions,
+            nodes,
+            wraps,
+            depth,
+            True,
+            reason,
+        ),
     )
+
+
+def _failed(
+    observer: Callable[[MappingEvent], None] | None, result: MappingResult
+) -> MappingResult:
+    _emit(
+        observer,
+        MappingEvent("mapping_failed", result.expansions, reason=result.failure_reason),
+    )
+    return result
+
+
+def _emit(observer: Callable[[MappingEvent], None] | None, event: MappingEvent) -> None:
+    if observer is not None:
+        observer(event)
