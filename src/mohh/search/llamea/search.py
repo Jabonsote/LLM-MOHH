@@ -44,19 +44,35 @@ class LLaMEAResult(Generic[Candidate]):
             raise ValueError("result iterations must be an integer")
         if self.iterations < 1:
             raise ValueError("result iterations must be positive")
-        if len(self.scores) != self.iterations + 1:
-            raise ValueError("result scores must include the initial score")
-        if len(self.accepted) != self.iterations:
-            raise ValueError("result acceptance trace is incomplete")
-        if len(self.proposals) != self.iterations:
-            raise ValueError("result proposal trace is incomplete")
-        if self.feedback and len(self.feedback) != self.iterations:
-            raise ValueError("result feedback trace is incomplete")
+        _validate_result_traces(self)
         _validated_score(self.incumbent_score, "result incumbent score")
         for score in self.scores:
             _validated_score(score, "result scores")
         if self.incumbent_score != self.scores[-1]:
             raise ValueError("result incumbent score must match the final score")
+
+
+def _validate_result_traces(result: LLaMEAResult[Candidate]) -> None:
+    if not isinstance(result.scores, tuple):
+        raise ValueError("result scores must be a tuple")
+    if not isinstance(result.accepted, tuple) or not all(
+        isinstance(value, bool) for value in result.accepted
+    ):
+        raise ValueError("result acceptance trace must contain booleans")
+    if not isinstance(result.proposals, tuple):
+        raise ValueError("result proposal trace must be a tuple")
+    if not isinstance(result.feedback, tuple) or not all(
+        isinstance(value, FeedbackArtifact) for value in result.feedback
+    ):
+        raise ValueError("result feedback trace must contain artifacts")
+    if len(result.scores) != result.iterations + 1:
+        raise ValueError("result scores must include the initial score")
+    if len(result.accepted) != result.iterations:
+        raise ValueError("result acceptance trace is incomplete")
+    if len(result.proposals) != result.iterations:
+        raise ValueError("result proposal trace is incomplete")
+    if result.feedback and len(result.feedback) != result.iterations:
+        raise ValueError("result feedback trace is incomplete")
 
 
 def run_llamea(
