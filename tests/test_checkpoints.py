@@ -199,6 +199,18 @@ def test_checkpoint_models_reject_invalid_generation_and_rng(generation, rng_sta
         CheckpointState(generation, _state().population, rng_state)
 
 
+def test_checkpoint_identity_and_tasks_are_strict():
+    with pytest.raises(ValueError, match="experiment ID"):
+        CheckpointIdentity(" ")
+    with pytest.raises(ValueError, match="tasks must be strings"):
+        CheckpointState(
+            0,
+            _state().population,
+            _state().rng_state,
+            completed_tasks=(1,),
+        )
+
+
 @pytest.mark.parametrize(
     "value",
     [None, {}, {"experiment_id": "x"}, {"experiment_id": 1, "protocol_version": "v1"}],
