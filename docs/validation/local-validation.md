@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `02827c1`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `ef5ad60`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -12,14 +12,14 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Suite reproducible (`uv run pytest -q`) | PASS: 679 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
-| Mypy (`uv run mypy`) | PASS: 118 source files |
+| Mypy (`uv run mypy`) | PASS: 120 source files |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
 | Integración PMX | PASS; 5 generaciones, manifiesto verificado |
 | Repetición con la misma configuración/semilla | PASS; payload científico idéntico |
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.89% líneas; 85.01% ramas; 679 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.90% líneas; 85.01% ramas; 679 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -986,3 +986,8 @@ búsqueda no depende de la CLI. También se verifica la ausencia de ciclos y se
 mantiene una prueba negativa que demuestra que una dependencia prohibida hace
 fallar la regla. La suite ejecuta `605 passed, 1 skipped`; cobertura de líneas
 `92.57%`, ramas `86.08%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `ef5ad60` se verificó la separación del modelo `RankingSnapshot` en un
+contrato canónico independiente y se corrigieron los imports de tipos de
+ranking y LLM. La suite ejecuta `679 passed, 1 skipped`; cobertura de líneas
+`91.90%`, ramas `85.01%`; Ruff, formato y Mypy pasan sobre 120 módulos.
