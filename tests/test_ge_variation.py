@@ -29,6 +29,16 @@ def test_mutation_rejects_non_finite_probability():
         mutate_genome((1, 2), probability=float("nan"), rng=np.random.default_rng(1))
 
 
+def test_mutation_supports_configured_codon_domain():
+    result = mutate_genome(
+        (1, 2, 3),
+        probability=1.0,
+        rng=np.random.default_rng(1),
+        codon_values=16,
+    )
+    assert all(0 <= value < 16 for value in result)
+
+
 def test_mutation_rejects_boolean_probability_and_invalid_codons():
     with np.testing.assert_raises(ValueError):
         mutate_genome((1, 2), probability=True, rng=np.random.default_rng(1))

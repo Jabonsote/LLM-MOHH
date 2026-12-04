@@ -53,6 +53,20 @@ def test_ge_generation_observer_receives_checkpointable_snapshots():
     assert len(snapshots[-1].variation_events) == 2
 
 
+def test_ge_configures_non_byte_codon_domain():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(
+        population_size=2, genome_length=2, generations=1, codon_values=16
+    )
+    result = run_ge(
+        grammar,
+        config,
+        seed=4,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+    )
+    assert all(0 <= value < 16 for item in result.population for value in item.genome)
+
+
 def test_ge_generation_snapshot_validates_and_freezes_state():
     grammar = parse_bnf("<start> ::= cx")
     snapshots = []
