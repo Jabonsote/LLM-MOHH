@@ -354,3 +354,9 @@ de GE consume ahora esta API en lugar de duplicar la composición. La validació
 del commit ejecuta `300 passed`; Ruff, formato y Mypy pasan. La cobertura de
 ramas permanece en 79.97% y el componente no se declara como GE completo hasta
 integrar persistencia, genealogía y control científico del ciclo evolutivo.
+
+En `cc94421` `LLaMEAResult` conserva también la secuencia de propuestas
+generadas, incluyendo las rechazadas, para permitir reconstruir la trayectoria
+del núcleo `(1+1)`. Las pruebas específicas y la suite completa mantienen
+`300 passed`; Mypy pasa. Esto no constituye todavía la integración LLaMEA con
+ejecución segura de operadores generados ni el protocolo científico completo.
