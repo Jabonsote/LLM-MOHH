@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping
+from typing import Any, Mapping
 
 import numpy as np
 from numpy.typing import NDArray
@@ -19,6 +19,57 @@ class ArchiveState:
     fronts: Mapping[str, NDArray[np.float64]]
     consolidated: NDArray[np.float64]
     nadir: NDArray[np.float64]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "fronts",
+            MappingProxyType(
+                {key: _readonly(value) for key, value in self.fronts.items()}
+            ),
+        )
+        object.__setattr__(self, "consolidated", _readonly(self.consolidated))
+        object.__setattr__(self, "nadir", _readonly(self.nadir))
+
+    def to_payload(self) -> dict[str, Any]:
+        """Return a JSON-compatible archive snapshot."""
+        return {
+            "context_id": self.context_id,
+            "fronts": {key: value.tolist() for key, value in self.fronts.items()},
+            "consolidated": self.consolidated.tolist(),
+            "nadir": self.nadir.tolist(),
+        }
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> "ArchiveState":
+        """Restore an archive and verify its derived front and nadir."""
+        if set(payload) != {"context_id", "fronts", "consolidated", "nadir"}:
+            raise ValueError("archive payload has an invalid structure")
+        context_id = payload["context_id"]
+        fronts = payload["fronts"]
+        if not isinstance(context_id, str) or not isinstance(fronts, dict):
+            raise ValueError("archive payload values are invalid")
+        restored = empty_archive(context_id)
+        if not fronts:
+            if payload["consolidated"] != [] or payload["nadir"] != []:
+                raise ValueError("empty archive derived values are inconsistent")
+            return restored
+        for candidate_id, front in fronts.items():
+            if not isinstance(candidate_id, str):
+                raise ValueError("archive candidate identity is invalid")
+            restored = add_front(restored, candidate_id, np.asarray(front))
+        if not np.array_equal(
+            restored.consolidated, np.asarray(payload["consolidated"])
+        ):
+            raise ValueError("archive consolidated front is inconsistent")
+        if not np.array_equal(restored.nadir, np.asarray(payload["nadir"])):
+            raise ValueError("archive nadir is inconsistent")
+        return cls(
+            restored.context_id,
+            restored.fronts,
+            restored.consolidated,
+            restored.nadir,
+        )
 
 
 def empty_archive(context_id: str) -> ArchiveState:
