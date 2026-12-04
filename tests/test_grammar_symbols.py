@@ -30,3 +30,14 @@ def test_empty_production_set_is_characterized_as_nonproductive():
     assert metrics.alternatives == 0
     assert metrics.expected_pending_delta == 0.0
     assert metrics.minimum_derivation_depth is None
+
+
+def test_symbol_probabilities_use_the_configured_codon_domain():
+    grammar = parse_bnf("<start> ::= x | <start> | <start>")
+    metrics = analyze_symbols(grammar, codon_values=4)["start"]
+    assert metrics.expected_pending_delta == -0.5
+
+
+def test_recursive_alternatives_match_complete_tokens():
+    grammar = parse_bnf("<start> ::= <start> | <start2>\n<start2> ::= x")
+    assert analyze_symbols(grammar)["start"].recursive_alternatives == 1
