@@ -54,7 +54,7 @@ def analyze_grammar(grammar: Grammar) -> GrammarMetrics:
         len(symbols),
         len(terminals),
         sum(len(choices) for choices in grammar.productions.values()),
-        direct_productions,
+        direct_productions + indirect_productions,
         len(cyclic_symbols),
         duplicates,
         len(symbols - reachable),

@@ -30,6 +30,7 @@ def test_recursion_metrics_distinguish_direct_and_mutual_recursion():
     assert metrics.directly_recursive_production_count == 0
     assert metrics.indirectly_recursive_production_count == 2
     assert metrics.indirectly_recursive_symbol_count == 2
+    assert metrics.recursive_production_count == 2
     assert metrics.recursive_component_count == 1
     assert metrics.cycle_symbol_count == 2
     assert metrics.dependency_cycle_count == 1
