@@ -4,8 +4,9 @@ import numpy as np
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.configuration_models import ComponentConfig
 from mohh.experiments.classical import run_experiment, run_problem
-from mohh.moea import MoeadContractAdapter, MoeadRunConfig
+from mohh.moea import MoeadContractAdapter, MoeadRunConfig, build_moea
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
@@ -26,3 +27,17 @@ def test_experiment_boundary_accepts_injected_components():
     assert (
         run_experiment(PymooProblem(problem), algorithm, seed=2).status == "completed"
     )
+
+
+def test_build_moea_resolves_component_configs_without_algorithm_conditions():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    algorithm = build_moea(
+        ComponentConfig("ox"),
+        ComponentConfig("nsga2", {"population_size": 6, "generations": 1}),
+    )
+    result = run_experiment(PymooProblem(problem), algorithm, seed=4)
+    assert result.status == "completed"
+    assert result.requested_generations == 1
