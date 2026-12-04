@@ -193,10 +193,17 @@ En `8c04a6f` el registro rechaza mapas parciales entre operadores individuales
 y operadores por pareja, garantizando composición atómica. La suite ejecuta
 `273 passed`, con `91.39%` de líneas y `79.97%` de ramas.
 
+En la validación del cambio posterior al registro de problemas, `ProblemRegistry`
+valida nombres y builders invocables, conserva la inmutabilidad del registro y
+propaga los errores internos del builder sin confundirlos con problemas
+desconocidos. La suite ejecuta `274 passed`, con `91.41%` de líneas y `79.97%`
+de ramas. La puerta de ramas de 85% continúa pendiente.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
 revisión de líneas; no se declara aún un gate completo de complejidad cognitiva
-o duplicación. La cobertura total del commit es 91.29% de líneas con ramas
+o duplicación. La cobertura total de la validación actual es 91.41% de líneas
+con ramas
 instrumentadas; los módulos con menor cobertura permanecen identificados en el
 reporte `term-missing` y no se ocultan mediante exclusiones.
