@@ -1,6 +1,7 @@
 """Identity-based dataset instance resolution."""
 
 import hashlib
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
@@ -10,6 +11,10 @@ T = TypeVar("T")
 
 def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> Path:
     """Resolve and verify one manifest entry by identity, not filename."""
+    if not isinstance(instance_id, str) or not instance_id:
+        raise ValueError("instance identity must be a nonempty string")
+    if not isinstance(manifest, dict):
+        raise ValueError("dataset manifest must be a mapping")
     raw_records = manifest.get("instances", [])
     if not isinstance(raw_records, list):
         raise ValueError("manifest instances must be a list")
@@ -23,7 +28,12 @@ def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> 
     record = records[0]
     relative_path = record.get("path")
     expected_hash = record.get("sha256")
-    if not isinstance(relative_path, str) or not isinstance(expected_hash, str):
+    if (
+        not isinstance(relative_path, str)
+        or not relative_path
+        or not isinstance(expected_hash, str)
+        or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
+    ):
         raise ValueError("manifest instance requires path and sha256")
     path = (root / relative_path).resolve(strict=True)
     if not path.is_relative_to(root.resolve()) or not path.is_file():
