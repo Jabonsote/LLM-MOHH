@@ -84,6 +84,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             from mohh.cli_analysis import run_analysis_report
 
             run_analysis_report(args)
+        elif args.command == "grammar":
+            from mohh.cli_grammar import run_grammar_command
+
+            run_grammar_command(args)
         else:
             _run_configuration(args)
     except (OSError, ValueError) as error:
