@@ -1,7 +1,8 @@
 # Captura del ranking de referencia
 
-Este arnés prepara una captura pequeña del ranking del commit de Morales
-`e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`. Todavía no existe ningún fixture
+Este arnés prepara una captura pequeña del ranking implementado en el
+repositorio de referencia, commit `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`.
+Todavía no existe ningún fixture
 científico capturado ni se ha ejecutado la referencia: los permisos aplicables
 están pendientes. Los tests de `tests/test_capture_rank.py` comprueban el arnés,
 no la equivalencia científica.

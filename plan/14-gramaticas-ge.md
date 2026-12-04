@@ -1,6 +1,6 @@
-# Auditoría y diseño: gramáticas y GE
+# Auditoría del código de referencia y diseño de gramáticas y GE
 
-Referencia: checkout inalterado de Morales `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`. Todas las rutas son relativas a ese commit. La evidencia es inspección estática y medición; no se ejecutó aún el oráculo científico. Los números indicados aquí corresponden a este checkout: `hyperheuristic.py` tiene 488 líneas, no las 445 mencionadas en otro recuento; su `compute_metrics` abarca 163–273. Diferentes versiones no deben confundirse.
+Referencia de código: `AdrianMP1/MOHH-Specialized-Operators`, commit `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`. Todas las rutas son relativas a ese commit. La evidencia es inspección estática y medición; no se ejecutó aún el oráculo científico. Los números indicados aquí corresponden a este checkout: `hyperheuristic.py` tiene 488 líneas, no las 445 mencionadas en otro recuento; su `compute_metrics` abarca 163–273. Diferentes versiones no deben confundirse.
 
 ## Comportamiento e interdependencias verificadas
 
@@ -69,4 +69,4 @@ Medición realizada el 2026-12-02 con `lizard 1.22.1`, `lizard -l python -C 10 /
 | `mapper.py:27-124 map_ind_from_genome` | 44 | 15 | 98 |
 | `hyperheuristic.py:163-273 compute_metrics` | 47 | 13 | 111 |
 
-Grafo real: [`14-morales-imports.dot`](14-morales-imports.dot), [`14-morales-imports.svg`](14-morales-imports.svg), generado con `pydeps 3.0.9` vía `uvx --from pydeps pydeps /tmp/opencode/mohh-reference/src/mohh --no-config --max-bacon 0 --include-missing --noshow --dot-output <plan>/14-morales-imports.dot -o <plan>/14-morales-imports.svg`. Incluye importaciones estáticas detectadas y dependencias faltantes inferidas; no refleja carga dinámica `find_module`, configuración, todo el entorno ni garantiza ausencia de ciclos. Una segunda invocación `--show-cycles` no produjo SVG y reportó error de escritura; **no afirmar resultado de ciclos**. Medición formal de duplicación, fan-in/out y ciclos completos sigue pendiente. Los archivos de código original no se modificaron.
+Grafo de imports del código de referencia: [`DOT`](14-reference-imports.dot), [`SVG`](14-reference-imports.svg), generado con `pydeps 3.0.9` vía `uvx --from pydeps pydeps /tmp/opencode/mohh-reference/src/mohh --no-config --max-bacon 0 --include-missing --noshow --dot-output <plan>/14-reference-imports.dot -o <plan>/14-reference-imports.svg`. Incluye importaciones estáticas detectadas y dependencias faltantes inferidas; no refleja carga dinámica `find_module`, configuración, todo el entorno ni garantiza ausencia de ciclos. Una segunda invocación `--show-cycles` no produjo SVG y reportó error de escritura; **no afirmar resultado de ciclos**. Medición formal de duplicación, fan-in/out y ciclos completos sigue pendiente. Los archivos de código original no se modificaron.

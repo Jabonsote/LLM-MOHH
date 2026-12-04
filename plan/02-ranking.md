@@ -1,6 +1,6 @@
 # Protocolo observado y diseño cooperativo
 
-Referencia en este documento: Morales commit `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`. Rutas abreviadas bajo `src/mohh/`. Esto describe el código inspeccionado, sujeto a caracterización ejecutable, no una afirmación sobre otra revisión histórica.
+Referencia de implementación en este documento: `AdrianMP1/MOHH-Specialized-Operators`, commit `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`. Rutas abreviadas bajo `src/mohh/`. Esto describe el código inspeccionado, sujeto a caracterización ejecutable, no una afirmación sobre otra revisión histórica. El hipervolumen es un indicador general; aquí se documenta su uso en ese commit, no su autoría.
 
 ## Ranking individual durante GE
 

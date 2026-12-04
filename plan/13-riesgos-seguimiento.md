@@ -178,3 +178,31 @@ checkpoint por el nuevo campo. Validación: 779 aprobadas, 1 omitida; 90.41% de
 líneas y 82.38% de ramas; Ruff, formato y Mypy aprobados. El gate de ramas
 (85%) sigue pendiente y las políticas de protocolo externo no se consideran
 caracterizadas por estas pruebas.
+
+### Revisión de seguimiento — código `75f7427`, HEAD documental `80d3adf`
+
+Los smokes de bajo presupuesto sí se ejecutaron antes de este HEAD: GE por API
+con gramática sintética, MOEA/D, dos objetivos, población 3, una generación y
+semilla 42; GE con población 2 y dos generaciones más evaluación MOEA/D de una
+generación; y LLaMEA con dos propuestas de replay, evaluación de cohorte,
+MOEA/D y comparación continua frente a reanudada. También existen corridas
+clásicas CLI para CX/PMX/OX y MOEA/D de tres objetivos. Son verificaciones de
+integración con datos sintéticos, no búsquedas de calidad, evaluación sobre el
+split 80/20 ni equivalencia con código de referencia. Los manifiestos clásicos
+y la semántica de generaciones del demo tienen las limitaciones descritas en
+`docs/validation/local-validation.md`.
+
+Medición estática del paquete fuente correspondiente al código de `75f7427`
+(HEAD `80d3adf` solo añade documentación): `scripts/check_code_size.py` encontró
+14 módulos >150 líneas, 43 funciones >30 líneas y 3 clases >100 líneas.
+Lizard 1.22.1 (`lizard -l python -C 10 -i -1 src/mohh`) reportó 8.704 NLOC,
+541 funciones, CCN media 4,7 y 52 advertencias (CCN >10 según la regla
+configurada). Los casos de mayor
+riesgo deben revisarse por cohesión y responsabilidad antes de dividirlos; las
+alertas no son una instrucción de fragmentar automáticamente. Complejidad
+cognitiva, duplicación del código actual, fan-in/fan-out y ciclos medidos
+siguen sin tener evidencia actual asociada a este HEAD. CI aplica el límite
+ciclomático de Ruff y gates de cobertura, pero el último resultado verificado
+permanece en 90,41% de líneas y 82,38% de ramas: falla el mínimo de ramas de
+85%. Por tanto, el estado sigue siendo 0/26 incrementos aceptados hasta cerrar
+las puertas científicas y de integración definidas en `11-incrementos.md`.
