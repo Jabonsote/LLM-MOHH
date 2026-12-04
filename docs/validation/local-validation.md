@@ -944,3 +944,9 @@ textual y la instancia de `SandboxPolicy` antes de entrar en la frontera de
 aislamiento, manteniendo el rechazo seguro por defecto. La suite ejecuta `593
 passed, 1 skipped`; cobertura de líneas `92.54%`, ramas `85.93%`; Ruff, formato,
 Mypy y el gate de ramas pasan.
+
+En `c21c688` el adaptador genérico de problemas valida dimensiones positivas y
+enteras antes de construir el objeto pymoo, preservando la independencia entre
+problemas compatibles y el adaptador. La suite ejecuta `595 passed, 1 skipped`;
+cobertura de líneas `92.56%`, ramas `85.98%`; Ruff, formato, Mypy y el gate de
+ramas pasan.
