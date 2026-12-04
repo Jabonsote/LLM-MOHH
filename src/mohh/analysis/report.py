@@ -15,6 +15,12 @@ def build_report(
     """Assemble a JSON-compatible report without deriving new observations."""
     if not experiment_id or not commit:
         raise ValueError("experiment identity and commit are required")
+    if any(not isinstance(name, str) or not name for name in summaries):
+        raise ValueError("summary names must be non-empty strings")
+    if any(not isinstance(item, NumericSummary) for item in summaries.values()):
+        raise ValueError("summaries must contain NumericSummary values")
+    if any(not isinstance(item, str) for item in limitations):
+        raise ValueError("limitations must contain strings")
     return {
         "schema_version": "analysis-report-1",
         "experiment_id": experiment_id,

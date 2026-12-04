@@ -23,6 +23,8 @@ def summarize_numeric(values: Iterable[float | None]) -> NumericSummary:
     """Summarize finite observations; missing values are not treated as zero."""
     materialized = list(values)
     missing = sum(value is None for value in materialized)
+    if any(isinstance(value, bool) for value in materialized if value is not None):
+        raise ValueError("numeric observations must not be booleans")
     observed = [float(value) for value in materialized if value is not None]
     if any(not math.isfinite(value) for value in observed):
         raise ValueError("numeric observations must be finite")

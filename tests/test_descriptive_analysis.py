@@ -18,3 +18,8 @@ def test_empty_summary_is_explicit_and_nonfinite_is_rejected():
     assert summarize_numeric([None]).mean is None
     with pytest.raises(ValueError, match="finite"):
         summarize_numeric([float("nan")])
+
+
+def test_summary_rejects_boolean_observations():
+    with pytest.raises(ValueError, match="booleans"):
+        summarize_numeric([True])
