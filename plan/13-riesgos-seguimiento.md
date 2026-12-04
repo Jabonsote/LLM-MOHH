@@ -155,3 +155,14 @@ muestreo ni del random walk. En validación del commit: 774 aprobadas, 1
 omitida; 90.39% de líneas y 82.33% de ramas; Ruff, formato y Mypy aprobados.
 La revisión de tamaño aún reporta 13 módulos, 41 funciones y 3 clases sobre
 sus umbrales. Gate de ramas de 85% pendiente.
+
+### Identidad completa del archivo de ranking — `3bb77b1`
+
+Los archivos históricos incorporan ahora identidad contextual, instancias en
+orden, MOEA, semilla y presupuesto. Las funciones públicas de ranking validan
+esta identidad, y los esquemas internos de estado GE y LLaMEA se versionaron
+para rechazar snapshots antiguos con identidad incompleta. Pruebas negativas
+cubren contexto, semilla, MOEA y presupuesto distintos. Validación: 778
+aprobadas, 1 omitida; 90.38% de líneas, 82.32% de ramas; Ruff, formato y Mypy
+aprobados. El gate de ramas y la verificación diferencial científica siguen
+pendientes.
