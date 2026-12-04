@@ -813,3 +813,8 @@ En `0a64c30` los experimentos de neutralidad y random walk rechazan colecciones
 vacías y presupuestos booleanos o no enteros, evitando publicar métricas sin
 unidad experimental. La suite ejecuta `552 passed, 1 skipped`; cobertura de
 líneas `92.78%`, ramas `86.08%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `b56a659` los artefactos de muestreo gramatical exigen una identidad textual
+no vacía y tipos estrictos para semilla y longitud genómica. La suite ejecuta
+`555 passed, 1 skipped`; cobertura de líneas `92.82%`, ramas `86.16%`; Ruff,
+formato, Mypy y el gate de ramas pasan.
