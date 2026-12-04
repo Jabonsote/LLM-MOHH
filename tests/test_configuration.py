@@ -85,6 +85,26 @@ def test_component_config_accepts_read_only_mappings():
     assert config.moea.parameters["population_size"] == 4
 
 
+def test_component_and_budget_types_fail_with_configuration_errors():
+    with pytest.raises(ValueError, match="parameter names"):
+        ExperimentConfig.from_mapping(
+            {
+                "problem": {"name": "mqap", "parameters": {1: "bad"}},
+                "operator": {"name": "cx"},
+                "moea": {"name": "nsga2"},
+            }
+        )
+    with pytest.raises(ValueError, match="budget unit"):
+        ExperimentConfig.from_mapping(
+            {
+                "problem": {"name": "mqap"},
+                "operator": {"name": "cx"},
+                "moea": {"name": "nsga2"},
+                "budget": {"unit": []},
+            }
+        )
+
+
 def test_experiment_config_rejects_missing_and_unknown_fields():
     with pytest.raises(ValueError, match="missing"):
         ExperimentConfig.from_mapping({"problem": {"name": "mqap"}})

@@ -16,6 +16,10 @@ class ComponentConfig:
             raise ValueError("component name is required")
         if self.parameters is not None and not isinstance(self.parameters, Mapping):
             raise ValueError("component parameters must be a mapping")
+        if self.parameters is not None and any(
+            not isinstance(key, str) or not key.strip() for key in self.parameters
+        ):
+            raise ValueError("component parameter names must be nonempty strings")
         object.__setattr__(
             self, "parameters", MappingProxyType(dict(self.parameters or {}))
         )
@@ -27,6 +31,8 @@ class BudgetConfig:
     value: int = 1
 
     def __post_init__(self) -> None:
+        if not isinstance(self.unit, str):
+            raise ValueError("budget unit must be a string")
         if self.unit not in {"generations", "evaluations", "queries", "seconds"}:
             raise ValueError("unsupported budget unit")
         if type(self.value) is not int or self.value < 1:
