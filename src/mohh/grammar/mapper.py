@@ -1,31 +1,17 @@
 """Bounded, deterministic expansion of BNF genomes."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
+from mohh.grammar.mapping_support import (
+    MappingResult,
+    emit,
+    failed,
+    failure,
+)
 from mohh.grammar.observability import MappingEvent
 from mohh.grammar.parser import Grammar
 
-
-@dataclass(frozen=True)
-class MappingResult:
-    phenotype: tuple[str, ...] | None
-    genome: tuple[int, ...]
-    used_codons: int
-    codon_cursor: int
-    unique_codon_positions_used: tuple[int, ...]
-    expansions: int
-    nodes: int
-    wraps: int
-    depth: int
-    invalid: bool
-    failure_reason: str | None = None
-
-    @property
-    def unused_codon_positions(self) -> tuple[int, ...]:
-        """Return genome positions that were not consumed by this mapping."""
-        used = set(self.unique_codon_positions_used)
-        return tuple(index for index in range(len(self.genome)) if index not in used)
+__all__ = ["MappingResult", "map_genome"]
 
 
 def map_genome(
@@ -39,9 +25,9 @@ def map_genome(
     """Expand a genome without evaluating generated code."""
     if max_wraps < 0 or max_depth < 0:
         raise ValueError("mapping limits must be non-negative")
-    _emit(observer, MappingEvent("mapping_started", 0, pending=1))
+    emit(observer, MappingEvent("mapping_started", 0, pending=1))
     if not genome:
-        return _failed(
+        return failed(
             observer,
             MappingResult(None, genome, 0, 0, (), 0, 0, 0, 0, True, "EMPTY_GENOME"),
         )
@@ -58,7 +44,7 @@ def map_genome(
             continue
         choices = grammar.productions.get(token[1:-1])
         if choices is None:
-            return _failure(
+            return failure(
                 genome,
                 consumed,
                 cursor,
@@ -71,7 +57,7 @@ def map_genome(
                 observer,
             )
         if not choices:
-            return _failure(
+            return failure(
                 genome,
                 consumed,
                 cursor,
@@ -84,7 +70,7 @@ def map_genome(
                 observer,
             )
         if node_depth >= max_depth:
-            return _failure(
+            return failure(
                 genome,
                 consumed,
                 cursor,
@@ -100,7 +86,7 @@ def map_genome(
             wraps += 1
             cursor = 0
             if wraps > max_wraps:
-                return _failure(
+                return failure(
                     genome,
                     consumed,
                     cursor,
@@ -114,7 +100,7 @@ def map_genome(
                 )
         used_positions.add(cursor)
         choice = choices[genome[cursor] % len(choices)]
-        _emit(
+        emit(
             observer,
             MappingEvent(
                 "production_selected",
@@ -141,50 +127,5 @@ def map_genome(
         depth,
         False,
     )
-    _emit(observer, MappingEvent("mapping_completed", expansions, pending=0))
+    emit(observer, MappingEvent("mapping_completed", expansions, pending=0))
     return result
-
-
-def _failure(
-    genome: tuple[int, ...],
-    consumed: int,
-    cursor: int,
-    used: set[int],
-    expansions: int,
-    nodes: int,
-    wraps: int,
-    depth: int,
-    reason: str,
-    observer: Callable[[MappingEvent], None] | None,
-) -> MappingResult:
-    return _failed(
-        observer,
-        MappingResult(
-            None,
-            genome,
-            consumed,
-            cursor,
-            tuple(sorted(used)),
-            expansions,
-            nodes,
-            wraps,
-            depth,
-            True,
-            reason,
-        ),
-    )
-
-
-def _failed(
-    observer: Callable[[MappingEvent], None] | None, result: MappingResult
-) -> MappingResult:
-    _emit(
-        observer,
-        MappingEvent("mapping_failed", result.expansions, reason=result.failure_reason),
-    )
-    return result
-
-
-def _emit(observer: Callable[[MappingEvent], None] | None, event: MappingEvent) -> None:
-    if observer is not None:
-        observer(event)
