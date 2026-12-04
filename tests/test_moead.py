@@ -3,8 +3,8 @@
 import numpy as np
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
+from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooMQAP
-from mohh.classical import PermutationCrossover
 from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.problems.mqap import MQAP
 

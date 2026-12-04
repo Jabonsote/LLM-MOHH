@@ -10,8 +10,8 @@ from typing import Any
 import numpy as np
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
+from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
