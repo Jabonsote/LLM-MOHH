@@ -135,3 +135,13 @@ proporcional al tamaño del dominio de codones. La prueba compara con
 enumeración manual en dominios pequeños y cubre un dominio de 32 bits.
 Validación: 773 aprobadas, 1 omitida; líneas 90.37%, ramas 82.31%; Ruff,
 formato y Mypy pasan. El umbral de ramas permanece sin alcanzar.
+
+### Persistencia de random walk gramatical — trabajo derivado de `2ca8823`
+
+La CLI `grammar random-walk` serializa ahora un artefacto versionado con la
+identidad de gramática, semilla, genotipo inicial y observaciones, y permite
+persistirlo con `--output`. La prueba comprueba repetibilidad y coincidencia
+entre salida y archivo. Validación local: 774 aprobadas, 1 omitida; Ruff,
+formato y Mypy aprobados. No se midió cobertura nueva para este cambio. Esta
+entrega mejora trazabilidad y no completa la caracterización dinámica ni
+constituye evidencia científica sobre gramáticas de investigación.

@@ -1,5 +1,30 @@
 # Validación local y estado de ingeniería
 
+## Evidencia de trabajo actual — random walk persistible
+
+Fecha: 2026-12-04. Validación sobre el árbol de trabajo derivado de `2ca8823`.
+
+La CLI `grammar random-walk` ahora produce un objeto JSON versionado con la
+identidad efectiva de la gramática, semilla, genotipo inicial, pasos y
+observaciones; `--output` persiste el mismo objeto mediante escritura sin
+sobrescritura. La prueba de regresión verifica repetibilidad, esquema y
+persistencia. No se cambia la dinámica del random walk.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest -q` | PASS: 774 passed, 1 skipped |
+| `uv run pytest -q tests/test_cli_grammar.py` | PASS: 7 passed |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+
+La cobertura no se recalculó para este cambio; el último dato medido continúa
+siendo 90.37% de líneas y 82.31% de ramas en `066c6c6`, con el gate de ramas
+de 85% pendiente. El último inventario de tamaño registrado encontró 13
+módulos, 42 funciones y 3 clases sobre sus umbrales de revisión; se requiere
+una nueva medición global antes de actualizar esas cifras.
+
 ## Validación del commit `963f484`
 
 Fecha: 2026-12-04. Python 3.12.2.

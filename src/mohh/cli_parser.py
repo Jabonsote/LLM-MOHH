@@ -56,6 +56,7 @@ def _add_grammar_commands(commands: Any) -> None:
             command.add_argument("--genome", nargs="+", type=int, required=True)
             command.add_argument("--steps", type=int, default=10)
             command.add_argument("--seed", type=int, default=42)
+            command.add_argument("--output", type=Path)
 
 
 def _add_operator_commands(commands: Any) -> None:
