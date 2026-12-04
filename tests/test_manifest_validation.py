@@ -4,6 +4,7 @@ from copy import deepcopy
 
 import pytest
 
+from mohh.demo import run_demo, save_run
 from mohh.manifest_validation import (
     valid_dependencies,
     valid_payload,
@@ -23,6 +24,13 @@ def _payload() -> dict:
     }
 
 
+def test_valid_payload_accepts_persisted_manifest(tmp_path):
+    import json
+
+    path = save_run(tmp_path, run_demo("cx", 42))
+    assert valid_payload(json.loads(path.read_text()))
+
+
 def test_valid_payload_accepts_the_complete_structure():
     assert valid_payload(_payload())
 
@@ -30,6 +38,27 @@ def test_valid_payload_accepts_the_complete_structure():
 @pytest.mark.parametrize("value", [None, [], "manifest"])
 def test_valid_payload_rejects_non_mapping_payloads(value):
     assert not valid_payload(value)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("schema_version", "other"),
+        ("config_id", "not-a-hash"),
+        ("experiment_id", None),
+        ("evaluations", 0),
+        ("generations", True),
+        ("configuration", []),
+        ("provenance", {}),
+        ("dependencies", {"numpy": "1.0"}),
+        ("solutions", []),
+        ("front", [[1.0]]),
+    ],
+)
+def test_valid_payload_rejects_invalid_field(field, value):
+    payload = deepcopy(run_demo("cx", 42))
+    payload[field] = value
+    assert not valid_payload(payload)
 
 
 @pytest.mark.parametrize("field", ["content_sha256", "extra"])
