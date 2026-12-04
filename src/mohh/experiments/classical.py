@@ -9,7 +9,7 @@ import numpy as np
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration import DemoConfig
-from mohh.configuration_models import ExperimentConfig
+from mohh.configuration_models import ComponentConfig, ExperimentConfig
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
 from mohh.moea import MoeadAdapter, MoeadConfig, build_moea
@@ -75,7 +75,7 @@ def run_configured_experiment(config: ExperimentConfig, problem: Problem) -> Moe
         raise ValueError("the local experiment currently requires generation budget")
     parameters = dict(config.moea.parameters or {})
     parameters.setdefault("generations", config.budget.value)
-    moea_config = config.moea.__class__(config.moea.name, parameters)
+    moea_config = ComponentConfig(config.moea.name, parameters)
     algorithm = build_moea(config.operator, moea_config)
     return run_experiment(PymooProblem(problem), algorithm, seed=config.seed)
 
