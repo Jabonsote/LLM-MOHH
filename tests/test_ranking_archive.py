@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
-from mohh.ranking import add_front, empty_archive, rank_historical
+from mohh.ranking import ArchiveState, add_front, empty_archive, rank_historical
 
 
 def test_archive_consolidates_nondominated_fronts_without_mutating_previous_state():
@@ -30,6 +30,18 @@ def test_archive_rejects_incompatible_replacement():
 def test_empty_archive_requires_context_identity(context_id):
     with pytest.raises(ValueError, match="context_id"):
         empty_archive(context_id)
+
+
+def test_archive_state_validates_direct_construction():
+    with pytest.raises(ValueError, match="context_id"):
+        ArchiveState(" ", {}, np.empty((0, 0)), np.empty((0,)))
+    with pytest.raises(ValueError, match="objective counts"):
+        ArchiveState(
+            "ctx",
+            {"a": np.ones((1, 2)), "b": np.ones((1, 3))},
+            np.ones((1, 2)),
+            np.ones(2),
+        )
 
 
 @pytest.mark.parametrize("candidate_id", ["", " ", None, 1])
