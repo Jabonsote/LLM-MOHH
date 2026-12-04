@@ -509,3 +509,9 @@ un evaluador de cohorte: la comparación utiliza el score actualizado del
 incumbente dentro del mismo contexto, en lugar del score escalar anterior.
 También se valida que ese score sea finito. La regresión específica y la suite
 completa quedan en `325 passed, 1 skipped`; Ruff, formato y Mypy pasan.
+
+En `d4c827c` la frontera de checkpoints rechaza mappings internamente
+inconsistentes aunque el checksum sea recalculado: genome serializado distinto,
+posiciones de codón fuera de rango y estados `invalid` incompatibles con
+fenotipo o causa de fallo. La suite completa ejecuta `328 passed, 1 skipped`;
+Ruff, formato y Mypy pasan.
