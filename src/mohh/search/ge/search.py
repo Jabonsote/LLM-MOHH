@@ -1,0 +1,79 @@
+"""Minimal complete GE loop over an injected scientific evaluator."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+
+from mohh.grammar import Grammar
+from mohh.search.ge.core import Individual, initialize, replace, tournament
+from mohh.search.ge.variation import make_children
+
+
+@dataclass(frozen=True)
+class GESearchConfig:
+    population_size: int = 6
+    genome_length: int = 16
+    generations: int = 2
+    tournament_size: int = 2
+    mutation_probability: float = 0.05
+
+    def __post_init__(self) -> None:
+        if self.population_size < 2 or self.genome_length < 2:
+            raise ValueError("population and genome sizes must be at least two")
+        if self.generations < 1:
+            raise ValueError("generations must be positive")
+        if not 1 <= self.tournament_size <= self.population_size:
+            raise ValueError("tournament size must fit the population")
+
+
+@dataclass(frozen=True)
+class GESearchResult:
+    population: tuple[Individual, ...]
+    generations: int
+    evaluations: int
+    seed: int
+
+
+Evaluator = Callable[[tuple[Individual, ...]], tuple[float, ...]]
+
+
+def run_ge(
+    grammar: Grammar, config: GESearchConfig, *, seed: int, evaluate: Evaluator
+) -> GESearchResult:
+    """Run GE using an injected evaluator and lower fitness as better."""
+    rng = np.random.default_rng(seed)
+    population = initialize(
+        grammar,
+        size=config.population_size,
+        genome_length=config.genome_length,
+        rng=rng,
+    )
+    population, evaluations = _evaluate(population, evaluate)
+    for _ in range(config.generations):
+        parent_a = tournament(population, size=config.tournament_size, rng=rng)
+        parent_b = tournament(population, size=config.tournament_size, rng=rng)
+        parents = (parent_a, parent_b)
+        children = make_children(
+            grammar,
+            parents,
+            mutation_probability=config.mutation_probability,
+            rng=rng,
+        )
+        evaluated_children, count = _evaluate(children, evaluate)
+        population = replace(population, evaluated_children)
+        evaluations += count
+    return GESearchResult(population, config.generations, evaluations, seed)
+
+
+def _evaluate(
+    population: tuple[Individual, ...], evaluate: Evaluator
+) -> tuple[tuple[Individual, ...], int]:
+    values = evaluate(population)
+    if len(values) != len(population):
+        raise ValueError("evaluator must return one fitness per individual")
+    evaluated = tuple(
+        Individual(item.genome, item.mapping, float(value))
+        for item, value in zip(population, values, strict=True)
+    )
+    return evaluated, len(evaluated)
