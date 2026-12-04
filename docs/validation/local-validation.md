@@ -721,3 +721,8 @@ se aplicaron las mismas garantías a los artefactos de muestreo gramatical. En
 `8a288e7` el banco semántico rechaza parejas que no son permutaciones
 compatibles. La suite conjunta ejecuta `520 passed, 1 skipped`; cobertura de
 líneas `93.06%`, ramas `86.41%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `4623db3` el evaluador científico compartido de GE rechaza cohortes con
+mapeos inválidos antes de interpretar operadores o ejecutar el MOEA. La suite
+actual ejecuta `521 passed, 1 skipped`; cobertura de líneas `93.07%`, ramas
+`86.43%`; Ruff, formato, Mypy y el gate de ramas pasan.
