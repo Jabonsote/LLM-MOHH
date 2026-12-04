@@ -930,3 +930,11 @@ En `1f9ae1f` las capacidades de MOEA validan también el número de restriccione
 del problema y rechazan ejecutar adaptadores que no declaran soporte para
 problemas restringidos. La suite ejecuta `591 passed, 1 skipped`; cobertura de
 líneas `92.50%`, ramas `85.89%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `4673d6e` se descompusieron las iteraciones del modelo probabilístico de
+terminación y las validaciones de respuestas LLM, reduciendo la complejidad
+ciclomática sin cambiar sus contratos. El análisis C901 con umbral 10 pasa.
+
+En `3db27f8` Ruff incorpora C901 con complejidad máxima 10 como quality gate
+persistente. La suite ejecuta `591 passed, 1 skipped`; cobertura de líneas
+`92.53%`, ramas `85.89%`; Ruff, formato, Mypy y el gate de ramas pasan.
