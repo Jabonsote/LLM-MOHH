@@ -48,6 +48,20 @@ def test_ge_generation_observer_receives_checkpointable_snapshots():
     assert len(snapshots[-1].variation_events) == 2
 
 
+def test_ge_generation_snapshot_validates_and_freezes_state():
+    grammar = parse_bnf("<start> ::= cx")
+    snapshots = []
+    run_ge(
+        grammar,
+        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        seed=3,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    with pytest.raises(TypeError):
+        snapshots[0].rng_state["new"] = 1
+
+
 def test_ge_resume_matches_continuous_run():
     grammar = parse_bnf("<start> ::= cx | pmx")
     config = GESearchConfig(population_size=4, genome_length=3, generations=4)

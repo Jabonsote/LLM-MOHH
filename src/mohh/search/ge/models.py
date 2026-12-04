@@ -3,6 +3,8 @@
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any
 
 from mohh.search.ge.core import Individual
 
@@ -44,6 +46,15 @@ class GEGenerationSnapshot:
     rng_state: Mapping[str, object]
     variation_events: tuple[GEVariationEvent, ...]
 
+    def __post_init__(self) -> None:
+        if type(self.generation) is not int or self.generation < 0:
+            raise ValueError("snapshot generation must be non-negative")
+        if type(self.evaluations) is not int or self.evaluations < 0:
+            raise ValueError("snapshot evaluations must be non-negative")
+        if not self.population:
+            raise ValueError("snapshot population must not be empty")
+        object.__setattr__(self, "rng_state", _freeze(self.rng_state))
+
 
 @dataclass(frozen=True)
 class GESearchResult:
@@ -64,3 +75,13 @@ class GESearchResult:
     @property
     def worst(self) -> Individual:
         return self.population[-1]
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, tuple):
+        return tuple(_freeze(item) for item in value)
+    return value
