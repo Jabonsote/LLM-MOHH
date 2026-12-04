@@ -14,7 +14,12 @@ from mohh.infrastructure.checkpoints import (
     load_checkpoint,
     save_checkpoint,
 )
-from mohh.infrastructure.checkpoints.codec import digest, encode
+from mohh.infrastructure.checkpoints.codec import (
+    digest,
+    encode,
+    json_value,
+    read_object,
+)
 from mohh.search.ge import (
     GEGenerationSnapshot,
     GESearchConfig,
@@ -181,9 +186,36 @@ def test_checkpoint_rng_state_is_defensively_frozen():
         state.rng_state["new"] = 1
 
 
+@pytest.mark.parametrize(
+    ("generation", "rng_state"),
+    ((-1, {}), (True, {}), (0, None)),
+)
+def test_checkpoint_models_reject_invalid_generation_and_rng(generation, rng_state):
+    with pytest.raises(ValueError):
+        CheckpointState(generation, _state().population, rng_state)
+
+
 def test_checkpoint_encoding_rejects_non_finite_values():
     with pytest.raises(ValueError):
         encode({"metric": float("nan")})
+
+
+def test_checkpoint_codec_rejects_duplicate_keys_and_non_object(tmp_path):
+    duplicate = tmp_path / "duplicate.json"
+    duplicate.write_text('{"schema": 1, "schema": 2}', encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot read"):
+        read_object(duplicate)
+    root = tmp_path / "list.json"
+    root.write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="root"):
+        read_object(root)
+
+
+def test_checkpoint_codec_converts_array_like_values_and_rejects_objects():
+    assert json_value(np.int64(4)) == 4
+    assert json_value(np.asarray([1, 2])) == [1, 2]
+    with pytest.raises(TypeError, match="unsupported"):
+        json_value(object())
 
 
 def test_ge_snapshot_bridge_preserves_resume_state():

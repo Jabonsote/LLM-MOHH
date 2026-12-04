@@ -33,6 +33,8 @@ class CheckpointState:
     variation_events: tuple[GEVariationEvent, ...] = ()
 
     def __post_init__(self) -> None:
+        if not isinstance(self.generation, int) or isinstance(self.generation, bool):
+            raise ValueError("checkpoint generation must be an integer")
         if self.generation < 0:
             raise ValueError("checkpoint generation must be non-negative")
         if not isinstance(self.evaluations, int) or isinstance(self.evaluations, bool):
