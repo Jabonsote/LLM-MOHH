@@ -149,6 +149,10 @@ enteros y tolerancias finitas antes de calcular probabilidades, matrices o
 terminación. La suite ejecuta `257 passed`, con `91.62%` de líneas y `79.97%`
 de ramas.
 
+En `5f8413d` los artefactos de feedback LLaMEA congelan las asignaciones de
+valores y validan coherencia entre política e identidad de contexto. La suite
+ejecuta `258 passed`, con `91.60%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
