@@ -216,7 +216,7 @@ def test_llamea_evaluator_failed_restore_does_not_change_live_state():
     assert scorer.snapshot_state() == before
 
 
-def test_llamea_checkpoint_resume_matches_continuous_real_moea_search(tmp_path):
+def test_llamea_checkpoint_resume_matches_continuous_cohort_search(tmp_path):
     problem = MQAP(
         np.array([[0, 1], [1, 0]]),
         np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
