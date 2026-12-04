@@ -75,6 +75,7 @@ def test_common_moea_result_rejects_boolean_counters_and_seed():
         ("completed_generations", 2, "requested budget"),
         ("generations", 0, "precede"),
         ("status", "", "required"),
+        ("status", " ", "required"),
     ],
 )
 def test_common_moea_result_rejects_invalid_budget_and_status(field, value, message):
