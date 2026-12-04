@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from mohh.problems.kc import load_kc
 from scripts.mqap.build_manifest import entries
@@ -33,3 +34,13 @@ def test_manifest_entries_are_split_and_sorted(tmp_path: Path):
         ("test", "test:a"),
         ("test", "test:b"),
     ]
+
+
+def test_kc_loader_rejects_extra_matrix_values(tmp_path: Path):
+    path = tmp_path / "invalid.txt"
+    path.write_text(
+        "facilities = 2 objectives = 2\n0 1\n1 0\n\n0 2\n2 0\n\n0 3\n3 0\n4\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="matrix row"):
+        load_kc(path)

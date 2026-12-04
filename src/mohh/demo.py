@@ -14,16 +14,13 @@ from typing import Any
 
 import numpy as np
 import rfc8785
-from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
-from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
-from pymoo.optimize import minimize  # type: ignore[import-untyped]
-from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_problem import PymooMQAP
 from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
 from mohh.identity import config_id, experiment_id
+from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.problems.mqap import MQAP
 from mohh.storage import write_new_text
 
@@ -34,19 +31,26 @@ class NoMutation(Mutation):  # type: ignore[misc]
 
 
 def _provenance(distance: list[Any], flows: list[Any]) -> dict[str, Any]:
-    """Identify synthetic data, installed source and repository lock, when available."""
+    """Hash the effective package tree and lockfile when available."""
     dataset_hash = hashlib.sha256(rfc8785.dumps({"distance": distance, "flows": flows}))
     source_dir = Path(__file__).resolve().parent
     files = {
-        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
-        for path in sorted(source_dir.glob("*.py"))
+        path.relative_to(source_dir).as_posix(): hashlib.sha256(
+            path.read_bytes()
+        ).hexdigest()
+        for path in sorted(source_dir.rglob("*.py"))
     }
     source_hash = hashlib.sha256(rfc8785.dumps(files)).hexdigest()
-    lock_path = source_dir.parent.parent / "uv.lock"
+    lock_path = next(
+        (
+            parent / "uv.lock"
+            for parent in (source_dir, *source_dir.parents)
+            if (parent / "uv.lock").is_file()
+        ),
+        None,
+    )
     lock_hash = (
-        hashlib.sha256(lock_path.read_bytes()).hexdigest()
-        if lock_path.is_file()
-        else None
+        hashlib.sha256(lock_path.read_bytes()).hexdigest() if lock_path else None
     )
     return {
         "dataset_sha256": dataset_hash.hexdigest(),
@@ -82,22 +86,14 @@ def run_experiment(settings: DemoConfig) -> dict[str, Any]:
         "generations": settings.generations,
     }
     problem = PymooMQAP(MQAP(np.array(distance), np.array(flows)))
-    directions = get_reference_directions(
-        "das-dennis", 2, n_partitions=settings.partitions
-    )
-    algorithm = MOEAD(
-        ref_dirs=directions,
-        n_neighbors=settings.neighbors,
-        sampling=PermutationRandomSampling(),
-        crossover=PermutationCrossover(settings.operator),
-        mutation=NoMutation(),
-    )
-    result = minimize(
+    result = MoeadAdapter(PermutationCrossover(settings.operator), NoMutation()).run(
         problem,
-        algorithm,
-        ("n_gen", settings.generations),
+        MoeadConfig(
+            partitions=settings.partitions,
+            neighbors=settings.neighbors,
+            generations=settings.generations,
+        ),
         seed=settings.seed,
-        verbose=False,
     )
     provenance = _provenance(distance, flows)
     experimental_id = None
@@ -118,9 +114,10 @@ def run_experiment(settings: DemoConfig) -> dict[str, Any]:
             "numpy": np.__version__,
             "pymoo": importlib.metadata.version("pymoo"),
         },
-        "evaluations": int(result.algorithm.evaluator.n_eval),
-        "solutions": np.asarray(result.X).tolist(),
-        "front": np.asarray(result.F).tolist(),
+        "evaluations": result.evaluations,
+        "generations": result.generations,
+        "solutions": result.solutions.tolist(),
+        "front": result.front.tolist(),
     }
 
 

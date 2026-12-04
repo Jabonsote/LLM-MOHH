@@ -74,6 +74,18 @@ def _pmx(first: Permutation, second: Permutation, rng: object) -> Permutation:
     return pmx_child(first, second, int(points[0]), int(points[1]))
 
 
+def _pmx_pair(
+    first: Permutation, second: Permutation, rng: object
+) -> tuple[Permutation, Permutation]:
+    """Generate both PMX children from one shared pair of cuts."""
+    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
+    left, right = int(points[0]), int(points[1])
+    return (
+        pmx_child(first, second, left, right),
+        pmx_child(second, first, left, right),
+    )
+
+
 def _ox(first: Permutation, second: Permutation, rng: object) -> Permutation:
     return ordered_child(first, second, rng)
 
@@ -101,6 +113,9 @@ class PermutationCrossover(Crossover):  # type: ignore[misc]
         result = np.empty_like(X)
         for index in range(X.shape[1]):
             first, second = X[:, index, :]
-            result[0, index] = self.operator(first, second, random_state)
-            result[1, index] = self.operator(second, first, random_state)
+            if self.method == "pmx":
+                result[:, index] = _pmx_pair(first, second, random_state)
+            else:
+                result[0, index] = self.operator(first, second, random_state)
+                result[1, index] = self.operator(second, first, random_state)
         return result
