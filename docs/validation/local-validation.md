@@ -157,6 +157,10 @@ En `32abc06` el feedback también rechaza valores no finitos, booleanos y
 tipos no numéricos. La suite ejecuta `262 passed`, con `91.61%` de líneas y
 `79.97%` de ramas.
 
+En `e618af4` el mapper conserva el orden de derivación y sus métricas usando
+una cola `deque`, eliminando operaciones O(n) de inserción al frente. La suite
+ejecuta `263 passed`, con `91.61%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
