@@ -32,6 +32,7 @@ class LLaMEAResult(Generic[Candidate]):
     accepted: tuple[bool, ...]
     iterations: int
     feedback: tuple[FeedbackArtifact, ...] = ()
+    proposals: tuple[Candidate, ...] = ()
 
 
 def run_llamea(
@@ -53,6 +54,7 @@ def run_llamea(
     scores: list[float] = [score]
     accepted: list[bool] = []
     feedback_records: list[FeedbackArtifact] = []
+    proposals: list[Candidate] = []
     for iteration in range(config.iterations):
         artifact = _build_iteration_feedback(
             feedback_factory, incumbent, score, iteration
@@ -63,6 +65,7 @@ def run_llamea(
         )
         proposal_score = evaluate(proposal)
         _validate_score(proposal_score)
+        proposals.append(proposal)
         is_better = _accepts(proposal_score, score, config.accept_equal)
         accepted.append(is_better)
         if is_better:
@@ -75,6 +78,7 @@ def run_llamea(
         tuple(accepted),
         config.iterations,
         tuple(feedback_records),
+        tuple(proposals),
     )
 
 
