@@ -600,7 +600,9 @@ def test_llamea_uses_disabled_feedback_when_no_feedback_generator_is_given():
         evaluate_cohort=_candidate_scores,
         candidate_fingerprint=lambda candidate: repr(candidate),
     )
-    assert result.feedback == (FeedbackArtifact("disabled", None, {}),)
+    assert result.feedback == (
+        FeedbackArtifact("disabled", None, {}, "no_comparable_cohort"),
+    )
 
 
 def test_llamea_can_compare_incumbent_and_proposal_in_one_cohort():
@@ -696,7 +698,7 @@ def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite"):
         run_llamea(
             1,
-            LLaMEAConfig(),
+            LLaMEAConfig(iterations=2),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: (float("nan"),),
             candidate_fingerprint=lambda candidate: repr(candidate),
@@ -736,7 +738,7 @@ def test_llamea_rejects_invalid_feedback_artifact():
     with pytest.raises(ValueError, match="FeedbackArtifact"):
         run_llamea(
             1,
-            LLaMEAConfig(),
+            LLaMEAConfig(iterations=2),
             generate=lambda *_: 2,
             evaluate_cohort=_candidate_scores,
             candidate_fingerprint=lambda candidate: repr(candidate),
@@ -760,27 +762,28 @@ def test_llamea_records_feedback_without_changing_evaluation():
         ),
     )
     assert result.incumbent == 0
-    assert tuple(item.context_id for item in result.feedback) == (
-        "context-0",
-        "context-1",
-    )
+    assert result.feedback[0].reason == "no_comparable_cohort"
+    assert result.feedback[0].values == {}
+    assert result.feedback[1].context_id == "context-1"
     assert observed == list(result.feedback)
 
 
 def test_llamea_runs_with_provider_feedback_adapter():
     provider = MockProvider(LlmResponse("2", "mock"))
+    prompts = []
     generator = LlmProposalGenerator(
         provider,
         "mock",
         render=lambda candidate: str(candidate),
         render_feedback=lambda candidate, feedback: (
-            f"{candidate}:{feedback.context_id}"
+            prompts.append(f"{candidate}:{feedback.policy}:{feedback.context_id}")
+            or prompts[-1]
         ),
         parse=int,
     )
     result = run_llamea(
         1,
-        LLaMEAConfig(),
+        LLaMEAConfig(iterations=2),
         generate=generator,
         generate_with_feedback=generator.generate_with_feedback,
         feedback_factory=lambda _candidate, _score, _iteration: FeedbackArtifact(
@@ -790,8 +793,10 @@ def test_llamea_runs_with_provider_feedback_adapter():
         candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.incumbent == 1
-    assert result.feedback[0].context_id == "ctx-1"
-    assert provider.request_records[0].prompt_sha256
+    assert result.feedback[0].reason == "no_comparable_cohort"
+    assert result.feedback[1].context_id == "ctx-1"
+    assert prompts == ["1:disabled:None", "1:ranking:ctx-1"]
+    assert all(record.prompt_sha256 for record in provider.request_records)
 
 
 def test_provider_validates_generated_source_before_parsing():

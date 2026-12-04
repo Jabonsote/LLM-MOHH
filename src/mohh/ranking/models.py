@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.evaluation.contracts import EvaluationContext
+from mohh.identity import config_id
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,42 @@ class RankingSnapshot:
     evaluation_context: EvaluationContext | None = None
     instance_hypervolumes: Mapping[str, Mapping[str, float]] = MappingProxyType({})
     instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
+
+    @property
+    def snapshot_id(self) -> str:
+        """Content identity for this cohort, context, and published metrics."""
+        context = self.evaluation_context
+        context_payload = (
+            None
+            if context is None
+            else {
+                "context_id": context.context_id,
+                "instance_ids": list(context.instance_ids),
+                "moea_id": context.moea_id,
+                "seed": context.seed,
+                "budget_id": context.budget_id,
+            }
+        )
+        payload = {
+            "protocol_version": self.protocol_version,
+            "candidate_ids": list(self.candidate_ids),
+            "context": context_payload,
+            "consolidated_front": self.consolidated_front.tolist(),
+            "nadir": self.nadir.tolist(),
+            "hypervolumes": dict(self.hypervolumes),
+            "fitness": dict(self.fitness),
+            "ranks": dict(self.ranks),
+            "instance_ranks": {
+                key: dict(value) for key, value in self.instance_ranks.items()
+            },
+            "instance_hypervolumes": {
+                key: dict(value) for key, value in self.instance_hypervolumes.items()
+            },
+            "instance_nadirs": {
+                key: value.tolist() for key, value in self.instance_nadirs.items()
+            },
+        }
+        return "ranking-snapshot-v1:" + config_id(payload)
 
     def __post_init__(self) -> None:
         validate_candidate_ids(self.candidate_ids)

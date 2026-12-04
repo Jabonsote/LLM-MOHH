@@ -25,7 +25,10 @@ def create_feedback(
     candidate: Candidate,
     score: float,
     iteration: int,
+    comparison_available: bool = True,
 ) -> FeedbackArtifact:
+    if not comparison_available:
+        return build_feedback("disabled", reason="no_comparable_cohort")
     if factory is None:
         return build_feedback("disabled")
     feedback = factory(candidate, score, iteration)

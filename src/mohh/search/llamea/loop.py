@@ -34,7 +34,11 @@ def run_iterations(
 ) -> LLaMEASearchState[Candidate]:
     for iteration in range(state.completed_iterations, stop_at):
         artifact = create_feedback(
-            feedback_factory, state.incumbent, state.incumbent_score, iteration
+            feedback_factory,
+            state.incumbent,
+            state.incumbent_score,
+            iteration,
+            comparison_available=state.completed_iterations > 0,
         )
         proposal = create_proposal(
             generate, generate_with_feedback, state.incumbent, iteration, artifact
