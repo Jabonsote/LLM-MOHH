@@ -361,6 +361,12 @@ del núcleo `(1+1)`. Las pruebas específicas y la suite completa mantienen
 `300 passed`; Mypy pasa. Esto no constituye todavía la integración LLaMEA con
 ejecución segura de operadores generados ni el protocolo científico completo.
 
+En `da04188` se añadió `permutation_cohort_evaluator`, una factory que conecta
+LLaMEA con la evaluación de operadores y el ranking compartidos mediante un
+parser y un runner inyectados. La prueba usa operadores confiables y no ejecuta
+código generado. La suite completa ejecuta `303 passed`; Mypy, Ruff y formato
+pasan. El sandbox y la extracción segura de código continúan pendientes.
+
 En `157bc5c` se añadió `evaluate_permutation_cohort`, que ejecuta varios
 operadores bajo un único `EvaluationContext` y los entrega al ranking compartido.
 La prueba compara una cohorte CX/OX sin duplicar la evaluación por estrategia.
