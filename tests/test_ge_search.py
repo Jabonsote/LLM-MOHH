@@ -67,6 +67,38 @@ def test_ge_configures_non_byte_codon_domain():
     assert all(0 <= value < 16 for item in result.population for value in item.genome)
 
 
+def test_ge_rejects_invalid_codon_domain():
+    with pytest.raises(ValueError, match="codon values"):
+        GESearchConfig(codon_values=0)
+
+
+def test_ge_resume_rejects_a_different_codon_domain():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(
+        population_size=4, genome_length=3, generations=2, codon_values=16
+    )
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=19,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    with pytest.raises(ValueError, match="codon values"):
+        resume_ge(
+            grammar,
+            GESearchConfig(
+                population_size=4, genome_length=3, generations=2, codon_values=32
+            ),
+            snapshots[0],
+            seed=19,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
 def test_ge_generation_snapshot_validates_and_freezes_state():
     grammar = parse_bnf("<start> ::= cx")
     snapshots = []

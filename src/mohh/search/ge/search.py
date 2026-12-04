@@ -67,6 +67,11 @@ def resume_ge(
         raise ValueError("snapshot generation must precede the configured budget")
     if snapshot.seed is not None and snapshot.seed != seed:
         raise ValueError("snapshot seed does not match the requested experiment")
+    if (
+        snapshot.codon_values is not None
+        and snapshot.codon_values != config.codon_values
+    ):
+        raise ValueError("snapshot codon values do not match the requested experiment")
     _validate_snapshot(snapshot, config)
     rng = np.random.default_rng(seed)
     rng.bit_generator.state = dict(snapshot.rng_state)
@@ -153,6 +158,7 @@ def _continue_ge(
                     rng.bit_generator.state,
                     tuple(events),
                     seed,
+                    config.codon_values,
                 )
             )
     return GESearchResult(
