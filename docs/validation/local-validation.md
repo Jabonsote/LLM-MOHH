@@ -766,3 +766,9 @@ valida también `content_sha256`, evitando aceptar un manifiesto con checksum de
 contenido ausente o malformado aunque los demás campos sean correctos. La suite
 ejecuta `530 passed, 1 skipped`; cobertura de líneas `92.64%`, ramas `85.83%`;
 Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `74a018b` el análisis probabilístico de gramáticas valida tipos y límites de
+tolerancia e iteraciones antes de ejecutar el punto fijo; los errores de entrada
+ya no dependen de excepciones accidentales de Python. La suite ejecuta `536
+passed, 1 skipped`; cobertura de líneas `92.68%`, ramas `85.94%`; Ruff, formato,
+Mypy y el gate de ramas pasan.
