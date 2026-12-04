@@ -246,6 +246,11 @@ la inyección directa para problemas externos. La validación global ejecuta
 `285 passed`, con `91.65%` de líneas y `79.97%` de ramas; Ruff, formato y
 Mypy pasan.
 
+En `040599d` el loader KC exige un encabezado estructurado como primer registro
+no vacío y valida las filas matriciales exclusivamente después de él. La
+validación global ejecuta `286 passed`, con `91.64%` de líneas y `79.97%` de
+ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
