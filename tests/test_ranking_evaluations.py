@@ -7,6 +7,11 @@ from mohh.evaluation import EvaluationContext, EvaluationResult
 from mohh.ranking.original import rank_evaluations
 
 
+def test_rank_evaluations_rejects_empty_cohort():
+    with pytest.raises(ValueError, match="must not be empty"):
+        rank_evaluations(())
+
+
 def test_rank_evaluations_averages_instance_ranks():
     context = EvaluationContext("ctx", ("i1", "i2"), "moead", 1, "b1")
     results = tuple(

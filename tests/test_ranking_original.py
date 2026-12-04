@@ -27,6 +27,20 @@ def test_rank_cohort_rejects_incompatible_contexts():
         rank_cohort({"a": np.ones((1, 2)), "b": np.ones((1, 3))})
 
 
+def test_rank_cohort_rejects_empty_cohort():
+    with pytest.raises(ValueError, match="must not be empty"):
+        rank_cohort({})
+
+
+@pytest.mark.parametrize(
+    "front",
+    (np.array([]), np.array([[1.0, np.inf]])),
+)
+def test_rank_cohort_rejects_invalid_front(front):
+    with pytest.raises(ValueError, match="fronts"):
+        rank_cohort({"a": front})
+
+
 @pytest.mark.parametrize("candidate_id", ("", 1))
 def test_rank_cohort_rejects_invalid_candidate_identity(candidate_id):
     with pytest.raises(ValueError, match="identities"):

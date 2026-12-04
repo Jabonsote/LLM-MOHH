@@ -52,6 +52,27 @@ def test_llamea_accepts_only_improvements_by_default():
     assert result.proposals == (3, 1, 2)
 
 
+def test_llamea_can_accept_equal_scores_when_configured():
+    result = run_llamea(
+        1,
+        LLaMEAConfig(iterations=1, accept_equal=True),
+        generate=lambda _candidate, _iteration: 2,
+        evaluate=lambda _candidate: 1.0,
+    )
+    assert result.incumbent == 2
+    assert result.accepted == (True,)
+
+
+def test_llamea_uses_disabled_feedback_when_no_feedback_generator_is_given():
+    result = run_llamea(
+        1,
+        LLaMEAConfig(),
+        generate=lambda _candidate, _iteration: 0,
+        evaluate=float,
+    )
+    assert result.feedback == (FeedbackArtifact("disabled", None, {}),)
+
+
 def test_llamea_can_compare_incumbent_and_proposal_in_one_cohort():
     calls = []
 
@@ -87,6 +108,9 @@ def test_llamea_rejects_invalid_budget():
     with pytest.raises(ValueError, match="positive"):
         LLaMEAConfig(iterations=0)
 
+    with pytest.raises(ValueError, match="integer"):
+        LLaMEAConfig(iterations=True)
+
 
 def test_llamea_result_rejects_incomplete_trace():
     from mohh.search.llamea.search import LLaMEAResult
@@ -95,10 +119,49 @@ def test_llamea_result_rejects_incomplete_trace():
         LLaMEAResult("candidate", 1.0, (1.0, 1.0), (True,), 1)
 
 
+def test_llamea_result_rejects_inconsistent_incumbent_score():
+    from mohh.search.llamea.search import LLaMEAResult
+
+    with pytest.raises(ValueError, match="match the final score"):
+        LLaMEAResult(
+            "candidate",
+            2.0,
+            (1.0, 1.0),
+            (False,),
+            1,
+            proposals=("candidate",),
+        )
+
+
 def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite"):
         run_llamea(
             1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: float("nan")
+        )
+
+    with pytest.raises(ValueError, match="finite score"):
+        run_llamea(1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: "bad")
+
+
+def test_llamea_rejects_cohort_with_wrong_number_of_scores():
+    with pytest.raises(ValueError, match="one score per candidate"):
+        run_llamea(
+            1,
+            LLaMEAConfig(),
+            generate=lambda *_: 2,
+            evaluate=float,
+            evaluate_cohort=lambda _candidates: (1.0,),
+        )
+
+
+def test_llamea_rejects_invalid_feedback_artifact():
+    with pytest.raises(ValueError, match="FeedbackArtifact"):
+        run_llamea(
+            1,
+            LLaMEAConfig(),
+            generate=lambda *_: 2,
+            evaluate=float,
+            feedback_factory=lambda *_: None,
         )
 
 

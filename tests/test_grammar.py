@@ -61,6 +61,31 @@ def test_mapper_rejects_negative_limits():
     grammar = parse_bnf("<start> ::= cx")
     with pytest.raises(ValueError, match="limits"):
         map_genome(grammar, (0,), max_depth=-1)
+    with pytest.raises(ValueError, match="limits"):
+        map_genome(grammar, (0,), max_wraps=-1)
+
+
+def test_mapper_fails_empty_genome_and_emits_failure_event():
+    grammar = parse_bnf("<start> ::= cx")
+    events = []
+
+    result = map_genome(grammar, (), observer=events.append)
+
+    assert result.failure_reason == "EMPTY_GENOME"
+    assert result.invalid
+    assert [event.kind for event in events] == ["mapping_started", "mapping_failed"]
+    assert events[-1].reason == "EMPTY_GENOME"
+
+
+def test_mapper_emits_failure_event_when_wrap_limit_is_exceeded():
+    grammar = parse_bnf("<start> ::= <start>")
+    events = []
+
+    result = map_genome(grammar, (0,), max_wraps=0, observer=events.append)
+
+    assert result.failure_reason == "WRAP_LIMIT"
+    assert events[-1].kind == "mapping_failed"
+    assert events[-1].reason == "WRAP_LIMIT"
 
 
 def test_mapper_observer_is_passive_and_structured():
