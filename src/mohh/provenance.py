@@ -4,6 +4,7 @@ import hashlib
 import platform
 import sys
 import tomllib
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +12,13 @@ import rfc8785
 
 
 def experiment_provenance(
-    package_dir: Path, distance: list[Any], flows: list[Any]
+    package_dir: Path,
+    distance: list[Any],
+    flows: list[Any],
+    *,
+    resources: Mapping[str, Path] | None = None,
 ) -> dict[str, Any]:
-    """Hash effective package code, data, and the nearest lockfile."""
+    """Hash effective code, resources, data, and the nearest lockfile."""
     dataset = hashlib.sha256(rfc8785.dumps({"distance": distance, "flows": flows}))
     files = {
         path.relative_to(package_dir).as_posix(): hashlib.sha256(
@@ -21,6 +26,7 @@ def experiment_provenance(
         ).hexdigest()
         for path in sorted(package_dir.rglob("*.py"))
     }
+    files.update(_resource_hashes(resources or {}))
     lock = _nearest_lockfile(package_dir)
     return {
         "dataset_sha256": dataset.hexdigest(),
@@ -30,6 +36,28 @@ def experiment_provenance(
         "platform": sys.platform,
         "machine": platform.machine(),
     }
+
+
+def _resource_hashes(resources: Mapping[str, Path]) -> dict[str, str]:
+    hashes: dict[str, str] = {}
+    for label, path in resources.items():
+        label_path = Path(label) if isinstance(label, str) else Path(".")
+        if (
+            not isinstance(label, str)
+            or not label.strip()
+            or label_path.is_absolute()
+            or ".." in label_path.parts
+            or not isinstance(path, Path)
+            or not path.is_file()
+        ):
+            raise ValueError(
+                "scientific resources must use safe relative labels and files"
+            )
+        key = f"resource/{label_path.as_posix()}"
+        if key in hashes:
+            raise ValueError("scientific resource labels must be unique")
+        hashes[key] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
 
 
 def _nearest_lockfile(package_dir: Path) -> Path | None:
