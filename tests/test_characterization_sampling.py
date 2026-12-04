@@ -1,6 +1,6 @@
 """Reproducible dynamic grammar sampling tests."""
 
-from mohh.characterization.sampling import sample_genomes
+from mohh.characterization.sampling import sample_genomes, sampling_payload
 from mohh.grammar import parse_bnf
 
 
@@ -49,3 +49,14 @@ def test_sampling_summary_failure_counts_are_immutable():
         pass
     else:
         raise AssertionError("failure counts must not be mutable")
+
+
+def test_sampling_payload_preserves_individual_mapping_evidence():
+    grammar = parse_bnf("<start> ::= cx")
+    observations, summary = sample_genomes(grammar, samples=2, genome_length=2, seed=3)
+    payload = sampling_payload(
+        observations, summary, grammar_id="g1", seed=3, genome_length=2
+    )
+    assert payload["schema_version"] == 1
+    assert len(payload["observations"]) == 2
+    assert payload["observations"][0]["genome"] == list(observations[0].genome)
