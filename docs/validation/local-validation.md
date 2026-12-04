@@ -228,6 +228,12 @@ que no se pueden publicar estados con métricas no finitas aunque el checksum
 sea internamente coherente. La validación global ejecuta `281 passed`, con
 `91.62%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `61d6a94` la composición experimental construye MOEAs desde
+`ComponentConfig` y registros inyectables. La configuración específica de
+MOEA/D se declara en su registro, mientras NSGA-II y SMS-EMOA reutilizan el
+contrato común. La validación global ejecuta `282 passed`, con `91.66%` de
+líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
