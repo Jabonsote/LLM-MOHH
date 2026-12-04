@@ -37,10 +37,13 @@ def reproduction_matrix(
     positions = {symbol: index for index, symbol in enumerate(symbols)}
     matrix = np.zeros((len(symbols), len(symbols)), dtype=np.float64)
     for row, symbol in enumerate(symbols):
+        choices = grammar.productions[symbol]
+        if not choices:
+            continue
         probabilities = modulo_probabilities(
-            len(grammar.productions[symbol]), codon_values=codon_values
+            len(choices), codon_values=codon_values
         ).probabilities
-        for probability, choice in zip(probabilities, grammar.productions[symbol]):
+        for probability, choice in zip(probabilities, choices):
             for token in choice:
                 if token.startswith("<") and token.endswith(">"):
                     target = token[1:-1]
@@ -54,6 +57,8 @@ def spectral_radius(matrix: NDArray[np.float64]) -> float:
     values = np.asarray(matrix, dtype=np.float64)
     if values.ndim != 2 or values.shape[0] != values.shape[1]:
         raise ValueError("matrix must be square")
+    if not np.isfinite(values).all():
+        raise ValueError("matrix must be finite")
     return float(np.max(np.abs(np.linalg.eigvals(values)))) if values.size else 0.0
 
 
@@ -83,10 +88,13 @@ def termination_probabilities(
     for iteration in range(1, max_iterations + 1):
         current = np.zeros_like(previous)
         for row, symbol in enumerate(symbols):
+            choices = grammar.productions[symbol]
+            if not choices:
+                continue
             probabilities = modulo_probabilities(
-                len(grammar.productions[symbol]), codon_values=codon_values
+                len(choices), codon_values=codon_values
             ).probabilities
-            for probability, choice in zip(probabilities, grammar.productions[symbol]):
+            for probability, choice in zip(probabilities, choices):
                 value = 1.0
                 for token in choice:
                     if token.startswith("<") and token.endswith(">"):

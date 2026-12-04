@@ -1,5 +1,6 @@
 """Independent tests for modulo-selection probability metrics."""
 
+import numpy as np
 import pytest
 
 from mohh.characterization.probabilities import (
@@ -64,3 +65,18 @@ def test_termination_probabilities_rejects_invalid_iteration_budget(value):
     grammar = parse_bnf("<start> ::= x")
     with pytest.raises(ValueError):
         termination_probabilities(grammar, max_iterations=value)
+
+
+def test_empty_productions_have_zero_reproduction_and_termination():
+    grammar = parse_bnf("<start> ::= x")
+    grammar = type(grammar)({"start": ()}, "start")
+    symbols, matrix = reproduction_matrix(grammar)
+    assert symbols == ("start",)
+    assert matrix.tolist() == [[0.0]]
+    result = termination_probabilities(grammar)
+    assert result.probabilities == (0.0,)
+
+
+def test_spectral_radius_rejects_non_finite_matrix():
+    with pytest.raises(ValueError, match="finite"):
+        spectral_radius(np.array([[float("nan")]]))
