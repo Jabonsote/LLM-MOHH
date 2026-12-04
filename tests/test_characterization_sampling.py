@@ -26,3 +26,15 @@ def test_sampling_rejects_empty_profiles():
         assert "positive" in str(error)
     else:
         raise AssertionError("empty sampling profile must be rejected")
+
+
+def test_sampling_observer_does_not_change_results():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    observed = []
+    plain, _ = sample_genomes(grammar, samples=4, genome_length=3, seed=9)
+    traced, summary = sample_genomes(
+        grammar, samples=4, genome_length=3, seed=9, observer=observed.append
+    )
+    assert traced == plain
+    assert tuple(observed) == traced
+    assert summary.attempts == 4
