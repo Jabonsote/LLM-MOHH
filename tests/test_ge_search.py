@@ -5,13 +5,12 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.evaluation import EvaluationContext, evaluate_permutation_operator
-from mohh.grammar import interpret_permutation, parse_bnf
+from mohh.evaluation import EvaluationContext
+from mohh.grammar import parse_bnf
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
-from mohh.ranking.original import rank_evaluations
-from mohh.search.ge import GESearchConfig, resume_ge, run_ge
+from mohh.search.ge import GESearchConfig, evaluate_population, resume_ge, run_ge
 
 
 def test_ge_runs_generations_with_reproducible_evaluation_count():
@@ -133,20 +132,10 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
             PymooProblem(problem), moea_config, seed
         )
 
+    context = EvaluationContext("ge-smoke", ("smoke",), "moead", 3, "g1")
+
     def evaluate(population):
-        context = EvaluationContext("ge-smoke", ("smoke",), "moead", 3, "g1")
-        results = tuple(
-            evaluate_permutation_operator(
-                str(index),
-                interpret_permutation(item.mapping.phenotype).implementation,
-                instances,
-                context,
-                run_moea,
-            )
-            for index, item in enumerate(population)
-        )
-        fitness = rank_evaluations(results).fitness
-        return tuple(fitness[str(index)] for index in range(len(results)))
+        return evaluate_population(population, instances, context, run_moea)
 
     result = run_ge(
         grammar,
