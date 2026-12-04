@@ -25,6 +25,11 @@ def test_problem_registry_rejects_duplicates_and_unknowns():
         registry.build("missing")
 
 
+def test_problem_registry_rejects_whitespace_names():
+    with pytest.raises(ValueError, match="name"):
+        ProblemRegistry().register(" ", MQAP)
+
+
 def test_problem_registry_validates_registration_and_preserves_builder_errors():
     with pytest.raises(ValueError, match="name"):
         ProblemRegistry().register("", MQAP)

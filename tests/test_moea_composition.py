@@ -109,3 +109,9 @@ def test_registry_rejects_non_callable_pymoo_factory():
             MoeaCapabilities("invalid", ("permutation",)),
             object(),
         )
+
+
+def test_registry_rejects_whitespace_names():
+    capabilities = MoeaCapabilities("valid", ("permutation",))
+    with pytest.raises(ValueError, match="name"):
+        MoeaRegistry().register(MoeaRegistration(" ", capabilities, lambda *_: None))
