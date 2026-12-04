@@ -23,3 +23,16 @@ def test_problem_registry_rejects_duplicates_and_unknowns():
         registry.register("mqap", MQAP)
     with pytest.raises(ValueError, match="unknown"):
         registry.build("missing")
+
+
+def test_problem_registry_validates_registration_and_preserves_builder_errors():
+    with pytest.raises(ValueError, match="name"):
+        ProblemRegistry().register("", MQAP)
+    with pytest.raises(TypeError, match="callable"):
+        ProblemRegistry().register("invalid", object())
+
+    def failing(**_parameters):
+        raise KeyError("builder parameter")
+
+    with pytest.raises(KeyError, match="builder parameter"):
+        ProblemRegistry().register("failing", failing).build("failing")
