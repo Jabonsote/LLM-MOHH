@@ -7,6 +7,7 @@ from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
+from mohh.ranking.original import RankingSnapshot, rank_evaluations
 
 
 class MoeaRunner(Protocol):
@@ -34,3 +35,21 @@ def evaluate_permutation_operator(
         fronts[instance_id] = result.front
         evaluations += result.evaluations
     return EvaluationResult(candidate_id, context, fronts, evaluations)
+
+
+def evaluate_permutation_cohort(
+    candidates: Mapping[str, PairOperator],
+    instances: Mapping[str, Problem],
+    context: EvaluationContext,
+    run_moea: MoeaRunner,
+) -> RankingSnapshot:
+    """Evaluate and rank candidates under one shared scientific context."""
+    if not candidates:
+        raise ValueError("candidate cohort must not be empty")
+    results = tuple(
+        evaluate_permutation_operator(
+            candidate_id, operator, instances, context, run_moea
+        )
+        for candidate_id, operator in candidates.items()
+    )
+    return rank_evaluations(results)
