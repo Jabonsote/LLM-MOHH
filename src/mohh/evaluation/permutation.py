@@ -1,13 +1,17 @@
 """Evaluate injected permutation operators through a selected MOEA runner."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
-from mohh.ranking.original import RankingSnapshot, rank_evaluations
+
+if TYPE_CHECKING:
+    from mohh.ranking.original import RankingSnapshot
 
 
 class MoeaRunner(Protocol):
@@ -44,6 +48,8 @@ def evaluate_permutation_cohort(
     run_moea: MoeaRunner,
 ) -> RankingSnapshot:
     """Evaluate and rank candidates under one shared scientific context."""
+    from mohh.ranking.original import rank_evaluations
+
     if not candidates:
         raise ValueError("candidate cohort must not be empty")
     results = tuple(
