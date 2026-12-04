@@ -50,7 +50,7 @@ class LlmRequest:
     parameters: tuple[Parameter, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.prompt, str) or not self.prompt:
+        if not isinstance(self.prompt, str) or not self.prompt.strip():
             raise ValueError("LLM prompt is required")
         if not isinstance(self.model, str) or not self.model.strip():
             raise ValueError("LLM model is required")
