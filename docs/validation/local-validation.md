@@ -273,6 +273,11 @@ de coherencia entre soluciones y frente. La validación global ejecuta `291
 passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasan.
 
+En `508f63e` se añadió la regresión de cooperación con un único MOEA: compara
+fitness del camino cooperativo contra `evaluate_permutation_cohort` bajo el
+mismo contexto y exige igualdad. La suite completa ejecuta `318 passed, 1
+skipped`; Mypy, Ruff y formato pasan.
+
 En `27d636c` se añadió `evaluate_cooperative`, que ejecuta una cohorte por
 contexto MOEA, conserva snapshots independientes y aplica una agregación
 inyectable de fitness. La prueba usa dos contextos y no modifica GE, LLaMEA ni
