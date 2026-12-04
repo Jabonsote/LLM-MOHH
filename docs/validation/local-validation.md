@@ -594,3 +594,8 @@ y Mypy pasan.
 En `9ace5fd` `rank_cohort` rechaza identidades de candidatos vacías o no
 textuales antes de construir snapshots y fitness. La suite completa ejecuta
 `363 passed, 1 skipped`; Ruff, formato y Mypy pasan.
+
+En `3024117` `validate_result` exige IDs de candidato textuales, estados
+completados y contadores de evaluaciones enteros estrictos; además se exporta
+el contrato desde `mohh.evaluation`. La suite completa ejecuta `366 passed, 1
+skipped`; Ruff, formato y Mypy pasan.
