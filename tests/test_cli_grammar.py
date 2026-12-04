@@ -54,3 +54,27 @@ def test_cli_compares_grammar_metrics_and_probabilities(tmp_path, capsys):
     assert result["first"]["production_count"] == 2
     assert result["second"]["production_count"] == 3
     assert result["probabilities"]["start"]["second"] == [86 / 256, 85 / 256, 85 / 256]
+
+
+def test_cli_runs_reproducible_grammar_random_walk(tmp_path, capsys):
+    source = tmp_path / "grammar.bnf"
+    source.write_text("<start> ::= cx | pmx\n", encoding="utf-8")
+    arguments = [
+        "grammar",
+        "random-walk",
+        str(source),
+        "--genome",
+        "1",
+        "2",
+        "3",
+        "--steps",
+        "2",
+        "--seed",
+        "9",
+    ]
+    assert main(arguments) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert main(arguments) == 0
+    second = json.loads(capsys.readouterr().out)
+    assert first == second
+    assert len(first) == 3
