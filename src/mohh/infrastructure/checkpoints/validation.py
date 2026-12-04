@@ -13,6 +13,7 @@ _STATE_FIELDS = {
     "completed_tasks",
     "pending_tasks",
     "seed",
+    "codon_values",
     "variation_events",
 }
 
@@ -46,6 +47,9 @@ def read_state(value: Any) -> CheckpointState:
     seed = value["seed"]
     if seed is not None and (type(seed) is not int or seed < 0):
         raise ValueError("checkpoint seed is invalid")
+    codon_values = value["codon_values"]
+    if codon_values is not None and (type(codon_values) is not int or codon_values < 1):
+        raise ValueError("checkpoint codon values are invalid")
     if (
         not all(_tasks(items) for items in tasks)
         or not isinstance(value["rng_state"], dict)
@@ -67,6 +71,7 @@ def read_state(value: Any) -> CheckpointState:
         tuple(tasks[1]),
         parsed_events,
         seed,
+        codon_values,
     )
 
 

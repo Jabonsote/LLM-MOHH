@@ -25,6 +25,7 @@ def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
         evaluations=snapshot.evaluations,
         variation_events=snapshot.variation_events,
         seed=snapshot.seed,
+        codon_values=snapshot.codon_values,
     )
 
 
@@ -37,6 +38,7 @@ def generation_snapshot(state: CheckpointState) -> GEGenerationSnapshot:
         rng_state=state.rng_state,
         variation_events=state.variation_events,
         seed=state.seed,
+        codon_values=state.codon_values,
     )
 
 
@@ -100,6 +102,7 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
             "completed_tasks": list(state.completed_tasks),
             "pending_tasks": list(state.pending_tasks),
             "seed": state.seed,
+            "codon_values": state.codon_values,
             "variation_events": [
                 {
                     "generation": event.generation,
