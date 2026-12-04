@@ -155,3 +155,15 @@ def test_translate_result_clamps_internal_generation_counter_at_zero():
     )
     translated = _translate_result(result, PymooRunConfig(generations=1), seed=3)
     assert translated.completed_generations == 0
+
+
+@pytest.mark.parametrize("value", [1.5, -1])
+def test_translate_result_rejects_invalid_pymoo_counters(value):
+    algorithm = SimpleNamespace(
+        n_gen=value,
+        evaluator=SimpleNamespace(n_eval=1),
+        pop=[1],
+    )
+    result = SimpleNamespace(F=[[1.0, 2.0]], X=[[0, 1]], algorithm=algorithm)
+    with pytest.raises(RuntimeError, match="generation counter"):
+        _translate_result(result, PymooRunConfig(generations=1), seed=3)
