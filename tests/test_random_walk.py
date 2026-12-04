@@ -28,3 +28,5 @@ def test_random_walk_rejects_empty_genomes_and_zero_steps():
         random_walk(grammar, (), steps=1, seed=1)
     with pytest.raises(ValueError, match="positive"):
         random_walk(grammar, (1,), steps=0, seed=1)
+    with pytest.raises(ValueError, match="positive"):
+        random_walk(grammar, (1,), steps=True, seed=1)

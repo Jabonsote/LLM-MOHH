@@ -27,7 +27,7 @@ def random_walk(
     max_depth: int = 32,
 ) -> tuple[RandomWalkStep, ...]:
     """Mutate one codon per step without selection or shared RNG state."""
-    if not initial_genome or steps < 1:
+    if not initial_genome or type(steps) is not int or steps < 1:
         raise ValueError("initial genome and steps must be non-empty and positive")
     rng = np.random.default_rng(seed)
     initial = tuple(initial_genome)

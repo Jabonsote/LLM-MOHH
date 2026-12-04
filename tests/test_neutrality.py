@@ -25,3 +25,7 @@ def test_neutrality_rejects_empty_mutation_budget():
         measure_neutrality(
             parse_bnf("<start> ::= cx"), (), mutations_per_genome=0, seed=1
         )
+    with pytest.raises(ValueError, match="positive"):
+        measure_neutrality(
+            parse_bnf("<start> ::= cx"), (), mutations_per_genome=1, seed=1
+        )
