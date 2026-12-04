@@ -540,3 +540,9 @@ carga; la suite específica ejecuta `9 passed` y la suite completa queda en
 `343 passed, 1 skipped`. El módulo de API queda en 177 líneas y el validador en
 132; el validador queda bajo el umbral de revisión de 150, mientras que la API
 mantiene una deuda explícita de tamaño para una reducción futura no artificial.
+
+En `0a18f36` se completó esa reducción separando generación y modelos de
+muestreo. `sampling.py` queda en 96 líneas, `sampling_generation.py` en 69 y
+`sampling_models.py` en 30; la validación permanece aislada en 132 líneas. Se
+conserva la API pública existente y la suite completa mantiene `343 passed, 1
+skipped`; Ruff, formato y Mypy pasan.
