@@ -2,7 +2,11 @@
 
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.provider import LlmProposalGenerator
-from mohh.search.llamea.search import LLaMEAConfig, LLaMEAResult, run_llamea
+from mohh.search.llamea.search import (
+    LLaMEAConfig,
+    LLaMEAResult,
+    run_llamea,
+)
 
 __all__ = [
     "FeedbackArtifact",
