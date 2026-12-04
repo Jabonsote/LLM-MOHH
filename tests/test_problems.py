@@ -43,8 +43,26 @@ class SyntheticPermutationProblem:
         return np.array([int(values[0]), int(values[-1])], dtype=np.int64)
 
 
+class BoundedContinuousProblem:
+    n_var = 2
+    n_obj = 2
+    lower_bounds = np.array([-1.0, -2.0])
+    upper_bounds = np.array([1.0, 2.0])
+
+    def evaluate(self, solution):
+        values = np.asarray(solution, dtype=float)
+        return np.array([values[0] ** 2, values[1] ** 2])
+
+
 def test_generic_adapter_accepts_second_problem_without_changes():
     adapter = PymooProblem(SyntheticPermutationProblem())
     assert adapter.n_var == 3
     assert adapter.n_obj == 2
     assert adapter.evaluate(np.array([2, 1, 0])).tolist() == [2, 0]
+
+
+def test_generic_adapter_accepts_optional_continuous_bounds():
+    adapter = PymooProblem(BoundedContinuousProblem())
+    assert adapter.xl.tolist() == [-1.0, -2.0]
+    assert adapter.xu.tolist() == [1.0, 2.0]
+    assert adapter.evaluate(np.array([0.5, -1.0])).tolist() == [0.25, 1.0]
