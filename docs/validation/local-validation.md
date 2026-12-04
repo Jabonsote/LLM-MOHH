@@ -527,3 +527,8 @@ En `b6abe4d` se cubrieron errores de frontera del parser BNF y del mapper:
 producciones malformadas, símbolos indefinidos, reglas no productivas y límite
 exacto de profundidad. La suite completa ejecuta `340 passed, 1 skipped`;
 Ruff, formato y Mypy pasan.
+
+En `3d19770` el contrato común del adaptador pymoo rechaza presupuestos
+booleanos (`population_size` y `generations`), evitando que Python los trate
+silenciosamente como enteros. La suite completa ejecuta `342 passed, 1
+skipped`; Ruff, formato y Mypy pasan.
