@@ -85,3 +85,18 @@ def test_moead_config_rejects_boolean_values(field):
     values[field] = True
     with pytest.raises(ValueError, match="integers"):
         MoeadConfig(**values)
+
+
+@pytest.mark.parametrize("seed", [-1, 1.0, True])
+def test_moead_rejects_ambiguous_seed(seed):
+    with pytest.raises(ValueError, match="non-negative integer"):
+        MoeadAdapter(PermutationCrossover(permutation_pair("cx")), NoMutation()).run(
+            PymooMQAP(
+                MQAP(
+                    np.array([[0, 1], [1, 0]]),
+                    np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+                )
+            ),
+            MoeadConfig(partitions=1, neighbors=2, generations=1),
+            seed=seed,
+        )

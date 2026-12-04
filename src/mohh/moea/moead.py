@@ -11,7 +11,7 @@ from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: igno
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
-from mohh.moea.contracts import MoeaResult
+from mohh.moea.contracts import MoeaResult, validate_seed
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,7 @@ class MoeadAdapter:
         self.mutation = mutation
 
     def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
+        validate_seed(seed)
         directions = get_reference_directions(
             "das-dennis", problem.n_obj, n_partitions=config.partitions
         )
