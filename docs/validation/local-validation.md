@@ -1,14 +1,15 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Entorno reproducible: Python 3.12.2,
-`uv.lock`, instalación mediante `uv sync --dev`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `46ae922`.
+Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
+`uv sync --locked --group dev`.
 
 ## Evidencia ejecutada
 
 | Comprobación | Resultado |
 |---|---|
-| Instalación bloqueada (`uv sync --dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 70 tests |
+| Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
+| Suite reproducible (`uv run pytest -q`) | PASS: 172 tests |
 | Ruff (`uv run ruff check src tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
@@ -17,7 +18,7 @@ Fecha de ejecución: 2026-12-03. Entorno reproducible: Python 3.12.2,
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`pytest-cov`, ramas) | PASS: 91% líneas, 81% ramas |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.04% líneas; ramas instrumentadas |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
 resultados de investigación. `configs/validation/` contiene las dos
@@ -30,21 +31,19 @@ instalación limpia bloqueada no reproduce el problema.
 
 ## Alcance implementado
 
-El código actual implementa configuración de un demo sintético, identidad RFC
-8785, mQAP pequeño, CX/PMX, utilidades de frentes, manifiestos verificables,
-dataset manifests, almacenamiento de creación exclusiva y un adaptador CLI.
-No implementa todavía GE, parser BNF, ranking original de Morales, LLaMEA,
-sandbox, cooperativo, NSGA-II, SMS-EMOA, evaluación final, checkpoints,
-paralelismo o SLURM. Esas capacidades no se presentan como validadas.
+El código actual implementa el demo clásico, problemas/instancias, CX/PMX/OX,
+parser y mapper BNF acotado, GE reducido, ranking compartido, checkpoints,
+proveedores LLM mock/replay, LLaMEA `(1+1)`, sandbox rechazador, MOEA/D,
+NSGA-II, SMS-EMOA, indicadores auxiliares, telemetría y configuración
+componible. La equivalencia histórica con Morales, sandbox real, proveedores
+de pago, SLURM, evaluación final y experimentos completos siguen sin validarse.
 
 ## Estado de incrementos y entregas
 
-Los incrementos 00--10 tienen evidencia parcial únicamente para el prototipo
-clásico; no se declaran cerrados porque sus contratos científicos completos
-requieren los componentes y oráculos del plan. Los incrementos 11--25 son
-`NOT_IMPLEMENTED` en este checkout. Las siete entregas verticales son
-`NOT_IMPLEMENTED` como entregas completas; la primera tiene una demostración
-parcial (demo sintético MOEA/D) y no equivale a la entrega clásica del plan.
+Los incrementos 00--10 tienen evidencia parcial; 11--18 tienen componentes
+ejecutables reducidos y pruebas de contrato, pero no equivalencia histórica ni
+protocolos completos. 19--25 permanecen `PARTIAL` o `NOT_IMPLEMENTED` según
+el subcomponente. No se declara ninguna entrega científica completa.
 
 ## Limitaciones técnicas observadas
 
@@ -55,20 +54,15 @@ parcial (demo sintético MOEA/D) y no equivale a la entrega clásica del plan.
   externas, contaminación por `PYTHONPATH` y protección de fixtures; todavía
   no constituye una comparación contra Morales porque no se ha ejecutado un
   checkout autorizado de esa referencia.
-- No hay aislamiento real para código generado; por diseño no se ejecutaron
-  operadores no confiables.
+- El sandbox disponible rechaza código no confiable; no hay backend de
+  aislamiento real validado.
 - No se realizaron llamadas LLM, SLURM, benchmarks de escala ni pruebas de
   estrés.
 
 ## Métricas estructurales actuales
 
-Los módulos de producción tienen entre 1 y 183 líneas físicas; `demo.py` (183)
-y `cli.py` (117) superan el objetivo interno de 100 líneas. Ruff, mypy y los
-tests de ciclos de imports pasan. No se afirma comparación directa con cluster
-porque no se ejecutó la misma herramienta, versión y alcance sobre esa
-referencia.
-La cobertura total actual es 91% de líneas y 81% de ramas. El núcleo
-matemático (`classical`, `fronts`, `identity`, `configuration`, `storage`)
-supera el objetivo de líneas del plan, aunque los adaptadores CLI/datasets
-quedan por debajo y requieren casos adicionales antes de declarar un gate de
-calidad completo.
+Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
+revisión de líneas; no se declara aún un gate completo de complejidad cognitiva
+o duplicación. La cobertura total del commit es 90.04% de líneas con ramas
+instrumentadas; los módulos con menor cobertura permanecen identificados en el
+reporte `term-missing` y no se ocultan mediante exclusiones.
