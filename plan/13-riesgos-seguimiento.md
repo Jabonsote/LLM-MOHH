@@ -145,3 +145,13 @@ entre salida y archivo. Validación local: 774 aprobadas, 1 omitida; Ruff,
 formato y Mypy aprobados. No se midió cobertura nueva para este cambio. Esta
 entrega mejora trazabilidad y no completa la caracterización dinámica ni
 constituye evidencia científica sobre gramáticas de investigación.
+
+### Refactor local del CLI de gramáticas — `cd7284d`
+
+`run_grammar_command` delega ahora las operaciones de muestreo y random walk
+por caso de uso y comparte la resolución de identidad gramatical. La función
+principal queda debajo del umbral de 30 líneas sin alterar las decisiones del
+muestreo ni del random walk. En validación del commit: 774 aprobadas, 1
+omitida; 90.39% de líneas y 82.33% de ramas; Ruff, formato y Mypy aprobados.
+La revisión de tamaño aún reporta 13 módulos, 41 funciones y 3 clases sobre
+sus umbrales. Gate de ramas de 85% pendiente.
