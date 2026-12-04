@@ -15,7 +15,14 @@ from mohh.infrastructure.checkpoints import (
     save_checkpoint,
 )
 from mohh.infrastructure.checkpoints.codec import digest, encode
-from mohh.search.ge import GEGenerationSnapshot, GEVariationEvent, initialize
+from mohh.search.ge import (
+    GEGenerationSnapshot,
+    GESearchConfig,
+    GEVariationEvent,
+    initialize,
+    resume_ge,
+    run_ge,
+)
 
 
 def _state() -> CheckpointState:
@@ -157,3 +164,37 @@ def test_ge_snapshot_bridge_preserves_resume_state():
     )
     restored = generation_snapshot(checkpoint_state(snapshot))
     assert restored == snapshot
+
+
+def test_persisted_ge_snapshot_resumes_identically(tmp_path):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(population_size=4, genome_length=3, generations=4)
+
+    def evaluate(population):
+        return tuple(float(index) for index, _ in enumerate(population))
+
+    continuous = run_ge(grammar, config, seed=19, evaluate=evaluate)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=19,
+        evaluate=evaluate,
+        on_generation=snapshots.append,
+    )
+    identity = CheckpointIdentity("ge-reproducibility")
+    path = tmp_path / "ge.checkpoint.json"
+    save_checkpoint(
+        path,
+        identity=identity,
+        state=checkpoint_state(snapshots[1]),
+    )
+    _, state = load_checkpoint(path, expected_identity=identity)
+    resumed = resume_ge(
+        grammar,
+        config,
+        generation_snapshot(state),
+        seed=19,
+        evaluate=evaluate,
+    )
+    assert resumed == continuous
