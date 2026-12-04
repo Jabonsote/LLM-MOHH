@@ -53,5 +53,32 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
                 name for name in names if name in graph and name != module
             )
     assert not has_cycle(graph)
+    _assert_package_does_not_import(graph, "mohh.problems", "mohh.cli")
+    _assert_package_does_not_import(graph, "mohh.problems", "mohh.adapters")
+    _assert_package_does_not_import(graph, "mohh.grammar", "mohh.moea")
+    _assert_package_does_not_import(graph, "mohh.ranking", "mohh.search")
+    _assert_package_does_not_import(graph, "mohh.operators", "pymoo")
     for domain in ("mohh.mqap", "mohh.fronts", "mohh.classical", "mohh.identity"):
-        assert "mohh.cli" not in graph[domain]
+        _assert_package_does_not_import(graph, domain, "mohh.cli")
+
+
+def _assert_package_does_not_import(graph, package, forbidden):
+    imported = {
+        dependency
+        for module, dependencies in graph.items()
+        if module == package or module.startswith(f"{package}.")
+        for dependency in dependencies
+    }
+    assert all(
+        dependency != forbidden and not dependency.startswith(f"{forbidden}.")
+        for dependency in imported
+    ), f"{package} imports forbidden dependency {forbidden}"
+
+
+def test_dependency_rule_detects_forbidden_package_edge():
+    graph = {"mohh.problems.mqap": {"mohh.adapters.pymoo_problem"}}
+    try:
+        _assert_package_does_not_import(graph, "mohh.problems", "mohh.adapters")
+    except AssertionError:
+        return
+    raise AssertionError("forbidden package dependency was not detected")
