@@ -3,6 +3,7 @@
 from collections import deque
 from dataclasses import dataclass
 
+from mohh.characterization.grammar_graph import cycle_components
 from mohh.grammar.parser import Grammar
 
 
@@ -106,47 +107,15 @@ def _productive(grammar: Grammar, symbols: set[str]) -> set[str]:
 
 
 def _cycle_count(references: dict[str, set[str]], symbols: set[str]) -> int:
-    return len(_cycle_components(references, symbols))
+    return len(cycle_components(references, symbols))
 
 
 def _cycle_symbols(references: dict[str, set[str]], symbols: set[str]) -> set[str]:
     return {
         symbol
-        for component in _cycle_components(references, symbols)
+        for component in cycle_components(references, symbols)
         for symbol in component
     }
-
-
-def _cycle_components(
-    references: dict[str, set[str]], symbols: set[str]
-) -> list[set[str]]:
-    remaining = set(symbols)
-    components: list[set[str]] = []
-    while remaining:
-        origin = remaining.pop()
-        component = {
-            item
-            for item in symbols
-            if _reaches(origin, item, references, set())
-            and _reaches(item, origin, references, set())
-        }
-        if origin in component:
-            components.append(component)
-            remaining -= component
-    return components
-
-
-def _reaches(
-    origin: str, current: str, references: dict[str, set[str]], visited: set[str]
-) -> bool:
-    for target in references.get(current, set()):
-        if target == origin:
-            return True
-        if target not in visited:
-            visited.add(target)
-            if _reaches(origin, target, references, visited):
-                return True
-    return False
 
 
 def _is_nonterminal(token: str) -> bool:
