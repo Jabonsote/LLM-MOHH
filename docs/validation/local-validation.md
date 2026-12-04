@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `00fbec0`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `aaa8cd1`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 236 tests |
+| Suite reproducible (`uv run pytest -q`) | PASS: 240 tests |
 | Ruff (`uv run ruff check src tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.13% líneas; 80.00% ramas; 236 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.16% líneas; 80.12% ramas; 240 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -81,6 +81,9 @@ puerta de ramas queda registrada como pendiente, no como aprobada.
 El ranking dispone ahora de una ruta histórica explícita que recalcula
 hipervolúmenes y ranks de la cohorte acumulada por instancia cuando cambia el
 nadir; la equivalencia con el protocolo histórico de Morales sigue pendiente.
+
+GE rechaza probabilidades de mutación inválidas y fitness no finitas antes de
+ordenar o reemplazar individuos.
 
 ## Métricas estructurales actuales
 
