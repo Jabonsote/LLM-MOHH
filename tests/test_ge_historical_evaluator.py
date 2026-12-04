@@ -1,11 +1,24 @@
 """Multi-generation GE fitness remains comparable through historical ranks."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation import EvaluationContext
 from mohh.grammar import map_genome, parse_bnf
+from mohh.infrastructure.checkpoints import (
+    CheckpointIdentity,
+    checkpoint_state,
+    generation_snapshot,
+    load_checkpoint,
+    save_checkpoint,
+)
 from mohh.moea.contracts import MoeaResult
+from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
 from mohh.search.ge import (
     GESearchConfig,
@@ -96,6 +109,86 @@ def test_historical_snapshot_ranks_only_the_requested_active_cohort():
     assert snapshot.candidate_ids == ("parent", "child")
     assert "removed" not in snapshot.instance_ranks["train-1"]
     assert snapshot.instance_nadirs["train-1"].tolist() == [10.0, 8.0]
+
+
+def _real_moead_ge_evaluator():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    context = EvaluationContext("real-ge", ("train-1",), "moead", 11, "tiny")
+    moea_config = MoeadConfig(partitions=1, neighbors=2, generations=1)
+    invoked_operators = []
+
+    def run_moea(operator, instance, seed):
+        invoked_operators.append(operator.__name__)
+        adapter = MoeadAdapter(PermutationCrossover(operator), NoMutation())
+        return adapter.run(PymooProblem(instance), moea_config, seed)
+
+    evaluator = HistoricalPermutationEvaluator({"train-1": problem}, context, run_moea)
+    return evaluator, invoked_operators
+
+
+def test_real_moead_ge_checkpoint_resume_matches_continuous_search(tmp_path):
+    grammar = parse_bnf("<start> ::= <op> <op>\n<op> ::= cx | pmx | ox")
+    config = GESearchConfig(
+        population_size=2,
+        genome_length=2,
+        generations=2,
+        mutation_probability=0.0,
+    )
+    continuous_evaluator, continuous_operators = _real_moead_ge_evaluator()
+    continuous = run_ge(grammar, config, seed=42, evaluate=continuous_evaluator)
+    resumed_data = _run_checkpointed_ge(grammar, config, tmp_path)
+    _assert_real_ge_resume(
+        (resumed_data[0], continuous),
+        (resumed_data[1], continuous_evaluator),
+        (continuous_operators, resumed_data[2], resumed_data[3]),
+    )
+
+
+def _run_checkpointed_ge(grammar, config, tmp_path):
+    prefix_evaluator, prefix_operators = _real_moead_ge_evaluator()
+    snapshots = []
+    run_ge(
+        grammar,
+        replace(config, generations=1),
+        seed=42,
+        evaluate=prefix_evaluator,
+        on_generation=snapshots.append,
+    )
+    identity = CheckpointIdentity("ge-real-moead-resume", "ge-protocol-1")
+    checkpoint = tmp_path / "ge-real-moead.json"
+    save_checkpoint(checkpoint, identity=identity, state=checkpoint_state(snapshots[0]))
+    _, state = load_checkpoint(checkpoint, expected_identity=identity)
+    resumed_evaluator, resumed_operators = _real_moead_ge_evaluator()
+    resumed = resume_ge(
+        grammar,
+        config,
+        generation_snapshot(state),
+        seed=42,
+        evaluate=resumed_evaluator,
+    )
+    return resumed, resumed_evaluator, prefix_operators, resumed_operators
+
+
+def _assert_real_ge_resume(
+    results,
+    evaluators,
+    operator_calls,
+):
+    resumed, continuous = results
+    resumed_evaluator, continuous_evaluator = evaluators
+    continuous_operators, prefix_operators, resumed_operators = operator_calls
+    assert resumed == continuous
+    assert resumed_evaluator.objective_evaluations == (
+        continuous_evaluator.objective_evaluations
+    )
+    assert resumed_evaluator.objective_evaluations > 0
+    assert all(len(item.mapping.phenotype or ()) == 2 for item in resumed.population)
+    assert resumed_evaluator.snapshot_state() == continuous_evaluator.snapshot_state()
+    assert "composed" in continuous_operators
+    assert prefix_operators + resumed_operators == continuous_operators
 
 
 def test_historical_evaluator_rejects_duplicate_candidate_occurrences():
