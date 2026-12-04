@@ -14,6 +14,10 @@ class CheckpointIdentity:
     experiment_id: str
     protocol_version: str = "ge-1"
 
+    def __post_init__(self) -> None:
+        if not self.experiment_id or not self.protocol_version:
+            raise ValueError("checkpoint identity values are required")
+
 
 @dataclass(frozen=True)
 class CheckpointState:
@@ -25,3 +29,13 @@ class CheckpointState:
     completed_tasks: tuple[str, ...] = ()
     pending_tasks: tuple[str, ...] = ()
     variation_events: tuple[GEVariationEvent, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.generation < 0:
+            raise ValueError("checkpoint generation must be non-negative")
+        if not self.population:
+            raise ValueError("checkpoint population must not be empty")
+        if not isinstance(self.rng_state, Mapping):
+            raise ValueError("checkpoint RNG state must be a mapping")
+        if set(self.completed_tasks) & set(self.pending_tasks):
+            raise ValueError("checkpoint tasks cannot be completed and pending")
