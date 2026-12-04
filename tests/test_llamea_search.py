@@ -141,8 +141,11 @@ def test_llamea_rejects_non_finite_scores():
             1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: float("nan")
         )
 
-    with pytest.raises(ValueError, match="finite score"):
+    with pytest.raises(ValueError, match="finite numeric score"):
         run_llamea(1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: "bad")
+
+    with pytest.raises(ValueError, match="numeric score"):
+        run_llamea(1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: "1")
 
 
 def test_llamea_rejects_cohort_with_wrong_number_of_scores():
