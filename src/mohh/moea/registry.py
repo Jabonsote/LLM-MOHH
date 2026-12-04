@@ -30,8 +30,12 @@ class MoeaRegistry:
         self._registrations = MappingProxyType(dict(registrations or {}))
 
     def register(self, registration: MoeaRegistration) -> "MoeaRegistry":
+        if not registration.name:
+            raise ValueError("MOEA name is required")
         if registration.name in self._registrations:
             raise ValueError(f"MOEA already registered: {registration.name}")
+        if not callable(registration.builder):
+            raise TypeError("MOEA builder must be callable")
         entries = dict(self._registrations)
         entries[registration.name] = registration
         return MoeaRegistry(entries)
