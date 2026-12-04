@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `f00b980`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `430b8d5`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,16 +9,17 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 245 tests |
-| Ruff (`uv run ruff check src tests`) | PASS |
-| Mypy (`uv run mypy`) | PASS |
+| Suite reproducible (`uv run pytest -q`) | PASS: 625 tests, 1 skipped |
+| Ruff (`uv run ruff check src scripts tests`) | PASS |
+| Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
+| Mypy (`uv run mypy`) | PASS: 118 source files |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
 | Integración PMX | PASS; 5 generaciones, manifiesto verificado |
 | Repetición con la misma configuración/semilla | PASS; payload científico idéntico |
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.98% líneas; 79.97% ramas; 245 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 92.02% líneas; 85.24% ramas; 625 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -74,9 +75,10 @@ Los snapshots de evaluación conservan ahora el contexto efectivo; la
 agregación cooperativa exige instancias, semilla y presupuesto compatibles,
 permitiendo variar el MOEA de forma explícita.
 
-La cobertura de ramas (80.00%) todavía está por debajo del objetivo del plan
-(85%); por ello el gate actual mantiene el mínimo de líneas en 90% y esta
-puerta de ramas queda registrada como pendiente, no como aprobada.
+La cobertura de ramas observada en el commit evaluado (85.24%) supera el
+objetivo del plan (85%). Esta cifra corresponde exclusivamente a la ejecución
+documentada arriba y no constituye equivalencia científica con protocolos
+externos.
 
 El ranking dispone ahora de una ruta histórica explícita que recalcula
 hipervolúmenes y ranks de la cohorte acumulada por instancia cuando cambia el
