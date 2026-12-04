@@ -883,3 +883,8 @@ temperatura, límites y semillas, rechazan valores no finitos y conservan el
 hash efectivo determinista. La suite ejecuta `580 passed, 1 skipped`; cobertura
 de líneas `92.50%`, ramas `85.75%`; Ruff, formato, Mypy y el gate de ramas
 pasan.
+
+En `4f2ce26` `MoeaResult` rechaza también semillas negativas cuando el resultado
+se construye directamente, cerrando la ruta de publicación que no pasa por un
+adaptador. La suite ejecuta `581 passed, 1 skipped`; cobertura de líneas
+`92.50%`, ramas `85.77%`; Ruff, formato, Mypy y el gate de ramas pasan.
