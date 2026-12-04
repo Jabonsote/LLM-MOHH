@@ -34,16 +34,24 @@ class OperatorRegistry:
         pair_values = dict(pair_operators or {})
         if set(operator_values) != set(pair_values):
             raise ValueError("operator and pair registries must declare the same names")
-        if any(not name for name in operator_values):
+        if any(not isinstance(name, str) or not name for name in operator_values):
             raise ValueError("operator names must be nonempty")
+        if any(not callable(value) for value in operator_values.values()) or any(
+            not callable(value) for value in pair_values.values()
+        ):
+            raise TypeError("registered operators must be callable")
         self._operators = MappingProxyType(operator_values)
         self._pair_operators = MappingProxyType(pair_values)
 
     def register(
         self, name: str, operator: Operator, pair_operator: PairOperator
     ) -> "OperatorRegistry":
-        if not name or name in self._operators or name in self._pair_operators:
+        if not isinstance(name, str) or not name:
             raise ValueError(f"operator already registered: {name}")
+        if name in self._operators or name in self._pair_operators:
+            raise ValueError(f"operator already registered: {name}")
+        if not callable(operator) or not callable(pair_operator):
+            raise TypeError("registered operators must be callable")
         operators = dict(self._operators)
         pairs = dict(self._pair_operators)
         operators[name] = operator
