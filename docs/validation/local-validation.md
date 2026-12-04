@@ -749,3 +749,8 @@ En `e664d36` los registros de trazabilidad LLM validan IDs, hashes SHA-256,
 ordinales, estados, latencias, tokens y errores antes de persistirse. La suite
 ejecuta `527 passed, 1 skipped`; cobertura de líneas `92.57%`, ramas `85.66%`;
 Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `39115bf` el modo de feedback desactivado rechaza valores de desempeño,
+evitando que una configuración sin feedback filtre información de ranking al
+generador LLaMEA. La suite ejecuta `527 passed, 1 skipped`; cobertura de líneas
+`92.58%`, ramas `85.69%`; Ruff, formato, Mypy y el gate de ramas pasan.
