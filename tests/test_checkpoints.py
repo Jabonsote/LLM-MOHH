@@ -150,6 +150,12 @@ def test_checkpoint_models_reject_impossible_states():
         )
 
 
+def test_checkpoint_rng_state_is_defensively_frozen():
+    state = _state()
+    with pytest.raises(TypeError):
+        state.rng_state["new"] = 1
+
+
 def test_checkpoint_encoding_rejects_non_finite_values():
     with pytest.raises(ValueError):
         encode({"metric": float("nan")})
