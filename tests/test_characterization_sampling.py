@@ -72,6 +72,16 @@ def test_sampling_payload_preserves_individual_mapping_evidence():
     assert payload["observations"][0]["genome"] == list(observations[0].genome)
 
 
+@pytest.mark.parametrize("field", ["grammar_id", "seed", "genome_length"])
+def test_sampling_payload_rejects_ambiguous_configuration(field):
+    grammar = parse_bnf("<start> ::= cx")
+    observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
+    values = {"grammar_id": "g1", "seed": 3, "genome_length": 2}
+    values[field] = " " if field == "grammar_id" else True
+    with pytest.raises(ValueError):
+        sampling_payload(observations, summary, **values)
+
+
 def test_save_sampling_publishes_once(tmp_path):
     grammar = parse_bnf("<start> ::= cx")
     observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
