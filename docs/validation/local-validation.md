@@ -655,6 +655,12 @@ fallo. La suite ejecuta `488 passed, 1 skipped`; cobertura de líneas `92.90%` y
 ramas `85.78%`; Ruff, formato y Mypy pasan. El gate de ramas de CI permanece
 satisfecho.
 
+En `68b034d` el registro de operadores valida nombres textuales, implementaciones
+invocables y correspondencia entre operadores individuales y operadores por
+pareja. Se añadieron pruebas de duplicados, nombres inválidos y componentes no
+invocables. La suite ejecuta `492 passed, 1 skipped`; cobertura de líneas
+`92.92%`, ramas `85.87%`; Ruff, formato y Mypy pasan.
+
 En `e3865b2` se incorporó un quality gate explícito para cobertura de ramas en
 CI mediante `scripts/check_branch_coverage.py`; la ejecución local verifica
 `85.29% >= 85%`. También se añadieron casos de presupuesto, estado y contadores
