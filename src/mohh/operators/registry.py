@@ -22,6 +22,49 @@ PAIR_OPERATORS: Mapping[str, PairOperator] = MappingProxyType(
 )
 
 
+class OperatorRegistry:
+    """Persistent registry for trusted permutation operators."""
+
+    def __init__(
+        self,
+        operators: Mapping[str, Operator] | None = None,
+        pair_operators: Mapping[str, PairOperator] | None = None,
+    ) -> None:
+        self._operators = MappingProxyType(dict(operators or {}))
+        self._pair_operators = MappingProxyType(dict(pair_operators or {}))
+
+    def register(
+        self, name: str, operator: Operator, pair_operator: PairOperator
+    ) -> "OperatorRegistry":
+        if not name or name in self._operators or name in self._pair_operators:
+            raise ValueError(f"operator already registered: {name}")
+        operators = dict(self._operators)
+        pairs = dict(self._pair_operators)
+        operators[name] = operator
+        pairs[name] = pair_operator
+        return OperatorRegistry(operators, pairs)
+
+    def names(self) -> tuple[str, ...]:
+        return tuple(self._operators)
+
+    def operator(self, name: str) -> Operator:
+        try:
+            return self._operators[name]
+        except KeyError as error:
+            raise ValueError(f"unsupported crossover: {name}") from error
+
+    def pair(self, name: str) -> PairOperator:
+        try:
+            return self._pair_operators[name]
+        except KeyError as error:
+            raise ValueError(f"unsupported crossover: {name}") from error
+
+
+def default_operator_registry() -> OperatorRegistry:
+    """Build the standard registry without mutable global state."""
+    return OperatorRegistry(OPERATORS, PAIR_OPERATORS)
+
+
 def available_operators() -> tuple[str, ...]:
     return tuple(OPERATORS)
 
