@@ -1,5 +1,6 @@
 """Small GE population operations with explicit state and RNG ownership."""
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -12,6 +13,24 @@ class Individual:
     genome: tuple[int, ...]
     mapping: MappingResult
     fitness: float | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.genome, tuple) or not self.genome:
+            raise ValueError("individual genome must be a nonempty tuple")
+        if any(
+            type(value) is not int or not 0 <= value <= 255 for value in self.genome
+        ):
+            raise ValueError("individual genome must contain byte codons")
+        if not isinstance(self.mapping, MappingResult):
+            raise ValueError("individual mapping must be a MappingResult")
+        if self.mapping.genome != self.genome:
+            raise ValueError("individual genome and mapping must match")
+        if self.fitness is not None and (
+            isinstance(self.fitness, bool)
+            or not isinstance(self.fitness, (int, float))
+            or not math.isfinite(float(self.fitness))
+        ):
+            raise ValueError("individual fitness must be finite")
 
 
 def initialize(
