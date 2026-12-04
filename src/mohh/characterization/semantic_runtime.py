@@ -8,7 +8,6 @@ from numpy.typing import NDArray
 from mohh.characterization.semantic_contracts import (
     ParentPair,
     SemanticRecord,
-    SemanticSummary,
 )
 from mohh.operators.permutation import PairOperator
 
@@ -68,32 +67,6 @@ def error_record(
         (0, 0),
         "",
         error,
-    )
-
-
-def summarize(name: str, records: list[SemanticRecord]) -> SemanticSummary:
-    valid = [flag for record in records for flag in record.valid]
-    distances = [
-        min(first, second)
-        for record in records
-        for first, second in zip(record.hamming_to_first, record.hamming_to_second)
-        if record.error is None
-    ]
-    signatures = {
-        record.signature
-        for record in records
-        if record.error is None and all(record.valid)
-    }
-    return SemanticSummary(
-        name,
-        len(records),
-        len(records) * 2,
-        sum(valid),
-        len(valid) - sum(valid),
-        len(signatures),
-        sum(sum(record.clones) for record in records),
-        float(np.mean(distances)) if distances else 0.0,
-        tuple(records),
     )
 
 
