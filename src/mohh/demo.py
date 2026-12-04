@@ -16,7 +16,7 @@ import numpy as np
 import rfc8785
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
-from mohh.adapters.pymoo_problem import PymooMQAP
+from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
 from mohh.identity import config_id, experiment_id
@@ -85,7 +85,7 @@ def run_experiment(settings: DemoConfig) -> dict[str, Any]:
         "neighbors": settings.neighbors,
         "generations": settings.generations,
     }
-    problem = PymooMQAP(MQAP(np.array(distance), np.array(flows)))
+    problem = PymooProblem(MQAP(np.array(distance), np.array(flows)))
     result = MoeadAdapter(PermutationCrossover(settings.operator), NoMutation()).run(
         problem,
         MoeadConfig(
