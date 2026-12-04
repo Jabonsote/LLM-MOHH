@@ -3,6 +3,7 @@
 import pytest
 
 from mohh.search.llamea import build_feedback
+from mohh.search.llamea.feedback import FeedbackArtifact
 
 
 def test_disabled_feedback_contains_no_performance_values():
@@ -14,3 +15,16 @@ def test_disabled_feedback_contains_no_performance_values():
 def test_ranking_feedback_requires_authorized_snapshot():
     with pytest.raises(ValueError, match="requires a snapshot"):
         build_feedback("ranking")
+
+
+def test_feedback_artifact_freezes_direct_inputs_and_validates_context():
+    values = {"candidate": 1.0}
+    artifact = FeedbackArtifact("ranking", "context", values)
+    values["other"] = 2.0
+    assert dict(artifact.values) == {"candidate": 1.0}
+    with pytest.raises(TypeError):
+        artifact.values["new"] = 3.0
+    with pytest.raises(ValueError, match="context"):
+        FeedbackArtifact("ranking", None, {})
+    with pytest.raises(ValueError, match="disabled"):
+        FeedbackArtifact("disabled", "context", {})
