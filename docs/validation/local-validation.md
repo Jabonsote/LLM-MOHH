@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `ef5ad60`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `c728dda`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 679 tests, 1 skipped |
+| Suite reproducible (`uv run pytest -q`) | PASS: 680 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS: 120 source files |
@@ -19,7 +19,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.90% líneas; 85.01% ramas; 679 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.90% líneas; 85.01% ramas; 680 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -991,3 +991,7 @@ En `ef5ad60` se verificó la separación del modelo `RankingSnapshot` en un
 contrato canónico independiente y se corrigieron los imports de tipos de
 ranking y LLM. La suite ejecuta `679 passed, 1 skipped`; cobertura de líneas
 `91.90%`, ramas `85.01%`; Ruff, formato y Mypy pasan sobre 120 módulos.
+
+En `c728dda` los registros persistidos de solicitudes LLM validan también el
+hash efectivo de modelo, prompt y parámetros. La suite ejecuta `680 passed, 1
+skipped`; la prueba focalizada y la suite completa pasan.
