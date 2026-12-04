@@ -34,6 +34,11 @@ class EventLog:
     def append(self, event_type: str, event_id: str, data: dict[str, Any]) -> None:
         if not event_type or not event_id:
             raise ValueError("event type and id are required")
+        copied = dict(data)
+        try:
+            json.dumps(copied)
+        except (TypeError, ValueError) as error:
+            raise ValueError("event data must be JSON-compatible") from error
         self._events.append(
             ScientificEvent(
                 event_id,
@@ -41,7 +46,7 @@ class EventLog:
                 len(self._events),
                 self._experiment_id,
                 self._run_id,
-                dict(data),
+                copied,
             )
         )
 
