@@ -41,6 +41,13 @@ def test_incompatible_evaluation_result_is_rejected():
         evaluate_pending(("a",), {}, context, evaluate)
 
 
+@pytest.mark.parametrize("candidate_ids", [("",), (None,), ("a", "a")])
+def test_evaluate_pending_rejects_ambiguous_candidate_ids(candidate_ids):
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    with pytest.raises(ValueError, match="candidate identities"):
+        evaluate_pending(candidate_ids, {}, context, lambda *_: None)
+
+
 def test_evaluation_fronts_are_read_only_copies():
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     source = np.array([[1.0, 2.0]])

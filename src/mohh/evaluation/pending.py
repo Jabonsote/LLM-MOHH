@@ -16,8 +16,13 @@ def evaluate_pending(
     evaluate: Callable[[str, EvaluationContext], EvaluationResult],
 ) -> tuple[EvaluationResult, ...]:
     """Evaluate only candidates absent from the supplied context-aware cache."""
+    candidates = tuple(candidate_ids)
+    if any(not isinstance(candidate, str) or not candidate for candidate in candidates):
+        raise ValueError("candidate identities must be nonempty strings")
+    if len(set(candidates)) != len(candidates):
+        raise ValueError("candidate identities must be unique")
     results = []
-    for candidate_id in candidate_ids:
+    for candidate_id in candidates:
         key = (context.context_id, candidate_id)
         if key in known:
             cached = known[key]
