@@ -5,6 +5,7 @@ from mohh.characterization.distances import (
     hamming_distance,
     kendall_tau_distance,
 )
+from mohh.characterization.random_walk import RandomWalkStep, random_walk
 from mohh.characterization.semantic_contracts import (
     ParentPair,
     SemanticRecord,
@@ -29,4 +30,6 @@ __all__ = [
     "kendall_tau_distance",
     "SymbolMetrics",
     "analyze_symbols",
+    "RandomWalkStep",
+    "random_walk",
 ]
