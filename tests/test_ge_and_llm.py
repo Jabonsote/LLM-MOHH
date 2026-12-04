@@ -12,6 +12,7 @@ from mohh.infrastructure.llm import (
     MockProvider,
     ReplayProvider,
 )
+from mohh.infrastructure.llm_contracts import LlmAttemptRecord, LlmRequestRecord
 from mohh.search.ge import Individual, initialize, replace, tournament
 
 
@@ -28,6 +29,17 @@ def test_ge_initialization_selection_and_replacement():
     result = replace(parents, (child,))
     assert len(result) == 4
     assert any(item.fitness == 0.5 for item in result)
+
+
+def test_llm_records_reject_invalid_identity_and_attempt_fields():
+    with pytest.raises(ValueError, match="record id"):
+        LlmRequestRecord("", "model", "0" * 64, "1" * 64, ())
+    with pytest.raises(ValueError, match="hashes"):
+        LlmRequestRecord("request", "model", "bad", "1" * 64, ())
+    with pytest.raises(ValueError, match="ordinal"):
+        LlmAttemptRecord("request", "attempt", -1, "completed", None, None, None, None)
+    with pytest.raises(ValueError, match="status"):
+        LlmAttemptRecord("request", "attempt", 0, "", None, None, None, None)
 
 
 def test_ge_core_rejects_invalid_population_operations():

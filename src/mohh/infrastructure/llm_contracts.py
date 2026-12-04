@@ -152,6 +152,12 @@ class LlmRequestRecord:
     effective_sha256: str
     parameters: tuple[tuple[str, str], ...]
 
+    def __post_init__(self) -> None:
+        _validate_record_identity(
+            self.request_id, self.model, self.prompt_sha256, self.effective_sha256
+        )
+        _validate_parameters(self.parameters)
+
 
 @dataclass(frozen=True)
 class LlmAttemptRecord:
@@ -164,6 +170,30 @@ class LlmAttemptRecord:
     output_tokens: int | None
     response_id: str | None
     error: LlmError | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.request_id, str) or not self.request_id:
+            raise ValueError("LLM attempt request id is required")
+        if not isinstance(self.attempt_id, str) or not self.attempt_id:
+            raise ValueError("LLM attempt id is required")
+        if type(self.ordinal) is not int or self.ordinal < 0:
+            raise ValueError("LLM attempt ordinal must be non-negative")
+        if not isinstance(self.status, str) or not self.status:
+            raise ValueError("LLM attempt status is required")
+        if self.latency_ms is not None and (
+            isinstance(self.latency_ms, bool)
+            or not isinstance(self.latency_ms, (int, float))
+            or not math.isfinite(self.latency_ms)
+            or self.latency_ms < 0
+        ):
+            raise ValueError("LLM attempt latency must be finite and non-negative")
+        TokenUsage(self.input_tokens, self.output_tokens)
+        if self.response_id is not None and (
+            not isinstance(self.response_id, str) or not self.response_id
+        ):
+            raise ValueError("LLM attempt response id must be non-empty")
+        if self.error is not None and not isinstance(self.error, LlmError):
+            raise ValueError("LLM attempt error must be an LlmError")
 
 
 class LlmProvider(Protocol):
@@ -187,6 +217,17 @@ def _validate_parameters(parameters: tuple[tuple[str, str], ...]) -> None:
     keys = [key for key, _ in parameters]
     if len(keys) != len(set(keys)):
         raise ValueError("LLM parameters must not contain duplicate keys")
+
+
+def _validate_record_identity(
+    request_id: str, model: str, prompt_sha256: str, effective_sha256: str
+) -> None:
+    if not isinstance(request_id, str) or not request_id:
+        raise ValueError("LLM request record id is required")
+    if not isinstance(model, str) or not model:
+        raise ValueError("LLM request record model is required")
+    if not _is_sha256(prompt_sha256) or not _is_sha256(effective_sha256):
+        raise ValueError("LLM request record hashes must be SHA-256 digests")
 
 
 def _is_sha256(value: str) -> bool:
