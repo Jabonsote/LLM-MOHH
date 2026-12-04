@@ -273,6 +273,11 @@ de coherencia entre soluciones y frente. La validación global ejecuta `291
 passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasan.
 
+En `4a46700` `load_sampling` valida también la estructura interna del resumen,
+la correspondencia entre intentos y observaciones, los campos obligatorios de
+cada observación y contadores no booleanos. La suite completa ejecuta `323
+passed, 1 skipped`; Mypy, Ruff y formato pasan.
+
 En `db2c28d` la caracterización de muestreo añade `sampling_payload`, un
 documento JSON-compatible que conserva observaciones individuales del mapper
 junto con genotipos, fenotipos, consumo de codones, profundidad, wrapping y
