@@ -81,6 +81,17 @@ def test_characterization_detects_parent_mutation():
     assert summary.records[0].error == "parents mutated"
 
 
+def test_characterization_records_unexpected_operator_failures():
+    def failing(_first: np.ndarray, _second: np.ndarray, _rng: object):
+        raise RuntimeError("operator failed")
+
+    summary = characterize_operator(
+        "bad", failing, (ParentPair((0, 1), (1, 0)),), repetitions=1
+    )
+    assert summary.invalid_offspring == 2
+    assert summary.records[0].error == "operator failed"
+
+
 def test_invalid_repetition_count_is_rejected():
     with pytest.raises(ValueError, match="positive"):
         characterize_operator("cx", permutation_pair("cx"), small_parent_bank(), 0)
