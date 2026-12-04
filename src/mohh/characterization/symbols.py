@@ -1,0 +1,77 @@
+"""Per-symbol structural metrics for validated BNF grammars."""
+
+from dataclasses import dataclass
+from math import inf
+
+from mohh.grammar.parser import Grammar
+
+
+@dataclass(frozen=True)
+class SymbolMetrics:
+    alternatives: int
+    incoming_references: int
+    outgoing_references: int
+    terminal_alternatives: int
+    recursive_alternatives: int
+    minimum_derivation_depth: int | None
+    minimum_codon_consumption: int | None
+
+
+def analyze_symbols(grammar: Grammar) -> dict[str, SymbolMetrics]:
+    """Calculate local metrics without modifying the grammar model."""
+    incoming = {symbol: 0 for symbol in grammar.productions}
+    depths = {symbol: inf for symbol in grammar.productions}
+    for choices in grammar.productions.values():
+        for choice in choices:
+            for token in choice:
+                if _is_nonterminal(token) and token[1:-1] in incoming:
+                    incoming[token[1:-1]] += 1
+    changed = True
+    while changed:
+        changed = False
+        for symbol, choices in grammar.productions.items():
+            candidates = [_choice_depth(choice, depths) for choice in choices]
+            candidate = min(candidates, default=inf)
+            if candidate < depths[symbol]:
+                depths[symbol] = candidate
+                changed = True
+    return {
+        symbol: _metrics(symbol, choices, incoming[symbol], depths)
+        for symbol, choices in grammar.productions.items()
+    }
+
+
+def _metrics(
+    symbol: str,
+    choices: tuple[tuple[str, ...], ...],
+    incoming: int,
+    depths: dict[str, float],
+) -> SymbolMetrics:
+    return SymbolMetrics(
+        alternatives=len(choices),
+        incoming_references=incoming,
+        outgoing_references=sum(
+            _is_nonterminal(token) for choice in choices for token in choice
+        ),
+        terminal_alternatives=sum(
+            not any(_is_nonterminal(token) for token in choice) for choice in choices
+        ),
+        recursive_alternatives=sum(f"<{symbol}>" in choice for choice in choices),
+        minimum_derivation_depth=_finite_value(depths[symbol]),
+        minimum_codon_consumption=_finite_value(depths[symbol]),
+    )
+
+
+def _choice_depth(choice: tuple[str, ...], depths: dict[str, float]) -> float:
+    children = [
+        depths.get(token[1:-1], inf) for token in choice if _is_nonterminal(token)
+    ]
+    return 1 + sum(children) if all(value < inf for value in children) else inf
+
+
+def _finite_value(value: float) -> int | None:
+    return int(value) if value < inf else None
+
+
+def _is_nonterminal(token: str) -> bool:
+    return token.startswith("<") and token.endswith(">")
