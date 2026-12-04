@@ -166,3 +166,15 @@ cubren contexto, semilla, MOEA y presupuesto distintos. Validación: 778
 aprobadas, 1 omitida; 90.38% de líneas, 82.32% de ramas; Ruff, formato y Mypy
 aprobados. El gate de ramas y la verificación diferencial científica siguen
 pendientes.
+
+### Identidad y disponibilidad de feedback LLaMEA — `75f7427`
+
+Cada feedback basado en ranking identifica el contenido del snapshot: cohorte,
+contexto completo, frentes, nadir, HV, ranks y fitness. En la primera propuesta,
+cuando el score singleton no es comparable, el artifact registra
+`no_comparable_cohort` y no pasa el rango trivial al generador. La comparación
+padre-hijo continúa utilizando la misma cohorte científica. Se versionó el
+checkpoint por el nuevo campo. Validación: 779 aprobadas, 1 omitida; 90.41% de
+líneas y 82.38% de ramas; Ruff, formato y Mypy aprobados. El gate de ramas
+(85%) sigue pendiente y las políticas de protocolo externo no se consideran
+caracterizadas por estas pruebas.
