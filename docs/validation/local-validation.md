@@ -561,3 +561,7 @@ En `4355955` cada solicitud LLM expone `effective_sha256`, derivado de modelo,
 prompt y parámetros, y el registro conserva ese hash. Replay puede verificarlo
 además de la identidad textual. La suite completa ejecuta `347 passed, 1
 skipped`; Ruff, formato y Mypy pasan.
+
+En `706376f` se cubrieron las validaciones del núcleo GE para inicialización
+vacía, torneos inválidos, individuos sin fitness y exceso de descendientes. La
+suite completa ejecuta `349 passed, 1 skipped`; Ruff, formato y Mypy pasan.
