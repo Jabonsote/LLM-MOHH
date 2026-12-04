@@ -427,3 +427,9 @@ atributos dunder (`getattr`, `globals`, `locals`, `vars`, `setattr` y accesos
 dunder). La suite completa ejecuta `315 passed, 1 skipped`; Mypy, Ruff y
 formato pasan. Esto es validación estática complementaria, no un reemplazo del
 aislamiento del sandbox.
+
+En `11ae017` `MoeaRegistry.register_pymoo` permite registrar algoritmos
+compatibles de pymoo mediante capacidades, factory y configuración inyectadas.
+Una prueba registra un NSGA-II externo y lo ejecuta sin modificar GE, LLaMEA ni
+el coordinador. La suite ejecuta `316 passed, 1 skipped`; Mypy, Ruff y formato
+pasan.
