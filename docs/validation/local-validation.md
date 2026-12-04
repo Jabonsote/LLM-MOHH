@@ -279,6 +279,11 @@ junto con genotipos, fenotipos, consumo de codones, profundidad, wrapping y
 causas de fallo. La suite completa ejecuta `320 passed, 1 skipped`; Mypy, Ruff
 y formato pasan.
 
+En `4a1ce25` se añadió `save_sampling`, que publica el payload de
+caracterización mediante `storage.write_new_text`, JSON canónico y rechazo de
+sobrescritura. La suite completa ejecuta `321 passed, 1 skipped`; Mypy, Ruff y
+formato pasan.
+
 En `7152cc0` `CooperativeEvaluation` valida que la agregación cubra exactamente
 la cohorte publicada y que todos los fitness sean finitos. Se añadió una prueba
 negativa para una agregación inconsistente. La suite completa ejecuta `319
