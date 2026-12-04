@@ -1,0 +1,25 @@
+"""Verify the experiment use case accepts injected problem and MOEA."""
+
+import numpy as np
+
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.experiments.classical import run_problem
+from mohh.moea import MoeadContractAdapter, MoeadRunConfig
+from mohh.moea.mutation import NoMutation
+from mohh.operators.permutation import permutation_pair
+from mohh.problems.mqap import MQAP
+
+
+def test_experiment_boundary_accepts_injected_components():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    algorithm = MoeadContractAdapter(
+        MoeadRunConfig(partitions=1, neighbors=2, generations=1),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+    result = run_problem(PymooProblem(problem), algorithm, seed=2)
+    assert result.status == "completed"
