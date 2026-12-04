@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `95f2467`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `17072b3`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 242 tests |
+| Suite reproducible (`uv run pytest -q`) | PASS: 243 tests |
 | Ruff (`uv run ruff check src tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.06% líneas; 80.00% ramas; 242 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.06% líneas; 80.00% ramas; 243 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -95,6 +95,10 @@ científico ambiguo.
 
 Se añadió un puente explícito entre `GEGenerationSnapshot` y `CheckpointState`;
 el round-trip conserva población, RNG, eventos, generación y evaluaciones.
+
+Existe una prueba extremo a extremo que compara ejecución GE continua contra
+ejecución persistida y reanudada mediante `resume_ge`; ambas producen el mismo
+resultado completo bajo la misma semilla.
 
 ## Métricas estructurales actuales
 
