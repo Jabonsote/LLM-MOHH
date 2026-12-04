@@ -24,6 +24,13 @@ def test_llamea_rejects_invalid_budget():
         LLaMEAConfig(iterations=0)
 
 
+def test_llamea_rejects_non_finite_scores():
+    with pytest.raises(ValueError, match="finite"):
+        run_llamea(
+            1, LLaMEAConfig(), generate=lambda *_: 2, evaluate=lambda _: float("nan")
+        )
+
+
 def test_llamea_records_feedback_without_changing_evaluation():
     observed = []
     result = run_llamea(
