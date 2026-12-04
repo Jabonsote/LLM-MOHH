@@ -294,6 +294,11 @@ con recomputación/verificación del frente consolidado y nadir. La validación
 global ejecuta `296 passed`, con `91.30%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `7c125d7` se verificó que el ranking histórico reanudado desde un archivo
+restaurado produce los mismos ranks e hipervolúmenes por instancia que la
+ejecución continua equivalente. La validación global ejecuta `297 passed`, con
+`91.30%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
