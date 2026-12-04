@@ -1,5 +1,23 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `963f484`
+
+Fecha: 2026-12-04. Python 3.12.2.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite con cobertura de ramas | PASS: 773 passed, 1 skipped; líneas 90.37%, ramas 82.31% |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+
+La distribución exacta inducida por `codon % alternatives` ahora se calcula
+con cociente y residuo, en O(alternativas), sin iterar por todo el dominio de
+codones. Pruebas comparan el resultado con enumeración exhaustiva para
+dominios pequeños y verifican los conteos exactos con `codon_values=2**32`.
+El gate de cobertura de ramas continúa pendiente.
+
 ## Validación del commit `01e7f32`
 
 Fecha: 2026-12-04. Python 3.12.2; instalación con dependencias bloqueadas.

@@ -127,3 +127,11 @@ con resultado calculable manualmente. Se movió el conteo de recursividad
 indirecta al módulo de grafos y el analizador quedó en 139 líneas. Validación:
 771 aprobadas, 1 omitida; líneas 90.37%, ramas 82.31%; Ruff, formato y Mypy
 aprobados. El gate de ramas de 85% sigue pendiente.
+
+### Distribución módulo optimizada — `963f484`
+
+La probabilidad exacta por residuo ahora usa cociente/resto, evitando tiempo
+proporcional al tamaño del dominio de codones. La prueba compara con
+enumeración manual en dominios pequeños y cubre un dominio de 32 bits.
+Validación: 773 aprobadas, 1 omitida; líneas 90.37%, ramas 82.31%; Ruff,
+formato y Mypy pasan. El umbral de ramas permanece sin alcanzar.
