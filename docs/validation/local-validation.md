@@ -346,3 +346,11 @@ Pendientes explícitos: LLaMEA completo, sandbox real, cooperación, evaluación
 final, paralelismo/SLURM, análisis estadístico y validación integral. El
 directorio local `.artifacts/` contiene salidas no versionadas y debe conservarse
 fuera del commit salvo que una prueba requiera publicar un artefacto concreto.
+
+En `da4c4b6` se extrajo `mohh.search.ge.evaluation.evaluate_population` como
+frontera reutilizable para mapear individuos GE, ejecutar el evaluador MOEA
+compartido y obtener fitness mediante el ranking existente. La prueba vertical
+de GE consume ahora esta API en lugar de duplicar la composición. La validación
+del commit ejecuta `300 passed`; Ruff, formato y Mypy pasan. La cobertura de
+ramas permanece en 79.97% y el componente no se declara como GE completo hasta
+integrar persistencia, genealogía y control científico del ciclo evolutivo.
