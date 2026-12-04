@@ -1,5 +1,27 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `75f7427`
+
+Fecha: 2026-12-04. Python 3.12.2. Cobertura guardada temporalmente fuera del
+repositorio.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite con cobertura de ramas | PASS: 779 passed, 1 skipped; líneas 90.41%, ramas 82.38% |
+| Gate de ramas, mínimo 85% | FAIL: 82.38% |
+| Ruff check y formato | PASS: 204 archivos formateados |
+| Mypy | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+| Revisión de tamaño | REVIEW: 14 módulos, 43 funciones y 3 clases sobre umbral |
+
+LLaMEA registra identidad de contenido para cada snapshot de ranking. En la
+primera propuesta de una búsqueda, el feedback se marca como no disponible por
+`no_comparable_cohort`; evita transmitir el rank 1 trivial de evaluar un
+candidato aislado. Después, padre y propuesta se evalúan en una cohorte común.
+El checkpoint versionó el campo de motivo. Las pruebas cubren primer feedback,
+snapshot distinto, proveedor y replay. Esta decisión de información se registra
+por evento; no constituye equivalencia con un protocolo externo.
+
 ## Validación del commit `3bb77b1`
 
 Fecha: 2026-12-04. Python 3.12.2. Cobertura JSON escrita en `/tmp` para no
