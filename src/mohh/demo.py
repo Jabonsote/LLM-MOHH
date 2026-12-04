@@ -20,10 +20,11 @@ from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: igno
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
+from mohh.adapters.pymoo_problem import PymooMQAP
 from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
 from mohh.identity import config_id, experiment_id
-from mohh.mqap import MQAP
+from mohh.problems.mqap import MQAP
 from mohh.storage import write_new_text
 
 
@@ -80,7 +81,7 @@ def run_experiment(settings: DemoConfig) -> dict[str, Any]:
         "neighbors": settings.neighbors,
         "generations": settings.generations,
     }
-    problem = MQAP(np.array(distance), np.array(flows))
+    problem = PymooMQAP(MQAP(np.array(distance), np.array(flows)))
     directions = get_reference_directions(
         "das-dennis", 2, n_partitions=settings.partitions
     )

@@ -1,0 +1,35 @@
+"""Tests for the repository-owned KC loader and split manifest tool."""
+
+from pathlib import Path
+
+import numpy as np
+
+from mohh.problems.kc import load_kc
+from scripts.mqap.build_manifest import entries
+
+
+def test_kc_loader_reads_realistic_header_and_matrices(tmp_path: Path):
+    path = tmp_path / "sample.txt"
+    path.write_text(
+        "facilities = 2 objectives = 2 max flows = 10 seed = 1\n"
+        "0 1\n1 0\n\n0 2\n2 0\n\n0 3\n3 0\n",
+        encoding="utf-8",
+    )
+    problem = load_kc(path)
+    assert problem.n_var == 2
+    assert problem.n_obj == 2
+    assert problem.evaluate(np.array([0, 1])).tolist() == [4, 6]
+
+
+def test_manifest_entries_are_split_and_sorted(tmp_path: Path):
+    for split in ("train", "test"):
+        (tmp_path / split).mkdir()
+        (tmp_path / split / "b.txt").write_text("b", encoding="utf-8")
+        (tmp_path / split / "a.txt").write_text("a", encoding="utf-8")
+    records = entries(tmp_path)
+    assert [(record["split"], record["id"]) for record in records] == [
+        ("train", "train:a"),
+        ("train", "train:b"),
+        ("test", "test:a"),
+        ("test", "test:b"),
+    ]
