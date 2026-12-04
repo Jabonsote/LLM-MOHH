@@ -10,6 +10,7 @@ from mohh.characterization.sampling import (
     sampling_payload,
     save_sampling,
 )
+from mohh.characterization.sampling_validation import validate_payload
 from mohh.grammar import parse_bnf
 
 
@@ -118,3 +119,37 @@ def test_save_sampling_rejects_inconsistent_summary_and_observation(tmp_path):
     invalid_observation["observations"][0]["genome"] = [0]
     with pytest.raises(ValueError, match="observation"):
         save_sampling(tmp_path / "observation.json", invalid_observation)
+
+
+def _sampling_payload():
+    grammar = parse_bnf("<start> ::= cx")
+    observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
+    return sampling_payload(
+        observations, summary, grammar_id="g1", seed=3, genome_length=2
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("schema_version", 2),
+        ("grammar_id", ""),
+        ("seed", True),
+        ("genome_length", 0),
+        ("observations", {}),
+    ],
+)
+def test_validate_sampling_payload_rejects_invalid_top_level_fields(field, value):
+    payload = _sampling_payload()
+    payload[field] = value
+    with pytest.raises(ValueError):
+        validate_payload(payload)
+
+
+def test_validate_sampling_payload_rejects_inconsistent_observation_status():
+    payload = _sampling_payload()
+    observation = payload["observations"][0]
+    observation["invalid"] = True
+    observation["failure_reason"] = None
+    with pytest.raises(ValueError, match="status"):
+        validate_payload(payload)
