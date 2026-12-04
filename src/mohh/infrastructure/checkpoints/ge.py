@@ -13,7 +13,7 @@ from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-8"
+_SCHEMA = "ge-checkpoint-9"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -132,6 +132,8 @@ def _serialize_search_config(config: GESearchConfig | None) -> dict[str, Any] | 
         "genome_length": config.genome_length,
         "generations": config.generations,
         "tournament_size": config.tournament_size,
+        "offspring_size": config.offspring_size,
+        "crossover_probability": config.crossover_probability,
         "mutation_probability": config.mutation_probability,
         "codon_values": config.codon_values,
     }

@@ -19,9 +19,10 @@ def test_one_point_crossover_preserves_parents_and_is_reproducible():
 
 def test_mutation_probability_zero_is_identity():
     genome = (1, 2, 3)
-    assert (
-        mutate_genome(genome, probability=0.0, rng=np.random.default_rng(1)) == genome
-    )
+    rng = np.random.default_rng(1)
+    state = rng.bit_generator.state
+    assert mutate_genome(genome, probability=0.0, rng=rng) == genome
+    assert rng.bit_generator.state == state
 
 
 def test_mutation_rejects_non_finite_probability():
@@ -64,3 +65,29 @@ def test_make_children_maps_real_genotypes():
     )
     assert len(children) == 2
     assert all(child.mapping.genome == child.genome for child in children)
+
+
+def test_make_children_can_disable_crossover_and_assign_sibling_ids():
+    from mohh.grammar import map_genome
+    from mohh.search.ge import Individual
+
+    grammar = parse_bnf("<start> ::= cx")
+    genomes = ((1, 2, 3), (4, 5, 6))
+    parents = tuple(
+        Individual(genome, map_genome(grammar, genome), fitness=float(index))
+        for index, genome in enumerate(genomes)
+    )
+    children = make_children(
+        grammar,
+        parents,
+        mutation_probability=0.0,
+        crossover_probability=0.0,
+        generation=2,
+        offspring_index=4,
+        rng=np.random.default_rng(10),
+    )
+    assert tuple(child.genome for child in children) == genomes
+    assert tuple(child.candidate_id for child in children) == (
+        "generation:2:offspring:4",
+        "generation:2:offspring:5",
+    )

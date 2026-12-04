@@ -1,7 +1,13 @@
 """Minimal, trusted GE building blocks."""
 
 from mohh.search.ge.contracts import CheckpointableEvaluator, RefreshableEvaluator
-from mohh.search.ge.core import Individual, initialize, replace, tournament
+from mohh.search.ge.core import (
+    Individual,
+    initialize,
+    replace,
+    tournament,
+    tournament_pair,
+)
 from mohh.search.ge.evaluation import evaluate_population
 from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
 from mohh.search.ge.models import (
@@ -24,6 +30,7 @@ __all__ = [
     "replace",
     "run_ge",
     "tournament",
+    "tournament_pair",
     "evaluate_population",
     "HistoricalPermutationEvaluator",
     "RefreshableEvaluator",

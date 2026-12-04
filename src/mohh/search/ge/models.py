@@ -15,6 +15,8 @@ class GESearchConfig:
     genome_length: int = 16
     generations: int = 2
     tournament_size: int = 2
+    offspring_size: int = 2
+    crossover_probability: float = 1.0
     mutation_probability: float = 0.05
     codon_values: int = 256
 
@@ -28,8 +30,20 @@ class GESearchConfig:
             raise ValueError("population and genome sizes must be at least two")
         if type(self.generations) is not int or self.generations < 1:
             raise ValueError("generations must be positive")
+        if (
+            type(self.offspring_size) is not int
+            or not 1 <= self.offspring_size <= self.population_size
+        ):
+            raise ValueError("offspring size must fit the population")
         if type(self.codon_values) is not int or self.codon_values < 1:
             raise ValueError("codon values must be positive")
+        if (
+            isinstance(self.crossover_probability, bool)
+            or not isinstance(self.crossover_probability, (int, float))
+            or not math.isfinite(self.crossover_probability)
+            or not 0.0 <= self.crossover_probability <= 1.0
+        ):
+            raise ValueError("crossover probability must be between zero and one")
         if (
             type(self.tournament_size) is not int
             or not 1 <= self.tournament_size <= self.population_size
@@ -61,6 +75,8 @@ class GEVariationEvent:
 
 @dataclass(frozen=True)
 class GEGenerationSnapshot:
+    """Boundary snapshot; evaluations count candidate entries sent to evaluator."""
+
     generation: int
     population: tuple[Individual, ...]
     evaluations: int
@@ -133,11 +149,18 @@ def _validate_snapshot_population(population: tuple[Individual, ...]) -> None:
 
 @dataclass(frozen=True)
 class GESearchResult:
+    """Search output; evaluations count all candidate entries sent to evaluator."""
+
     population: tuple[Individual, ...]
     generations: int
     evaluations: int
     seed: int
     variation_events: tuple[GEVariationEvent, ...] = ()
+
+    @property
+    def candidate_evaluations(self) -> int:
+        """Candidate entries submitted to the evaluator across all cohorts."""
+        return self.evaluations
 
     def __post_init__(self) -> None:
         if not self.population or any(

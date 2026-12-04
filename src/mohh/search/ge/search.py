@@ -7,7 +7,7 @@ import numpy as np
 
 from mohh.grammar import Grammar, fingerprint_grammar
 from mohh.search.ge.contracts import Evaluator, GenerationObserver
-from mohh.search.ge.core import Individual, initialize, replace, tournament
+from mohh.search.ge.core import Individual, initialize, replace, tournament_pair
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
     GESearchConfig,
@@ -70,16 +70,8 @@ def _continue_ge(
     grammar_fingerprint = fingerprint_grammar(grammar)
     events = list(previous_events)
     for generation in range(start_generation, config.generations):
-        parent_a = tournament(population, size=config.tournament_size, rng=rng)
-        parent_b = tournament(population, size=config.tournament_size, rng=rng)
-        parents = (parent_a, parent_b)
-        children = make_children(
-            grammar,
-            parents,
-            mutation_probability=config.mutation_probability,
-            codon_values=config.codon_values,
-            generation=generation + 1,
-            rng=rng,
+        parents, children = _generate_offspring(
+            grammar, population, config, generation, rng
         )
         events.append(
             GEVariationEvent(
@@ -88,11 +80,13 @@ def _continue_ge(
                 tuple(child.genome for child in children),
             )
         )
-        evaluated_cohort, _ = _evaluate((*population, *children), evaluate)
+        evaluated_cohort, evaluated_count = _evaluate(
+            (*population, *children), evaluate
+        )
         evaluated_parents = evaluated_cohort[: len(population)]
         evaluated_children = evaluated_cohort[len(population) :]
         population = replace(evaluated_parents, evaluated_children)
-        evaluations += len(children)
+        evaluations += evaluated_count
         if on_generation is not None:
             evaluation_state = _snapshot_evaluator(evaluate)
             on_generation(
@@ -112,6 +106,33 @@ def _continue_ge(
     return GESearchResult(
         population, config.generations, evaluations, seed, tuple(events)
     )
+
+
+def _generate_offspring(
+    grammar: Grammar,
+    population: tuple[Individual, ...],
+    config: GESearchConfig,
+    generation: int,
+    rng: np.random.Generator,
+) -> tuple[tuple[Individual, ...], tuple[Individual, ...]]:
+    parents: list[Individual] = []
+    children: list[Individual] = []
+    for index in range(0, config.offspring_size, 2):
+        pair = tournament_pair(population, size=config.tournament_size, rng=rng)
+        parents.extend(pair)
+        siblings = make_children(
+            grammar,
+            pair,
+            mutation_probability=config.mutation_probability,
+            crossover_probability=config.crossover_probability,
+            codon_values=config.codon_values,
+            generation=generation + 1,
+            offspring_index=index,
+            child_count=min(2, config.offspring_size - index),
+            rng=rng,
+        )
+        children.extend(siblings)
+    return tuple(parents), tuple(children)
 
 
 def _evaluate(

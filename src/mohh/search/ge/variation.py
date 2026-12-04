@@ -46,6 +46,8 @@ def mutate_genome(
         raise ValueError("mutation probability must be between zero and one")
     if not _valid_genome(genome, codon_values):
         raise ValueError("genome must contain byte codons")
+    if probability == 0.0:
+        return tuple(genome)
     values = list(genome)
     for index in range(len(values)):
         if rng.random() < probability:
@@ -66,17 +68,26 @@ def make_children(
     parents: tuple[Individual, Individual],
     *,
     mutation_probability: float,
+    crossover_probability: float = 1.0,
     codon_values: int = 256,
     generation: int = 1,
+    offspring_index: int = 0,
+    child_count: int = 2,
     rng: np.random.Generator,
-) -> tuple[Individual, Individual]:
-    """Apply crossover and mutation, then map both resulting genotypes."""
-    genomes = one_point_crossover(
-        parents[0].genome,
-        parents[1].genome,
-        rng,
-        codon_values=codon_values,
-    )
+) -> tuple[Individual, ...]:
+    """Apply configured crossover and mutation, then map a sibling pair."""
+    if (
+        isinstance(crossover_probability, bool)
+        or not isinstance(crossover_probability, (int, float))
+        or not np.isfinite(crossover_probability)
+        or not 0.0 <= crossover_probability <= 1.0
+    ):
+        raise ValueError("crossover probability must be between zero and one")
+    if type(offspring_index) is not int or offspring_index < 0:
+        raise ValueError("offspring index must be non-negative")
+    if type(child_count) is not int or child_count not in (1, 2):
+        raise ValueError("child count must be one or two")
+    genomes = _cross(parents, crossover_probability, codon_values, rng)
     mutated = tuple(
         mutate_genome(
             genome,
@@ -84,20 +95,32 @@ def make_children(
             rng=rng,
             codon_values=codon_values,
         )
-        for genome in genomes
+        for genome in genomes[:child_count]
     )
-    first, second = mutated
-    return (
+    return tuple(
         Individual(
-            first,
-            map_genome(grammar, first),
+            genome,
+            map_genome(grammar, genome),
             codon_values=codon_values,
-            candidate_id=f"generation:{generation}:offspring:0",
-        ),
-        Individual(
-            second,
-            map_genome(grammar, second),
-            codon_values=codon_values,
-            candidate_id=f"generation:{generation}:offspring:1",
-        ),
+            candidate_id=(
+                f"generation:{generation}:offspring:{offspring_index + offset}"
+            ),
+        )
+        for offset, genome in enumerate(mutated)
     )
+
+
+def _cross(
+    parents: tuple[Individual, Individual],
+    probability: float,
+    codon_values: int,
+    rng: np.random.Generator,
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    if probability == 1.0 or (probability > 0.0 and rng.random() < probability):
+        return one_point_crossover(
+            parents[0].genome,
+            parents[1].genome,
+            rng,
+            codon_values=codon_values,
+        )
+    return parents[0].genome, parents[1].genome

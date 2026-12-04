@@ -90,6 +90,18 @@ def tournament(
     return min(candidates, key=_fitness_key)
 
 
+def tournament_pair(
+    population: tuple[Individual, ...], *, size: int, rng: np.random.Generator
+) -> tuple[Individual, Individual]:
+    """Select two distinct parents using independent tournament samples."""
+    first = tournament(population, size=size, rng=rng)
+    remaining = tuple(
+        item for item in population if item.candidate_id != first.candidate_id
+    )
+    second = tournament(remaining, size=min(size, len(remaining)), rng=rng)
+    return first, second
+
+
 def replace(
     parents: tuple[Individual, ...], children: tuple[Individual, ...]
 ) -> tuple[Individual, ...]:

@@ -33,7 +33,7 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
     second = run_ge(grammar, config, seed=42, evaluate=evaluate)
     assert first == second
     assert first.generations == 3
-    assert first.evaluations == 12
+    assert first.evaluations == 30
     assert len(first.variation_events) == 3
     assert first.variation_events == second.variation_events
     assert all(item.fitness is not None for item in first.population)
@@ -51,7 +51,7 @@ def test_ge_generation_observer_receives_checkpointable_snapshots():
         on_generation=snapshots.append,
     )
     assert [item.generation for item in snapshots] == [1, 2]
-    assert snapshots[-1].evaluations == 6
+    assert snapshots[-1].evaluations == 10
     assert snapshots[-1].rng_state
     assert len(snapshots[-1].variation_events) == 2
 
@@ -68,6 +68,34 @@ def test_ge_configures_non_byte_codon_domain():
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
     )
     assert all(0 <= value < 16 for item in result.population for value in item.genome)
+
+
+def test_ge_generates_configured_odd_offspring_count_with_unique_ids():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    snapshots = []
+    config = GESearchConfig(
+        population_size=8,
+        genome_length=4,
+        generations=1,
+        tournament_size=3,
+        offspring_size=5,
+        mutation_probability=0.0,
+    )
+    result = run_ge(
+        grammar,
+        config,
+        seed=42,
+        evaluate=lambda candidates: tuple(float(i) for i in range(len(candidates))),
+        on_generation=snapshots.append,
+    )
+
+    event = result.variation_events[0]
+    assert len(event.child_genomes) == 5
+    assert len(event.parent_genomes) == 6
+    assert len({item.candidate_id for item in result.population}) == 8
+    assert result.generations == 1
+    assert result.evaluations == 21
+    assert len(snapshots[0].population) == 8
 
 
 def test_ge_preserves_large_codon_domain_in_individuals():
@@ -508,8 +536,10 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
         seed=3,
         evaluate=evaluate,
     )
-    assert result.evaluations == 6
+    assert result.evaluations == 10
     assert evaluate.evaluation_count == 12
+    assert result.candidate_evaluations == 10
+    assert evaluate.objective_evaluations == 12
     assert all(item.fitness is not None for item in result.population)
     assert len({item.candidate_id for item in result.population}) == 2
 
