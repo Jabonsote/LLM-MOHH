@@ -16,6 +16,22 @@ from mohh.evaluation.contracts import (
 from mohh.moea.contracts import MoeaResult
 from mohh.storage import write_new_text
 
+_RESULT_FIELDS = {
+    "schema_version",
+    "metadata",
+    "status",
+    "seed",
+    "evaluations",
+    "generations",
+    "requested_generations",
+    "completed_generations",
+    "population_size",
+    "solutions",
+    "front",
+    "artifact_id",
+    "content_sha256",
+}
+
 
 def save_result(
     directory: Path,
@@ -57,6 +73,27 @@ def verify_result(path: Path) -> bool:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(payload, dict):
+            return False
+        if set(payload) != _RESULT_FIELDS:
+            return False
+        if (
+            not isinstance(payload["artifact_id"], str)
+            or not payload["artifact_id"]
+            or not isinstance(payload["metadata"], dict)
+            or not isinstance(payload["status"], str)
+            or not payload["status"].strip()
+            or any(
+                type(payload[field]) is not int
+                for field in (
+                    "seed",
+                    "evaluations",
+                    "generations",
+                    "requested_generations",
+                    "completed_generations",
+                    "population_size",
+                )
+            )
+        ):
             return False
         if payload.get("content_sha256") != artifact_hash(payload):
             return False

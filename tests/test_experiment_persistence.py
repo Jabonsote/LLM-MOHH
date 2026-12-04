@@ -7,6 +7,7 @@ import pytest
 
 from mohh.evaluation.contracts import EvaluationContext
 from mohh.experiments.persistence import (
+    artifact_hash,
     load_evaluation,
     load_result,
     save_result,
@@ -50,6 +51,15 @@ def test_load_result_rejects_tampered_artifact(tmp_path):
     path.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid"):
         load_result(path)
+
+
+def test_verify_result_rejects_structurally_invalid_payload_with_valid_hash(tmp_path):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["status"] = " "
+    payload["content_sha256"] = artifact_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_result(path)
 
 
 def test_persisted_result_enters_shared_ranking_contract(tmp_path):
