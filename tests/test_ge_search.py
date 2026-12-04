@@ -26,6 +26,7 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
     assert first.generations == 3
     assert first.evaluations == 12
     assert all(item.fitness is not None for item in first.population)
+    assert first.best.fitness <= first.middle.fitness <= first.worst.fitness
 
 
 def test_ge_evaluator_must_return_a_complete_cohort():

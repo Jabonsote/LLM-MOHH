@@ -34,6 +34,21 @@ class GESearchResult:
     evaluations: int
     seed: int
 
+    @property
+    def best(self) -> Individual:
+        """Return the lowest-fitness individual in the ordered population."""
+        return self.population[0]
+
+    @property
+    def middle(self) -> Individual:
+        """Return the middle individual using the population order."""
+        return self.population[len(self.population) // 2]
+
+    @property
+    def worst(self) -> Individual:
+        """Return the highest-fitness individual in the ordered population."""
+        return self.population[-1]
+
 
 Evaluator = Callable[[tuple[Individual, ...]], tuple[float, ...]]
 
