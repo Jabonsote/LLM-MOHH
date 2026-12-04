@@ -61,6 +61,13 @@ def test_sampling_summary_failure_counts_are_immutable():
         raise AssertionError("failure counts must not be mutable")
 
 
+def test_sampling_summary_rejects_inconsistent_direct_construction():
+    from mohh.characterization.sampling_models import SamplingSummary
+
+    with pytest.raises(ValueError, match="inconsistent"):
+        SamplingSummary(2, 2, 1, 1, 1, {})
+
+
 def test_sampling_payload_preserves_individual_mapping_evidence():
     grammar = parse_bnf("<start> ::= cx")
     observations, summary = sample_genomes(grammar, samples=2, genome_length=2, seed=3)
