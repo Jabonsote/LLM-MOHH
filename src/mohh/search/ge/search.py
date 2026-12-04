@@ -28,11 +28,19 @@ class GESearchConfig:
 
 
 @dataclass(frozen=True)
+class GEVariationEvent:
+    generation: int
+    parent_genomes: tuple[tuple[int, ...], ...]
+    child_genomes: tuple[tuple[int, ...], ...]
+
+
+@dataclass(frozen=True)
 class GESearchResult:
     population: tuple[Individual, ...]
     generations: int
     evaluations: int
     seed: int
+    variation_events: tuple[GEVariationEvent, ...] = ()
 
     @property
     def best(self) -> Individual:
@@ -65,7 +73,8 @@ def run_ge(
         rng=rng,
     )
     population, evaluations = _evaluate(population, evaluate)
-    for _ in range(config.generations):
+    events: list[GEVariationEvent] = []
+    for generation in range(config.generations):
         parent_a = tournament(population, size=config.tournament_size, rng=rng)
         parent_b = tournament(population, size=config.tournament_size, rng=rng)
         parents = (parent_a, parent_b)
@@ -75,10 +84,19 @@ def run_ge(
             mutation_probability=config.mutation_probability,
             rng=rng,
         )
+        events.append(
+            GEVariationEvent(
+                generation,
+                tuple(parent.genome for parent in parents),
+                tuple(child.genome for child in children),
+            )
+        )
         evaluated_children, count = _evaluate(children, evaluate)
         population = replace(population, evaluated_children)
         evaluations += count
-    return GESearchResult(population, config.generations, evaluations, seed)
+    return GESearchResult(
+        population, config.generations, evaluations, seed, tuple(events)
+    )
 
 
 def _evaluate(
