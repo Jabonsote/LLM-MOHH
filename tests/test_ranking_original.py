@@ -65,13 +65,13 @@ def test_historical_ranking_recalculates_hv_against_updated_nadir():
     historical = rank_historical(
         (EvaluationResult("b", context, {"i1": np.array([[2.0, 2.0]])}, 1),),
         {
-            "i1": empty_archive("ctx/i1"),
+            "i1": empty_archive(context.archive_id("i1")),
         },
         ("b",),
     )
     assert historical.instance_hypervolumes["i1"]["b"] == pytest.approx(0.0)
 
-    archive = empty_archive("ctx/i1")
+    archive = empty_archive(context.archive_id("i1"))
     archive = add_front(archive, "a", np.array([[1.0, 3.0], [3.0, 1.0]]))
     snapshot = rank_historical(
         (EvaluationResult("b", context, {"i1": np.array([[2.0, 2.0]])}, 1),),
@@ -102,15 +102,15 @@ def test_historical_ranking_requires_the_same_cohort_per_instance():
         {"i1": np.ones((1, 2)), "i2": np.ones((1, 2))},
         1,
     )
-    first = add_front(empty_archive("ctx/i1"), "a", np.ones((1, 2)))
-    second = add_front(empty_archive("ctx/i2"), "c", np.ones((1, 2)))
+    first = add_front(empty_archive(context.archive_id("i1")), "a", np.ones((1, 2)))
+    second = add_front(empty_archive(context.archive_id("i2")), "c", np.ones((1, 2)))
     with pytest.raises(ValueError, match="same candidate cohort"):
         rank_historical((result,), {"i1": first, "i2": second}, ("a", "b"))
 
 
 def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
-    archive = empty_archive("ctx/i1")
+    archive = empty_archive(context.archive_id("i1"))
     archive = add_front(archive, "active-a", np.array([[1.0, 8.0]]))
     archive = add_front(archive, "active-b", np.array([[4.0, 4.0]]))
     archive = add_front(archive, "removed", np.array([[10.0, 1.0]]))
@@ -122,6 +122,25 @@ def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     assert snapshot.instance_nadirs["i1"].tolist() == [10.0, 8.0]
     assert snapshot.candidate_ids == ("active-a", "active-b", "active-c")
     assert "removed" not in snapshot.instance_ranks["i1"]
+
+
+@pytest.mark.parametrize(
+    "different",
+    (
+        EvaluationContext("ctx", ("i1",), "moead", 2, "b1"),
+        EvaluationContext("ctx", ("i1",), "nsga2", 1, "b1"),
+        EvaluationContext("ctx", ("i1",), "moead", 1, "b2"),
+        EvaluationContext("other", ("i1",), "moead", 1, "b1"),
+    ),
+)
+def test_historical_ranking_rejects_archives_from_another_context(different):
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    archive = add_front(
+        empty_archive(different.archive_id("i1")), "a", np.array([[1.0, 2.0]])
+    )
+    result = EvaluationResult("a", context, {"i1": np.array([[1.0, 2.0]])}, 1)
+    with pytest.raises(ValueError, match="archive context"):
+        rank_historical((result,), {"i1": archive}, ("a",))
 
 
 def test_ranking_snapshot_defensively_freezes_arrays_and_mappings():

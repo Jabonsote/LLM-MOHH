@@ -115,7 +115,7 @@ def test_restored_archive_matches_continuous_historical_ranking():
     context = EvaluationContext("ctx", ("instance-a",), "nsga2", 3, "g1")
     first = EvaluationResult("a", context, {"instance-a": np.array([[1.0, 4.0]])}, 2)
     second = EvaluationResult("b", context, {"instance-a": np.array([[2.0, 2.0]])}, 2)
-    empty = {"instance-a": empty_archive("ctx/instance-a")}
+    empty = {"instance-a": empty_archive(context.archive_id("instance-a"))}
     continuous = rank_historical((first, second), empty, ("a", "b"))
     archive = add_front(empty["instance-a"], "a", first.fronts["instance-a"])
     restored = type(archive).from_payload(archive.to_payload())

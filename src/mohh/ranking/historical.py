@@ -74,7 +74,9 @@ def _validate_archives(
         raise ValueError("archives must contain the same candidate cohort")
     if not cohort_ids or len(set(cohort_ids)) != len(cohort_ids):
         raise ValueError("active cohort IDs must be nonempty and unique")
-    for archive in archives.values():
+    for instance, archive in archives.items():
+        if archive.context_id != context.archive_id(instance):
+            raise ValueError("archive context does not match evaluation context")
         if not set(cohort_ids).issubset(archive.fronts):
             raise ValueError("active cohort candidates must exist in every archive")
 
