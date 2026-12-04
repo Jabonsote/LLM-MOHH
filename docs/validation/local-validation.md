@@ -367,3 +367,9 @@ La prueba compara una cohorte CX/OX sin duplicar la evaluación por estrategia.
 La validación ejecuta `301 passed`; Mypy, Ruff y formato pasan. Esta API prepara
 la reutilización por LLaMEA, pero no implica que exista todavía un sandbox real
 ni ejecución autorizada de código generado.
+
+En `3193120` el evaluador de población GE reutiliza directamente
+`evaluate_permutation_cohort`; se eliminaron el bucle y el ranking duplicados
+del módulo GE. La suite completa permanece en `301 passed` y Mypy, Ruff y
+formato pasan. El cambio mantiene el flujo científico existente y reduce el
+acoplamiento entre estrategias de búsqueda y evaluación.
