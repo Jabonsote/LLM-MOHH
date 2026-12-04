@@ -53,6 +53,12 @@ def test_load_result_rejects_tampered_artifact(tmp_path):
         load_result(path)
 
 
+def test_verify_result_rejects_duplicate_json_keys(tmp_path):
+    path = tmp_path / "duplicate.result.json"
+    path.write_text('{"status":"completed","status":"failed"}', encoding="utf-8")
+    assert not verify_result(path)
+
+
 def test_verify_result_rejects_structurally_invalid_payload_with_valid_hash(tmp_path):
     path = save_result(tmp_path, _result())
     payload = json.loads(path.read_text(encoding="utf-8"))
