@@ -845,3 +845,8 @@ En `f53bf3e` los operadores clásicos rechazan además padres con dtype no enter
 evitando aceptar permutaciones numéricamente equivalentes pero incompatibles
 con el contrato científico. Las pruebas específicas ejecutan `10 passed` y
 Ruff y Mypy pasan.
+
+En `0374b99` el contrato común de MOEA valida semillas no negativas y de tipo
+entero antes de delegar en pymoo, MOEA/D o sus generadores aleatorios. La suite
+ejecuta `569 passed, 1 skipped`; cobertura de líneas `92.71%`, ramas `86.04%`;
+formato, Ruff, Mypy y el gate de ramas pasan.
