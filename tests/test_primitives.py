@@ -20,11 +20,14 @@ def test_builtin_primitives_are_explicit_and_callable():
     assert all(sorted(child.tolist()) == [0, 1, 2, 3] for child in children)
 
 
-def test_interpreter_rejects_unknown_or_composed_code():
+def test_interpreter_rejects_unknown_code_and_supports_safe_composition():
     with pytest.raises(ValueError):
         primitive("eval('bad')")
-    with pytest.raises(ValueError):
-        interpret_permutation(("cx", "pmx"))
+    operator = interpret_permutation(("cx", "pmx"))
+    first = np.array([0, 1, 2, 3])
+    second = np.array([3, 2, 1, 0])
+    children = operator.implementation(first, second, np.random.default_rng(4))
+    assert all(sorted(child.tolist()) == [0, 1, 2, 3] for child in children)
 
 
 def test_custom_primitive_uses_injected_registry_without_interpreter_changes():
