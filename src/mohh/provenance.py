@@ -3,6 +3,7 @@
 import hashlib
 import platform
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,16 @@ def experiment_provenance(
 def _nearest_lockfile(package_dir: Path) -> Path | None:
     for parent in (package_dir, *package_dir.parents):
         candidate = parent / "uv.lock"
-        if candidate.is_file():
+        if candidate.is_file() and _is_project_root(parent):
             return candidate
     return None
+
+
+def _is_project_root(directory: Path) -> bool:
+    project_file = directory / "pyproject.toml"
+    try:
+        document = tomllib.loads(project_file.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    project = document.get("project")
+    return isinstance(project, dict) and project.get("name") == "llm-mohh"
