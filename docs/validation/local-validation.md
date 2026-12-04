@@ -503,3 +503,9 @@ La cobertura fue 90.27% de líneas (3,059/3,279) y 79.27% de ramas (715/902).
 El gate configurado de líneas alcanza el 90%; el objetivo científico de 85% de
 ramas aún no se alcanza. Los módulos con menor cobertura deben priorizarse con
 pruebas de comportamiento relevantes, sin pruebas artificiales.
+
+En `c5b7a39` se corrigió la decisión de aceptación de LLaMEA cuando se inyecta
+un evaluador de cohorte: la comparación utiliza el score actualizado del
+incumbente dentro del mismo contexto, en lugar del score escalar anterior.
+También se valida que ese score sea finito. La regresión específica y la suite
+completa quedan en `325 passed, 1 skipped`; Ruff, formato y Mypy pasan.
