@@ -1,42 +1,47 @@
 # Matriz de extensibilidad actual
 
-Esta matriz refleja únicamente componentes existentes en el checkout. Una
-categoría pendiente no se considera satisfecha por tener un nombre previsto
-en `plan/`.
+Esta matriz refleja componentes existentes en el checkout. “Parcial” significa
+que hay flujo ejecutable reducido, pero no equivalencia científica completa.
 
-| Categoría | Contrato | Registro | Prueba de extensión | Regresión | Estado |
-|---|---|---|---|---|---|
-| Problema mQAP | `MQAP.evaluate` y dimensiones | directo en composición | `tests/test_problems.py`, `tests/test_kc.py` | 75 tests | IMPLEMENTED_AND_TESTED |
-| Instancia KC | manifiesto de dataset + hash | manifiesto | `scripts/mqap/build_manifest.py` sobre 80/20 | `dataset-verify` | IMPLEMENTED_AND_TESTED |
-| Operadores CX/PMX/OX | `Operator` interno + adaptador pymoo | `OPERATORS` | `tests/test_classical.py`, demo | demo CX/PMX | IMPLEMENTED_AND_TESTED |
-| Representación permutación | pre/poscondiciones de operadores | implícito en mQAP | propiedades sintéticas | demo | PARTIAL |
-| MOEA/D | adaptador pymoo | composición directa | demo reducido | 75 tests | PARTIAL |
-| Configuración | `DemoConfig` | selección directa | `tests/test_configuration.py` | demo | PARTIAL |
-| Persistencia | manifiesto y hash | almacenamiento local | `tests/test_demo.py` | integridad | PARTIAL |
-| Indicadores | funciones de `fronts.py` | no existe | tests matemáticos del prototipo | pendiente protocolo | PARTIAL |
-| Ranking Morales | no implementado | no existe | arnés separado, sin oráculo ejecutado | no aplica | NOT_IMPLEMENTED |
-| Gramática/primitivas GE | no implementado | no existe | no disponible | no aplica | NOT_IMPLEMENTED |
-| Búsqueda GE/LLaMEA | no implementado | no existe | no disponible | no aplica | NOT_IMPLEMENTED |
-| Otros MOEAs | no implementado | no existe | no disponible | no aplica | NOT_IMPLEMENTED |
-| Cooperación/agregación | no implementado | no existe | no disponible | decisión científica pendiente | BLOCKED |
-| Proveedor LLM/sandbox | no implementado | no existe | no disponible | seguridad pendiente | BLOCKED |
-| Ejecución paralela/SLURM | no implementado | no existe | no disponible | infraestructura pendiente | NOT_IMPLEMENTED |
+| Categoría | Contrato | Registro | Prueba de extensión | Estado |
+|---|---|---|---|---|
+| Problemas compatibles | `Problem` y capacidades | composición/registro | `tests/test_problems.py` | IMPLEMENTED_AND_TESTED |
+| Instancia KC | cargador estructurado + manifiesto/hash | registro de datasets | `tests/test_kc.py` | IMPLEMENTED_AND_TESTED |
+| CX/PMX/OX | `PairOperator` | registro inyectable | `tests/test_classical.py` | IMPLEMENTED_AND_TESTED |
+| Permutaciones | capacidades y pre/poscondiciones | problema/operador | `tests/test_semantic_characterization.py` | IMPLEMENTED_AND_TESTED |
+| MOEA/D | `Moea` + `MoeaResult` | factory | `tests/test_moead.py` | IMPLEMENTED_AND_TESTED |
+| NSGA-II/SMS-EMOA | `Moea` + `MoeaResult` | factory | adaptadores y composición | IMPLEMENTED_AND_TESTED |
+| MOEAs externos de pymoo | `AlgorithmFactory` + capacidades | `MoeaRegistry.register_pymoo` | `tests/test_moea_composition.py` | IMPLEMENTED_AND_TESTED |
+| Configuración | modelos componibles | composición explícita | `tests/test_experiment_composition.py` | PARTIAL |
+| Persistencia/checkpoints | manifiestos y estados versionados | almacenamiento local | `tests/test_checkpoints.py` | PARTIAL |
+| Indicadores | contratos de indicadores | `IndicatorRegistry` | `tests/test_indicators.py` | PARTIAL |
+| Ranking compartido | `EvaluationResult`/`RankingSnapshot` | pipeline histórico | `tests/test_ranking_*.py` | PARTIAL |
+| Gramática/primitivas GE | parser, mapper y registro | registros inyectables | `tests/test_grammar*.py` | PARTIAL |
+| GE/LLaMEA | evaluador y ranking compartidos | composición de búsqueda | pruebas de búsqueda | PARTIAL |
+| Cooperación/agregación | snapshots y agregación | composición | `tests/test_cooperative_evaluation.py` | PARTIAL |
+| Proveedor LLM/replay | `LlmProvider` y registros | inyección | `tests/test_ge_and_llm.py` | PARTIAL |
+| Sandbox | política de validación | backend rechazador | `tests/test_sandbox.py` | PARTIAL |
+| Paralelismo/SLURM | pendiente | pendiente | no disponible | NOT_IMPLEMENTED |
 
 ## Evidencia de acoplamiento
 
-- Agregar OX no requirió modificar el problema, el adaptador de MOEA/D, la
-  persistencia ni el ranking; solo el registro, la configuración del prototipo
-  y sus pruebas.
-- Agregar una instancia KC no requiere editar Python: el generador de
-  manifiestos descubre archivos del split y `dataset-verify` comprueba hashes.
-- El cálculo mQAP puede probarse sin importar pymoo; `PymooMQAP` es el único
-  adaptador que conoce `ElementwiseProblem`.
-- La equivalencia científica con Morales sigue sin demostrarse. Las pruebas
-  sintéticas y de contrato no se contabilizan como caracterización.
+- Agregar OX no requiere modificar el problema ni el adaptador pymoo; se
+  inyecta mediante el contrato de pareja.
+- Registrar un algoritmo compatible de pymoo no requiere modificar GE,
+  LLaMEA ni el coordinador: se utiliza `MoeaRegistry.register_pymoo`.
+- Agregar una instancia KC no requiere editar Python: el manifiesto identifica
+  el archivo y `dataset-verify` comprueba sus hashes.
+- El cálculo mQAP puede probarse sin importar pymoo; el adaptador es externo
+  al problema de dominio.
 
-## Puertas aún necesarias
+La equivalencia científica con Morales, el sandbox real, los proveedores de
+pago, SLURM, la evaluación final y los experimentos completos siguen sin
+demostrarse. Las pruebas sintéticas y de contrato no se contabilizan como
+caracterización histórica.
 
-La siguiente extensión de producción debe ser un contrato tipado de resultado
-MOEA/D y su adaptador independiente. Después podrán introducirse registros de
-problemas, operadores y MOEAs mediante composición, sin crear registros para
-categorías que todavía no tienen implementación real.
+## Puertas siguientes
+
+Cerrar la configuración de instancias externas y los flujos GE/LLaMEA
+completos; después ampliar caracterización y validar los protocolos frente a
+referencias autorizadas. La existencia de contratos y pruebas reducidas no se
+presenta como equivalencia histórica.
