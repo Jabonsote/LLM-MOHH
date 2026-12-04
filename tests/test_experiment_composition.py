@@ -4,8 +4,12 @@ import numpy as np
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.configuration_models import ComponentConfig
-from mohh.experiments.classical import run_experiment, run_problem
+from mohh.configuration_models import ComponentConfig, ExperimentConfig
+from mohh.experiments.classical import (
+    run_configured_experiment,
+    run_experiment,
+    run_problem,
+)
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig, build_moea
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
@@ -41,3 +45,22 @@ def test_build_moea_resolves_component_configs_without_algorithm_conditions():
     result = run_experiment(PymooProblem(problem), algorithm, seed=4)
     assert result.status == "completed"
     assert result.requested_generations == 1
+
+
+def test_configured_experiment_resolves_budget_and_components():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    config = ExperimentConfig.from_mapping(
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2", "parameters": {"population_size": 6}},
+            "budget": {"unit": "generations", "value": 2},
+            "seed": 9,
+        }
+    )
+    result = run_configured_experiment(config, problem)
+    assert result.requested_generations == 2
+    assert result.seed == 9

@@ -9,9 +9,10 @@ import numpy as np
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration import DemoConfig
+from mohh.configuration_models import ExperimentConfig
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
-from mohh.moea import MoeadAdapter, MoeadConfig
+from mohh.moea import MoeadAdapter, MoeadConfig, build_moea
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
@@ -66,6 +67,17 @@ def run_problem(problem: Problem, algorithm: Moea, *, seed: int) -> MoeaResult:
 def run_experiment(problem: Problem, algorithm: Moea, *, seed: int) -> MoeaResult:
     """Execute injected scientific components through the public use case."""
     return run_problem(problem, algorithm, seed=seed)
+
+
+def run_configured_experiment(config: ExperimentConfig, problem: Problem) -> MoeaResult:
+    """Resolve configured components and execute one domain problem."""
+    if config.budget.unit != "generations":
+        raise ValueError("the local experiment currently requires generation budget")
+    parameters = dict(config.moea.parameters or {})
+    parameters.setdefault("generations", config.budget.value)
+    moea_config = config.moea.__class__(config.moea.name, parameters)
+    algorithm = build_moea(config.operator, moea_config)
+    return run_experiment(PymooProblem(problem), algorithm, seed=config.seed)
 
 
 def _experiment_id(config: dict[str, Any], provenance: dict[str, Any]) -> str | None:
