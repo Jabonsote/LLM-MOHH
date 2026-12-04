@@ -37,3 +37,12 @@ def test_rank_evaluations_rejects_mixed_contexts():
 
     with pytest.raises(ValueError, match="shared"):
         rank_evaluations((result(first), result(second)))
+
+
+def test_rank_evaluations_rejects_duplicate_candidates():
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    results = tuple(
+        EvaluationResult("same", context, {"i1": np.ones((1, 2))}, 1) for _ in range(2)
+    )
+    with pytest.raises(ValueError, match="unique"):
+        rank_evaluations(results)

@@ -16,6 +16,13 @@ def morales_hypervolume(
     """
     points = np.asarray(front, dtype=np.float64)
     ref = np.asarray(reference, dtype=np.float64)
-    if points.ndim != 2 or ref.ndim != 1 or points.shape[1] != ref.size:
+    if (
+        points.ndim != 2
+        or points.shape[0] == 0
+        or ref.ndim != 1
+        or points.shape[1] != ref.size
+        or not np.isfinite(points).all()
+        or not np.isfinite(ref).all()
+    ):
         raise ValueError("front and reference dimensions must match")
     return float(HV(ref_point=ref)(points))

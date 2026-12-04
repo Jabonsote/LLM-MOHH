@@ -1,5 +1,6 @@
 """Deterministic rank assignment for indicator values."""
 
+import math
 from collections.abc import Sequence
 
 
@@ -7,7 +8,12 @@ def descending_positions(values: Sequence[float]) -> tuple[float, ...]:
     """Return one-based average ranks, with larger values ranked first."""
     if not values:
         raise ValueError("at least one value is required")
-    if any(not isinstance(value, (int, float)) for value in values):
+    if any(
+        not isinstance(value, (int, float))
+        or isinstance(value, bool)
+        or not math.isfinite(float(value))
+        for value in values
+    ):
         raise TypeError("ranking values must be numeric")
     ordered = sorted(enumerate(values), key=lambda item: item[1], reverse=True)
     ranks = [0.0] * len(values)
