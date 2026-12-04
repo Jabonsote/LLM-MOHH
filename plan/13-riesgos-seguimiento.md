@@ -206,3 +206,20 @@ ciclomático de Ruff y gates de cobertura, pero el último resultado verificado
 permanece en 90,41% de líneas y 82,38% de ramas: falla el mínimo de ramas de
 85%. Por tanto, el estado sigue siendo 0/26 incrementos aceptados hasta cerrar
 las puertas científicas y de integración definidas en `11-incrementos.md`.
+
+### Refactor de contratos y composición GE — `d870250`, `196194d`
+
+`MappingResult.__post_init__` delega sus validaciones a cuatro helpers
+cohesivos, conservando el orden y los mensajes de error. `build_report` separa
+validación y serialización. La integración `run_configured_ge` compone
+MOEA/D, NSGA-II o SMS-EMOA mediante el registro existente y devuelve la
+clasificación de la cohorte usada para el último reemplazo. Verificación en
+`196194d`: 787 pruebas aprobadas, 1 omitida; 90,52% líneas, 82,49% ramas;
+Ruff y Mypy pasan. El gate de ramas falla. Tamaños: 14 módulos, 42 funciones
+y 3 clases sobre umbrales; Lizard: 8.808 NLOC, CCN media 4,7 y 50
+advertencias. Los detalles están en `docs/validation/local-validation.md`.
+
+El flujo GE continúa disponible como API programática. No existe aún un caso
+de uso CLI/configurado y persistido que ejecute una búsqueda GE/LLaMEA, y el
+smoke no usa operadores nuevos ni datos del split 80/20. El resultado no
+acepta incrementos por sí mismo ni acredita equivalencia científica.
