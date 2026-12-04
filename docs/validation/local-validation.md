@@ -2,15 +2,15 @@
 
 ## Última validación ejecutada
 
-Fecha: 2026-12-04. Commit de implementación evaluado: `903ab8d`.
+Fecha: 2026-12-04. Commit de implementación evaluado: `56b14c5`.
 Entorno: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
 | Comprobación | Resultado |
 |---|---|
 | Instalación (`uv sync --locked --group dev`) | PASS |
-| Suite (`uv run pytest -q`) | PASS: 717 passed, 1 skipped |
-| Cobertura líneas, ramas (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | MEASURED: 91.18% líneas; 83.71% ramas; gate de ramas PENDING |
+| Suite (`uv run pytest -q`) | PASS: 719 passed, 1 skipped |
+| Cobertura líneas, ramas (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | MEASURED: 91.16% líneas; 83.68% ramas; gate de ramas PENDING |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Formato (`uv run ruff format --check src scripts tests`) | PASS: 193 archivos |
 | Mypy (`uv run mypy`) | PASS: 124 archivos fuente |
@@ -21,12 +21,14 @@ La cobertura de ramas está debajo de la meta de 85%; no se presenta como
 aprobada. Los tamaños se reportan como oportunidades de revisión, no se
 resuelven mediante exclusiones. La suite incluye una prueba de equivalencia
 entre ejecución GE continua y reanudada; no representa equivalencia con el
-protocolo científico histórico.
+protocolo científico histórico. El replay LLM verifica identidad, hash efectivo,
+parámetros y secuencia; registra por separado los intentos de una solicitud
+repetida.
 
 ## Evidencia histórica
 
 Las entradas siguientes corresponden a commits anteriores y se conservan como
-historial; no son resultados del commit `903ab8d`.
+historial; no son resultados del commit `56b14c5`.
 
 Fecha de ejecución: 2026-12-04. Commit evaluado: `e32b2eb`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
