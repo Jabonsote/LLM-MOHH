@@ -21,6 +21,23 @@ def test_mapper_wraps_and_fails_closed_after_limit():
     assert result.invalid
 
 
+def test_mapper_reports_tree_depth_and_accumulated_wrapping():
+    linear = parse_bnf("<start> ::= <a>\n<a> ::= <b>\n<b> ::= <c>\n<c> ::= cx")
+    result = map_genome(linear, (0, 0, 0, 0), max_wraps=0)
+    assert result.depth == 4
+    assert result.used_codons == 4
+    assert result.codon_cursor == 4
+
+
+def test_mapper_reports_accumulated_consumption_and_positions_after_wrap():
+    grammar = parse_bnf("<start> ::= <a>\n<a> ::= <a> | cx")
+    result = map_genome(grammar, (0,), max_wraps=3, max_depth=10)
+    assert result.invalid
+    assert result.failure_reason == "WRAP_LIMIT"
+    assert result.used_codons == 4
+    assert result.unique_codon_positions_used == (0,)
+
+
 def test_validation_rejects_undefined_symbols():
     grammar = parse_bnf("<start> ::= <missing>")
     with pytest.raises(ValueError, match="undefined"):
