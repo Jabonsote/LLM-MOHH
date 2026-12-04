@@ -23,6 +23,25 @@ def test_llamea_accepts_only_improvements_by_default():
     assert result.proposals == (3, 1, 2)
 
 
+def test_llamea_can_compare_incumbent_and_proposal_in_one_cohort():
+    calls = []
+
+    def evaluate_cohort(candidates):
+        calls.append(candidates)
+        return tuple(float(candidate) for candidate in candidates)
+
+    result = run_llamea(
+        4,
+        LLaMEAConfig(iterations=1),
+        generate=lambda _candidate, _iteration: 2,
+        evaluate=float,
+        evaluate_cohort=evaluate_cohort,
+    )
+    assert result.incumbent == 2
+    assert calls == [(4, 2)]
+    assert result.scores == (4.0, 2.0)
+
+
 def test_llamea_rejects_invalid_budget():
     with pytest.raises(ValueError, match="positive"):
         LLaMEAConfig(iterations=0)

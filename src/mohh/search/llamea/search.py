@@ -11,6 +11,7 @@ Candidate = TypeVar("Candidate")
 Generate = Callable[[Candidate, int], Candidate]
 GenerateWithFeedback = Callable[[Candidate, int, FeedbackArtifact], Candidate]
 Evaluate = Callable[[Candidate], float]
+EvaluateCohort = Callable[[tuple[Candidate, ...]], tuple[float, ...]]
 FeedbackFactory = Callable[[Candidate, float, int], FeedbackArtifact]
 
 
@@ -41,6 +42,7 @@ def run_llamea(
     *,
     generate: Generate[Candidate],
     evaluate: Evaluate[Candidate],
+    evaluate_cohort: EvaluateCohort[Candidate] | None = None,
     generate_with_feedback: GenerateWithFeedback[Candidate] | None = None,
     feedback_factory: FeedbackFactory[Candidate] | None = None,
 ) -> LLaMEAResult[Candidate]:
@@ -63,7 +65,9 @@ def run_llamea(
         proposal = _generate_proposal(
             generate, generate_with_feedback, incumbent, iteration, artifact
         )
-        proposal_score = evaluate(proposal)
+        current_score, proposal_score = _evaluate_proposal(
+            incumbent, proposal, evaluate, evaluate_cohort, score
+        )
         _validate_score(proposal_score)
         proposals.append(proposal)
         is_better = _accepts(proposal_score, score, config.accept_equal)
@@ -123,3 +127,18 @@ def _accepts(proposal_score: float, current_score: float, accept_equal: bool) ->
 def _validate_score(score: float) -> None:
     if not math.isfinite(float(score)):
         raise ValueError("LLaMEA evaluator must return a finite score")
+
+
+def _evaluate_proposal(
+    incumbent: Candidate,
+    proposal: Candidate,
+    evaluate: Evaluate[Candidate],
+    evaluate_cohort: EvaluateCohort[Candidate] | None,
+    current_score: float,
+) -> tuple[float, float]:
+    if evaluate_cohort is None:
+        return current_score, evaluate(proposal)
+    scores = evaluate_cohort((incumbent, proposal))
+    if len(scores) != 2:
+        raise ValueError("cohort evaluator must return one score per candidate")
+    return scores[0], scores[1]
