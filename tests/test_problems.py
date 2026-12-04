@@ -39,6 +39,7 @@ def test_pymoo_adapter_delegates_to_domain_problem():
 class SyntheticPermutationProblem:
     n_var = 3
     n_obj = 2
+    representation = "permutation"
 
     def evaluate(self, solution):
         values = np.asarray(solution)
@@ -48,6 +49,7 @@ class SyntheticPermutationProblem:
 class BoundedContinuousProblem:
     n_var = 2
     n_obj = 2
+    representation = "real"
     lower_bounds = np.array([-1.0, -2.0])
     upper_bounds = np.array([1.0, 2.0])
 
@@ -68,6 +70,18 @@ def test_generic_adapter_accepts_optional_continuous_bounds():
     assert adapter.xl.tolist() == [-1.0, -2.0]
     assert adapter.xu.tolist() == [1.0, 2.0]
     assert adapter.evaluate(np.array([0.5, -1.0])).tolist() == [0.25, 1.0]
+
+
+def test_generic_adapter_requires_explicit_representation():
+    class UnlabeledProblem:
+        n_var = 2
+        n_obj = 2
+
+        def evaluate(self, solution):
+            return np.asarray(solution)
+
+    with pytest.raises(ValueError, match="representation"):
+        PymooProblem(UnlabeledProblem())
 
 
 @pytest.mark.parametrize("field", ["n_var", "n_obj"])
