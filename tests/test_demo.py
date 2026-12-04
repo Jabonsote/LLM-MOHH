@@ -104,6 +104,33 @@ def test_verify_rejects_structurally_invalid_manifest_with_valid_checksum(tmp_pa
     assert not verify_run(path)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("provenance", {"dataset_sha256": "0" * 64}),
+        ("solutions", [[0], [1]]),
+    ],
+)
+def test_verify_rejects_invalid_manifest_shapes_with_valid_checksum(
+    tmp_path, field, value
+):
+    path = save_run(tmp_path, run_demo("cx", 42))
+    payload = json.loads(path.read_text())
+    payload[field] = value
+    payload["content_sha256"] = manifest_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_run(path)
+
+
+def test_verify_rejects_non_finite_front_with_valid_checksum(tmp_path):
+    path = save_run(tmp_path, run_demo("cx", 42))
+    payload = json.loads(path.read_text())
+    payload["front"][0][0] = "not-a-number"
+    payload["content_sha256"] = manifest_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_run(path)
+
+
 def test_cli_writes_a_synthetic_manifest(tmp_path):
     completed = subprocess.run(
         [
