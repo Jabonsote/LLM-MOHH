@@ -19,8 +19,14 @@ class SymbolMetrics:
     expected_pending_delta: float
 
 
-def analyze_symbols(grammar: Grammar) -> dict[str, SymbolMetrics]:
+def analyze_symbols(
+    grammar: Grammar, *, codon_values: int = 256
+) -> dict[str, SymbolMetrics]:
     """Calculate local metrics without modifying the grammar model."""
+    if isinstance(codon_values, bool) or not isinstance(codon_values, int):
+        raise ValueError("codon_values must be an integer")
+    if codon_values < 1:
+        raise ValueError("codon_values must be positive")
     incoming = {symbol: 0 for symbol in grammar.productions}
     depths = {symbol: inf for symbol in grammar.productions}
     codons = {symbol: inf for symbol in grammar.productions}
@@ -45,7 +51,9 @@ def analyze_symbols(grammar: Grammar) -> dict[str, SymbolMetrics]:
                 codons[symbol] = min(codons[symbol], consumption)
                 changed = True
     return {
-        symbol: _metrics(symbol, choices, incoming[symbol], depths, codons)
+        symbol: _metrics(
+            symbol, choices, incoming[symbol], depths, codons, codon_values
+        )
         for symbol, choices in grammar.productions.items()
     }
 
@@ -56,6 +64,7 @@ def _metrics(
     incoming: int,
     depths: dict[str, float],
     codons: dict[str, float],
+    codon_values: int,
 ) -> SymbolMetrics:
     return SymbolMetrics(
         alternatives=len(choices),
@@ -66,17 +75,23 @@ def _metrics(
         terminal_alternatives=sum(
             not any(_is_nonterminal(token) for token in choice) for choice in choices
         ),
-        recursive_alternatives=sum(f"<{symbol}>" in choice for choice in choices),
+        recursive_alternatives=sum(
+            any(token == f"<{symbol}>" for token in choice) for choice in choices
+        ),
         minimum_derivation_depth=_finite_value(depths[symbol]),
         minimum_codon_consumption=_finite_value(codons[symbol]),
-        expected_pending_delta=_expected_pending_delta(choices),
+        expected_pending_delta=_expected_pending_delta(choices, codon_values),
     )
 
 
-def _expected_pending_delta(choices: tuple[tuple[str, ...], ...]) -> float:
+def _expected_pending_delta(
+    choices: tuple[tuple[str, ...], ...], codon_values: int
+) -> float:
     if not choices:
         return 0.0
-    probabilities = modulo_probabilities(len(choices)).probabilities
+    probabilities = modulo_probabilities(
+        len(choices), codon_values=codon_values
+    ).probabilities
     return sum(
         probability * (sum(_is_nonterminal(token) for token in choice) - 1)
         for probability, choice in zip(probabilities, choices, strict=True)
