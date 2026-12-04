@@ -158,6 +158,22 @@ def test_checkpoint_rejects_structurally_invalid_state_with_valid_hash(tmp_path)
         load_checkpoint(path, expected_identity=identity)
 
 
+def test_checkpoint_rejects_unrestorable_rng_state_with_valid_hash(tmp_path):
+    path = tmp_path / "run.checkpoint.json"
+    identity = CheckpointIdentity("experiment-1")
+    save_checkpoint(path, identity=identity, state=_state())
+    payload = json.loads(path.read_text())
+    payload["state"]["rng_state"] = {"bit_generator": "unknown"}
+    unsigned = {
+        key: value for key, value in payload.items() if key != "checkpoint_sha256"
+    }
+    payload["checkpoint_sha256"] = digest(encode(unsigned))
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="RNG state"):
+        load_checkpoint(path, expected_identity=identity)
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     (
