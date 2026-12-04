@@ -938,3 +938,9 @@ ciclomática sin cambiar sus contratos. El análisis C901 con umbral 10 pasa.
 En `3db27f8` Ruff incorpora C901 con complejidad máxima 10 como quality gate
 persistente. La suite ejecuta `591 passed, 1 skipped`; cobertura de líneas
 `92.53%`, ramas `85.89%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `7f928ba` los ejecutores de sandbox validan explícitamente el código fuente
+textual y la instancia de `SandboxPolicy` antes de entrar en la frontera de
+aislamiento, manteniendo el rechazo seguro por defecto. La suite ejecuta `593
+passed, 1 skipped`; cobertura de líneas `92.54%`, ramas `85.93%`; Ruff, formato,
+Mypy y el gate de ramas pasan.
