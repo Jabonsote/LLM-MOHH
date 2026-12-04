@@ -27,6 +27,12 @@ def test_rank_cohort_rejects_incompatible_contexts():
         rank_cohort({"a": np.ones((1, 2)), "b": np.ones((1, 3))})
 
 
+@pytest.mark.parametrize("candidate_id", ("", 1))
+def test_rank_cohort_rejects_invalid_candidate_identity(candidate_id):
+    with pytest.raises(ValueError, match="identities"):
+        rank_cohort({candidate_id: np.array([[1.0, 2.0]])})
+
+
 def test_historical_ranking_recalculates_hv_against_updated_nadir():
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     historical = rank_historical(

@@ -65,6 +65,10 @@ def rank_cohort(
     if not candidate_fronts:
         raise ValueError("candidate cohort must not be empty")
     candidate_ids = tuple(candidate_fronts)
+    if any(
+        not isinstance(candidate, str) or not candidate for candidate in candidate_ids
+    ):
+        raise ValueError("candidate identities must be nonempty strings")
     fronts = [_front(candidate_fronts[candidate]) for candidate in candidate_ids]
     objective_counts = {front.shape[1] for front in fronts}
     if len(objective_counts) != 1:
