@@ -642,3 +642,9 @@ identidades, generaciones, evaluaciones, tareas, RNG, población y eventos
 estructuralmente inválidos. La suite ejecuta `459 passed, 1 skipped`; cobertura
 de líneas con ramas `91.93%`; Ruff, formato y Mypy pasan. La cobertura agregada
 de ramas continúa por debajo del objetivo del 85%.
+
+En `ee53115` se añadieron casos negativos para contratos LLM: mensajes,
+modelos, solicitudes, errores, hashes, tokens, latencia y tipos incompatibles.
+La suite ejecuta `469 passed, 1 skipped`; `llm_contracts.py` alcanza 98% de
+cobertura de líneas; Ruff, formato y Mypy pasan. El objetivo agregado de ramas
+del 85% continúa pendiente.
