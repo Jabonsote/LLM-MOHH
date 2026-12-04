@@ -1,7 +1,7 @@
 """Shared contracts for multiobjective evolutionary algorithm adapters."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
@@ -14,7 +14,7 @@ class MoeaResult:
     """Common scientific result independent of the selected MOEA."""
 
     front: NDArray[np.float64]
-    solutions: NDArray[np.int64]
+    solutions: NDArray[Any]
     evaluations: int
     generations: int
     requested_generations: int
@@ -26,7 +26,7 @@ class MoeaResult:
     def __post_init__(self) -> None:
         """Protect numerical results from mutation after publication."""
         front = np.array(self.front, dtype=np.float64, copy=True)
-        solutions = np.array(self.solutions, dtype=np.int64, copy=True)
+        solutions = np.array(self.solutions, copy=True)
         front.setflags(write=False)
         solutions.setflags(write=False)
         object.__setattr__(self, "front", front)
