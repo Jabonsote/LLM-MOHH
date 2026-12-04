@@ -955,3 +955,9 @@ En `3328324` el cargador KC exige dimensiones positivas y encabezados completos,
 pero conserva metadatos estructurados autorizados como `max flows` y `seed`.
 La suite ejecuta `598 passed, 1 skipped`; cobertura de líneas `92.56%`, ramas
 `86.00%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `f0d53ad` la validación de manifiestos rechaza identidades de ejecución y
+procedencia compuestas solo por espacios, además de exigir dimensiones
+consistentes para soluciones y objetivos. La suite ejecuta `603 passed, 1
+skipped`; cobertura de líneas `92.56%`, ramas `86.00%`; Ruff, formato, Mypy y el
+gate de ramas pasan.
