@@ -114,6 +114,8 @@ def test_checkpoint_rejects_structurally_invalid_state_with_valid_hash(tmp_path)
         ("mapping", {"invalid": True}),
         ("mapping", {"unique_codon_positions_used": [99]}),
         ("mapping", {"genome": [9]}),
+        ("mapping", {"used_codons": 0}),
+        ("mapping", {"failure_reason": ""}),
     ),
 )
 def test_checkpoint_rejects_inconsistent_mapping_with_valid_hash(

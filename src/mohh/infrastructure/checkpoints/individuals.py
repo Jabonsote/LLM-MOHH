@@ -96,6 +96,7 @@ def _valid_mapping(value: dict[str, Any], genome: list[Any]) -> bool:
         value["invalid"]
         and phenotype is None
         and isinstance(value["failure_reason"], str)
+        and bool(value["failure_reason"])
     )
     return (
         (_strings(value["phenotype"]) or value["phenotype"] is None)
@@ -103,6 +104,8 @@ def _valid_mapping(value: dict[str, Any], genome: list[Any]) -> bool:
         and value["genome"] == genome
         and _ints(value["unique_codon_positions_used"])
         and valid_positions
+        and len(positions) <= value["used_codons"]
+        and value["used_codons"] <= value["expansions"]
         and _nonnegative_int(value["codon_cursor"])
         and value["codon_cursor"] <= len(genome)
         and all(_nonnegative_int(value[field]) for field in integer_fields)
