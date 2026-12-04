@@ -39,6 +39,8 @@ class MappingResult:
             for index in positions
         ):
             raise ValueError("used codon positions are invalid")
+        if len(positions) > self.used_codons or self.used_codons > self.expansions:
+            raise ValueError("mapping codon counters are inconsistent")
         if type(self.invalid) is not bool:
             raise ValueError("mapping invalid flag must be boolean")
         if self.invalid and not self.failure_reason:
