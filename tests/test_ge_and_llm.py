@@ -210,6 +210,20 @@ def test_llm_contracts_reject_ambiguous_parameters(parameters):
         LlmRequest("prompt", "test", parameters=parameters)
 
 
+def test_llm_contracts_accept_typed_generation_parameters():
+    request = LlmRequest(
+        "prompt",
+        "test",
+        parameters=(("temperature", 0.2), ("top_p", 0.9), ("seed", 42)),
+    )
+    assert request.effective_sha256
+
+
+def test_llm_contracts_reject_non_finite_generation_parameters():
+    with pytest.raises(ValueError, match="JSON scalar"):
+        LlmRequest("prompt", "test", parameters=(("temperature", float("nan")),))
+
+
 def test_effective_request_identity_changes_with_parameters():
     first = LlmRequest("prompt", "test", parameters=(("temperature", "0"),))
     second = LlmRequest("prompt", "test", parameters=(("temperature", "1"),))
