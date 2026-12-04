@@ -34,7 +34,16 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("observations", type=Path)
     report.add_argument("--experiment-id", required=True)
     report.add_argument("--commit", required=True)
+    _add_grammar_commands(commands)
     return parser
+
+
+def _add_grammar_commands(commands: Any) -> None:
+    grammar = commands.add_parser("grammar", help="inspect BNF grammars")
+    subcommands = grammar.add_subparsers(dest="grammar_command", required=True)
+    for name in ("inspect", "validate"):
+        command = subcommands.add_parser(name)
+        command.add_argument("grammar", type=Path)
 
 
 def _add_dataset_commands(commands: Any) -> None:
