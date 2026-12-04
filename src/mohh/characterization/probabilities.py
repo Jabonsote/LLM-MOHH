@@ -1,7 +1,7 @@
 """Probability metrics for grammar alternatives under codon modulo mapping."""
 
 from dataclasses import dataclass
-from math import log2
+from math import isfinite, log2
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,8 +32,7 @@ def reproduction_matrix(
     grammar: Grammar, *, codon_values: int = 256
 ) -> tuple[tuple[str, ...], NDArray[np.float64]]:
     """Build the expected nonterminal reproduction matrix."""
-    if codon_values < 1:
-        raise ValueError("codon_values must be positive")
+    _validate_codon_values(codon_values)
     symbols = tuple(grammar.productions)
     positions = {symbol: index for index, symbol in enumerate(symbols)}
     matrix = np.zeros((len(symbols), len(symbols)), dtype=np.float64)
@@ -66,8 +65,11 @@ def termination_probabilities(
     max_iterations: int = 10_000,
 ) -> TerminationAnalysis:
     """Estimate least fixed-point termination probabilities from zero."""
-    if tolerance <= 0 or max_iterations < 1:
+    _validate_codon_values(codon_values)
+    if not isfinite(tolerance) or tolerance <= 0 or max_iterations < 1:
         raise ValueError("tolerance must be positive and iterations must be positive")
+    if isinstance(max_iterations, bool) or not isinstance(max_iterations, int):
+        raise ValueError("max_iterations must be an integer")
     symbols = tuple(grammar.productions)
     previous = np.zeros(len(symbols), dtype=np.float64)
     positions = {symbol: index for index, symbol in enumerate(symbols)}
@@ -98,7 +100,10 @@ def modulo_probabilities(
     alternatives: int, *, codon_values: int = 256
 ) -> AlternativeProbabilities:
     """Return the exact distribution induced by ``codon % alternatives``."""
-    if alternatives < 1 or codon_values < 1:
+    if isinstance(alternatives, bool) or not isinstance(alternatives, int):
+        raise ValueError("alternatives must be an integer")
+    _validate_codon_values(codon_values)
+    if alternatives < 1:
         raise ValueError("alternatives and codon_values must be positive")
     counts = tuple(
         sum(value % alternatives == choice for value in range(codon_values))
@@ -112,3 +117,10 @@ def modulo_probabilities(
     return AlternativeProbabilities(
         alternatives, codon_values, counts, probabilities, entropy, normalized
     )
+
+
+def _validate_codon_values(codon_values: int) -> None:
+    if isinstance(codon_values, bool) or not isinstance(codon_values, int):
+        raise ValueError("codon_values must be an integer")
+    if codon_values < 1:
+        raise ValueError("codon_values must be positive")
