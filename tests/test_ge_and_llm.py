@@ -130,6 +130,26 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
 @pytest.mark.parametrize(
     "factory",
     (
+        lambda: LlmError("code", ""),
+        lambda: LlmError("code", "message", retryable="yes"),
+        lambda: LlmRequest("", "test"),
+        lambda: LlmRequest("prompt", " "),
+        lambda: LlmRequest("prompt", "test", request_id=" "),
+        lambda: LlmResponse(1, "test"),
+        lambda: LlmResponse("text", " "),
+        lambda: LlmResponse("text", "test", tokens=-1),
+        lambda: LlmResponse("text", "test", error="failure"),
+        lambda: LlmResponse("text", "test", latency_ms=float("inf")),
+    ),
+)
+def test_llm_contracts_reject_invalid_field_values(factory):
+    with pytest.raises(ValueError):
+        factory()
+
+
+@pytest.mark.parametrize(
+    "factory",
+    (
         lambda: LlmRequest("prompt", "test", request_id=None),
         lambda: LlmResponse("text", "test", response_id=" "),
         lambda: LlmError("", "message"),
