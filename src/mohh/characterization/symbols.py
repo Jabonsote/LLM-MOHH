@@ -21,6 +21,7 @@ def analyze_symbols(grammar: Grammar) -> dict[str, SymbolMetrics]:
     """Calculate local metrics without modifying the grammar model."""
     incoming = {symbol: 0 for symbol in grammar.productions}
     depths = {symbol: inf for symbol in grammar.productions}
+    codons = {symbol: inf for symbol in grammar.productions}
     for choices in grammar.productions.values():
         for choice in choices:
             for token in choice:
@@ -30,13 +31,19 @@ def analyze_symbols(grammar: Grammar) -> dict[str, SymbolMetrics]:
     while changed:
         changed = False
         for symbol, choices in grammar.productions.items():
-            candidates = [_choice_depth(choice, depths) for choice in choices]
-            candidate = min(candidates, default=inf)
-            if candidate < depths[symbol]:
-                depths[symbol] = candidate
+            depth = min(
+                (_choice_depth(choice, depths) for choice in choices), default=inf
+            )
+            consumption = min(
+                (_choice_consumption(choice, codons) for choice in choices),
+                default=inf,
+            )
+            if depth < depths[symbol] or consumption < codons[symbol]:
+                depths[symbol] = min(depths[symbol], depth)
+                codons[symbol] = min(codons[symbol], consumption)
                 changed = True
     return {
-        symbol: _metrics(symbol, choices, incoming[symbol], depths)
+        symbol: _metrics(symbol, choices, incoming[symbol], depths, codons)
         for symbol, choices in grammar.productions.items()
     }
 
@@ -46,6 +53,7 @@ def _metrics(
     choices: tuple[tuple[str, ...], ...],
     incoming: int,
     depths: dict[str, float],
+    codons: dict[str, float],
 ) -> SymbolMetrics:
     return SymbolMetrics(
         alternatives=len(choices),
@@ -58,13 +66,22 @@ def _metrics(
         ),
         recursive_alternatives=sum(f"<{symbol}>" in choice for choice in choices),
         minimum_derivation_depth=_finite_value(depths[symbol]),
-        minimum_codon_consumption=_finite_value(depths[symbol]),
+        minimum_codon_consumption=_finite_value(codons[symbol]),
     )
 
 
 def _choice_depth(choice: tuple[str, ...], depths: dict[str, float]) -> float:
     children = [
         depths.get(token[1:-1], inf) for token in choice if _is_nonterminal(token)
+    ]
+    return (
+        1 + max(children, default=0) if all(value < inf for value in children) else inf
+    )
+
+
+def _choice_consumption(choice: tuple[str, ...], codons: dict[str, float]) -> float:
+    children = [
+        codons.get(token[1:-1], inf) for token in choice if _is_nonterminal(token)
     ]
     return 1 + sum(children) if all(value < inf for value in children) else inf
 
