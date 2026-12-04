@@ -5,7 +5,7 @@ from math import isfinite
 from types import MappingProxyType
 from typing import Literal, Mapping
 
-from mohh.ranking.original import RankingSnapshot
+from mohh.ranking.models import RankingSnapshot
 
 FeedbackPolicy = Literal["disabled", "ranking"]
 

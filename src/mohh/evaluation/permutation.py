@@ -11,7 +11,7 @@ from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
 
 if TYPE_CHECKING:
-    from mohh.ranking.original import RankingSnapshot
+    from mohh.ranking.models import RankingSnapshot
 
 
 class MoeaRunner(Protocol):

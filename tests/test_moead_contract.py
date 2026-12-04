@@ -5,8 +5,8 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig
-from mohh.moea.moead_contract import moead_adapter
 from mohh.moea.contracts import MoeaResult
+from mohh.moea.moead_contract import moead_adapter
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import PymooRunConfig
 from mohh.operators.permutation import permutation_pair

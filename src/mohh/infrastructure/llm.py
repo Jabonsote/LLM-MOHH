@@ -4,14 +4,13 @@ from dataclasses import replace
 
 from mohh.infrastructure.llm_contracts import (
     LlmAttemptRecord,
-    LlmError,
     LlmProvider,
     LlmRequest,
     LlmRequestRecord,
     LlmResponse,
-    TokenUsage,
 )
 from mohh.infrastructure.llm_recording import RecordingProvider
+from mohh.infrastructure.llm_usage import LlmError, TokenUsage
 
 
 class LlmProviderError(RuntimeError):
