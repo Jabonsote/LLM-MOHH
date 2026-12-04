@@ -273,6 +273,12 @@ de coherencia entre soluciones y frente. La validación global ejecuta `291
 passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasan.
 
+En `db2c28d` la caracterización de muestreo añade `sampling_payload`, un
+documento JSON-compatible que conserva observaciones individuales del mapper
+junto con genotipos, fenotipos, consumo de codones, profundidad, wrapping y
+causas de fallo. La suite completa ejecuta `320 passed, 1 skipped`; Mypy, Ruff
+y formato pasan.
+
 En `7152cc0` `CooperativeEvaluation` valida que la agregación cubra exactamente
 la cohorte publicada y que todos los fitness sean finitos. Se añadió una prueba
 negativa para una agregación inconsistente. La suite completa ejecuta `319
