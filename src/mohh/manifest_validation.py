@@ -29,7 +29,11 @@ def valid_payload(payload: Any) -> bool:
         return False
     return (
         payload["schema_version"] == "prototype-1"
-        and _valid_hash_fields(payload, ("config_id", "experiment_id"))
+        and isinstance(payload["run_id"], str)
+        and bool(payload["run_id"])
+        and _valid_hash_fields(
+            payload, ("config_id", "experiment_id", "content_sha256")
+        )
         and _valid_configuration(payload)
         and _positive(payload.get("evaluations"))
         and _positive(payload.get("generations"))
