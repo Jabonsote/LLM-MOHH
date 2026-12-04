@@ -13,11 +13,16 @@ class IndicatorRegistry:
     """Immutable registry that rejects duplicate and unknown indicators."""
 
     def __init__(self, values: Mapping[str, Indicator] | None = None) -> None:
-        self._values = MappingProxyType(dict(values or {}))
+        entries = dict(values or {})
+        if any(not isinstance(name, str) or not name for name in entries):
+            raise ValueError("indicator names must be nonempty strings")
+        if any(not callable(indicator) for indicator in entries.values()):
+            raise TypeError("indicator must be callable")
+        self._values = MappingProxyType(entries)
 
     def register(self, name: str, indicator: Indicator) -> "IndicatorRegistry":
-        if not name:
-            raise ValueError("indicator name is required")
+        if not isinstance(name, str) or not name:
+            raise ValueError("indicator name must be a nonempty string")
         if name in self._values:
             raise ValueError(f"indicator already registered: {name}")
         if not callable(indicator):

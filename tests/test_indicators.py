@@ -27,3 +27,10 @@ def test_indicator_registry_validates_names_and_callables():
         IndicatorRegistry().register("", inverted_generational_distance)
     with pytest.raises(TypeError, match="callable"):
         IndicatorRegistry().register("invalid", object())
+
+
+def test_indicator_registry_validates_initial_values():
+    with pytest.raises(ValueError, match="names"):
+        IndicatorRegistry({1: inverted_generational_distance})
+    with pytest.raises(TypeError, match="callable"):
+        IndicatorRegistry({"invalid": object()})
