@@ -26,3 +26,9 @@ def test_event_log_preserves_order_and_publishes_jsonl(tmp_path):
 def test_event_log_rejects_missing_identity():
     with pytest.raises(ValueError, match="required"):
         EventLog("", "run")
+
+
+def test_event_log_rejects_non_json_data():
+    log = EventLog("experiment", "run")
+    with pytest.raises(ValueError, match="JSON-compatible"):
+        log.append("event", "e1", {"value": object()})
