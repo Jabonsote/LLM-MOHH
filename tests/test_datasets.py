@@ -57,6 +57,12 @@ def test_duplicate_instance_ids_are_rejected(tmp_path):
         build_manifest(tmp_path, entries)
 
 
+def test_instance_ids_cannot_be_whitespace(tmp_path):
+    (tmp_path / "a").write_text("data", encoding="utf-8")
+    with pytest.raises(ValueError, match="unique and nonempty"):
+        build_manifest(tmp_path, [{"id": " ", "path": "a", "split": "train"}])
+
+
 def test_missing_instance_is_detected(tmp_path):
     instance = tmp_path / "a"
     instance.write_text("data", encoding="utf-8")
@@ -69,6 +75,8 @@ def test_split_counts_reject_malformed_manifests():
     assert not matches_split_counts({}, train=1, test=0)
     assert not matches_split_counts({"instances": {}}, train=1, test=0)
     assert not matches_split_counts({"instances": [{}]}, train=1, test=0)
+    with pytest.raises(ValueError, match="nonnegative"):
+        matches_split_counts({"instances": []}, train=True, test=0)
 
 
 def test_symlink_outside_dataset_is_rejected(tmp_path):

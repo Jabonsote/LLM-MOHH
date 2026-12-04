@@ -11,7 +11,7 @@ T = TypeVar("T")
 
 def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> Path:
     """Resolve and verify one manifest entry by identity, not filename."""
-    if not isinstance(instance_id, str) or not instance_id:
+    if not isinstance(instance_id, str) or not instance_id.strip():
         raise ValueError("instance identity must be a nonempty string")
     if not isinstance(manifest, dict):
         raise ValueError("dataset manifest must be a mapping")
@@ -30,7 +30,7 @@ def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> 
     expected_hash = record.get("sha256")
     if (
         not isinstance(relative_path, str)
-        or not relative_path
+        or not relative_path.strip()
         or not isinstance(expected_hash, str)
         or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
     ):
