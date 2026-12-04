@@ -51,7 +51,7 @@ class MoeaResult:
             raise ValueError(
                 "internal generations cannot precede completed generations"
             )
-        if not self.status:
+        if not isinstance(self.status, str) or not self.status.strip():
             raise ValueError("result status is required")
         front.setflags(write=False)
         solutions.setflags(write=False)
