@@ -122,12 +122,18 @@ class LlmRequestRecord:
     prompt_sha256: str
     effective_sha256: str
     parameters: tuple[Parameter, ...]
+    prompt: str | None = None
 
     def __post_init__(self) -> None:
         _validate_record_identity(
             self.request_id, self.model, self.prompt_sha256, self.effective_sha256
         )
         _validate_parameters(self.parameters)
+        if self.prompt is not None:
+            if not self.prompt.strip():
+                raise ValueError("LLM request record prompt must be nonempty")
+            if sha256(self.prompt.encode("utf-8")).hexdigest() != self.prompt_sha256:
+                raise ValueError("LLM request record prompt hash does not match")
 
 
 @dataclass(frozen=True)
