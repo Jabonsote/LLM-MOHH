@@ -262,6 +262,12 @@ ejecución, sin crear un camino alternativo de evaluación. La validación globa
 ejecuta `289 passed`, con `91.70%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `fab936c` se endurecieron los contratos de evaluación compartida: contextos
+con IDs canónicos, `instance_ids` como tuplas inmutables y frentes contenidos en
+mappings válidos. Se añadieron pruebas de entradas incompatibles. La suite
+ejecuta `510 passed, 1 skipped`; cobertura de líneas `93.02%`, ramas `86.25%`;
+Ruff, formato y Mypy pasan.
+
 En `5d61a64` se reforzó el parseo de configuración componible: se rechazan
 secciones no-mapping y errores estructurales antes de construir problemas,
 operadores o MOEAs. Se añadieron pruebas de entradas nulas y secciones inválidas.
