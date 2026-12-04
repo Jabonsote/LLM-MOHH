@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from mohh.search.ge.core import Individual
+from mohh.search.ge.search import GEVariationEvent
 
 
 @dataclass(frozen=True)
@@ -23,3 +24,4 @@ class CheckpointState:
     rng_state: Mapping[str, Any]
     completed_tasks: tuple[str, ...] = ()
     pending_tasks: tuple[str, ...] = ()
+    variation_events: tuple[GEVariationEvent, ...] = ()

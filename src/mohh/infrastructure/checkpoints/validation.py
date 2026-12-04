@@ -5,6 +5,7 @@ from typing import Any
 
 from mohh.grammar.mapper import MappingResult
 from mohh.search.ge.core import Individual
+from mohh.search.ge.search import GEVariationEvent
 
 from .models import CheckpointIdentity, CheckpointState
 
@@ -14,6 +15,7 @@ _STATE_FIELDS = {
     "rng_state",
     "completed_tasks",
     "pending_tasks",
+    "variation_events",
 }
 _MAPPING_FIELDS = {
     "phenotype",
@@ -65,6 +67,27 @@ def read_state(value: Any) -> CheckpointState:
         value["rng_state"],
         tuple(tasks[0]),
         tuple(tasks[1]),
+        tuple(read_event(item) for item in value["variation_events"]),
+    )
+
+
+def read_event(value: Any) -> GEVariationEvent:
+    if not isinstance(value, dict) or set(value) != {
+        "generation",
+        "parent_genomes",
+        "child_genomes",
+    }:
+        raise ValueError("checkpoint variation event is invalid")
+    generation = value["generation"]
+    if not _nonnegative_int(generation):
+        raise ValueError("checkpoint variation generation is invalid")
+    parents, children = value["parent_genomes"], value["child_genomes"]
+    if not _genomes(parents) or not _genomes(children):
+        raise ValueError("checkpoint variation genomes are invalid")
+    return GEVariationEvent(
+        generation,
+        tuple(tuple(genome) for genome in parents),
+        tuple(tuple(genome) for genome in children),
     )
 
 
@@ -135,6 +158,10 @@ def _valid_mapping(value: dict[str, Any]) -> bool:
             value["failure_reason"] is None or isinstance(value["failure_reason"], str)
         )
     )
+
+
+def _genomes(value: Any) -> bool:
+    return isinstance(value, list) and all(_ints(genome) for genome in value)
 
 
 def _nonnegative_int(value: Any) -> bool:

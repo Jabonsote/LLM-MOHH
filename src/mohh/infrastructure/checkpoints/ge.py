@@ -11,7 +11,7 @@ from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-1"
+_SCHEMA = "ge-checkpoint-2"
 
 
 def save_checkpoint(
@@ -72,6 +72,14 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
             "rng_state": json_value(state.rng_state),
             "completed_tasks": list(state.completed_tasks),
             "pending_tasks": list(state.pending_tasks),
+            "variation_events": [
+                {
+                    "generation": event.generation,
+                    "parent_genomes": [list(genome) for genome in event.parent_genomes],
+                    "child_genomes": [list(genome) for genome in event.child_genomes],
+                }
+                for event in state.variation_events
+            ],
         },
     }
 
