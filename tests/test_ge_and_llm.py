@@ -57,6 +57,15 @@ def test_ge_core_rejects_invalid_population_operations():
         replace(population, (population[0], population[1], population[0]))
 
 
+def test_individual_rejects_mismatched_mapping():
+    grammar = parse_bnf("<start> ::= cx")
+    individual = initialize(
+        grammar, size=1, genome_length=2, rng=np.random.default_rng(1)
+    )[0]
+    with pytest.raises(ValueError, match="must match"):
+        Individual((0, 0), individual.mapping)
+
+
 def test_ge_tournament_requires_evaluated_candidates():
     grammar = parse_bnf("<start> ::= cx")
     population = initialize(
