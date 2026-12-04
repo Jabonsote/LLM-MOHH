@@ -32,13 +32,7 @@ class ArchiveState:
             raise ValueError("archive objective counts must match")
         consolidated = np.asarray(self.consolidated, dtype=np.float64)
         reference = np.asarray(self.nadir, dtype=np.float64)
-        if validated:
-            if consolidated.ndim != 2 or consolidated.shape[0] == 0:
-                raise ValueError("archive consolidated front is invalid")
-            if reference.ndim != 1 or reference.shape[0] != consolidated.shape[1]:
-                raise ValueError("archive nadir shape is invalid")
-        elif consolidated.shape != (0, 0) or reference.shape != (0,):
-            raise ValueError("empty archive derived values are inconsistent")
+        _validate_derived_values(validated, consolidated, reference)
         object.__setattr__(
             self,
             "fronts",
@@ -134,6 +128,26 @@ def _consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:
         raise ValueError("archive must contain at least one front")
     combined = np.vstack(values)
     return update_front(combined[:1], combined[1:]) if len(combined) > 1 else combined
+
+
+def _validate_derived_values(
+    fronts: Mapping[str, NDArray[np.float64]],
+    consolidated: NDArray[np.float64],
+    reference: NDArray[np.float64],
+) -> None:
+    if not fronts:
+        if consolidated.shape != (0, 0) or reference.shape != (0,):
+            raise ValueError("empty archive derived values are inconsistent")
+        return
+    if consolidated.ndim != 2 or consolidated.shape[0] == 0:
+        raise ValueError("archive consolidated front is invalid")
+    if reference.ndim != 1 or reference.shape[0] != consolidated.shape[1]:
+        raise ValueError("archive nadir shape is invalid")
+    expected = _consolidate(fronts.values())
+    if not np.array_equal(consolidated, expected):
+        raise ValueError("archive consolidated front is inconsistent")
+    if not np.array_equal(reference, nadir(expected)):
+        raise ValueError("archive nadir is inconsistent")
 
 
 def _front(values: NDArray[np.float64]) -> NDArray[np.float64]:
