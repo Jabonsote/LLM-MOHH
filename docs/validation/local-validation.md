@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `f21cca0`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `f10214b`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 701 tests, 1 skipped |
+| Suite reproducible (`uv run pytest -q`) | PASS: 705 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS: 120 source files |
@@ -19,7 +19,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=term-missing -q`) | PASS: 91.95% líneas; 85.14% ramas; 701 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json --cov-report=term -q`) | PASS: 91.96% líneas; 85.13% ramas; 705 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -75,6 +75,15 @@ para configuraciones compatibles. Validación en Python 3.12.2: 701 pruebas
 aprobadas, 1 omitida, 91.95% de líneas y 85.14% de ramas; `uv sync --locked
 --group dev`, Ruff, formato Ruff y Mypy pasaron. La suite de GE tuvo 33
 pruebas aprobadas. No se verificó equivalencia con el oráculo histórico.
+
+En `f10214b`, los snapshots GE guardan la configuración efectiva y el formato
+de checkpoint cambia a `ge-checkpoint-4`. La reanudación rechaza cambios en
+los parámetros evolutivos y permite extender solamente el presupuesto de
+generaciones. El round-trip JSON conserva esa configuración y rechaza
+parámetros inválidos aunque el checksum sea recalculado. Validación: 705
+pruebas aprobadas, 1 omitida; 91.96% de líneas y 85.13% de ramas. Ruff,
+formato, Mypy y `uv sync --locked --group dev` pasan. Estas pruebas no
+demuestran equivalencia científica con protocolos históricos.
 
 Los contratos de evaluación y ranking rechazan contextos con identidades
 duplicadas, resultados incompletos, indicadores no finitos y candidatos
