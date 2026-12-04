@@ -22,6 +22,7 @@ def test_cli_validates_grammar(tmp_path, capsys):
 
 def test_cli_samples_grammar_and_persists_observations(tmp_path, capsys):
     source = tmp_path / "grammar.bnf"
+    output = tmp_path / "sampling.json"
     source.write_text("<start> ::= cx | pmx\n", encoding="utf-8")
     assert (
         main(
@@ -35,6 +36,8 @@ def test_cli_samples_grammar_and_persists_observations(tmp_path, capsys):
                 "2",
                 "--seed",
                 "7",
+                "--output",
+                str(output),
             ]
         )
         == 0
@@ -42,6 +45,7 @@ def test_cli_samples_grammar_and_persists_observations(tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["summary"]["attempts"] == 3
     assert len(result["observations"]) == 3
+    assert output.exists()
 
 
 def test_cli_compares_grammar_metrics_and_probabilities(tmp_path, capsys):
