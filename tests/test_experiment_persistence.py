@@ -3,8 +3,9 @@
 import json
 
 import numpy as np
+import pytest
 
-from mohh.experiments.persistence import save_result, verify_result
+from mohh.experiments.persistence import load_result, save_result, verify_result
 from mohh.moea.contracts import MoeaResult
 
 
@@ -25,11 +26,23 @@ def _result() -> MoeaResult:
 def test_result_artifact_round_trip_and_checksum(tmp_path):
     path = save_result(tmp_path, _result(), {"experiment_id": "exp-1"})
     assert verify_result(path)
+    restored = load_result(path)
+    assert np.array_equal(restored.front, _result().front)
+    assert np.array_equal(restored.solutions, _result().solutions)
+    assert restored.evaluations == _result().evaluations
+    assert restored.completed_generations == _result().completed_generations
     payload = json.loads(path.read_text())
     assert payload["metadata"] == {"experiment_id": "exp-1"}
     payload["front"][0][0] = 9.0
     path.write_text(json.dumps(payload), encoding="utf-8")
     assert not verify_result(path)
+
+
+def test_load_result_rejects_tampered_artifact(tmp_path):
+    path = save_result(tmp_path, _result())
+    path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid"):
+        load_result(path)
 
 
 def test_result_artifact_does_not_overwrite(tmp_path):
