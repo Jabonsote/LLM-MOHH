@@ -575,3 +575,8 @@ En `f66077b` `matches_split_counts` rechaza manifests malformados devolviendo
 `False` de forma controlada, sin propagar errores de estructura fuera de la
 frontera de datasets. La suite completa ejecuta `351 passed, 1 skipped`; Ruff,
 formato y Mypy pasan.
+
+En `290d602` `EvaluationContext` valida identidades como strings no vacíos,
+semillas enteras estrictas e IDs de instancia canónicos. Esto protege el
+contexto compartido usado por evaluación individual y cooperativa. La suite
+completa ejecuta `356 passed, 1 skipped`; Ruff, formato y Mypy pasan.
