@@ -88,6 +88,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             from mohh.cli_grammar import run_grammar_command
 
             run_grammar_command(args)
+        elif args.command == "operator":
+            from mohh.cli_operator import run_operator_command
+
+            run_operator_command(args)
         else:
             _run_configuration(args)
     except (OSError, ValueError) as error:

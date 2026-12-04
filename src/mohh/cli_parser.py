@@ -30,6 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("configuration", type=Path)
     run.add_argument("--output-dir", type=Path, required=True)
     _add_dataset_commands(commands)
+    _add_operator_commands(commands)
     report = commands.add_parser("analysis-report", help="build a JSON analysis report")
     report.add_argument("observations", type=Path)
     report.add_argument("--experiment-id", required=True)
@@ -54,6 +55,17 @@ def _add_grammar_commands(commands: Any) -> None:
             command.add_argument("--genome", nargs="+", type=int, required=True)
             command.add_argument("--steps", type=int, default=10)
             command.add_argument("--seed", type=int, default=42)
+
+
+def _add_operator_commands(commands: Any) -> None:
+    operator = commands.add_parser("operator", help="characterize operators")
+    subcommands = operator.add_subparsers(dest="operator_command", required=True)
+    characterize = subcommands.add_parser("characterize")
+    characterize.add_argument(
+        "--operator", choices=available_operators(), required=True
+    )
+    characterize.add_argument("--repetitions", type=int, default=2)
+    characterize.add_argument("--seed", type=int, default=11)
 
 
 def _add_dataset_commands(commands: Any) -> None:
