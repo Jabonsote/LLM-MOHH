@@ -133,6 +133,8 @@ def _read_search_config(value: Any) -> GESearchConfig | None:
         "genome_length",
         "generations",
         "tournament_size",
+        "offspring_size",
+        "crossover_probability",
         "mutation_probability",
         "codon_values",
     }

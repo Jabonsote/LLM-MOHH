@@ -2,10 +2,30 @@
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping
+from typing import Generic, Mapping, TypeVar
 
 import numpy as np
 from numpy.typing import NDArray
+
+Candidate = TypeVar("Candidate")
+
+
+@dataclass(frozen=True)
+class EvaluationSubject(Generic[Candidate]):
+    """Stable occurrence identity bound to a candidate content fingerprint."""
+
+    candidate_id: str
+    candidate: Candidate
+    candidate_fingerprint: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.candidate_id, str) or not self.candidate_id.strip():
+            raise ValueError("evaluation subject identity is required")
+        if (
+            not isinstance(self.candidate_fingerprint, str)
+            or not self.candidate_fingerprint.strip()
+        ):
+            raise ValueError("evaluation subject fingerprint is required")
 
 
 @dataclass(frozen=True)

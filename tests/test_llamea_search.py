@@ -5,12 +5,17 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from mohh.evaluation import EvaluationContext
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.evaluation import EvaluationContext, EvaluationSubject
 from mohh.infrastructure import validate_source
 from mohh.infrastructure.llm import MockProvider
 from mohh.infrastructure.llm_contracts import LlmResponse
 from mohh.moea.contracts import MoeaResult
+from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import cycle_pair, ordered_pair
+from mohh.problems.mqap import MQAP
 from mohh.search.llamea import (
     LLaMEAConfig,
     permutation_cohort_evaluator,
@@ -18,6 +23,10 @@ from mohh.search.llamea import (
 )
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.provider import LlmProposalGenerator
+
+
+def _candidate_scores(cohort):
+    return tuple(float(item.candidate) for item in cohort)
 
 
 def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
@@ -44,9 +53,194 @@ def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
         context,
         run,
     )
-    scores = scorer((cycle_pair, ordered_pair))
+    scores = scorer(
+        (
+            EvaluationSubject("cx", cycle_pair, "cx-v1"),
+            EvaluationSubject("ox", ordered_pair, "ox-v1"),
+        )
+    )
     assert len(scores) == 2
     assert all(np.isfinite(scores))
+
+
+def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
+    context = EvaluationContext("history", ("instance",), "moead", 9, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+    operators = {name: (lambda: name) for name in ("parent", "reject", "accept")}
+    fronts = iter(([[1.0, 8.0]], [[8.0, 1.0]], [[2.0, 2.0]]))
+    calls = []
+
+    def run(operator, _problem, seed):
+        calls.append(operator)
+        return MoeaResult(
+            front=np.asarray(next(fronts)),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            status="completed",
+        )
+
+    scorer = permutation_cohort_evaluator(
+        operators.__getitem__, {"instance": problem}, context, run
+    )
+    proposals = iter(("reject", "accept"))
+    result = run_llamea(
+        "parent",
+        LLaMEAConfig(iterations=2),
+        generate=lambda _candidate, _iteration: next(proposals),
+        evaluate_cohort=scorer,
+        candidate_fingerprint=lambda candidate: repr(candidate),
+    )
+
+    assert result.accepted == (False, True)
+    assert result.incumbent_id == "llamea:proposal:2"
+    assert len(calls) == 3
+
+    snapshot = scorer.ranking_snapshot
+    assert snapshot is not None
+    assert snapshot.candidate_ids == ("llamea:initial", "llamea:proposal:2")
+    assert "llamea:proposal:1" not in snapshot.instance_ranks["instance"]
+    assert snapshot.instance_nadirs["instance"].tolist() == [8.0, 8.0]
+
+    restored = permutation_cohort_evaluator(
+        operators.__getitem__, {"instance": problem}, context, run
+    )
+    restored.restore_state(scorer.snapshot_state())
+    restored_scores = restored(
+        (
+            EvaluationSubject("llamea:initial", "parent", "'parent'"),
+            EvaluationSubject("llamea:proposal:2", "accept", "'accept'"),
+        )
+    )
+    assert tuple(restored_scores) == tuple(
+        snapshot.fitness[candidate] for candidate in snapshot.candidate_ids
+    )
+    assert len(calls) == 3
+    assert restored.ranking_snapshot is not None
+    assert restored.ranking_snapshot.candidate_ids == snapshot.candidate_ids
+
+
+def test_llamea_evaluator_rejects_reused_identity_with_changed_content():
+    context = EvaluationContext("identity", ("instance",), "moead", 2, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+    calls = []
+
+    def run(_operator, _problem, seed):
+        calls.append(seed)
+        return MoeaResult(
+            front=np.array([[1.0, 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            status="completed",
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        run,
+    )
+    evaluator((EvaluationSubject("same-id", cycle_pair, "cycle-v1"),))
+    with pytest.raises(ValueError, match="reused for different content"):
+        evaluator((EvaluationSubject("same-id", ordered_pair, "order-v1"),))
+    assert len(calls) == 1
+
+
+def test_llamea_evaluator_restores_empty_checkpoint_state():
+    context = EvaluationContext("empty", ("instance",), "moead", 2, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+    scorer = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        lambda *_: None,
+    )
+    restored = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        lambda *_: None,
+    )
+    restored.restore_state(scorer.snapshot_state())
+    assert restored.ranking_snapshot is None
+    assert restored.snapshot_state() == scorer.snapshot_state()
+
+
+def test_llamea_evaluator_failed_restore_does_not_change_live_state():
+    context = EvaluationContext("atomic", ("instance",), "moead", 2, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+
+    def run(_operator, _problem, seed):
+        return MoeaResult(
+            front=np.array([[1.0, 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            status="completed",
+        )
+
+    scorer = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        run,
+    )
+    subject = EvaluationSubject("candidate", cycle_pair, "cycle-v1")
+    scorer((subject,))
+    before = scorer.snapshot_state()
+    invalid = dict(before)
+    invalid["candidate_fingerprints"] = {"unknown": "fingerprint"}
+    with pytest.raises(ValueError, match="identities are inconsistent"):
+        scorer.restore_state(invalid)
+    assert scorer.snapshot_state() == before
+
+
+def test_llamea_candidate_uses_real_moead_through_shared_evaluator():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    config = MoeadConfig(partitions=1, neighbors=2, generations=1)
+
+    def run(operator, selected_problem, seed):
+        return MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(
+            PymooProblem(selected_problem), config, seed
+        )
+
+    context = EvaluationContext("llamea-moead", ("synthetic",), "moead", 3, "g1")
+    evaluator = permutation_cohort_evaluator(
+        {"cx": cycle_pair, "ox": ordered_pair}.__getitem__,
+        {"synthetic": problem},
+        context,
+        run,
+    )
+    result = run_llamea(
+        "cx",
+        LLaMEAConfig(iterations=1),
+        generate=lambda _candidate, _iteration: "ox",
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=lambda candidate: repr(candidate),
+    )
+
+    assert result.incumbent in {"cx", "ox"}
+    assert evaluator.ranking_snapshot is not None
+    assert evaluator.ranking_snapshot.candidate_ids == (
+        "llamea:initial",
+        "llamea:proposal:1",
+    )
 
 
 def test_llamea_accepts_only_improvements_by_default():
@@ -55,7 +249,8 @@ def test_llamea_accepts_only_improvements_by_default():
         4,
         LLaMEAConfig(iterations=3),
         generate=lambda _candidate, _iteration: next(proposals),
-        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.incumbent == 1
     assert result.scores == (4.0, 3.0, 1.0, 1.0)
@@ -69,6 +264,7 @@ def test_llamea_can_accept_equal_scores_when_configured():
         LLaMEAConfig(iterations=1, accept_equal=True),
         generate=lambda _candidate, _iteration: 2,
         evaluate_cohort=lambda candidates: (1.0,) * len(candidates),
+        candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.incumbent == 2
     assert result.accepted == (True,)
@@ -79,7 +275,8 @@ def test_llamea_uses_disabled_feedback_when_no_feedback_generator_is_given():
         1,
         LLaMEAConfig(),
         generate=lambda _candidate, _iteration: 0,
-        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.feedback == (FeedbackArtifact("disabled", None, {}),)
 
@@ -88,17 +285,21 @@ def test_llamea_can_compare_incumbent_and_proposal_in_one_cohort():
     calls = []
 
     def evaluate_cohort(candidates):
-        calls.append(candidates)
-        return tuple(float(candidate) for candidate in candidates)
+        calls.append(tuple((item.candidate_id, item.candidate) for item in candidates))
+        return _candidate_scores(candidates)
 
     result = run_llamea(
         4,
         LLaMEAConfig(iterations=1),
         generate=lambda _candidate, _iteration: 2,
         evaluate_cohort=evaluate_cohort,
+        candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.incumbent == 2
-    assert calls == [(4,), (4, 2)]
+    assert calls == [
+        (("llamea:initial", 4),),
+        (("llamea:initial", 4), ("llamea:proposal:1", 2)),
+    ]
     assert result.scores == (4.0, 2.0)
 
 
@@ -115,6 +316,7 @@ def test_llamea_uses_cohort_incumbent_score_for_acceptance():
         LLaMEAConfig(iterations=1),
         generate=lambda _candidate, _iteration: 3,
         evaluate_cohort=evaluate_cohort,
+        candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.accepted == (False,)
     assert result.scores == (10.0, 10.0)
@@ -175,6 +377,7 @@ def test_llamea_rejects_non_finite_scores():
             LLaMEAConfig(),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: (float("nan"),),
+            candidate_fingerprint=lambda candidate: repr(candidate),
         )
 
     with pytest.raises(ValueError, match="finite numeric score"):
@@ -183,6 +386,7 @@ def test_llamea_rejects_non_finite_scores():
             LLaMEAConfig(),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: ("bad",),
+            candidate_fingerprint=lambda candidate: repr(candidate),
         )
 
     with pytest.raises(ValueError, match="numeric score"):
@@ -191,6 +395,7 @@ def test_llamea_rejects_non_finite_scores():
             LLaMEAConfig(),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: ("1",),
+            candidate_fingerprint=lambda candidate: repr(candidate),
         )
 
 
@@ -201,6 +406,7 @@ def test_llamea_rejects_cohort_with_wrong_number_of_scores():
             LLaMEAConfig(),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: (1.0,),
+            candidate_fingerprint=lambda candidate: repr(candidate),
         )
 
 
@@ -210,7 +416,8 @@ def test_llamea_rejects_invalid_feedback_artifact():
             1,
             LLaMEAConfig(),
             generate=lambda *_: 2,
-            evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
+            evaluate_cohort=_candidate_scores,
+            candidate_fingerprint=lambda candidate: repr(candidate),
             feedback_factory=lambda *_: None,
         )
 
@@ -221,7 +428,8 @@ def test_llamea_records_feedback_without_changing_evaluation():
         2,
         LLaMEAConfig(iterations=2),
         generate=lambda candidate, _iteration: candidate - 1,
-        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=lambda candidate: repr(candidate),
         feedback_factory=lambda candidate, score, iteration: FeedbackArtifact(
             "ranking", f"context-{iteration}", {str(candidate): score}
         ),
@@ -256,7 +464,8 @@ def test_llamea_runs_with_provider_feedback_adapter():
         feedback_factory=lambda _candidate, _score, _iteration: FeedbackArtifact(
             "ranking", "ctx-1", {"1": 1.0}
         ),
-        evaluate_cohort=lambda candidates: tuple(map(float, candidates)),
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.incumbent == 1
     assert result.feedback[0].context_id == "ctx-1"

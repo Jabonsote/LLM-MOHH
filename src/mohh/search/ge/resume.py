@@ -104,10 +104,18 @@ def _restore_evaluator(evaluate: Evaluator, snapshot: GEGenerationSnapshot) -> N
     restore(snapshot.evaluation_state)
     if isinstance(evaluate, RefreshableEvaluator):
         ranking = getattr(evaluate, "ranking_snapshot", None)
-        if ranking is None or any(
-            ranking.fitness.get(item.candidate_id) != _snapshot_fitness(item.fitness)
-            for item in snapshot.population
-        ):
+        if ranking is None:
+            actual = evaluate.refresh(snapshot.population)
+            valid = actual == tuple(
+                _snapshot_fitness(item.fitness) for item in snapshot.population
+            )
+        else:
+            valid = all(
+                ranking.fitness.get(item.candidate_id)
+                == _snapshot_fitness(item.fitness)
+                for item in snapshot.population
+            )
+        if not valid:
             raise ValueError("snapshot fitness does not match restored evaluator state")
 
 
@@ -122,11 +130,13 @@ def _validate_seed(seed: int) -> None:
         raise ValueError("seed must be a non-negative integer")
 
 
-def _dynamics(config: GESearchConfig) -> tuple[int, int, int, float, int]:
+def _dynamics(config: GESearchConfig) -> tuple[int | float, ...]:
     return (
         config.population_size,
         config.genome_length,
         config.tournament_size,
+        config.offspring_size,
+        float(config.crossover_probability),
         float(config.mutation_probability),
         config.codon_values,
     )
