@@ -6,7 +6,9 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import (
+    MoeaCapabilities,
     MoeaRegistration,
+    MoeaRegistry,
     NSGA2Config,
     nsga2_adapter,
     nsga2_registry,
@@ -68,6 +70,14 @@ def test_registry_rejects_duplicates_and_unknown_algorithms() -> None:
         )
     with pytest.raises(ValueError, match="unknown MOEA"):
         registry.capabilities("missing")
+
+
+def test_registry_validates_registration_contract() -> None:
+    capabilities = MoeaCapabilities("custom", ("permutation",), 2)
+    with pytest.raises(ValueError, match="name"):
+        MoeaRegistry().register(MoeaRegistration("", capabilities, nsga2_adapter))
+    with pytest.raises(TypeError, match="callable"):
+        MoeaRegistry().register(MoeaRegistration("bad", capabilities, object()))
 
 
 def test_nsga2_rejects_unsupported_representation() -> None:
