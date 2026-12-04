@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 from dataclasses import dataclass
+from math import isfinite
 from resource import RLIMIT_AS, RLIMIT_CPU, setrlimit
 from typing import Protocol
 
@@ -21,6 +22,7 @@ class SandboxPolicy:
             type(self.network) is not bool
             or isinstance(self.max_seconds, bool)
             or not isinstance(self.max_seconds, (int, float))
+            or not isfinite(float(self.max_seconds))
             or isinstance(self.max_output_bytes, bool)
             or not isinstance(self.max_output_bytes, int)
             or isinstance(self.max_memory_bytes, bool)

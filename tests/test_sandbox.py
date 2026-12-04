@@ -41,7 +41,13 @@ def test_sandbox_policy_requires_positive_limits(field):
 
 @pytest.mark.parametrize(
     "values",
-    [{"network": 1}, {"max_seconds": "1"}, {"max_output_bytes": True}],
+    [
+        {"network": 1},
+        {"max_seconds": "1"},
+        {"max_seconds": float("nan")},
+        {"max_seconds": float("inf")},
+        {"max_output_bytes": True},
+    ],
 )
 def test_sandbox_policy_rejects_invalid_types(values):
     with pytest.raises(ValueError, match="positive limits"):
