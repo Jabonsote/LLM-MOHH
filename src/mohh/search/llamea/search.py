@@ -25,6 +25,8 @@ class LLaMEAConfig:
             raise ValueError("iterations must be an integer")
         if self.iterations < 1:
             raise ValueError("iterations must be positive")
+        if type(self.accept_equal) is not bool:
+            raise ValueError("accept_equal must be a boolean")
 
 
 @dataclass(frozen=True)

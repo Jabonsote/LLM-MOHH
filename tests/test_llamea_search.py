@@ -110,6 +110,8 @@ def test_llamea_rejects_invalid_budget():
 
     with pytest.raises(ValueError, match="integer"):
         LLaMEAConfig(iterations=True)
+    with pytest.raises(ValueError, match="boolean"):
+        LLaMEAConfig(accept_equal=1)
 
 
 def test_llamea_result_rejects_incomplete_trace():
