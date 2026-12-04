@@ -1,7 +1,7 @@
 """Pure permutation crossover functions and their explicit registry."""
 
-from types import MappingProxyType
-from typing import Callable, Mapping
+import importlib
+from typing import Callable, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -88,21 +88,16 @@ def ordered_pair(
     return ordered_child(first, second, rng), ordered_child(second, first, rng)
 
 
-OPERATORS: Mapping[str, Operator] = MappingProxyType(
-    {"cx": _cycle, "pmx": _pmx, "ox": _ox}
-)
+def available_operators() -> tuple[str, ...]:
+    resolve = importlib.import_module("mohh.operators.registry").available_operators
+
+    return cast(Callable[[], tuple[str, ...]], resolve)()
 
 
 def permutation_operator(name: str) -> Operator:
-    try:
-        return OPERATORS[name]
-    except KeyError as error:
-        raise ValueError(f"unsupported crossover: {name}") from error
+    resolve = importlib.import_module("mohh.operators.registry").permutation_operator
 
-
-def available_operators() -> tuple[str, ...]:
-    """Return registered operator names in stable order."""
-    return tuple(OPERATORS)
+    return cast(Callable[[str], Operator], resolve)(name)
 
 
 def pmx_pair(
@@ -113,13 +108,7 @@ def pmx_pair(
     return pmx_child(first, second, left, right), pmx_child(second, first, left, right)
 
 
-PAIR_OPERATORS: Mapping[str, PairOperator] = MappingProxyType(
-    {"cx": cycle_pair, "pmx": pmx_pair, "ox": ordered_pair}
-)
-
-
 def permutation_pair(name: str) -> PairOperator:
-    try:
-        return PAIR_OPERATORS[name]
-    except KeyError as error:
-        raise ValueError(f"unsupported crossover: {name}") from error
+    resolve = importlib.import_module("mohh.operators.registry").permutation_pair
+
+    return cast(Callable[[str], PairOperator], resolve)(name)
