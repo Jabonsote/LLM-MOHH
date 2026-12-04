@@ -33,6 +33,30 @@ class RankingSnapshot:
     instance_hypervolumes: Mapping[str, Mapping[str, float]] = MappingProxyType({})
     instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
 
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "consolidated_front", _readonly(self.consolidated_front)
+        )
+        object.__setattr__(self, "nadir", _readonly(self.nadir))
+        object.__setattr__(
+            self, "hypervolumes", MappingProxyType(dict(self.hypervolumes))
+        )
+        object.__setattr__(self, "ranks", MappingProxyType(dict(self.ranks)))
+        object.__setattr__(self, "fitness", MappingProxyType(dict(self.fitness)))
+        object.__setattr__(self, "instance_ranks", _freeze_nested(self.instance_ranks))
+        object.__setattr__(
+            self,
+            "instance_hypervolumes",
+            _freeze_nested(self.instance_hypervolumes),
+        )
+        object.__setattr__(
+            self,
+            "instance_nadirs",
+            MappingProxyType(
+                {key: _readonly(value) for key, value in self.instance_nadirs.items()}
+            ),
+        )
+
 
 def rank_cohort(
     candidate_fronts: Mapping[str, NDArray[np.float64]],
@@ -129,3 +153,11 @@ def _readonly(values: NDArray[np.float64]) -> NDArray[np.float64]:
     result = np.array(values, dtype=np.float64, copy=True)
     result.setflags(write=False)
     return result
+
+
+def _freeze_nested(
+    values: Mapping[str, Mapping[str, float]],
+) -> Mapping[str, Mapping[str, float]]:
+    return MappingProxyType(
+        {key: MappingProxyType(dict(value)) for key, value in values.items()}
+    )

@@ -71,3 +71,11 @@ def test_historical_ranking_requires_the_same_cohort_per_instance():
     second = add_front(empty_archive("ctx/i2"), "c", np.ones((1, 2)))
     with pytest.raises(ValueError, match="same candidate cohort"):
         rank_historical((result,), {"i1": first, "i2": second})
+
+
+def test_ranking_snapshot_defensively_freezes_arrays_and_mappings():
+    snapshot = rank_cohort({"a": np.array([[1.0, 2.0]])})
+    with pytest.raises(ValueError):
+        snapshot.consolidated_front[0, 0] = 9.0
+    with pytest.raises(TypeError):
+        snapshot.fitness["new"] = 1.0
