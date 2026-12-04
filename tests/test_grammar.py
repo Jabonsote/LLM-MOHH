@@ -65,6 +65,14 @@ def test_mapper_rejects_negative_limits():
         map_genome(grammar, (0,), max_wraps=-1)
 
 
+def test_mapper_rejects_non_integer_limits():
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError, match="integers"):
+        map_genome(grammar, (0,), max_depth=1.0)
+    with pytest.raises(ValueError, match="integers"):
+        map_genome(grammar, (0,), max_wraps=True)
+
+
 def test_mapper_fails_empty_genome_and_emits_failure_event():
     grammar = parse_bnf("<start> ::= cx")
     events = []
