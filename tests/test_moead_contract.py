@@ -5,6 +5,7 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig
+from mohh.moea.moead_contract import moead_adapter
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import PymooRunConfig
@@ -25,6 +26,15 @@ def test_moead_contract_adapter_returns_common_result():
     result = adapter.run(problem, seed=5)
     assert result.status == "completed"
     assert result.completed_generations == 1
+
+
+def test_moead_registry_factory_rejects_generic_run_config():
+    with pytest.raises(TypeError, match="MoeadRunConfig"):
+        moead_adapter(
+            PymooRunConfig(generations=1),
+            PermutationCrossover(permutation_pair("cx")),
+            NoMutation(),
+        )
 
 
 def test_common_moea_result_rejects_inconsistent_scientific_shapes():

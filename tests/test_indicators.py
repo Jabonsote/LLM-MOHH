@@ -3,7 +3,11 @@
 import numpy as np
 import pytest
 
-from mohh.indicators import IndicatorRegistry, inverted_generational_distance
+from mohh.indicators import (
+    IndicatorRegistry,
+    inverted_generational_distance,
+    morales_hypervolume,
+)
 
 
 def test_igd_requires_explicit_compatible_reference():
@@ -11,6 +15,11 @@ def test_igd_requires_explicit_compatible_reference():
     assert inverted_generational_distance(front, front) == pytest.approx(0.0)
     with pytest.raises(ValueError, match="finite nonempty"):
         inverted_generational_distance(front, np.empty((0, 2)))
+
+
+def test_hypervolume_requires_matching_finite_front_and_reference():
+    with pytest.raises(ValueError, match="dimensions"):
+        morales_hypervolume(np.ones((1, 2)), np.ones(3))
 
 
 def test_indicator_registry_is_immutable_and_explicit():
