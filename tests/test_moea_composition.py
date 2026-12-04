@@ -30,3 +30,19 @@ def test_default_registry_builds_and_runs_moead():
         NoMutation(),
     )
     assert adapter.run(problem, seed=4).status == "completed"
+
+
+def test_default_registry_runs_all_registered_permutation_moeas():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    registry = default_moea_registry()
+    for name in ("nsga2", "smsemoa"):
+        adapter = registry.build(
+            name,
+            MoeadRunConfig(partitions=1, neighbors=2, generations=1),
+            PermutationCrossover(permutation_pair("ox")),
+            NoMutation(),
+        )
+        assert adapter.run(problem, seed=4).status == "completed"
