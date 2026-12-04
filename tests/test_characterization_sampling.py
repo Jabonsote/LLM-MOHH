@@ -1,5 +1,7 @@
 """Reproducible dynamic grammar sampling tests."""
 
+import json
+
 import pytest
 
 from mohh.characterization.sampling import (
@@ -100,3 +102,19 @@ def test_load_sampling_rejects_inconsistent_observations(tmp_path):
     )
     with pytest.raises(ValueError, match="summary"):
         load_sampling(path)
+
+
+def test_save_sampling_rejects_inconsistent_summary_and_observation(tmp_path):
+    grammar = parse_bnf("<start> ::= cx")
+    observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
+    payload = sampling_payload(
+        observations, summary, grammar_id="g1", seed=3, genome_length=2
+    )
+    invalid_summary = json.loads(json.dumps(payload))
+    invalid_summary["summary"]["valid"] = 0
+    with pytest.raises(ValueError, match="summary counts"):
+        save_sampling(tmp_path / "summary.json", invalid_summary)
+    invalid_observation = json.loads(json.dumps(payload))
+    invalid_observation["observations"][0]["genome"] = [0]
+    with pytest.raises(ValueError, match="observation"):
+        save_sampling(tmp_path / "observation.json", invalid_observation)
