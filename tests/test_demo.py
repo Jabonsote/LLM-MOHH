@@ -95,6 +95,15 @@ def test_verify_rejects_inconsistent_data_provenance(tmp_path):
     assert not verify_run(path)
 
 
+def test_verify_rejects_structurally_invalid_manifest_with_valid_checksum(tmp_path):
+    path = save_run(tmp_path, run_demo("cx", 42))
+    payload = json.loads(path.read_text())
+    payload["front"] = []
+    payload["content_sha256"] = manifest_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_run(path)
+
+
 def test_cli_writes_a_synthetic_manifest(tmp_path):
     completed = subprocess.run(
         [
