@@ -407,3 +407,12 @@ antes del parser; la ruta de generación puede usar `validate_source` para
 rechazar imports y llamadas peligrosas antes de construir un candidato. La
 suite ejecuta `312 passed, 1 skipped`; Mypy, Ruff y formato pasan. La omisión
 continúa correspondiendo a la incapacidad del host para inicializar namespaces.
+
+La medición completa del HEAD `a5a0e22` ejecutó `uv run pytest
+--cov=mohh --cov-branch --cov-report=term-missing --cov-fail-under=90` con
+`312 passed, 1 skipped`. La cobertura observada fue 90.82% de líneas y 79.97%
+de ramas; el umbral de líneas pasa y el objetivo de ramas de 85% continúa sin
+alcanzarse. El reporte identificó como módulos de mayor tamaño
+`grammar/mapper.py` (132 líneas), `ranking/original.py` (163),
+`search/llamea/search.py` (144) y `search/ge/search.py` (143). Estas cifras son
+de diagnóstico y no se presentan como cumplimiento de los límites objetivo.
