@@ -100,6 +100,8 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
         LlmResponse("text", "test", input_tokens=-1)
     with pytest.raises(ValueError, match="latency"):
         LlmResponse("text", "test", latency_ms=float("nan"))
+    with pytest.raises(ValueError, match="token"):
+        LlmResponse("text", "test", input_tokens=True)
 
 
 def test_replay_rejected_attempt_is_recorded_without_advancing():
