@@ -738,3 +738,9 @@ científicas: rechazan booleanos como mediciones, parámetros inválidos, nombre
 de resumen vacíos y valores que no son `NumericSummary`. La suite ejecuta `525
 passed, 1 skipped`; cobertura de líneas `92.78%`, ramas `85.96%`; Ruff,
 formato, Mypy y el gate de ramas pasan.
+
+En `6b354ef` el contrato de feedback de LLaMEA valida políticas conocidas,
+contextos no vacíos, mapas de valores y claves textuales antes de exponer
+información de desempeño. La suite ejecuta `526 passed, 1 skipped`; cobertura
+de líneas `92.76%`, ramas `85.95%`; Ruff, formato, Mypy y el gate de ramas
+pasan.
