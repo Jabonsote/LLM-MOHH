@@ -1,0 +1,63 @@
+"""SMS-EMOA adapter built on the shared pymoo contract."""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from pymoo.algorithms.moo.sms import SMSEMOA  # type: ignore[import-untyped]
+from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
+from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
+from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
+from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
+
+from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooMoeaAdapter, PymooRunConfig
+
+if TYPE_CHECKING:
+    from mohh.moea.registry import MoeaRegistry
+
+
+@dataclass(frozen=True)
+class SMSEMOAConfig(PymooRunConfig):
+    """SMS-EMOA configuration using the common population budget."""
+
+
+SMS_EMOA_CAPABILITIES = MoeaCapabilities(
+    name="smsemoa", representations=("permutation",), min_objectives=2
+)
+
+
+def _build_smsemoa(
+    config: PymooRunConfig,
+    sampling: Sampling,
+    crossover: Crossover,
+    mutation: Mutation,
+) -> SMSEMOA:
+    return SMSEMOA(
+        pop_size=config.population_size,
+        sampling=sampling,
+        crossover=crossover,
+        mutation=mutation,
+    )
+
+
+def smsemoa_adapter(
+    config: PymooRunConfig,
+    crossover: Crossover,
+    mutation: Mutation,
+    sampling: Sampling | None = None,
+) -> PymooMoeaAdapter:
+    return PymooMoeaAdapter(
+        SMS_EMOA_CAPABILITIES,
+        config,
+        _build_smsemoa,
+        crossover,
+        mutation,
+        sampling or PermutationRandomSampling(),
+    )
+
+
+def smsemoa_registry() -> "MoeaRegistry":
+    from mohh.moea.registry import MoeaRegistration, MoeaRegistry
+
+    return MoeaRegistry().register(
+        MoeaRegistration("smsemoa", SMS_EMOA_CAPABILITIES, smsemoa_adapter)
+    )

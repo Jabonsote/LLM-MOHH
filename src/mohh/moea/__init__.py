@@ -9,6 +9,7 @@ from mohh.moea.pymoo_adapter import (
     PymooRunConfig,
 )
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
+from mohh.moea.sms import SMSEMOAConfig, smsemoa_adapter, smsemoa_registry
 
 MoeadResult = MoeaResult
 
@@ -26,4 +27,7 @@ __all__ = [
     "PymooRunConfig",
     "nsga2_adapter",
     "nsga2_registry",
+    "SMSEMOAConfig",
+    "smsemoa_adapter",
+    "smsemoa_registry",
 ]
