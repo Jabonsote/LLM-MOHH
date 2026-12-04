@@ -25,6 +25,7 @@ from mohh.search.ge import (
     GEGenerationSnapshot,
     GESearchConfig,
     GEVariationEvent,
+    Individual,
     initialize,
     resume_ge,
     run_ge,
@@ -263,12 +264,20 @@ def test_ge_snapshot_bridge_preserves_resume_state():
     population = initialize(
         grammar, size=2, genome_length=3, rng=np.random.default_rng(7)
     )
+    population = tuple(
+        Individual(item.genome, item.mapping, float(index))
+        for index, item in enumerate(population)
+    )
+    events = tuple(
+        GEVariationEvent(index, (population[0].genome,), (population[1].genome,))
+        for index in range(2)
+    )
     snapshot = GEGenerationSnapshot(
         generation=2,
         population=population,
         evaluations=6,
         rng_state=np.random.default_rng(11).bit_generator.state,
-        variation_events=(),
+        variation_events=events,
     )
     restored = generation_snapshot(checkpoint_state(snapshot))
     assert restored == snapshot
