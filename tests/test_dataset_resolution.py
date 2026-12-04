@@ -42,3 +42,24 @@ def test_load_verified_instance_injects_format_loader(tmp_path):
     )
     with pytest.raises(TypeError, match="loader"):
         load_verified_instance(tmp_path, manifest, "one", object())
+
+
+@pytest.mark.parametrize("instance_id", ["", None, 1])
+def test_resolve_instance_requires_nonempty_identity(tmp_path, instance_id):
+    with pytest.raises(ValueError, match="identity"):
+        resolve_instance(tmp_path, {}, instance_id)
+
+
+def test_resolve_instance_rejects_non_mapping_manifest(tmp_path):
+    with pytest.raises(ValueError, match="manifest"):
+        resolve_instance(tmp_path, [], "one")
+
+
+def test_resolve_instance_rejects_malformed_hash(tmp_path):
+    (tmp_path / "one.dat").write_text("data", encoding="utf-8")
+    with pytest.raises(ValueError, match="path and sha256"):
+        resolve_instance(
+            tmp_path,
+            {"instances": [{"id": "one", "path": "one.dat", "sha256": "A" * 64}]},
+            "one",
+        )
