@@ -42,3 +42,15 @@ def test_cli_samples_grammar_and_persists_observations(tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["summary"]["attempts"] == 3
     assert len(result["observations"]) == 3
+
+
+def test_cli_compares_grammar_metrics_and_probabilities(tmp_path, capsys):
+    first = tmp_path / "first.bnf"
+    second = tmp_path / "second.bnf"
+    first.write_text("<start> ::= cx | pmx\n", encoding="utf-8")
+    second.write_text("<start> ::= cx | pmx | ox\n", encoding="utf-8")
+    assert main(["grammar", "compare", str(first), str(second)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["first"]["production_count"] == 2
+    assert result["second"]["production_count"] == 3
+    assert result["probabilities"]["start"]["second"] == [86 / 256, 85 / 256, 85 / 256]
