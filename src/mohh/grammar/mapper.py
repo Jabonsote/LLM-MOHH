@@ -19,6 +19,12 @@ class MappingResult:
     invalid: bool
     failure_reason: str | None = None
 
+    @property
+    def unused_codon_positions(self) -> tuple[int, ...]:
+        """Return genome positions that were not consumed by this mapping."""
+        used = set(self.unique_codon_positions_used)
+        return tuple(index for index in range(len(self.genome)) if index not in used)
+
 
 def map_genome(
     grammar: Grammar,
@@ -28,6 +34,8 @@ def map_genome(
     max_depth: int = 32,
 ) -> MappingResult:
     """Expand a genome without evaluating generated code."""
+    if max_wraps < 0 or max_depth < 0:
+        raise ValueError("mapping limits must be non-negative")
     if not genome:
         return MappingResult(None, genome, 0, 0, (), 0, 0, 0, 0, True, "EMPTY_GENOME")
     pending = [(f"<{grammar.start}>", 0)]
@@ -53,6 +61,18 @@ def map_genome(
                 wraps,
                 depth,
                 "UNDEFINED_SYMBOL",
+            )
+        if not choices:
+            return _failure(
+                genome,
+                consumed,
+                cursor,
+                used_positions,
+                expansions,
+                nodes,
+                wraps,
+                depth,
+                "NONPRODUCTIVE_RULE",
             )
         if node_depth >= max_depth:
             return _failure(

@@ -42,3 +42,16 @@ def test_validation_rejects_undefined_symbols():
     grammar = parse_bnf("<start> ::= <missing>")
     with pytest.raises(ValueError, match="undefined"):
         validate_grammar(grammar)
+
+
+def test_mapper_exposes_unused_positions():
+    grammar = parse_bnf("<start> ::= cx")
+    result = map_genome(grammar, (0, 1, 2))
+    assert result.unique_codon_positions_used == (0,)
+    assert result.unused_codon_positions == (1, 2)
+
+
+def test_mapper_rejects_negative_limits():
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError, match="limits"):
+        map_genome(grammar, (0,), max_depth=-1)
