@@ -726,3 +726,9 @@ En `4623db3` el evaluador científico compartido de GE rechaza cohortes con
 mapeos inválidos antes de interpretar operadores o ejecutar el MOEA. La suite
 actual ejecuta `521 passed, 1 skipped`; cobertura de líneas `93.07%`, ramas
 `86.43%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `b37866f` y `e5714ec` se validan contratos de caracterización semántica:
+parejas de padres compatibles, firmas exitosas no vacías, errores explícitos y
+distancias no negativas. La suite actual ejecuta `523 passed, 1 skipped`; la
+cobertura es `92.83%` de líneas y `86.01%` de ramas; Ruff, formato, Mypy y el
+gate de ramas pasan.
