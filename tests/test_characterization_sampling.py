@@ -153,3 +153,14 @@ def test_validate_sampling_payload_rejects_inconsistent_observation_status():
     observation["failure_reason"] = None
     with pytest.raises(ValueError, match="status"):
         validate_payload(payload)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("used_codons", 0), ("failure_reason", "")],
+)
+def test_validate_sampling_payload_rejects_impossible_mapping_counters(field, value):
+    payload = _sampling_payload()
+    payload["observations"][0][field] = value
+    with pytest.raises(ValueError):
+        validate_payload(payload)
