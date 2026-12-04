@@ -15,3 +15,10 @@ def test_symbol_metrics_report_references_and_minimum_derivation():
     assert metrics["expr"].terminal_alternatives == 1
     assert metrics["expr"].recursive_alternatives == 1
     assert metrics["dead"].minimum_derivation_depth is None
+
+
+def test_depth_and_codon_consumption_use_different_tree_measures():
+    grammar = parse_bnf("<start> ::= <left> <right>\n<left> ::= x\n<right> ::= y")
+    metrics = analyze_symbols(grammar)
+    assert metrics["start"].minimum_derivation_depth == 2
+    assert metrics["start"].minimum_codon_consumption == 3
