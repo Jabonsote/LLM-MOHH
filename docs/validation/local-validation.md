@@ -133,6 +133,12 @@ incompatibles. La suite actual ejecuta `250 passed` y alcanza `91.23%` de
 líneas con ramas instrumentadas; la puerta de ramas continúa pendiente en
 `79.97%` frente al objetivo de 85%.
 
+En `993816a` se expuso la primitiva compartida
+`fitness_from_indicator_rows` desde la API de ranking y se verificaron filas
+de indicadores, empates y cohortes vacías. La suite actual ejecuta `252
+passed` y alcanza `91.49%` de líneas; la cobertura de ramas permanece en
+`79.97%`.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
