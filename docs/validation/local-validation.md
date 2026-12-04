@@ -144,6 +144,11 @@ feedback, generación de propuestas y decisión de aceptación. El algoritmo y
 su contrato `(1+1)` permanecen sin cambios. La suite ejecuta `252 passed`, con
 `91.58%` de líneas y `79.97%` de ramas.
 
+En `1077de3` el análisis probabilístico valida dominios de codones, tipos
+enteros y tolerancias finitas antes de calcular probabilidades, matrices o
+terminación. La suite ejecuta `257 passed`, con `91.62%` de líneas y `79.97%`
+de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
