@@ -9,7 +9,12 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.moea.contracts import Moea
-from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
+from mohh.moea.pymoo_adapter import (
+    AlgorithmFactory,
+    MoeaCapabilities,
+    PymooMoeaAdapter,
+    PymooRunConfig,
+)
 
 MoeaBuilder = Callable[[PymooRunConfig, Crossover, Mutation, Sampling | None], Moea]
 
@@ -43,6 +48,29 @@ class MoeaRegistry:
 
     def names(self) -> tuple[str, ...]:
         return tuple(self._registrations)
+
+    def register_pymoo(
+        self,
+        name: str,
+        capabilities: MoeaCapabilities,
+        factory: AlgorithmFactory,
+        config_type: type[PymooRunConfig] = PymooRunConfig,
+    ) -> "MoeaRegistry":
+        """Register any compatible pymoo algorithm without core changes."""
+
+        def builder(
+            config: PymooRunConfig,
+            crossover: Crossover,
+            mutation: Mutation,
+            sampling: Sampling | None,
+        ) -> Moea:
+            if sampling is None:
+                raise ValueError(f"pymoo MOEA {name!r} requires a sampling strategy")
+            return PymooMoeaAdapter(
+                capabilities, config, factory, crossover, mutation, sampling
+            )
+
+        return self.register(MoeaRegistration(name, capabilities, builder, config_type))
 
     def capabilities(self, name: str) -> MoeaCapabilities:
         return self._registration(name).capabilities
