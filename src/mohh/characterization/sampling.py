@@ -103,6 +103,39 @@ def load_sampling(path: Path) -> dict[str, object]:
         payload["observations"], list
     ):
         raise ValueError("sampling payload values are invalid")
+    summary = payload["summary"]
+    observations = payload["observations"]
+    summary_fields = {
+        "attempts",
+        "valid",
+        "invalid",
+        "unique_genomes",
+        "unique_phenotypes",
+        "failure_counts",
+    }
+    if set(summary) != summary_fields or summary["attempts"] != len(observations):
+        raise ValueError("sampling summary is inconsistent")
+    if any(
+        type(summary[field]) is not int or summary[field] < 0
+        for field in summary_fields - {"failure_counts"}
+    ) or not isinstance(summary["failure_counts"], dict):
+        raise ValueError("sampling summary values are invalid")
+    observation_fields = {
+        "genome",
+        "phenotype",
+        "used_codons",
+        "codon_cursor",
+        "unique_codon_positions_used",
+        "expansions",
+        "nodes",
+        "wraps",
+        "depth",
+        "invalid",
+        "failure_reason",
+    }
+    for observation in observations:
+        if not isinstance(observation, dict) or set(observation) != observation_fields:
+            raise ValueError("sampling observation is invalid")
     return payload
 
 
