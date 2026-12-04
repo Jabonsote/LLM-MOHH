@@ -36,3 +36,16 @@ def test_operator_registry_rejects_duplicate_or_unknown_names():
 def test_operator_registry_rejects_partial_initial_maps():
     with pytest.raises(ValueError, match="same names"):
         OperatorRegistry({"one": lambda *_: np.array([0])}, {})
+
+
+def test_operator_registry_rejects_non_callable_implementations():
+    with pytest.raises(TypeError, match="callable"):
+        OperatorRegistry({"one": object()}, {"one": lambda *_: ()})
+    with pytest.raises(TypeError, match="callable"):
+        default_operator_registry().register("bad", object(), lambda *_: ())
+
+
+@pytest.mark.parametrize("name", [None, 1, ""])
+def test_operator_registry_rejects_invalid_names(name):
+    with pytest.raises(ValueError, match="operator"):
+        default_operator_registry().register(name, lambda *_: (), lambda *_: ())
