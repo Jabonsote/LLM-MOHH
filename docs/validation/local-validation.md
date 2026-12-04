@@ -219,6 +219,10 @@ contrato compartido. La validación global posterior ejecuta `279 passed`, con
 `91.61%` de líneas y `79.97%` de ramas. Ruff, formato y Mypy pasan; la puerta
 de ramas continúa pendiente.
 
+En `e208055` las métricas por símbolo separan la profundidad estructural del
+consumo mínimo de codones. La verificación posterior ejecuta `280 passed`, con
+`91.62%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
