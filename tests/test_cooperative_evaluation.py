@@ -10,6 +10,7 @@ from mohh.evaluation import (
     evaluate_cooperative,
     evaluate_permutation_cohort,
 )
+from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import cycle_pair, ordered_pair
 
 
@@ -50,6 +51,16 @@ def test_cooperative_result_rejects_inconsistent_aggregation():
         )
 
 
-def _runner(operator, _problem, _seed):
+def _runner(operator, _problem, seed):
     value = 0.0 if operator is cycle_pair else 1.0
-    return SimpleNamespace(front=np.array([[value, value]]), evaluations=1)
+    return MoeaResult(
+        front=np.array([[value, value]]),
+        solutions=np.array([[0, 1]]),
+        evaluations=1,
+        generations=1,
+        requested_generations=1,
+        completed_generations=1,
+        population_size=1,
+        seed=seed,
+        status="completed",
+    )

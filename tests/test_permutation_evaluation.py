@@ -14,6 +14,7 @@ from mohh.evaluation.permutation import (
     evaluate_permutation_cohort,
     evaluate_permutation_operator,
 )
+from mohh.moea.contracts import MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import cycle_pair, ordered_pair
@@ -87,6 +88,37 @@ def test_evaluation_contract_rejects_incomplete_results():
     for result in cases:
         with pytest.raises(ValueError):
             validate_result(result)
+
+
+@pytest.mark.parametrize(
+    ("status", "reported_seed", "error", "message"),
+    (
+        ("failed", 7, RuntimeError, "status"),
+        ("completed", 99, ValueError, "seed"),
+    ),
+)
+def test_evaluator_rejects_failed_or_misidentified_moea_runs(
+    status, reported_seed, error, message
+):
+    context = EvaluationContext("ctx", ("a",), "moead", 7, "budget")
+
+    def failed_run(_operator, _problem, _seed):
+        return MoeaResult(
+            front=np.ones((1, 2)),
+            solutions=np.ones((1, 2)),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=reported_seed,
+            status=status,
+        )
+
+    with pytest.raises(error, match=message):
+        evaluate_permutation_operator(
+            "candidate", cycle_pair, {"a": _problem(1)}, context, failed_run
+        )
 
 
 def test_evaluation_result_copies_fronts_and_rejects_dimension_mismatch():
