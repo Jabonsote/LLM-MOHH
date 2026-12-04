@@ -1,0 +1,20 @@
+"""Tests for reproducible descriptive analysis."""
+
+import pytest
+
+from mohh.analysis import summarize_numeric
+
+
+def test_summary_preserves_missing_denominator_and_quartiles():
+    summary = summarize_numeric([1.0, None, 3.0, 5.0])
+    assert summary.count == 3
+    assert summary.missing == 1
+    assert summary.mean == pytest.approx(3.0)
+    assert summary.q1 == pytest.approx(2.0)
+    assert summary.q3 == pytest.approx(4.0)
+
+
+def test_empty_summary_is_explicit_and_nonfinite_is_rejected():
+    assert summarize_numeric([None]).mean is None
+    with pytest.raises(ValueError, match="finite"):
+        summarize_numeric([float("nan")])
