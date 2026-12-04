@@ -30,6 +30,28 @@ def test_ge_initialization_selection_and_replacement():
     assert any(item.fitness == 0.5 for item in result)
 
 
+def test_ge_core_rejects_invalid_population_operations():
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError, match="positive"):
+        initialize(grammar, size=0, genome_length=2, rng=np.random.default_rng(1))
+    population = initialize(
+        grammar, size=2, genome_length=2, rng=np.random.default_rng(1)
+    )
+    with pytest.raises(ValueError, match="tournament"):
+        tournament(population, size=0, rng=np.random.default_rng(1))
+    with pytest.raises(ValueError, match="children"):
+        replace(population, (population[0], population[1], population[0]))
+
+
+def test_ge_tournament_requires_evaluated_candidates():
+    grammar = parse_bnf("<start> ::= cx")
+    population = initialize(
+        grammar, size=2, genome_length=2, rng=np.random.default_rng(1)
+    )
+    with pytest.raises(ValueError, match="evaluated"):
+        tournament(population, size=1, rng=np.random.default_rng(1))
+
+
 def test_replay_provider_is_finite_and_model_bound():
     provider = ReplayProvider((LlmResponse("<start>", "test", 2),))
     assert provider.complete(LlmRequest("prompt", "test")).text == "<start>"
