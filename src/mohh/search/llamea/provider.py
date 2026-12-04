@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
+from mohh.search.llamea.feedback import FeedbackArtifact
 
 
 class LlmProposalGenerator:
@@ -15,6 +16,7 @@ class LlmProposalGenerator:
         render: Callable[[object], str],
         parse: Callable[[str], object],
         request_id_prefix: str = "llamea",
+        render_feedback: Callable[[object, FeedbackArtifact], str] | None = None,
     ) -> None:
         if not model:
             raise ValueError("model is required")
@@ -24,11 +26,22 @@ class LlmProposalGenerator:
         self._model = model
         self._render = render
         self._parse = parse
+        self._render_feedback = render_feedback or (
+            lambda candidate, _feedback: self._render(candidate)
+        )
         self._request_id_prefix = request_id_prefix
         self._ordinal = 0
 
     def __call__(self, incumbent: object, iteration: int) -> object:
-        prompt = self._render(incumbent)
+        return self._complete(self._render(incumbent))
+
+    def generate_with_feedback(
+        self, incumbent: object, iteration: int, feedback: FeedbackArtifact
+    ) -> object:
+        """Generate through the provider using an explicit feedback artifact."""
+        return self._complete(self._render_feedback(incumbent, feedback))
+
+    def _complete(self, prompt: str) -> object:
         request = LlmRequest(
             prompt=prompt,
             model=self._model,
