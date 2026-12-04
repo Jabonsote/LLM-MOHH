@@ -4,7 +4,11 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from mohh.evaluation import EvaluationContext, evaluate_cooperative
+from mohh.evaluation import (
+    EvaluationContext,
+    evaluate_cooperative,
+    evaluate_permutation_cohort,
+)
 from mohh.operators.permutation import cycle_pair, ordered_pair
 
 
@@ -21,6 +25,17 @@ def test_cooperative_evaluation_keeps_snapshots_independent():
     assert set(result.snapshots) == {"moead", "nsga2"}
     assert result.snapshots["moead"].evaluation_context is not None
     assert set(result.fitness) == {"cx", "ox"}
+
+
+def test_single_cooperative_context_matches_individual_evaluation():
+    context = EvaluationContext("a", ("i",), "moead", 1, "b")
+    candidates = {"cx": cycle_pair, "ox": ordered_pair}
+    instances = {"i": SimpleNamespace(n_var=2, n_obj=2)}
+    individual = evaluate_permutation_cohort(candidates, instances, context, _runner)
+    cooperative = evaluate_cooperative(
+        candidates, instances, {"moead": (context, _runner)}
+    )
+    assert cooperative.fitness == individual.fitness
 
 
 def _runner(operator, _problem, _seed):
