@@ -2,6 +2,7 @@
 
 import pytest
 
+from mohh.ranking import rank_cohort
 from mohh.search.llamea import build_feedback
 from mohh.search.llamea.feedback import FeedbackArtifact
 
@@ -10,11 +11,23 @@ def test_disabled_feedback_contains_no_performance_values():
     feedback = build_feedback("disabled")
     assert feedback.context_id is None
     assert dict(feedback.values) == {}
+    assert build_feedback("disabled", reason="no_comparable_cohort").reason == (
+        "no_comparable_cohort"
+    )
 
 
 def test_ranking_feedback_requires_authorized_snapshot():
     with pytest.raises(ValueError, match="requires a snapshot"):
         build_feedback("ranking")
+
+
+def test_ranking_feedback_uses_content_identity_for_the_snapshot():
+    first = rank_cohort({"a": [[1.0, 3.0]], "b": [[2.0, 2.0]]})
+    second = rank_cohort({"a": [[2.0, 3.0]], "b": [[3.0, 2.0]]})
+    first_feedback = build_feedback("ranking", first)
+    second_feedback = build_feedback("ranking", second)
+    assert first_feedback.context_id == first.snapshot_id
+    assert first_feedback.context_id != second_feedback.context_id
 
 
 def test_feedback_artifact_freezes_direct_inputs_and_validates_context():
@@ -30,6 +43,8 @@ def test_feedback_artifact_freezes_direct_inputs_and_validates_context():
         FeedbackArtifact("disabled", "context", {})
     with pytest.raises(ValueError, match="performance"):
         FeedbackArtifact("disabled", None, {"candidate": 1.0})
+    with pytest.raises(ValueError, match="reason"):
+        FeedbackArtifact("ranking", "context", {}, "not_allowed")
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True, "1"])

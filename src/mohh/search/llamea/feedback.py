@@ -15,6 +15,7 @@ class FeedbackArtifact:
     policy: FeedbackPolicy
     context_id: str | None
     values: Mapping[str, float]
+    reason: str | None = None
 
     def __post_init__(self) -> None:
         if self.policy not in ("disabled", "ranking"):
@@ -31,6 +32,12 @@ class FeedbackArtifact:
             raise ValueError("disabled feedback cannot expose a context")
         if self.policy == "disabled" and self.values:
             raise ValueError("disabled feedback cannot expose performance values")
+        if self.reason is not None and (
+            self.policy != "disabled"
+            or not isinstance(self.reason, str)
+            or not self.reason.strip()
+        ):
+            raise ValueError("feedback reason requires a nonempty disabled artifact")
         if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
@@ -46,14 +53,16 @@ class FeedbackArtifact:
 def build_feedback(
     policy: FeedbackPolicy,
     snapshot: RankingSnapshot | None = None,
+    *,
+    reason: str | None = None,
 ) -> FeedbackArtifact:
     """Build feedback without silently exposing performance when disabled."""
     if policy == "disabled":
-        return FeedbackArtifact(policy, None, MappingProxyType({}))
+        return FeedbackArtifact(policy, None, MappingProxyType({}), reason)
     if snapshot is None:
         raise ValueError("ranking feedback requires a snapshot")
     return FeedbackArtifact(
         policy,
-        snapshot.protocol_version,
+        snapshot.snapshot_id,
         MappingProxyType(dict(snapshot.fitness)),
     )

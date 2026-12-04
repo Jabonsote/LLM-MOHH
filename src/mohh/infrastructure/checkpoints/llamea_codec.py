@@ -20,7 +20,7 @@ from mohh.search.llamea.state import LLaMEASearchState
 Candidate = TypeVar("Candidate")
 CandidateEncoder = Callable[[Candidate], object]
 CandidateDecoder = Callable[[object], Candidate]
-_STATE_SCHEMA = "llamea-search-state-2"
+_STATE_SCHEMA = "llamea-search-state-3"
 
 
 def encode_state_payload(
@@ -46,6 +46,7 @@ def encode_state_payload(
                 "policy": item.policy,
                 "context_id": item.context_id,
                 "values": dict(item.values),
+                "reason": item.reason,
             }
             for item in state.feedback
         ],
@@ -120,7 +121,7 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
     values = payload.get("values")
     if not isinstance(values, Mapping):
         raise ValueError("LLaMEA checkpoint feedback values are invalid")
-    if set(payload) != {"policy", "context_id", "values"} or any(
+    if set(payload) != {"policy", "context_id", "values", "reason"} or any(
         not isinstance(key, str) for key in values
     ):
         raise ValueError("LLaMEA checkpoint feedback structure is invalid")
@@ -131,6 +132,7 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
         cast(Literal["disabled", "ranking"], policy),
         payload.get("context_id"),
         {key: finite_float(value) for key, value in values.items()},
+        payload.get("reason"),
     )
 
 
