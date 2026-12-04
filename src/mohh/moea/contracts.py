@@ -27,7 +27,12 @@ class MoeaResult:
         """Protect numerical results from mutation after publication."""
         front = np.array(self.front, dtype=np.float64, copy=True)
         solutions = np.array(self.solutions, copy=True)
-        if front.ndim != 2 or front.shape[0] == 0 or not np.isfinite(front).all():
+        if (
+            front.ndim != 2
+            or front.shape[0] == 0
+            or front.shape[1] == 0
+            or not np.isfinite(front).all()
+        ):
             raise ValueError("front must be a nonempty finite matrix")
         if solutions.ndim == 0 or len(solutions) != len(front):
             raise ValueError("solutions and front must have matching rows")
