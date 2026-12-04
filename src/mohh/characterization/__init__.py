@@ -5,6 +5,7 @@ from mohh.characterization.distances import (
     hamming_distance,
     kendall_tau_distance,
 )
+from mohh.characterization.neutrality import NeutralitySummary, measure_neutrality
 from mohh.characterization.random_walk import RandomWalkStep, random_walk
 from mohh.characterization.semantic_contracts import (
     ParentPair,
@@ -32,4 +33,6 @@ __all__ = [
     "analyze_symbols",
     "RandomWalkStep",
     "random_walk",
+    "NeutralitySummary",
+    "measure_neutrality",
 ]
