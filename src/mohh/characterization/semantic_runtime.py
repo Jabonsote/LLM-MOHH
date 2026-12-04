@@ -114,5 +114,12 @@ def _distance_pair(
 
 
 def signature(children: tuple[Permutation, Permutation]) -> str:
-    payload = b"|".join(child.tobytes() for child in children)
-    return sha256(payload).hexdigest()
+    digest = sha256()
+    for child in children:
+        digest.update(str(child.dtype).encode("ascii"))
+        digest.update(b"/")
+        digest.update(repr(child.shape).encode("ascii"))
+        digest.update(b"/")
+        digest.update(child.tobytes())
+        digest.update(b"|")
+    return digest.hexdigest()

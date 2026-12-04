@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from mohh.characterization.semantic_contracts import SemanticRecord
+from mohh.characterization.semantic_runtime import signature
 from mohh.characterization.semantic_summary import summarize
 from mohh.characterization.semantics import (
     ParentPair,
@@ -102,6 +103,12 @@ def test_unique_offspring_counts_distinct_output_pairs_not_record_positions():
         "identity", identity, (ParentPair((0, 1), (1, 0)),), repetitions=3
     )
     assert summary.unique_offspring == 1
+
+
+def test_semantic_signature_includes_shape_and_dtype():
+    first = (np.array([0, 1], dtype=np.int64), np.array([1, 0], dtype=np.int64))
+    second = (np.array([[0, 1]], dtype=np.int64), np.array([[1, 0]], dtype=np.int64))
+    assert signature(first) != signature(second)
 
 
 def test_summary_uses_nearest_parent_for_each_offspring():
