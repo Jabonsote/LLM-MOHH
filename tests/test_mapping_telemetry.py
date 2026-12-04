@@ -20,4 +20,9 @@ def test_mapper_events_can_be_persisted_without_changing_mapping(tmp_path):
     rows = [json.loads(line) for line in target.read_text().splitlines()]
     assert result.phenotype == ("cx",)
     assert rows[0]["event_type"] == "mapping_started"
+    selected = next(row for row in rows if row["event_type"] == "production_selected")
+    assert selected["data"]["consumed"] == 1
+    assert selected["data"]["codon_cursor"] == 1
+    assert selected["data"]["wraps"] == 0
+    assert selected["data"]["depth"] == 0
     assert rows[-1]["event_type"] == "mapping_completed"
