@@ -70,6 +70,24 @@ def verify_result(path: Path) -> bool:
         return False
 
 
+def load_result(path: Path) -> MoeaResult:
+    """Verify and reconstruct one persisted result artifact."""
+    if not verify_result(path):
+        raise ValueError("result artifact is invalid")
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    return MoeaResult(
+        front=np.asarray(payload["front"], dtype=np.float64),
+        solutions=np.asarray(payload["solutions"]),
+        evaluations=payload["evaluations"],
+        generations=payload["generations"],
+        requested_generations=payload["requested_generations"],
+        completed_generations=payload["completed_generations"],
+        population_size=payload["population_size"],
+        seed=payload["seed"],
+        status=payload["status"],
+    )
+
+
 def artifact_hash(payload: dict[str, Any]) -> str:
     """Hash an artifact without including its own checksum."""
     unsigned = {key: value for key, value in payload.items() if key != "content_sha256"}
