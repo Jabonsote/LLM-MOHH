@@ -2,9 +2,12 @@
 
 import numpy as np
 
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation.contracts import EvaluationContext
 from mohh.evaluation.permutation import evaluate_permutation_operator
-from mohh.moea.moead import MoeadConfig
+from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import cycle_pair, ordered_pair
 from mohh.problems.mqap import MQAP
 
@@ -26,10 +29,13 @@ def test_injected_operators_produce_shared_evaluation_contract() -> None:
     instances = {"a": _problem(1), "b": _problem(2)}
     config = MoeadConfig(partitions=2, neighbors=2, generations=1)
 
-    first = evaluate_permutation_operator("cx", cycle_pair, instances, context, config)
-    second = evaluate_permutation_operator(
-        "ox", ordered_pair, instances, context, config
-    )
+    def run(operator, problem, seed):
+        return MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(
+            PymooProblem(problem), config, seed
+        )
+
+    first = evaluate_permutation_operator("cx", cycle_pair, instances, context, run)
+    second = evaluate_permutation_operator("ox", ordered_pair, instances, context, run)
 
     assert set(first.fronts) == {"a", "b"}
     assert first.evaluations > 0
