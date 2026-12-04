@@ -25,13 +25,14 @@ def bootstrap_mean_ci(
 ) -> ConfidenceInterval:
     """Estimate a percentile bootstrap CI without mutating scientific RNG state."""
     if (
-        not values
+        len(values) < 1
         or not 0.0 < confidence < 1.0
         or type(resamples) is not int
         or resamples < 1
         or type(seed) is not int
+        or seed < 0
     ):
-        raise ValueError("values, confidence and resamples must be valid")
+        raise ValueError("values, confidence, resamples and seed must be valid")
     if any(isinstance(value, bool) for value in values):
         raise ValueError("bootstrap values must not be booleans")
     observations = np.asarray(values, dtype=np.float64)
