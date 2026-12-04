@@ -899,3 +899,9 @@ durante la construcción, mientras `validate_result` conserva las políticas má
 estrictas de completitud científica. La suite ejecuta `584 passed, 1 skipped`;
 cobertura de líneas `92.45%`, ramas `85.70%`; Ruff, formato, Mypy y el gate de
 ramas pasan.
+
+En `b0517d4` la verificación de artefactos persistidos comprueba también límites
+de semillas, evaluaciones, generaciones, población y coherencia del presupuesto
+antes de aceptar un checksum válido. La suite ejecuta `587 passed, 1 skipped`;
+cobertura de líneas `92.45%`, ramas `85.73%`; Ruff, formato, Mypy y el gate de
+ramas pasan.
