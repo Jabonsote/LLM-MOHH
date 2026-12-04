@@ -298,6 +298,12 @@ caracterización mediante `storage.write_new_text`, JSON canónico y rechazo de
 sobrescritura. La suite completa ejecuta `321 passed, 1 skipped`; Mypy, Ruff y
 formato pasan.
 
+En `6675d79` el intérprete GE admite fenotipos compuestos de primitivas
+registradas y los ejecuta secuencialmente mediante un closure tipado; se
+mantiene la prohibición de `eval` y código dinámico. La prueba verifica que la
+composición CX/PMX conserva las restricciones de permutación. La suite completa
+ejecuta `323 passed, 1 skipped`; Mypy, Ruff y formato pasan.
+
 En `7152cc0` `CooperativeEvaluation` valida que la agregación cubra exactamente
 la cohorte publicada y que todos los fitness sean finitos. Se añadió una prueba
 negativa para una agregación inconsistente. La suite completa ejecuta `319
