@@ -14,6 +14,7 @@ PairOperator = Callable[
 
 
 def cycle_child(first: Permutation, second: Permutation) -> Permutation:
+    _validate_parents(first, second)
     child = second.copy()
     position = {int(value): index for index, value in enumerate(first)}
     visited: set[int] = set()
@@ -34,6 +35,9 @@ def cycle_child(first: Permutation, second: Permutation) -> Permutation:
 def pmx_child(
     first: Permutation, second: Permutation, left: int, right: int
 ) -> Permutation:
+    _validate_parents(first, second)
+    if not 0 <= left <= right <= len(first):
+        raise ValueError("PMX cut points must define a valid interval")
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
     position = {int(value): index for index, value in enumerate(second)}
@@ -53,6 +57,7 @@ def pmx_child(
 
 
 def ordered_child(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    _validate_parents(first, second)
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
     left, right = int(points[0]), int(points[1])
     child = np.full(len(first), -1, dtype=np.int64)
@@ -103,9 +108,25 @@ def permutation_operator(name: str) -> Operator:
 def pmx_pair(
     first: Permutation, second: Permutation, rng: object
 ) -> tuple[Permutation, Permutation]:
+    _validate_parents(first, second)
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
     left, right = int(points[0]), int(points[1])
     return pmx_child(first, second, left, right), pmx_child(second, first, left, right)
+
+
+def _validate_parents(first: Permutation, second: Permutation) -> None:
+    if (
+        first.ndim != 1
+        or second.ndim != 1
+        or len(first) != len(second)
+        or not len(first)
+    ):
+        raise ValueError("parents must be nonempty one-dimensional permutations")
+    expected = np.arange(len(first), dtype=np.int64)
+    if not np.array_equal(np.sort(first), expected) or not np.array_equal(
+        np.sort(second), expected
+    ):
+        raise ValueError("parents must be permutations of consecutive integers")
 
 
 def permutation_pair(name: str) -> PairOperator:

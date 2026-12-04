@@ -70,6 +70,23 @@ def test_order_crossover_preserves_permutation_and_parents():
     assert np.array_equal(second, original[1])
 
 
+def test_crossovers_reject_invalid_parent_permutations():
+    first = np.array([0, 0, 1])
+    second = np.array([0, 1, 2])
+    with pytest.raises(ValueError, match="permutations"):
+        cycle_child(first, second)
+    with pytest.raises(ValueError, match="permutations"):
+        pmx_child(first, second, 0, 2)
+    with pytest.raises(ValueError, match="permutations"):
+        ordered_child(first, second, np.random.default_rng(42))
+
+
+def test_pmx_rejects_invalid_cut_interval():
+    parents = np.array([0, 1, 2]), np.array([2, 1, 0])
+    with pytest.raises(ValueError, match="valid interval"):
+        pmx_child(*parents, 2, 1)
+
+
 def test_operator_registry_is_the_configuration_source_of_truth():
     assert available_operators() == ("cx", "pmx", "ox")
 
