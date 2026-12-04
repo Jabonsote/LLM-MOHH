@@ -23,6 +23,13 @@ class PymooRunConfig:
     eliminate_duplicates: bool = True
 
     def __post_init__(self) -> None:
+        if (
+            not isinstance(self.population_size, int)
+            or isinstance(self.population_size, bool)
+            or not isinstance(self.generations, int)
+            or isinstance(self.generations, bool)
+        ):
+            raise ValueError("population_size and generations must be integers")
         if self.population_size < 2:
             raise ValueError("population_size must be at least 2")
         if self.generations < 1:
