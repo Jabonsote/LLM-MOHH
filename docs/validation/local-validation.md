@@ -910,3 +910,8 @@ En `13e98e4` `LLaMEAConfig` valida estrictamente `accept_equal` como booleano,
 evitando que enteros sean interpretados silenciosamente como políticas de
 aceptación. La suite ejecuta `587 passed, 1 skipped`; cobertura de líneas
 `92.46%`, ramas `85.75%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `f3f54b0` los artefactos de feedback LLaMEA rechazan identidades de
+candidatos y contextos vacíos o compuestos solo por espacios. La suite ejecuta
+`587 passed, 1 skipped`; cobertura de líneas `92.46%`, ramas `85.75%`; Ruff,
+formato, Mypy y el gate de ramas pasan.
