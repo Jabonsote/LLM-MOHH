@@ -154,3 +154,21 @@ def test_mapping_result_rejects_inconsistent_counters_and_status():
         MappingResult(values[0], values[1], 0, 1, values[4], 1, 2, 0, 1, False)
     with pytest.raises(ValueError, match="phenotype"):
         MappingResult(None, values[1], 1, 1, values[4], 1, 2, 0, 1, False)
+
+
+def test_interpreter_rejects_incompatible_primitive_capabilities():
+    from mohh.grammar.interpreter import interpret_permutation
+    from mohh.operators.primitives import Primitive, PrimitiveRegistry
+
+    registry = PrimitiveRegistry(
+        {
+            "pair": Primitive(
+                "pair", "permutation", 2, lambda first, second, rng: (first, second)
+            ),
+            "unary": Primitive(
+                "unary", "permutation", 1, lambda first, second, rng: (first, second)
+            ),
+        }
+    )
+    with pytest.raises(ValueError, match="arity"):
+        interpret_permutation(("pair", "unary"), registry)
