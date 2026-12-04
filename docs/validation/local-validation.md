@@ -532,3 +532,11 @@ En `3d19770` el contrato común del adaptador pymoo rechaza presupuestos
 booleanos (`population_size` y `generations`), evitando que Python los trate
 silenciosamente como enteros. La suite completa ejecuta `342 passed, 1
 skipped`; Ruff, formato y Mypy pasan.
+
+En `e56b77d` la validación de artefactos de muestreo se aisló en
+`characterization/sampling_validation.py`, manteniendo `sampling.py` como API
+de generación y persistencia. La validación se comparte entre guardado y
+carga; la suite específica ejecuta `9 passed` y la suite completa queda en
+`343 passed, 1 skipped`. El módulo de API queda en 177 líneas y el validador en
+132; el validador queda bajo el umbral de revisión de 150, mientras que la API
+mantiene una deuda explícita de tamaño para una reducción futura no artificial.
