@@ -17,11 +17,19 @@ class FeedbackArtifact:
     values: Mapping[str, float]
 
     def __post_init__(self) -> None:
+        if self.policy not in ("disabled", "ranking"):
+            raise ValueError("unsupported feedback policy")
+        if self.context_id is not None and (
+            not isinstance(self.context_id, str) or not self.context_id
+        ):
+            raise ValueError("feedback context identity must be non-empty")
+        if not isinstance(self.values, Mapping):
+            raise ValueError("feedback values must be a mapping")
         if self.policy == "ranking" and not self.context_id:
             raise ValueError("ranking feedback requires a context identity")
         if self.policy == "disabled" and self.context_id is not None:
             raise ValueError("disabled feedback cannot expose a context")
-        if any(not key for key in self.values):
+        if any(not isinstance(key, str) or not key for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
             isinstance(value, bool)
