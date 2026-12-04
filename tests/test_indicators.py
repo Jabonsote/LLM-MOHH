@@ -20,3 +20,10 @@ def test_indicator_registry_is_immutable_and_explicit():
         registry.register("igd", inverted_generational_distance)
     with pytest.raises(ValueError, match="unknown"):
         registry.resolve("hv")
+
+
+def test_indicator_registry_validates_names_and_callables():
+    with pytest.raises(ValueError, match="name"):
+        IndicatorRegistry().register("", inverted_generational_distance)
+    with pytest.raises(TypeError, match="callable"):
+        IndicatorRegistry().register("invalid", object())

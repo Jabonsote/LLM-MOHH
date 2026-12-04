@@ -16,8 +16,12 @@ class IndicatorRegistry:
         self._values = MappingProxyType(dict(values or {}))
 
     def register(self, name: str, indicator: Indicator) -> "IndicatorRegistry":
-        if not name or name in self._values:
+        if not name:
+            raise ValueError("indicator name is required")
+        if name in self._values:
             raise ValueError(f"indicator already registered: {name}")
+        if not callable(indicator):
+            raise TypeError("indicator must be callable")
         values = dict(self._values)
         values[name] = indicator
         return IndicatorRegistry(values)
