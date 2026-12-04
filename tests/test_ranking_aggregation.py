@@ -38,3 +38,12 @@ def test_aggregation_requires_matching_cohorts():
 def test_aggregation_rejects_empty_input():
     with pytest.raises(ValueError, match="at least one"):
         aggregate_mean_ranks({})
+
+
+def test_aggregation_rejects_incompatible_experiment_contexts():
+    first = _snapshot("one", (1.0, 2.0))
+    second = _snapshot("two", (1.0, 2.0))
+    context = EvaluationContext("two", ("other",), "moea", 1, "b")
+    object.__setattr__(second, "evaluation_context", context)
+    with pytest.raises(ValueError, match="instances"):
+        aggregate_mean_ranks({"a": first, "b": second})
