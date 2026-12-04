@@ -77,16 +77,25 @@ def _validate_summary(summary: dict[str, object], attempts: int) -> None:
 
 
 def _validate_observation(observation: dict[str, object], genome_length: int) -> None:
-    genome, positions, phenotype = (
-        observation["genome"],
-        observation["unique_codon_positions_used"],
-        observation["phenotype"],
+    genome = observation["genome"]
+    positions = observation["unique_codon_positions_used"]
+    phenotype = observation["phenotype"]
+    _validate_observation_values(genome, positions, phenotype, genome_length)
+    assert isinstance(genome, list)
+    assert isinstance(positions, list)
+    counters = _observation_counters(observation)
+    _validate_observation_counters(counters, len(genome), len(positions))
+    _validate_observation_status(
+        observation["invalid"], observation["failure_reason"], phenotype
     )
-    if (
-        not isinstance(genome, list)
-        or len(genome) != genome_length
-        or any(type(value) is not int for value in genome)
-    ):
+
+
+def _validate_observation_values(
+    genome: object, positions: object, phenotype: object, genome_length: int
+) -> None:
+    if not isinstance(genome, list) or len(genome) != genome_length:
+        raise ValueError("sampling observation values are invalid")
+    if any(type(value) is not int for value in genome):
         raise ValueError("sampling observation values are invalid")
     if (
         not isinstance(positions, list)
@@ -102,7 +111,10 @@ def _validate_observation(observation: dict[str, object], genome_length: int) ->
         or not all(isinstance(value, str) for value in phenotype)
     ):
         raise ValueError("sampling observation values are invalid")
-    counters = {
+
+
+def _observation_counters(observation: dict[str, object]) -> dict[str, int]:
+    return {
         field: _counter(observation[field])
         for field in (
             "used_codons",
@@ -113,13 +125,22 @@ def _validate_observation(observation: dict[str, object], genome_length: int) ->
             "depth",
         )
     }
+
+
+def _validate_observation_counters(
+    counters: dict[str, int], genome_length: int, position_count: int
+) -> None:
     if (
-        counters["codon_cursor"] > len(genome)
-        or counters["used_codons"] < len(positions)
+        counters["codon_cursor"] > genome_length
+        or counters["used_codons"] < position_count
         or counters["used_codons"] > counters["expansions"]
     ):
         raise ValueError("sampling observation counters are inconsistent")
-    invalid, reason = observation["invalid"], observation["failure_reason"]
+
+
+def _validate_observation_status(
+    invalid: object, reason: object, phenotype: object
+) -> None:
     if (
         not isinstance(invalid, bool)
         or (
