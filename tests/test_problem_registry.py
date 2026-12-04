@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from mohh.problems import MQAP, ProblemRegistry
+from mohh.problems import MQAP, ProblemRegistry, default_problem_registry
 
 
 def test_problem_registry_builds_injected_problem():
@@ -36,3 +36,10 @@ def test_problem_registry_validates_registration_and_preserves_builder_errors():
 
     with pytest.raises(KeyError, match="builder parameter"):
         ProblemRegistry().register("failing", failing).build("failing")
+
+
+def test_default_problem_registry_isolated_and_explicit():
+    first = default_problem_registry()
+    second = default_problem_registry()
+    assert first.names() == ("mqap",)
+    assert first.names() == second.names()
