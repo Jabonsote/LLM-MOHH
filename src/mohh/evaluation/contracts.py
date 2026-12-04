@@ -51,6 +51,12 @@ class EvaluationResult:
         """Freeze copied fronts so published results remain trustworthy."""
         if not isinstance(self.context, EvaluationContext):
             raise ValueError("evaluation context is invalid")
+        if not isinstance(self.candidate_id, str) or not self.candidate_id.strip():
+            raise ValueError("candidate identity is required")
+        if type(self.evaluations) is not int or self.evaluations < 0:
+            raise ValueError("evaluations must be a non-negative integer")
+        if not isinstance(self.status, str) or not self.status.strip():
+            raise ValueError("evaluation status is required")
         if not isinstance(self.fronts, Mapping):
             raise ValueError("evaluation fronts must be a mapping")
         copied = {

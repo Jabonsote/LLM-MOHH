@@ -7,7 +7,6 @@ from mohh.evaluation import (
     EvaluationContext,
     EvaluationResult,
     evaluate_pending,
-    validate_result,
 )
 
 
@@ -60,7 +59,7 @@ def test_evaluation_fronts_are_read_only_copies():
 
 def test_cached_evaluation_is_validated_before_reuse():
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
-    cached = EvaluationResult("a", context, {}, -1)
+    cached = EvaluationResult("a", context, {}, 0)
     with pytest.raises(ValueError, match="instances"):
         evaluate_pending(("a",), {("ctx", "a"): cached}, context, lambda *_: cached)
 
@@ -101,15 +100,14 @@ def test_evaluation_result_rejects_noncanonical_identity_and_status(
     candidate_id, evaluations, status
 ):
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
-    result = EvaluationResult(
-        candidate_id,
-        context,
-        {"i1": np.array([[1.0, 2.0]])},
-        evaluations,
-        status,
-    )
     with pytest.raises(ValueError):
-        validate_result(result)
+        EvaluationResult(
+            candidate_id,
+            context,
+            {"i1": np.array([[1.0, 2.0]])},
+            evaluations,
+            status,
+        )
 
 
 def test_evaluation_result_rejects_invalid_context_and_front_container():
