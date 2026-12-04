@@ -23,7 +23,7 @@ Estado: planificación basada en inspección estática, no implementación ni ce
 
 La secuencia operativa única son los 26 incrementos del documento 11; las 13 fases de `05-fases.md` agrupan puertas científicas y de aceptación. Prevalecen caracterización antes de portar y sandbox antes de ejecutar código generado. Las decisiones y contratos aprobados se documentarán también en el repositorio rastreado durante el desarrollo, sin publicar este plan.
 
-**Regla:** la carpeta se excluye mediante `.git/info/exclude` del repositorio `LLM-MOHH`. Es una exclusión local, no viaja con un clon. No contiene resultados históricos ni secretos. No se ha creado ningún commit ni se ha modificado código científico.
+**Estado de Git verificado posteriormente:** 29 archivos de `plan/` ya están rastreados y publicados en `origin/main` (`460bb8cd7844820172e3617e5894709f39dae180`). `.git/info/exclude` excluye nuevos archivos no rastreados, pero no retira ni oculta los existentes. No se han eliminado archivos ni reescrito historiales. Cualquier cambio posterior de archivos rastreados es local hasta que se haga un commit y push; no publicar sin autorización. Las copias de referencias y cachés se mantienen ignoradas.
 
 **Puertas científicas:** caracterizar primero el comportamiento individual real, incluyendo estado histórico y selección; demostrar después la equivalencia de la modalidad cooperativa de un MOEA. Una estrategia cooperativa multialgoritmo requiere decisión científica explícita.
 
