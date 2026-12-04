@@ -760,3 +760,9 @@ de capacidades, evita representaciones duplicadas y rechaza problemas con un
 número de objetivos inválido. La suite ejecuta `528 passed, 1 skipped`;
 cobertura de líneas `92.64%`, ramas `85.83%`; Ruff, formato, Mypy y el gate de
 ramas pasan.
+
+En `7b36795` la validación estructural de manifiestos exige `run_id` textual y
+valida también `content_sha256`, evitando aceptar un manifiesto con checksum de
+contenido ausente o malformado aunque los demás campos sean correctos. La suite
+ejecuta `530 passed, 1 skipped`; cobertura de líneas `92.64%`, ramas `85.83%`;
+Ruff, formato, Mypy y el gate de ramas pasan.
