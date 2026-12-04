@@ -273,6 +273,12 @@ de coherencia entre soluciones y frente. La validación global ejecuta `291
 passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasan.
 
+En `27d636c` se añadió `evaluate_cooperative`, que ejecuta una cohorte por
+contexto MOEA, conserva snapshots independientes y aplica una agregación
+inyectable de fitness. La prueba usa dos contextos y no modifica GE, LLaMEA ni
+los adaptadores. La suite completa ejecuta `317 passed, 1 skipped`; Mypy, Ruff
+y formato pasan.
+
 En `b558dea` los artefactos de resultados pueden verificarse y reconstruirse
 como `MoeaResult` tipado, rechazando archivos alterados o estructuralmente
 inválidos. La validación global ejecuta `292 passed`, con `91.60%` de líneas y
