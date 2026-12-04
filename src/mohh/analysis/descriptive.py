@@ -18,6 +18,38 @@ class NumericSummary:
     q1: float | None
     q3: float | None
 
+    def __post_init__(self) -> None:
+        if (
+            type(self.count) is not int
+            or type(self.missing) is not int
+            or self.count < 0
+            or self.missing < 0
+        ):
+            raise ValueError("summary counts must be non-negative integers")
+        values = (
+            self.mean,
+            self.median,
+            self.standard_deviation,
+            self.minimum,
+            self.maximum,
+            self.q1,
+            self.q3,
+        )
+        if any(value is not None and not _finite_number(value) for value in values):
+            raise ValueError("summary statistics must be finite numbers")
+        if self.count == 0 and any(value is not None for value in values):
+            raise ValueError("empty summaries must not contain statistics")
+        if self.count > 0 and any(value is None for value in values):
+            raise ValueError("non-empty summaries require all statistics")
+
+
+def _finite_number(value: object) -> bool:
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and math.isfinite(float(value))
+    )
+
 
 def summarize_numeric(values: Iterable[float | None]) -> NumericSummary:
     """Summarize finite observations; missing values are not treated as zero."""

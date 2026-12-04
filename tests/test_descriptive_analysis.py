@@ -3,6 +3,7 @@
 import pytest
 
 from mohh.analysis import summarize_numeric
+from mohh.analysis.descriptive import NumericSummary
 
 
 def test_summary_preserves_missing_denominator_and_quartiles():
@@ -28,3 +29,10 @@ def test_summary_rejects_boolean_observations():
 def test_summary_rejects_numeric_strings():
     with pytest.raises(ValueError, match="numbers"):
         summarize_numeric(["1"])
+
+
+def test_numeric_summary_rejects_inconsistent_direct_construction():
+    with pytest.raises(ValueError, match="counts"):
+        NumericSummary(-1, 0, None, None, None, None, None, None, None)
+    with pytest.raises(ValueError, match="statistics"):
+        NumericSummary(0, 0, 1.0, None, None, None, None, None, None)
