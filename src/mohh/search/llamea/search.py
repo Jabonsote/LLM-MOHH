@@ -44,14 +44,9 @@ def run_llamea(
     feedback_factory: FeedbackFactory[Candidate] | None = None,
 ) -> LLaMEAResult[Candidate]:
     """Run one-plus-one minimization without knowing candidate semantics."""
-    if generate_with_feedback is not None and feedback_factory is None:
-
-        def disabled_feedback(
-            _candidate: Candidate, _score: float, _iteration: int
-        ) -> FeedbackArtifact:
-            return build_feedback("disabled")
-
-        feedback_factory = disabled_feedback
+    feedback_factory = _complete_feedback_factory(
+        generate_with_feedback, feedback_factory
+    )
     incumbent = initial
     score = evaluate(incumbent)
     _validate_score(score)
@@ -59,22 +54,16 @@ def run_llamea(
     accepted: list[bool] = []
     feedback_records: list[FeedbackArtifact] = []
     for iteration in range(config.iterations):
-        artifact = (
-            feedback_factory(incumbent, score, iteration)
-            if feedback_factory is not None
-            else build_feedback("disabled")
+        artifact = _build_iteration_feedback(
+            feedback_factory, incumbent, score, iteration
         )
         feedback_records.append(artifact)
-        proposal = (
-            generate_with_feedback(incumbent, iteration, artifact)
-            if generate_with_feedback is not None
-            else generate(incumbent, iteration)
+        proposal = _generate_proposal(
+            generate, generate_with_feedback, incumbent, iteration, artifact
         )
         proposal_score = evaluate(proposal)
         _validate_score(proposal_score)
-        is_better = proposal_score < score or (
-            config.accept_equal and proposal_score == score
-        )
+        is_better = _accepts(proposal_score, score, config.accept_equal)
         accepted.append(is_better)
         if is_better:
             incumbent, score = proposal, proposal_score
@@ -86,6 +75,44 @@ def run_llamea(
         tuple(accepted),
         config.iterations,
         tuple(feedback_records),
+    )
+
+
+def _complete_feedback_factory(
+    generator: GenerateWithFeedback[Candidate] | None,
+    factory: FeedbackFactory[Candidate] | None,
+) -> FeedbackFactory[Candidate] | None:
+    if generator is None or factory is not None:
+        return factory
+    return lambda _candidate, _score, _iteration: build_feedback("disabled")
+
+
+def _build_iteration_feedback(
+    factory: FeedbackFactory[Candidate] | None,
+    candidate: Candidate,
+    score: float,
+    iteration: int,
+) -> FeedbackArtifact:
+    if factory is None:
+        return build_feedback("disabled")
+    return factory(candidate, score, iteration)
+
+
+def _generate_proposal(
+    generate: Generate[Candidate],
+    generate_with_feedback: GenerateWithFeedback[Candidate] | None,
+    incumbent: Candidate,
+    iteration: int,
+    feedback: FeedbackArtifact,
+) -> Candidate:
+    if generate_with_feedback is not None:
+        return generate_with_feedback(incumbent, iteration, feedback)
+    return generate(incumbent, iteration)
+
+
+def _accepts(proposal_score: float, current_score: float, accept_equal: bool) -> bool:
+    return proposal_score < current_score or (
+        accept_equal and proposal_score == current_score
     )
 
 
