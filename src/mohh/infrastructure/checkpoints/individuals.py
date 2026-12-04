@@ -28,7 +28,7 @@ def read_individual(value: Any) -> Individual:
     genome, mapping = value["genome"], value["mapping"]
     if not _ints(genome) or not isinstance(mapping, dict):
         raise ValueError("checkpoint individual values are invalid")
-    if set(mapping) != _MAPPING_FIELDS or not _valid_mapping(mapping):
+    if set(mapping) != _MAPPING_FIELDS or not _valid_mapping(mapping, genome):
         raise ValueError("checkpoint individual values are invalid")
     phenotype = mapping["phenotype"]
     if phenotype is not None and not _strings(phenotype):
@@ -76,7 +76,7 @@ def read_event(value: Any) -> GEVariationEvent:
     )
 
 
-def _valid_mapping(value: dict[str, Any]) -> bool:
+def _valid_mapping(value: dict[str, Any], genome: list[Any]) -> bool:
     integer_fields = {
         "used_codons",
         "codon_cursor",
@@ -85,15 +85,29 @@ def _valid_mapping(value: dict[str, Any]) -> bool:
         "wraps",
         "depth",
     }
+    positions = value["unique_codon_positions_used"]
+    valid_positions = positions == sorted(set(positions)) and all(
+        position < len(genome) for position in positions
+    )
+    phenotype = value["phenotype"]
+    consistent_status = (
+        not value["invalid"] and _strings(phenotype) and value["failure_reason"] is None
+    ) or (
+        value["invalid"]
+        and phenotype is None
+        and isinstance(value["failure_reason"], str)
+    )
     return (
         (_strings(value["phenotype"]) or value["phenotype"] is None)
         and _ints(value["genome"])
+        and value["genome"] == genome
         and _ints(value["unique_codon_positions_used"])
+        and valid_positions
+        and _nonnegative_int(value["codon_cursor"])
+        and value["codon_cursor"] <= len(genome)
         and all(_nonnegative_int(value[field]) for field in integer_fields)
         and isinstance(value["invalid"], bool)
-        and (
-            value["failure_reason"] is None or isinstance(value["failure_reason"], str)
-        )
+        and consistent_status
     )
 
 
