@@ -2,7 +2,7 @@
 
 import pytest
 
-from mohh.grammar import Grammar, map_genome, parse_bnf
+from mohh.grammar import Grammar, MappingResult, map_genome, parse_bnf
 from mohh.grammar.validation import validate_grammar
 
 
@@ -134,3 +134,11 @@ def test_mapper_reports_exact_depth_limit():
     result = map_genome(grammar, (0, 0), max_depth=1)
     assert result.invalid
     assert result.failure_reason == "DEPTH_LIMIT"
+
+
+def test_mapping_result_rejects_inconsistent_counters_and_status():
+    values = ("cx",), (0,), 1, 1, (0,), 1, 2, 0, 1, False, None
+    with pytest.raises(ValueError, match="cursor"):
+        MappingResult(values[0], values[1], 1, 2, values[4], 1, 2, 0, 1, False)
+    with pytest.raises(ValueError, match="failure reason"):
+        MappingResult(*values[:-2], True, None)

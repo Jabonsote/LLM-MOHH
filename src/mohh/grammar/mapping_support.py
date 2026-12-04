@@ -20,6 +20,32 @@ class MappingResult:
     invalid: bool
     failure_reason: str | None = None
 
+    def __post_init__(self) -> None:
+        counters = (
+            self.used_codons,
+            self.codon_cursor,
+            self.expansions,
+            self.nodes,
+            self.wraps,
+            self.depth,
+        )
+        if any(type(value) is not int or value < 0 for value in counters):
+            raise ValueError("mapping counters must be non-negative integers")
+        if self.codon_cursor > len(self.genome):
+            raise ValueError("codon cursor exceeds genome length")
+        positions = self.unique_codon_positions_used
+        if tuple(sorted(set(positions))) != positions or any(
+            type(index) is not int or index < 0 or index >= len(self.genome)
+            for index in positions
+        ):
+            raise ValueError("used codon positions are invalid")
+        if type(self.invalid) is not bool:
+            raise ValueError("mapping invalid flag must be boolean")
+        if self.invalid and not self.failure_reason:
+            raise ValueError("invalid mappings require a failure reason")
+        if not self.invalid and self.failure_reason is not None:
+            raise ValueError("valid mappings cannot have a failure reason")
+
     @property
     def unused_codon_positions(self) -> tuple[int, ...]:
         used = set(self.unique_codon_positions_used)
