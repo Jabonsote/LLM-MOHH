@@ -401,3 +401,9 @@ cerrado si el host no puede inicializar namespaces. En el entorno de validación
 actual `bwrap` está instalado, pero el host rechaza `RTM_NEWADDR`; por ello la
 prueba de ejecución queda omitida y no se declara aislamiento operativo en este
 entorno. La suite ejecuta `311 passed, 1 skipped`; Mypy, Ruff y formato pasan.
+
+En `d3425e3` `LlmProposalGenerator` acepta un validador inyectado y lo ejecuta
+antes del parser; la ruta de generación puede usar `validate_source` para
+rechazar imports y llamadas peligrosas antes de construir un candidato. La
+suite ejecuta `312 passed, 1 skipped`; Mypy, Ruff y formato pasan. La omisión
+continúa correspondiendo a la incapacidad del host para inicializar namespaces.
