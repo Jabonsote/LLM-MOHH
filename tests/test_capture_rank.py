@@ -19,6 +19,47 @@ def test_permission_is_required_before_reference_access(monkeypatch, tmp_path):
     assert error.value.code == 2
 
 
+def test_reference_outside_plan_is_rejected_before_capture(monkeypatch, tmp_path):
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    monkeypatch.setattr(
+        capture_rank, "capture", lambda *args: pytest.fail("capture must not run")
+    )
+    with pytest.raises(SystemExit) as error:
+        capture_rank.main(
+            [
+                "--reference",
+                str(reference),
+                "--output",
+                str(tmp_path / "fixture.json"),
+                "--permission-confirmed",
+            ]
+        )
+    assert error.value.code == 2
+
+
+def test_fixture_outside_authorized_directory_is_rejected(monkeypatch, tmp_path):
+    reference = tmp_path / "plan" / "reference"
+    reference.mkdir(parents=True)
+    monkeypatch.setattr(
+        capture_rank, "reference_commit", lambda _: capture_rank.REFERENCE_COMMIT
+    )
+    monkeypatch.setattr(
+        capture_rank, "capture", lambda *args: pytest.fail("capture must not run")
+    )
+    with pytest.raises(SystemExit) as error:
+        capture_rank.main(
+            [
+                "--reference",
+                str(reference),
+                "--output",
+                str(tmp_path / "fixture.json"),
+                "--permission-confirmed",
+            ]
+        )
+    assert error.value.code == 2
+
+
 def test_reference_must_match_frozen_commit(monkeypatch, tmp_path):
     responses = iter([str(tmp_path), "wrong\n"])
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **k: next(responses))
