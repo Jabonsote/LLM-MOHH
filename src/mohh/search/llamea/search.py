@@ -52,9 +52,9 @@ class LLaMEAResult(Generic[Candidate]):
             raise ValueError("result proposal trace is incomplete")
         if self.feedback and len(self.feedback) != self.iterations:
             raise ValueError("result feedback trace is incomplete")
-        _validate_score(self.incumbent_score, "result incumbent score")
+        _validated_score(self.incumbent_score, "result incumbent score")
         for score in self.scores:
-            _validate_score(score, "result scores")
+            _validated_score(score, "result scores")
         if self.incumbent_score != self.scores[-1]:
             raise ValueError("result incumbent score must match the final score")
 
@@ -74,8 +74,7 @@ def run_llamea(
         generate_with_feedback, feedback_factory
     )
     incumbent = initial
-    score = evaluate(incumbent)
-    _validate_score(score)
+    score = _validated_score(evaluate(incumbent))
     scores: list[float] = [score]
     accepted: list[bool] = []
     feedback_records: list[FeedbackArtifact] = []
@@ -91,8 +90,8 @@ def run_llamea(
         current_score, proposal_score = _score_incumbent_and_proposal(
             incumbent, proposal, evaluate, evaluate_cohort, score
         )
-        _validate_score(current_score)
-        _validate_score(proposal_score)
+        current_score = _validated_score(current_score, "current score")
+        proposal_score = _validated_score(proposal_score, "proposal score")
         proposals.append(proposal)
         is_better = _is_accepted(proposal_score, current_score, config.accept_equal)
         accepted.append(is_better)
@@ -155,13 +154,13 @@ def _is_accepted(
     )
 
 
-def _validate_score(score: float, label: str = "LLaMEA evaluator") -> None:
-    try:
-        finite = math.isfinite(float(score))
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError(f"{label} must be a finite score") from error
-    if not finite:
-        raise ValueError(f"{label} must be a finite score")
+def _validated_score(score: object, label: str = "LLaMEA evaluator") -> float:
+    if isinstance(score, bool) or not isinstance(score, (int, float)):
+        raise ValueError(f"{label} must be a finite numeric score")
+    value = float(score)
+    if not math.isfinite(value):
+        raise ValueError(f"{label} must be a finite numeric score")
+    return value
 
 
 def _score_incumbent_and_proposal(
