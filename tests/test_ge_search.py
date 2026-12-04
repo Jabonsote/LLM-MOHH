@@ -483,6 +483,18 @@ def test_ge_result_rejects_invalid_direct_construction():
         GESearchResult((individual,), 0, 0, 1)
 
 
+def test_ge_result_distinguishes_unknown_and_invalid_objective_counts():
+    result = run_ge(
+        parse_bnf("<start> ::= cx"),
+        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        seed=2,
+        evaluate=lambda population: (1.0,) * len(population),
+    )
+    assert result.objective_evaluations is None
+    with pytest.raises(ValueError, match="non-negative or unknown"):
+        replace(result, objective_evaluations=-1)
+
+
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan")])
 def test_ge_rejects_invalid_mutation_probability(probability):
     with pytest.raises(ValueError, match="mutation probability"):
@@ -540,6 +552,7 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
     assert evaluate.evaluation_count == 12
     assert result.candidate_evaluations == 10
     assert evaluate.objective_evaluations == 12
+    assert result.objective_evaluations == 12
     assert all(item.fitness is not None for item in result.population)
     assert len({item.candidate_id for item in result.population}) == 2
 

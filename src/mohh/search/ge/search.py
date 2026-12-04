@@ -104,7 +104,12 @@ def _continue_ge(
                 )
             )
     return GESearchResult(
-        population, config.generations, evaluations, seed, tuple(events)
+        population,
+        config.generations,
+        evaluations,
+        seed,
+        tuple(events),
+        _objective_evaluations(evaluate),
     )
 
 
@@ -161,3 +166,12 @@ def _evaluate(
 def _snapshot_evaluator(evaluate: Evaluator) -> Mapping[str, object] | None:
     snapshot = getattr(evaluate, "snapshot_state", None)
     return snapshot() if callable(snapshot) else None
+
+
+def _objective_evaluations(evaluate: Evaluator) -> int | None:
+    count = getattr(evaluate, "objective_evaluations", None)
+    if count is None:
+        return None
+    if type(count) is not int or count < 0:
+        raise ValueError("evaluator objective evaluations must be non-negative")
+    return count

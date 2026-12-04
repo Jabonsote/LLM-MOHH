@@ -156,6 +156,7 @@ class GESearchResult:
     evaluations: int
     seed: int
     variation_events: tuple[GEVariationEvent, ...] = ()
+    objective_evaluations: int | None = None
 
     @property
     def candidate_evaluations(self) -> int:
@@ -178,6 +179,11 @@ class GESearchResult:
             raise ValueError("GE result generations must be non-negative")
         if type(self.evaluations) is not int or self.evaluations < 0:
             raise ValueError("GE result evaluations must be non-negative")
+        if self.objective_evaluations is not None and (
+            type(self.objective_evaluations) is not int
+            or self.objective_evaluations < 0
+        ):
+            raise ValueError("GE objective evaluations must be non-negative or unknown")
         if type(self.seed) is not int or self.seed < 0:
             raise ValueError("GE result seed must be a non-negative integer")
         if len(self.variation_events) != self.generations:
