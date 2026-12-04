@@ -31,3 +31,20 @@ def test_replacing_a_candidate_recomputes_from_all_candidate_fronts():
     archive = add_front(archive, "b", np.array([[2.0, 2.0]]))
     updated = add_front(archive, "a", np.array([[5.0, 5.0]]))
     assert np.array_equal(updated.consolidated, np.array([[2.0, 2.0]]))
+
+
+def test_archive_payload_round_trip_is_immutable_and_verified():
+    archive = add_front(empty_archive("ctx"), "candidate", np.array([[1.0, 2.0]]))
+    restored = type(archive).from_payload(archive.to_payload())
+    assert restored.context_id == archive.context_id
+    assert np.array_equal(restored.consolidated, archive.consolidated)
+    with pytest.raises(ValueError):
+        restored.consolidated[0, 0] = 4.0
+
+
+def test_archive_payload_rejects_inconsistent_derived_values():
+    archive = add_front(empty_archive("ctx"), "candidate", np.array([[1.0, 2.0]]))
+    payload = archive.to_payload()
+    payload["nadir"] = [[99.0, 99.0]]
+    with pytest.raises(ValueError, match="nadir"):
+        type(archive).from_payload(payload)
