@@ -834,3 +834,9 @@ En `f58223a` la variación GE valida codones byte y tipos estrictos de la
 probabilidad antes de ejecutar cruce o mutación. La suite ejecuta `561 passed,
 1 skipped`; cobertura de líneas `92.67%`, ramas `85.95%`; Ruff, formato, Mypy y
 el gate de ramas pasan.
+
+En `c825b04` los operadores clásicos de permutación validan padres no vacíos,
+unidimensionales y sin duplicados antes de calcular CX, PMX u OX. PMX también
+rechaza intervalos inválidos, preservando la semántica de cortes compartidos.
+La suite ejecuta `563 passed, 1 skipped`; cobertura de líneas `92.65%`, ramas
+`85.93%`; Ruff, formato, Mypy y el gate de ramas pasan.
