@@ -1,5 +1,6 @@
 """Ranking primitives for candidate cohorts."""
 
+from mohh.ranking.aggregation import aggregate_mean_ranks
 from mohh.ranking.archive import ArchiveState, add_front, empty_archive
 from mohh.ranking.fitness import average_fitness
 from mohh.ranking.original import RankingSnapshot, rank_cohort
@@ -13,4 +14,5 @@ __all__ = [
     "descending_positions",
     "rank_cohort",
     "empty_archive",
+    "aggregate_mean_ranks",
 ]
