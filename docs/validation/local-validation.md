@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `0c2084b`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `f04e3d8`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.94% líneas; ramas instrumentadas; 231 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.94% líneas; 79.51% ramas; 231 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -73,6 +73,10 @@ duplicados antes de calcular posiciones o hipervolumen.
 Los snapshots de evaluación conservan ahora el contexto efectivo; la
 agregación cooperativa exige instancias, semilla y presupuesto compatibles,
 permitiendo variar el MOEA de forma explícita.
+
+La cobertura de ramas (79.51%) todavía está por debajo del objetivo del plan
+(85%); por ello el gate actual mantiene el mínimo de líneas en 90% y esta
+puerta de ramas queda registrada como pendiente, no como aprobada.
 
 ## Métricas estructurales actuales
 
