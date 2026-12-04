@@ -223,6 +223,11 @@ En `e208055` las métricas por símbolo separan la profundidad estructural del
 consumo mínimo de codones. La verificación posterior ejecuta `280 passed`, con
 `91.62%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `bf4947f` el codec de checkpoints serializa con `allow_nan=False`, de modo
+que no se pueden publicar estados con métricas no finitas aunque el checksum
+sea internamente coherente. La validación global ejecuta `281 passed`, con
+`91.62%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
