@@ -13,8 +13,12 @@ class DemoConfig:
     neighbors: int = 2
 
     def __post_init__(self) -> None:
-        if not isinstance(self.operator, str) or self.operator not in {"cx", "pmx"}:
-            raise ValueError("operator must be cx or pmx")
+        if not isinstance(self.operator, str) or self.operator not in {
+            "cx",
+            "pmx",
+            "ox",
+        }:
+            raise ValueError("operator must be cx, pmx, or ox")
         for name in ("seed", "generations", "partitions", "neighbors"):
             if type(getattr(self, name)) is not int:
                 raise ValueError(f"{name} must be an integer")
