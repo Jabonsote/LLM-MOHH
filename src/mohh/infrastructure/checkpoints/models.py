@@ -40,10 +40,13 @@ class CheckpointState:
     codon_values: int | None = None
     search_config: GESearchConfig | None = None
     grammar_fingerprint: str | None = None
+    evaluation_state: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         _validate_state(self)
         object.__setattr__(self, "rng_state", _freeze(self.rng_state))
+        if self.evaluation_state is not None:
+            object.__setattr__(self, "evaluation_state", _freeze(self.evaluation_state))
         if set(self.completed_tasks) & set(self.pending_tasks):
             raise ValueError("checkpoint tasks cannot be completed and pending")
 
@@ -61,6 +64,10 @@ def _validate_state(state: CheckpointState) -> None:
         raise ValueError("checkpoint population must not be empty")
     if not isinstance(state.rng_state, Mapping):
         raise ValueError("checkpoint RNG state must be a mapping")
+    if state.evaluation_state is not None and not isinstance(
+        state.evaluation_state, Mapping
+    ):
+        raise ValueError("checkpoint evaluator state must be a mapping")
     _validate_seed(state.seed)
     _validate_codon_values(state.codon_values)
     _validate_search_identity(state)

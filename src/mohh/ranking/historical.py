@@ -11,7 +11,7 @@ from mohh.evaluation.contracts import (
     EvaluationResult,
     validate_result,
 )
-from mohh.indicators import morales_hypervolume
+from mohh.indicators import hypervolume
 from mohh.ranking.archive import ArchiveState, add_front
 from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly
 from mohh.ranking.positions import descending_positions
@@ -27,10 +27,17 @@ def rank_historical(
         instance: _add_results(archives[instance], results, instance)
         for instance in context.instance_ids
     }
-    if len({frozenset(archive.fronts) for archive in updated.values()}) != 1:
-        raise ValueError("archives must contain the same candidate cohort")
-    candidates = _candidate_ids(updated, results)
-    ranks, hypervolumes, nadirs = _per_instance_values(updated)
+    return rank_archives(context, updated)
+
+
+def rank_archives(
+    context: EvaluationContext,
+    archives: Mapping[str, ArchiveState],
+) -> RankingSnapshot:
+    """Rebuild ranks from complete per-instance archives and their reference points."""
+    _validate_archives(context, archives)
+    candidates = tuple(archives[context.instance_ids[0]].fronts)
+    ranks, hypervolumes, nadirs = _per_instance_values(archives)
     fitness = {
         candidate: sum(ranks[instance][candidate] for instance in context.instance_ids)
         / len(context.instance_ids)
@@ -51,6 +58,19 @@ def rank_historical(
         instance_hypervolumes=freeze_nested(hypervolumes),
         instance_nadirs=MappingProxyType(nadirs),
     )
+
+
+def _validate_archives(
+    context: EvaluationContext,
+    archives: Mapping[str, ArchiveState],
+) -> None:
+    if not archives or set(archives) != set(context.instance_ids):
+        raise ValueError("archives must match the evaluation instances")
+    cohorts = {frozenset(archive.fronts) for archive in archives.values()}
+    if len(cohorts) != 1:
+        raise ValueError("archives must contain the same candidate cohort")
+    if not next(iter(cohorts)):
+        raise ValueError("historical archives must contain candidates")
 
 
 def _validate_inputs(
@@ -76,16 +96,6 @@ def _add_results(
     return archive
 
 
-def _candidate_ids(
-    archives: Mapping[str, ArchiveState], results: tuple[EvaluationResult, ...]
-) -> tuple[str, ...]:
-    current = [result.candidate_id for result in results]
-    historical = [
-        candidate for archive in archives.values() for candidate in archive.fronts
-    ]
-    return tuple(dict.fromkeys(current + historical))
-
-
 def _per_instance_values(
     archives: Mapping[str, ArchiveState],
 ) -> tuple[
@@ -96,7 +106,7 @@ def _per_instance_values(
     ranks, hypervolumes, nadirs = {}, {}, {}
     for instance, archive in archives.items():
         values = {
-            candidate: morales_hypervolume(front, archive.nadir)
+            candidate: hypervolume(front, archive.nadir)
             for candidate, front in archive.fronts.items()
         }
         hypervolumes[instance] = values

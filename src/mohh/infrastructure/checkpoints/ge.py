@@ -13,7 +13,7 @@ from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-5"
+_SCHEMA = "ge-checkpoint-7"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -28,6 +28,7 @@ def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
         codon_values=snapshot.codon_values,
         search_config=snapshot.search_config,
         grammar_fingerprint=snapshot.grammar_fingerprint,
+        evaluation_state=snapshot.evaluation_state,
     )
 
 
@@ -43,6 +44,7 @@ def generation_snapshot(state: CheckpointState) -> GEGenerationSnapshot:
         codon_values=state.codon_values,
         search_config=state.search_config,
         grammar_fingerprint=state.grammar_fingerprint,
+        evaluation_state=state.evaluation_state,
     )
 
 
@@ -109,6 +111,7 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
             "codon_values": state.codon_values,
             "search_config": _serialize_search_config(state.search_config),
             "grammar_fingerprint": state.grammar_fingerprint,
+            "evaluation_state": json_value(state.evaluation_state),
             "variation_events": [
                 {
                     "generation": event.generation,
@@ -137,6 +140,7 @@ def _serialize_search_config(config: GESearchConfig | None) -> dict[str, Any] | 
 def _serialize_individual(individual: Any) -> dict[str, Any]:
     mapping = individual.mapping
     return {
+        "candidate_id": individual.candidate_id,
         "genome": list(individual.genome),
         "mapping": {
             "phenotype": list(mapping.phenotype)

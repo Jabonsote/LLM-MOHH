@@ -61,11 +61,11 @@ class ArchiveState:
             raise ValueError("archive payload has an invalid structure")
         context_id = payload["context_id"]
         fronts = payload["fronts"]
-        if not isinstance(context_id, str) or not isinstance(fronts, dict):
+        if not isinstance(context_id, str) or not isinstance(fronts, Mapping):
             raise ValueError("archive payload values are invalid")
         restored = empty_archive(context_id)
         if not fronts:
-            if payload["consolidated"] != [] or payload["nadir"] != []:
+            if list(payload["consolidated"]) != [] or list(payload["nadir"]) != []:
                 raise ValueError("empty archive derived values are inconsistent")
             return restored
         for candidate_id, front in fronts.items():

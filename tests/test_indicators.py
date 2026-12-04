@@ -5,8 +5,8 @@ import pytest
 
 from mohh.indicators import (
     IndicatorRegistry,
+    hypervolume,
     inverted_generational_distance,
-    morales_hypervolume,
 )
 
 
@@ -19,7 +19,14 @@ def test_igd_requires_explicit_compatible_reference():
 
 def test_hypervolume_requires_matching_finite_front_and_reference():
     with pytest.raises(ValueError, match="dimensions"):
-        morales_hypervolume(np.ones((1, 2)), np.ones(3))
+        hypervolume(np.ones((1, 2)), np.ones(3))
+
+
+def test_hypervolume_matches_union_of_dominated_boxes():
+    front = np.array([[1.0, 2.0], [2.0, 1.0]])
+    reference = np.array([3.0, 3.0])
+
+    assert hypervolume(front, reference) == pytest.approx(3.0)
 
 
 def test_indicator_registry_is_immutable_and_explicit():

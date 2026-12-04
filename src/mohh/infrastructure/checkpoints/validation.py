@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from mohh.search.ge.models import GESearchConfig
+from mohh.search.ge.models import GESearchConfig, GEVariationEvent
 
 from .individuals import read_event, read_individual
 from .models import CheckpointIdentity, CheckpointState
@@ -20,6 +20,7 @@ _STATE_FIELDS = {
     "codon_values",
     "search_config",
     "grammar_fingerprint",
+    "evaluation_state",
     "variation_events",
 }
 
@@ -36,8 +37,35 @@ def read_identity(value: Any) -> CheckpointIdentity:
 
 
 def read_state(value: Any) -> CheckpointState:
+    _validate_state_document(value)
+    generation, evaluations = _read_counters(value)
+    seed, codon_values, config, fingerprint, evaluation_state = _read_metadata(value)
+    completed, pending, events = _read_sequences(value, generation)
+    population = value["population"]
+    if not isinstance(population, list):
+        raise ValueError("checkpoint population is invalid")
+    return CheckpointState(
+        generation,
+        tuple(read_individual(item, codon_values=codon_values) for item in population),
+        value["rng_state"],
+        evaluations,
+        completed,
+        pending,
+        events,
+        seed,
+        codon_values,
+        config,
+        fingerprint,
+        evaluation_state,
+    )
+
+
+def _validate_state_document(value: Any) -> None:
     if not isinstance(value, dict) or set(value) != _STATE_FIELDS:
         raise ValueError("checkpoint state has an invalid structure")
+
+
+def _read_counters(value: dict[str, Any]) -> tuple[int, int]:
     generation = value["generation"]
     if (
         not isinstance(generation, int)
@@ -48,8 +76,14 @@ def read_state(value: Any) -> CheckpointState:
     evaluations = value["evaluations"]
     if not _nonnegative_int(evaluations):
         raise ValueError("checkpoint evaluations are invalid")
-    tasks = (value["completed_tasks"], value["pending_tasks"])
-    events = value["variation_events"]
+    return generation, evaluations
+
+
+def _read_metadata(
+    value: dict[str, Any],
+) -> tuple[
+    int | None, int | None, GESearchConfig | None, str | None, dict[str, Any] | None
+]:
     seed = value["seed"]
     if seed is not None and (type(seed) is not int or seed < 0):
         raise ValueError("checkpoint seed is invalid")
@@ -64,6 +98,17 @@ def read_state(value: Any) -> CheckpointState:
         or any(char not in "0123456789abcdef" for char in grammar_fingerprint)
     ):
         raise ValueError("checkpoint grammar fingerprint is invalid")
+    evaluation_state = value["evaluation_state"]
+    if evaluation_state is not None and not isinstance(evaluation_state, dict):
+        raise ValueError("checkpoint evaluator state must be an object")
+    return seed, codon_values, search_config, grammar_fingerprint, evaluation_state
+
+
+def _read_sequences(
+    value: dict[str, Any], generation: int
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[GEVariationEvent, ...]]:
+    tasks = (value["completed_tasks"], value["pending_tasks"])
+    events = value["variation_events"]
     if (
         not all(_tasks(items) for items in tasks)
         or not isinstance(value["rng_state"], dict)
@@ -77,19 +122,7 @@ def read_state(value: Any) -> CheckpointState:
     parsed_events = tuple(read_event(item) for item in events)
     if tuple(event.generation for event in parsed_events) != tuple(range(generation)):
         raise ValueError("checkpoint variation history is incomplete or unordered")
-    return CheckpointState(
-        generation,
-        tuple(read_individual(item, codon_values=codon_values) for item in population),
-        value["rng_state"],
-        evaluations,
-        tuple(tasks[0]),
-        tuple(tasks[1]),
-        parsed_events,
-        seed,
-        codon_values,
-        search_config,
-        grammar_fingerprint,
-    )
+    return tuple(tasks[0]), tuple(tasks[1]), parsed_events
 
 
 def _read_search_config(value: Any) -> GESearchConfig | None:

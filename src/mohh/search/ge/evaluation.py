@@ -17,7 +17,11 @@ def evaluate_population(
     run_moea: MoeaRunner,
     registry: PrimitiveRegistry | None = None,
 ) -> tuple[float, ...]:
-    """Map, execute and rank one GE cohort under a shared context."""
+    """Map, execute and rank one independent cohort under a shared context.
+
+    Use ``HistoricalPermutationEvaluator`` for multi-generation GE so old and
+    new candidates receive scores from the same accumulated ranking state.
+    """
     if any(individual.mapping.invalid for individual in population):
         reasons = sorted(
             {

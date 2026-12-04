@@ -1,0 +1,209 @@
+"""Multi-generation GE fitness remains comparable through historical ranks."""
+
+import numpy as np
+import pytest
+
+from mohh.evaluation import EvaluationContext
+from mohh.grammar import map_genome, parse_bnf
+from mohh.moea.contracts import MoeaResult
+from mohh.problems.mqap import MQAP
+from mohh.search.ge import (
+    GESearchConfig,
+    HistoricalPermutationEvaluator,
+    Individual,
+    resume_ge,
+    run_ge,
+)
+
+
+def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    population = tuple(
+        Individual((0, 0), mapping, candidate_id=candidate_id)
+        for candidate_id in ("parent-a", "parent-b", "child")
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    fronts = iter((((1.0, 3.0),), ((3.0, 1.0),), ((4.0, 0.5),)))
+    calls = []
+
+    def run_moea(operator, instance, seed):
+        calls.append(seed)
+        front = np.asarray(next(fronts), dtype=np.float64)
+        return MoeaResult(
+            front,
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+        )
+
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        run_moea,
+    )
+    parents = population[:2]
+    initial_fitness = evaluator(parents)
+    child_fitness = evaluator((population[2],))
+    refreshed_fitness = evaluator.refresh(parents)
+
+    assert initial_fitness == (1.5, 1.5)
+    assert child_fitness == (2.5,)
+    assert refreshed_fitness == (2.5, 1.0)
+    assert evaluator.ranking_snapshot is not None
+    assert set(evaluator.ranking_snapshot.fitness) == {
+        "parent-a",
+        "parent-b",
+        "child",
+    }
+    assert evaluator.evaluation_count == 3
+    assert len(calls) == 3
+
+
+def test_historical_evaluator_rejects_duplicate_candidate_occurrences():
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    candidate = Individual((0, 0), mapping, candidate_id="same")
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        lambda operator, instance, seed: None,
+    )
+
+    with pytest.raises(ValueError, match="unique"):
+        evaluator((candidate, candidate))
+
+
+def test_historical_evaluator_restores_archives_without_re_evaluation():
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    candidates = tuple(
+        Individual((0, 0), mapping, candidate_id=f"candidate-{index}")
+        for index in range(2)
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    calls = []
+
+    def run_moea(operator, instance, seed):
+        calls.append(seed)
+        return MoeaResult(
+            np.array([[float(len(calls)), 3.0]]),
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+        )
+
+    context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
+    evaluator = HistoricalPermutationEvaluator({"train-1": problem}, context, run_moea)
+    fitness = evaluator(candidates)
+    state = evaluator.snapshot_state()
+    restored = HistoricalPermutationEvaluator({"train-1": problem}, context, run_moea)
+
+    restored.restore_state(state)
+
+    assert restored.refresh(candidates) == fitness
+    assert restored.evaluation_count == evaluator.evaluation_count == 2
+    assert len(calls) == 2
+
+
+def test_historical_evaluator_rejects_state_for_another_context():
+    context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
+    different_context = EvaluationContext(
+        "other-run", ("train-1",), "moead", 7, "budget-v1"
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    source = HistoricalPermutationEvaluator(
+        {"train-1": problem}, context, lambda *_: None
+    )
+    target = HistoricalPermutationEvaluator(
+        {"train-1": problem}, different_context, lambda *_: None
+    )
+
+    with pytest.raises(ValueError, match="context"):
+        target.restore_state(source.snapshot_state())
+
+
+def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix():
+    grammar = parse_bnf("<start> ::= cx")
+    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
+    continuous_calls = []
+
+    def runner_for(calls):
+        def run_moea(operator, instance, seed):
+            calls.append(seed)
+            return MoeaResult(
+                np.array([[1.0, 2.0]]),
+                np.array([[0, 1]]),
+                1,
+                1,
+                1,
+                1,
+                1,
+                seed,
+                "completed",
+            )
+
+        return run_moea
+
+    continuous_evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem}, context, runner_for(continuous_calls)
+    )
+    continuous = run_ge(grammar, config, seed=9, evaluate=continuous_evaluator)
+
+    prefix_calls = []
+    prefix_evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem}, context, runner_for(prefix_calls)
+    )
+    snapshots = []
+    run_ge(
+        grammar,
+        GESearchConfig(population_size=4, genome_length=3, generations=1),
+        seed=9,
+        evaluate=prefix_evaluator,
+        on_generation=snapshots.append,
+    )
+    resumed_calls = []
+    resumed_evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem}, context, runner_for(resumed_calls)
+    )
+    resumed = resume_ge(
+        grammar,
+        config,
+        snapshots[0],
+        seed=9,
+        evaluate=resumed_evaluator,
+    )
+
+    assert resumed == continuous
+    assert len(prefix_calls) == 6
+    assert len(resumed_calls) == 4
+    assert len(continuous_calls) == 10
+    assert resumed_evaluator.evaluation_count == continuous_evaluator.evaluation_count

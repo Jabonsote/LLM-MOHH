@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from hashlib import sha256
 
 import numpy as np
 
@@ -14,6 +15,7 @@ class Individual:
     mapping: MappingResult
     fitness: float | None = None
     codon_values: int = 256
+    candidate_id: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.genome, tuple) or not self.genome:
@@ -35,6 +37,13 @@ class Individual:
             or not math.isfinite(float(self.fitness))
         ):
             raise ValueError("individual fitness must be finite")
+        if not self.candidate_id:
+            identity = ",".join(map(str, self.genome)).encode("ascii")
+            object.__setattr__(
+                self, "candidate_id", f"genome:{sha256(identity).hexdigest()}"
+            )
+        elif not isinstance(self.candidate_id, str) or not self.candidate_id.strip():
+            raise ValueError("individual candidate ID must not be empty")
 
 
 def initialize(
@@ -54,12 +63,18 @@ def initialize(
         or codon_values < 1
     ):
         raise ValueError("population and genome lengths must be positive")
+    genomes = (
+        tuple(int(x) for x in rng.integers(0, codon_values, genome_length))
+        for _ in range(size)
+    )
     return tuple(
-        Individual(genome, map_genome(grammar, genome), codon_values=codon_values)
-        for genome in (
-            tuple(int(x) for x in rng.integers(0, codon_values, genome_length))
-            for _ in range(size)
+        Individual(
+            genome,
+            map_genome(grammar, genome),
+            codon_values=codon_values,
+            candidate_id=f"initial:{index}",
         )
+        for index, genome in enumerate(genomes)
     )
 
 
