@@ -31,5 +31,31 @@ def test_moead_adapter_returns_typed_scientific_result():
     assert result.status == "completed"
     assert result.evaluations > 0
     assert result.generations == 4  # pymoo counts the initialized generation
+    assert result.requested_generations == 3
+    assert result.completed_generations == 3
+    assert result.population_size == 4
     assert result.front.shape[1] == 2
     assert all(sorted(solution.tolist()) == [0, 1, 2] for solution in result.solutions)
+
+
+def test_moead_accepts_three_objectives_with_general_reference_count():
+    domain = MQAP(
+        np.array([[0, 2, 4], [2, 0, 3], [4, 3, 0]]),
+        np.array(
+            [
+                [[0, 1, 3], [1, 0, 2], [3, 2, 0]],
+                [[0, 3, 1], [3, 0, 2], [1, 2, 0]],
+                [[0, 2, 4], [2, 0, 1], [4, 1, 0]],
+            ]
+        ),
+    )
+    result = MoeadAdapter(
+        PermutationCrossover(permutation_pair("cx")), NoMutation()
+    ).run(
+        PymooMQAP(domain),
+        MoeadConfig(partitions=3, neighbors=5, generations=1),
+        seed=7,
+    )
+    assert result.front.shape[1] == 3
+    assert result.population_size == 10
+    assert result.completed_generations == 1
