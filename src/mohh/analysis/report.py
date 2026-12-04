@@ -13,9 +13,14 @@ def build_report(
     limitations: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Assemble a JSON-compatible report without deriving new observations."""
-    if not experiment_id or not commit:
+    if (
+        not isinstance(experiment_id, str)
+        or not experiment_id.strip()
+        or not isinstance(commit, str)
+        or not commit.strip()
+    ):
         raise ValueError("experiment identity and commit are required")
-    if any(not isinstance(name, str) or not name for name in summaries):
+    if any(not isinstance(name, str) or not name.strip() for name in summaries):
         raise ValueError("summary names must be non-empty strings")
     if any(not isinstance(item, NumericSummary) for item in summaries.values()):
         raise ValueError("summaries must contain NumericSummary values")

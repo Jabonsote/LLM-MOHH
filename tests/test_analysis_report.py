@@ -20,10 +20,14 @@ def test_report_is_json_compatible_and_preserves_limitations():
 def test_report_requires_identity():
     with pytest.raises(ValueError, match="identity"):
         build_report("", "abc", {})
+    with pytest.raises(ValueError, match="identity"):
+        build_report(" ", "abc", {})
 
 
 def test_report_rejects_invalid_summary_contracts():
     with pytest.raises(ValueError, match="summary names"):
         build_report("exp", "abc", {"": summarize_numeric([1.0])})
+    with pytest.raises(ValueError, match="summary names"):
+        build_report("exp", "abc", {" ": summarize_numeric([1.0])})
     with pytest.raises(ValueError, match="NumericSummary"):
         build_report("exp", "abc", {"hv": object()})
