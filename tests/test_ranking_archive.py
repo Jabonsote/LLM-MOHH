@@ -116,9 +116,9 @@ def test_restored_archive_matches_continuous_historical_ranking():
     first = EvaluationResult("a", context, {"instance-a": np.array([[1.0, 4.0]])}, 2)
     second = EvaluationResult("b", context, {"instance-a": np.array([[2.0, 2.0]])}, 2)
     empty = {"instance-a": empty_archive("ctx/instance-a")}
-    continuous = rank_historical((first, second), empty)
+    continuous = rank_historical((first, second), empty, ("a", "b"))
     archive = add_front(empty["instance-a"], "a", first.fronts["instance-a"])
     restored = type(archive).from_payload(archive.to_payload())
-    resumed = rank_historical((second,), {"instance-a": restored})
+    resumed = rank_historical((second,), {"instance-a": restored}, ("a", "b"))
     assert resumed.instance_ranks == continuous.instance_ranks
     assert resumed.instance_hypervolumes == continuous.instance_hypervolumes

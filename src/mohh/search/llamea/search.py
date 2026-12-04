@@ -10,7 +10,6 @@ from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 Candidate = TypeVar("Candidate")
 Generate = Callable[[Candidate, int], Candidate]
 GenerateWithFeedback = Callable[[Candidate, int, FeedbackArtifact], Candidate]
-Evaluate = Callable[[Candidate], float]
 EvaluateCohort = Callable[[tuple[Candidate, ...]], tuple[float, ...]]
 FeedbackFactory = Callable[[Candidate, float, int], FeedbackArtifact]
 
@@ -80,8 +79,7 @@ def run_llamea(
     config: LLaMEAConfig,
     *,
     generate: Generate[Candidate],
-    evaluate: Evaluate[Candidate],
-    evaluate_cohort: EvaluateCohort[Candidate] | None = None,
+    evaluate_cohort: EvaluateCohort[Candidate],
     generate_with_feedback: GenerateWithFeedback[Candidate] | None = None,
     feedback_factory: FeedbackFactory[Candidate] | None = None,
 ) -> LLaMEAResult[Candidate]:
@@ -90,7 +88,7 @@ def run_llamea(
         generate_with_feedback, feedback_factory
     )
     incumbent = initial
-    score = _validated_score(evaluate(incumbent))
+    score = _score_cohort((incumbent,), evaluate_cohort)[0]
     scores: list[float] = [score]
     accepted: list[bool] = []
     feedback_records: list[FeedbackArtifact] = []
@@ -104,7 +102,7 @@ def run_llamea(
             generate, generate_with_feedback, incumbent, iteration, artifact
         )
         current_score, proposal_score = _score_incumbent_and_proposal(
-            incumbent, proposal, evaluate, evaluate_cohort, score
+            incumbent, proposal, evaluate_cohort
         )
         current_score = _validated_score(current_score, "current score")
         proposal_score = _validated_score(proposal_score, "proposal score")
@@ -182,13 +180,18 @@ def _validated_score(score: object, label: str = "LLaMEA evaluator") -> float:
 def _score_incumbent_and_proposal(
     incumbent: Candidate,
     proposal: Candidate,
-    evaluate: Evaluate[Candidate],
-    evaluate_cohort: EvaluateCohort[Candidate] | None,
-    current_score: float,
+    evaluate_cohort: EvaluateCohort[Candidate],
 ) -> tuple[float, float]:
-    if evaluate_cohort is None:
-        return current_score, evaluate(proposal)
-    scores = evaluate_cohort((incumbent, proposal))
+    scores = _score_cohort((incumbent, proposal), evaluate_cohort)
     if len(scores) != 2:
         raise ValueError("cohort evaluator must return one score per candidate")
     return scores[0], scores[1]
+
+
+def _score_cohort(
+    candidates: tuple[Candidate, ...], evaluate: EvaluateCohort[Candidate]
+) -> tuple[float, ...]:
+    scores = evaluate(candidates)
+    if len(scores) != len(candidates):
+        raise ValueError("cohort evaluator must return one score per candidate")
+    return tuple(_validated_score(score) for score in scores)

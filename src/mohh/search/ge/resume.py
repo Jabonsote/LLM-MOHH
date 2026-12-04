@@ -103,11 +103,11 @@ def _restore_evaluator(evaluate: Evaluator, snapshot: GEGenerationSnapshot) -> N
         raise ValueError("evaluator cannot restore the snapshot history")
     restore(snapshot.evaluation_state)
     if isinstance(evaluate, RefreshableEvaluator):
-        actual = evaluate.refresh(snapshot.population)
-        expected = tuple(
-            _snapshot_fitness(item.fitness) for item in snapshot.population
-        )
-        if actual != expected:
+        ranking = getattr(evaluate, "ranking_snapshot", None)
+        if ranking is None or any(
+            ranking.fitness.get(item.candidate_id) != _snapshot_fitness(item.fitness)
+            for item in snapshot.population
+        ):
             raise ValueError("snapshot fitness does not match restored evaluator state")
 
 
