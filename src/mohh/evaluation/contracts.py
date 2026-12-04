@@ -24,15 +24,15 @@ class EvaluationContext:
             raise ValueError("context identities are required")
         if not isinstance(self.seed, int) or isinstance(self.seed, bool):
             raise ValueError("context seed must be an integer")
-        if not self.instance_ids or len(set(self.instance_ids)) != len(
-            self.instance_ids
-        ):
-            raise ValueError("instance identities must be unique and nonempty")
+        if not isinstance(self.instance_ids, tuple) or not self.instance_ids:
+            raise ValueError("instance identities must be a nonempty tuple")
         if any(
             not isinstance(instance_id, str) or not instance_id
             for instance_id in self.instance_ids
         ):
             raise ValueError("instance identities must be nonempty")
+        if len(set(self.instance_ids)) != len(self.instance_ids):
+            raise ValueError("instance identities must be unique and nonempty")
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,10 @@ class EvaluationResult:
 
     def __post_init__(self) -> None:
         """Freeze copied fronts so published results remain trustworthy."""
+        if not isinstance(self.context, EvaluationContext):
+            raise ValueError("evaluation context is invalid")
+        if not isinstance(self.fronts, Mapping):
+            raise ValueError("evaluation fronts must be a mapping")
         copied = {
             instance_id: _readonly_front(front)
             for instance_id, front in self.fronts.items()

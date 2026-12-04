@@ -81,6 +81,11 @@ def test_evaluation_context_rejects_noncanonical_identity_values(kwargs):
         EvaluationContext(**values)
 
 
+def test_evaluation_context_requires_tuple_instance_ids():
+    with pytest.raises(ValueError, match="tuple"):
+        EvaluationContext("ctx", ["i1"], "moead", 1, "b1")
+
+
 @pytest.mark.parametrize(
     ("candidate_id", "evaluations", "status"),
     ((1, 1, "completed"), ("candidate", True, "completed"), ("candidate", 1, 1)),
@@ -98,3 +103,11 @@ def test_evaluation_result_rejects_noncanonical_identity_and_status(
     )
     with pytest.raises(ValueError):
         validate_result(result)
+
+
+def test_evaluation_result_rejects_invalid_context_and_front_container():
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    with pytest.raises(ValueError, match="context"):
+        EvaluationResult("a", object(), {}, 1)
+    with pytest.raises(ValueError, match="mapping"):
+        EvaluationResult("a", context, [], 1)
