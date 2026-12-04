@@ -2,18 +2,18 @@
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Mapping
 
 
 @dataclass(frozen=True)
 class ComponentConfig:
     name: str
-    parameters: dict[str, Any] | None = None
+    parameters: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("component name is required")
-        if self.parameters is not None and not isinstance(self.parameters, dict):
+        if self.parameters is not None and not isinstance(self.parameters, Mapping):
             raise ValueError("component parameters must be a mapping")
         object.__setattr__(
             self, "parameters", MappingProxyType(dict(self.parameters or {}))
