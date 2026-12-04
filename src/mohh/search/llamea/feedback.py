@@ -1,6 +1,7 @@
 """Explicit, auditable feedback artifacts for LLaMEA prompts."""
 
 from dataclasses import dataclass
+from math import isfinite
 from types import MappingProxyType
 from typing import Literal, Mapping
 
@@ -22,6 +23,13 @@ class FeedbackArtifact:
             raise ValueError("disabled feedback cannot expose a context")
         if any(not key for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(float(value))
+            for value in self.values.values()
+        ):
+            raise ValueError("feedback values must be finite numbers")
         object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
 
 
