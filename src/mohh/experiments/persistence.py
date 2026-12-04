@@ -72,56 +72,60 @@ def verify_result(path: Path) -> bool:
     """Verify checksum and shape coherence of one persisted result."""
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(payload, dict):
-            return False
-        if set(payload) != _RESULT_FIELDS:
-            return False
-        if (
-            not isinstance(payload["artifact_id"], str)
-            or not payload["artifact_id"]
-            or not isinstance(payload["metadata"], dict)
-            or not isinstance(payload["status"], str)
-            or not payload["status"].strip()
-            or any(
-                type(payload[field]) is not int
-                for field in (
-                    "seed",
-                    "evaluations",
-                    "generations",
-                    "requested_generations",
-                    "completed_generations",
-                    "population_size",
-                )
-            )
-        ):
-            return False
-        if payload.get("content_sha256") != artifact_hash(payload):
-            return False
-        if payload.get("schema_version") != "moea-result-1":
-            return False
-        if (
-            payload["seed"] < 0
-            or payload["evaluations"] < 0
-            or payload["generations"] < 0
-            or payload["requested_generations"] < 1
-            or payload["population_size"] < 1
-            or not 0
-            <= payload["completed_generations"]
-            <= payload["requested_generations"]
-            or payload["generations"] < payload["completed_generations"]
-        ):
-            return False
-        front = np.asarray(payload["front"], dtype=np.float64)
-        solutions = np.asarray(payload["solutions"])
-        return (
-            front.ndim == 2
-            and front.shape[0] > 0
-            and solutions.ndim > 0
-            and len(solutions) == len(front)
-            and bool(np.isfinite(front).all())
+        return bool(
+            isinstance(payload, dict)
+            and set(payload) == _RESULT_FIELDS
+            and _valid_result_header(payload)
+            and payload["content_sha256"] == artifact_hash(payload)
+            and _valid_result_bounds(payload)
+            and _valid_result_arrays(payload)
         )
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
         return False
+
+
+def _valid_result_header(payload: dict[str, Any]) -> bool:
+    integer_fields = (
+        "seed",
+        "evaluations",
+        "generations",
+        "requested_generations",
+        "completed_generations",
+        "population_size",
+    )
+    return (
+        isinstance(payload["artifact_id"], str)
+        and bool(payload["artifact_id"])
+        and isinstance(payload["metadata"], dict)
+        and isinstance(payload["status"], str)
+        and bool(payload["status"].strip())
+        and all(type(payload[field]) is int for field in integer_fields)
+        and payload["schema_version"] == "moea-result-1"
+    )
+
+
+def _valid_result_bounds(payload: dict[str, Any]) -> bool:
+    return bool(
+        payload["seed"] >= 0
+        and payload["evaluations"] >= 0
+        and payload["generations"] >= 0
+        and payload["requested_generations"] >= 1
+        and payload["population_size"] >= 1
+        and 0 <= payload["completed_generations"] <= payload["requested_generations"]
+        and payload["generations"] >= payload["completed_generations"]
+    )
+
+
+def _valid_result_arrays(payload: dict[str, Any]) -> bool:
+    front = np.asarray(payload["front"], dtype=np.float64)
+    solutions = np.asarray(payload["solutions"])
+    return (
+        front.ndim == 2
+        and front.shape[0] > 0
+        and solutions.ndim > 0
+        and len(solutions) == len(front)
+        and bool(np.isfinite(front).all())
+    )
 
 
 def load_result(path: Path) -> MoeaResult:
