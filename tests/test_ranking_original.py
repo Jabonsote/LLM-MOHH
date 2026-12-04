@@ -5,7 +5,7 @@ import pytest
 
 from mohh.evaluation import EvaluationContext, EvaluationResult
 from mohh.ranking import add_front, empty_archive, rank_cohort, rank_historical
-from mohh.ranking.original import RankingSnapshot
+from mohh.ranking.original import RankingSnapshot, rank_evaluations
 
 
 def test_rank_cohort_uses_one_consolidated_reference_and_preserves_ties():
@@ -31,6 +31,18 @@ def test_rank_cohort_rejects_incompatible_contexts():
 def test_rank_cohort_rejects_empty_cohort():
     with pytest.raises(ValueError, match="must not be empty"):
         rank_cohort({})
+
+
+def test_rank_evaluations_preserves_instance_hv_and_nadir():
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    snapshot = rank_evaluations(
+        (
+            EvaluationResult("a", context, {"i1": np.array([[1.0, 3.0]])}, 1),
+            EvaluationResult("b", context, {"i1": np.array([[2.0, 2.0]])}, 1),
+        )
+    )
+    assert set(snapshot.instance_hypervolumes["i1"]) == {"a", "b"}
+    assert snapshot.instance_nadirs["i1"].tolist() == [2.0, 3.0]
 
 
 @pytest.mark.parametrize(
