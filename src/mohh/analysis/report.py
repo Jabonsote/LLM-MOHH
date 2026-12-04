@@ -20,6 +20,10 @@ def build_report(
         or not commit.strip()
     ):
         raise ValueError("experiment identity and commit are required")
+    if not isinstance(summaries, dict):
+        raise TypeError("summaries must be a dictionary")
+    if not isinstance(limitations, tuple):
+        raise TypeError("limitations must be a tuple")
     if any(not isinstance(name, str) or not name.strip() for name in summaries):
         raise ValueError("summary names must be non-empty strings")
     if any(not isinstance(item, NumericSummary) for item in summaries.values()):

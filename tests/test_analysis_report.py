@@ -31,3 +31,10 @@ def test_report_rejects_invalid_summary_contracts():
         build_report("exp", "abc", {" ": summarize_numeric([1.0])})
     with pytest.raises(ValueError, match="NumericSummary"):
         build_report("exp", "abc", {"hv": object()})
+
+
+def test_report_rejects_invalid_container_types():
+    with pytest.raises(TypeError, match="dictionary"):
+        build_report("exp", "abc", [])
+    with pytest.raises(TypeError, match="tuple"):
+        build_report("exp", "abc", {}, limitations=["synthetic"])
