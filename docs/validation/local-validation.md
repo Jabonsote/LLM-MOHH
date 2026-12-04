@@ -860,3 +860,9 @@ En `738f14a` el límite público de experimentos reutiliza la validación común
 semillas, evitando que llamadas directas a la API acepten valores ambiguos antes
 de resolver el algoritmo. La suite ejecuta `575 passed, 1 skipped`; cobertura de
 líneas `92.75%`, ramas `86.13%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `40dced4` la composición experimental hace que el presupuesto declarado sea
+la fuente de verdad: el valor de generaciones del algoritmo se sobrescribe con
+el presupuesto validado, evitando ejecuciones que excedan la configuración
+efectiva. La suite ejecuta `576 passed, 1 skipped`; cobertura de líneas
+`92.75%`, ramas `86.13%`; Ruff, formato, Mypy y el gate de ramas pasan.
