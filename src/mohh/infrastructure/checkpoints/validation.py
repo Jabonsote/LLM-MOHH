@@ -2,6 +2,8 @@
 
 from typing import Any
 
+import numpy as np
+
 from .individuals import read_event, read_individual
 from .models import CheckpointIdentity, CheckpointState
 
@@ -56,6 +58,7 @@ def read_state(value: Any) -> CheckpointState:
         or not isinstance(events, list)
     ):
         raise ValueError("checkpoint state values are invalid")
+    _validate_rng_state(value["rng_state"])
     population = value["population"]
     if not isinstance(population, list):
         raise ValueError("checkpoint population is invalid")
@@ -81,3 +84,10 @@ def _tasks(value: Any) -> bool:
 
 def _nonnegative_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _validate_rng_state(state: dict[str, Any]) -> None:
+    try:
+        np.random.default_rng().bit_generator.state = state
+    except (TypeError, ValueError, KeyError) as error:
+        raise ValueError("checkpoint RNG state is invalid") from error
