@@ -649,6 +649,12 @@ La suite ejecuta `469 passed, 1 skipped`; `llm_contracts.py` alcanza 98% de
 cobertura de líneas; Ruff, formato y Mypy pasan. El objetivo agregado de ramas
 del 85% continúa pendiente.
 
+En `662ab92` se añadieron pruebas de validación de artefactos de muestreo para
+esquema, identidad, semillas, longitud genómica, observaciones y estados de
+fallo. La suite ejecuta `488 passed, 1 skipped`; cobertura de líneas `92.90%` y
+ramas `85.78%`; Ruff, formato y Mypy pasan. El gate de ramas de CI permanece
+satisfecho.
+
 En `e3865b2` se incorporó un quality gate explícito para cobertura de ramas en
 CI mediante `scripts/check_branch_coverage.py`; la ejecución local verifica
 `85.29% >= 85%`. También se añadieron casos de presupuesto, estado y contadores
