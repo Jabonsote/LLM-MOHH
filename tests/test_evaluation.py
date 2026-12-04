@@ -92,6 +92,14 @@ def test_evaluation_context_requires_tuple_instance_ids():
         EvaluationContext("ctx", ["i1"], "moead", 1, "b1")
 
 
+def test_evaluation_context_assigns_seeds_by_declared_instance_order():
+    context = EvaluationContext("ctx", ("second", "first"), "moead", 20, "b1")
+    assert context.seed_for_instance("second") == 20
+    assert context.seed_for_instance("first") == 21
+    with pytest.raises(ValueError, match="belong"):
+        context.seed_for_instance("unknown")
+
+
 @pytest.mark.parametrize(
     ("candidate_id", "evaluations", "status"),
     ((1, 1, "completed"), ("candidate", True, "completed"), ("candidate", 1, 1)),

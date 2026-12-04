@@ -34,8 +34,8 @@ def evaluate_permutation_operator(
         raise ValueError("instances must match the evaluation context")
     fronts = {}
     evaluations = 0
-    for offset, instance_id in enumerate(context.instance_ids):
-        seed = context.seed + offset
+    for instance_id in context.instance_ids:
+        seed = context.seed_for_instance(instance_id)
         result = run_moea(operator, instances[instance_id], seed)
         if result.status != "completed":
             raise RuntimeError(
