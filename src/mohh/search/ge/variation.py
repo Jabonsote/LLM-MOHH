@@ -87,6 +87,6 @@ def make_children(
     )
     first, second = mutated
     return (
-        Individual(first, map_genome(grammar, first)),
-        Individual(second, map_genome(grammar, second)),
+        Individual(first, map_genome(grammar, first), codon_values=codon_values),
+        Individual(second, map_genome(grammar, second), codon_values=codon_values),
     )

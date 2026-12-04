@@ -173,7 +173,7 @@ def _evaluate(
     if len(values) != len(population):
         raise ValueError("evaluator must return one fitness per individual")
     evaluated = tuple(
-        Individual(item.genome, item.mapping, float(value))
+        Individual(item.genome, item.mapping, float(value), item.codon_values)
         for item, value in zip(population, values, strict=True)
     )
     if any(

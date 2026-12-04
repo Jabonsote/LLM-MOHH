@@ -13,14 +13,18 @@ class Individual:
     genome: tuple[int, ...]
     mapping: MappingResult
     fitness: float | None = None
+    codon_values: int = 256
 
     def __post_init__(self) -> None:
         if not isinstance(self.genome, tuple) or not self.genome:
             raise ValueError("individual genome must be a nonempty tuple")
+        if type(self.codon_values) is not int or self.codon_values < 1:
+            raise ValueError("individual codon values must be positive")
         if any(
-            type(value) is not int or not 0 <= value <= 255 for value in self.genome
+            type(value) is not int or not 0 <= value < self.codon_values
+            for value in self.genome
         ):
-            raise ValueError("individual genome must contain byte codons")
+            raise ValueError("individual genome contains an out-of-domain codon")
         if not isinstance(self.mapping, MappingResult):
             raise ValueError("individual mapping must be a MappingResult")
         if self.mapping.genome != self.genome:
@@ -49,7 +53,7 @@ def initialize(
     ):
         raise ValueError("population and genome lengths must be positive")
     return tuple(
-        Individual(genome, map_genome(grammar, genome))
+        Individual(genome, map_genome(grammar, genome), codon_values=codon_values)
         for genome in (
             tuple(int(x) for x in rng.integers(0, codon_values, genome_length))
             for _ in range(size)
