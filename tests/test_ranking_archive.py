@@ -16,6 +16,7 @@ def test_archive_consolidates_nondominated_fronts_without_mutating_previous_stat
     assert second.consolidated.shape == (3, 2)
     assert not second.consolidated.flags.writeable
     assert np.array_equal(first.consolidated, np.array([[1.0, 4.0], [4.0, 1.0]]))
+    assert not first.nadir.flags.writeable
 
 
 def test_archive_rejects_incompatible_replacement():
