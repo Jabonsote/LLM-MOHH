@@ -71,6 +71,7 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored.rng_state == _state().rng_state
     assert restored.seed == 11
     assert restored.codon_values == 16
+    assert restored.search_config is None
     assert restored.completed_tasks == ("train-0",)
     assert restored.variation_events == _state().variation_events
 
@@ -171,6 +172,32 @@ def test_checkpoint_rejects_unrestorable_rng_state_with_valid_hash(tmp_path):
     path.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(ValueError, match="RNG state"):
+        load_checkpoint(path, expected_identity=identity)
+
+
+def test_checkpoint_rejects_invalid_search_config_with_valid_hash(tmp_path):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(population_size=2, genome_length=3, generations=2)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=8,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    identity = CheckpointIdentity("invalid-search-config")
+    path = tmp_path / "invalid-search-config.json"
+    save_checkpoint(path, identity=identity, state=checkpoint_state(snapshots[0]))
+    payload = json.loads(path.read_text())
+    payload["state"]["search_config"]["mutation_probability"] = 2.0
+    unsigned = {
+        key: value for key, value in payload.items() if key != "checkpoint_sha256"
+    }
+    payload["checkpoint_sha256"] = digest(encode(unsigned))
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="search configuration"):
         load_checkpoint(path, expected_identity=identity)
 
 
@@ -384,6 +411,7 @@ def test_persisted_ge_snapshot_resumes_identically(tmp_path):
         state=checkpoint_state(snapshots[1]),
     )
     _, state = load_checkpoint(path, expected_identity=identity)
+    assert state.search_config == config
     resumed = resume_ge(
         grammar,
         config,

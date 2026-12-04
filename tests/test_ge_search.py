@@ -200,6 +200,54 @@ def test_ge_resume_matches_continuous_run():
     assert resumed == continuous
 
 
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"tournament_size": 1}, "search configuration"),
+        ({"mutation_probability": 0.25}, "search configuration"),
+    ],
+)
+def test_ge_resume_rejects_changed_evolution_dynamics(change, message):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=14,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    altered = GESearchConfig(**{**config.__dict__, **change})
+
+    with pytest.raises(ValueError, match=message):
+        resume_ge(
+            grammar,
+            altered,
+            snapshots[0],
+            seed=14,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
+def test_ge_resume_allows_extending_only_generation_budget():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    initial = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    extended = GESearchConfig(population_size=4, genome_length=3, generations=4)
+
+    def evaluate(population):
+        return tuple(float(i) for i, _ in enumerate(population))
+
+    snapshots = []
+    run_ge(grammar, initial, seed=15, evaluate=evaluate, on_generation=snapshots.append)
+
+    resumed = resume_ge(grammar, extended, snapshots[1], seed=15, evaluate=evaluate)
+    continuous = run_ge(grammar, extended, seed=15, evaluate=evaluate)
+    assert resumed == continuous
+
+
 def test_ge_resume_rejects_snapshot_mapped_with_another_grammar():
     original_grammar = parse_bnf("<start> ::= cx")
     changed_grammar = parse_bnf("<start> ::= pmx")
@@ -250,6 +298,7 @@ def test_ge_resume_rejects_individual_with_different_codon_domain():
         snapshot.variation_events,
         snapshot.seed,
         snapshot.codon_values,
+        snapshot.search_config,
     )
 
     with pytest.raises(ValueError, match="individual codon values"):
