@@ -36,6 +36,8 @@ def test_llm_records_reject_invalid_identity_and_attempt_fields():
         LlmRequestRecord("", "model", "0" * 64, "1" * 64, ())
     with pytest.raises(ValueError, match="hashes"):
         LlmRequestRecord("request", "model", "bad", "1" * 64, ())
+    with pytest.raises(ValueError, match="prompt hash"):
+        LlmRequestRecord("request", "model", "0" * 64, "1" * 64, (), "prompt")
     with pytest.raises(ValueError, match="ordinal"):
         LlmAttemptRecord("request", "attempt", -1, "completed", None, None, None, None)
     with pytest.raises(ValueError, match="status"):
@@ -122,6 +124,7 @@ def test_mock_records_optional_usage_latency_and_request():
     assert provider.complete(request).text == "<start>"
     assert provider.request_records[0].prompt_sha256 == request.prompt_sha256
     assert provider.request_records[0].effective_sha256 == request.effective_sha256
+    assert provider.request_records[0].prompt == request.prompt
     attempt = provider.attempt_records[0]
     assert attempt.status == "completed"
     assert attempt.input_tokens == 7

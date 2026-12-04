@@ -44,6 +44,7 @@ class RecordingProvider:
                     request.prompt_sha256,
                     request.effective_sha256,
                     request.parameters,
+                    request.prompt,
                 )
             )
         ordinal = sum(item.request_id == request_id for item in self._attempts)
