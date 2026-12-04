@@ -62,6 +62,19 @@ def test_verify_result_rejects_structurally_invalid_payload_with_valid_hash(tmp_
     assert not verify_result(path)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (("seed", -1), ("requested_generations", 0), ("completed_generations", 3)),
+)
+def test_verify_result_rejects_invalid_budget_with_valid_hash(tmp_path, field, value):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload[field] = value
+    payload["content_sha256"] = artifact_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_result(path)
+
+
 def test_persisted_result_enters_shared_ranking_contract(tmp_path):
     path = save_result(tmp_path, _result())
     context = EvaluationContext("ctx", ("instance-a",), "nsga2", 7, "g1")

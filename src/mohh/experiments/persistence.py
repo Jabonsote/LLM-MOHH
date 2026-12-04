@@ -99,6 +99,18 @@ def verify_result(path: Path) -> bool:
             return False
         if payload.get("schema_version") != "moea-result-1":
             return False
+        if (
+            payload["seed"] < 0
+            or payload["evaluations"] < 0
+            or payload["generations"] < 0
+            or payload["requested_generations"] < 1
+            or payload["population_size"] < 1
+            or not 0
+            <= payload["completed_generations"]
+            <= payload["requested_generations"]
+            or payload["generations"] < payload["completed_generations"]
+        ):
+            return False
         front = np.asarray(payload["front"], dtype=np.float64)
         solutions = np.asarray(payload["solutions"])
         return (
