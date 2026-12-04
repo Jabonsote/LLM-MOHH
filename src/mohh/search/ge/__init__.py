@@ -1,6 +1,7 @@
 """Minimal, trusted GE building blocks."""
 
 from mohh.search.ge.core import Individual, initialize, replace, tournament
+from mohh.search.ge.evaluation import evaluate_population
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
     GESearchConfig,
@@ -23,4 +24,5 @@ __all__ = [
     "replace",
     "run_ge",
     "tournament",
+    "evaluate_population",
 ]
