@@ -552,3 +552,7 @@ prompt, modelo o parámetros diferentes, pero conserva los reintentos con la
 misma identidad efectiva. La prueba de colisión protege la trazabilidad lógica
 de solicitudes. La suite completa ejecuta `344 passed, 1 skipped`; Ruff,
 formato y Mypy pasan.
+
+En `49ec22b` los contratos LLM validan parámetros como pares de cadenas no
+vacíos y rechazan claves duplicadas antes de registrar o reproducir solicitudes.
+La suite completa ejecuta `346 passed, 1 skipped`; Ruff, formato y Mypy pasan.
