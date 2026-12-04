@@ -1099,3 +1099,47 @@ En `95aef29` el evaluador compartido rechaza resultados MOEA incompletos y
 semillas distintas a las solicitadas antes de publicar una evaluación como
 completada. Baseline: `692 passed, 1 skipped`, cobertura `91.95%` de líneas y
 `85.10%` de ramas.
+
+## Evidencia del commit `c32fe209d57e34c9e852ac5b087e8f03d0448c0b`
+
+Fecha de ejecución: 2026-12-04. Entorno: Python 3.12.2; dependencias verificadas
+con `uv sync --locked --group dev`.
+
+Cambios verificados: el ledger de ranking compartido mantiene frentes históricos
+y puntúa solo la cohorte activa; el evaluador LLaMEA enlaza cada identidad de
+candidato a un fingerprint de contenido, restaura el snapshot activo y valida
+checkpoints de forma atómica. GE genera el número configurado de descendientes,
+evalúa padres e hijos en la misma cohorte antes del reemplazo y distingue las
+entradas enviadas al evaluador de las evaluaciones objetivo reportadas por MOEA.
+
+Evidencia ejecutada sobre este commit:
+
+| Comando | Resultado |
+| --- | --- |
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest -q` | PASS: 733 passed, 1 skipped |
+| `uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q` | PASS: 733 passed, 1 skipped; líneas 90.69% (4324/4629); ramas 82.86% (1334/1610) |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 194 files |
+| `uv run mypy` | PASS: 125 módulos fuente |
+| `git diff --check` | PASS |
+
+El umbral de ramas de 85% continúa pendiente; no se presenta como aprobado.
+El análisis de tamaño reporta 14 módulos por encima de 150 líneas, incluidos
+`search/llamea/search.py` (239), `search/ge/models.py` (205),
+`search/llamea/evaluation.py` (169) y `search/ge/search.py` (163). Ruff C901
+mantiene el límite ciclomático configurado en 10; esto no sustituye una revisión
+de complejidad cognitiva ni justifica fragmentar módulos sin cohesión.
+
+También se ejecutó una búsqueda GE reducida por API, con gramática CX/PMX/OX,
+MOEA/D, MQAP sintético de dos objetivos, población 3, una generación y semilla
+42. Terminó con fitness finita, 7 entradas de candidatos enviadas al evaluador y
+8 evaluaciones objetivo reportadas por MOEA. Es un smoke test funcional, no una
+validación de equivalencia científica ni una búsqueda con presupuesto de
+investigación. La CLI `mohh run` sigue siendo el flujo clásico y no se contó
+como búsqueda GE.
+
+Pendiente inmediato: checkpoint/resume de la búsqueda LLaMEA completa, más allá
+del estado del evaluador; revisar los módulos que superan el umbral de tamaño y
+elevar cobertura de ramas con pruebas de rutas relevantes. Los artefactos locales
+`coverage.json`, `coverage.xml` y `.artifacts/` no forman parte de este commit.
