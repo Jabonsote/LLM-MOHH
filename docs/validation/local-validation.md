@@ -256,6 +256,12 @@ resultados anidados por instancia. Esto evita mutaciones posteriores del
 estado científico publicado. La validación global ejecuta `287 passed`, con
 `91.67%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `0298172` el caso de uso acepta `instance_id`, manifiesto, raíz de dataset y
+loader inyectado. La ruta se verifica por identidad y SHA-256 antes de la
+ejecución, sin crear un camino alternativo de evaluación. La validación global
+ejecuta `289 passed`, con `91.70%` de líneas y `79.97%` de ramas; Ruff,
+formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
