@@ -76,6 +76,13 @@ def test_llamea_rejects_invalid_budget():
         LLaMEAConfig(iterations=0)
 
 
+def test_llamea_result_rejects_incomplete_trace():
+    from mohh.search.llamea.search import LLaMEAResult
+
+    with pytest.raises(ValueError, match="proposal trace"):
+        LLaMEAResult("candidate", 1.0, (1.0, 1.0), (True,), 1)
+
+
 def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite"):
         run_llamea(
