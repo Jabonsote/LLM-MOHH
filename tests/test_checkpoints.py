@@ -13,7 +13,7 @@ from mohh.infrastructure.checkpoints import (
     save_checkpoint,
 )
 from mohh.infrastructure.checkpoints.codec import digest, encode
-from mohh.search.ge import initialize
+from mohh.search.ge import GEVariationEvent, initialize
 
 
 def _state() -> CheckpointState:
@@ -27,6 +27,7 @@ def _state() -> CheckpointState:
         rng_state=np.random.default_rng(11).bit_generator.state,
         completed_tasks=("train-0",),
         pending_tasks=("train-1",),
+        variation_events=(GEVariationEvent(2, ((1, 2),), ((2, 1),)),),
     )
 
 
@@ -43,6 +44,7 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored.population == _state().population
     assert restored.rng_state == _state().rng_state
     assert restored.completed_tasks == ("train-0",)
+    assert restored.variation_events == _state().variation_events
 
 
 def test_checkpoint_rejects_wrong_identity_without_mutating_file(tmp_path):
