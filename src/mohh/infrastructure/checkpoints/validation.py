@@ -37,20 +37,26 @@ def read_state(value: Any) -> CheckpointState:
     ):
         raise ValueError("checkpoint generation is invalid")
     tasks = (value["completed_tasks"], value["pending_tasks"])
-    if not all(_tasks(items) for items in tasks) or not isinstance(
-        value["rng_state"], dict
+    events = value["variation_events"]
+    if (
+        not all(_tasks(items) for items in tasks)
+        or not isinstance(value["rng_state"], dict)
+        or not isinstance(events, list)
     ):
         raise ValueError("checkpoint state values are invalid")
     population = value["population"]
     if not isinstance(population, list):
         raise ValueError("checkpoint population is invalid")
+    parsed_events = tuple(read_event(item) for item in events)
+    if any(event.generation > generation for event in parsed_events):
+        raise ValueError("checkpoint event is ahead of the checkpoint generation")
     return CheckpointState(
         generation,
         tuple(read_individual(item) for item in population),
         value["rng_state"],
         tuple(tasks[0]),
         tuple(tasks[1]),
-        tuple(read_event(item) for item in value["variation_events"]),
+        parsed_events,
     )
 
 

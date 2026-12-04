@@ -89,3 +89,34 @@ def test_checkpoint_rejects_structurally_invalid_state_with_valid_hash(tmp_path)
 
     with pytest.raises(ValueError, match="fitness"):
         load_checkpoint(path, expected_identity=identity)
+
+
+def test_checkpoint_rejects_non_list_variation_events(tmp_path):
+    path = tmp_path / "run.checkpoint.json"
+    identity = CheckpointIdentity("experiment-1")
+    save_checkpoint(path, identity=identity, state=_state())
+    payload = json.loads(path.read_text())
+    payload["state"]["variation_events"] = {}
+    unsigned = {
+        key: value for key, value in payload.items() if key != "checkpoint_sha256"
+    }
+    payload["checkpoint_sha256"] = digest(encode(unsigned))
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="state values"):
+        load_checkpoint(path, expected_identity=identity)
+
+
+def test_checkpoint_rejects_events_ahead_of_generation(tmp_path):
+    path = tmp_path / "run.checkpoint.json"
+    identity = CheckpointIdentity("experiment-1")
+    save_checkpoint(path, identity=identity, state=_state())
+    payload = json.loads(path.read_text())
+    payload["state"]["generation"] = 0
+    payload["state"]["variation_events"][0]["generation"] = 1
+    unsigned = {
+        key: value for key, value in payload.items() if key != "checkpoint_sha256"
+    }
+    payload["checkpoint_sha256"] = digest(encode(unsigned))
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="ahead"):
+        load_checkpoint(path, expected_identity=identity)
