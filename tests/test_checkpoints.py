@@ -73,6 +73,31 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored.variation_events == _state().variation_events
 
 
+def test_checkpoint_round_trip_preserves_large_codon_domain(tmp_path):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    population = initialize(
+        grammar,
+        size=2,
+        genome_length=3,
+        rng=np.random.default_rng(7),
+        codon_values=512,
+    )
+    state = CheckpointState(
+        generation=1,
+        population=population,
+        rng_state=np.random.default_rng(11).bit_generator.state,
+        evaluations=2,
+        seed=11,
+        codon_values=512,
+    )
+    identity = CheckpointIdentity("large-codon")
+    path = tmp_path / "large-codon.checkpoint.json"
+    save_checkpoint(path, identity=identity, state=state)
+    _, restored = load_checkpoint(path, expected_identity=identity)
+    assert restored.codon_values == 512
+    assert all(item.codon_values == 512 for item in restored.population)
+
+
 def test_checkpoint_rejects_wrong_identity_without_mutating_file(tmp_path):
     path = tmp_path / "run.checkpoint.json"
     save_checkpoint(path, identity=CheckpointIdentity("experiment-1"), state=_state())
