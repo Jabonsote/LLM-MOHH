@@ -1,6 +1,7 @@
 """Contract tests for the independent MOEA/D adapter."""
 
 import numpy as np
+import pytest
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
@@ -76,3 +77,11 @@ def test_moea_result_arrays_are_read_only_copies():
     )
     with np.testing.assert_raises(ValueError):
         result.front[0, 0] = 99
+
+
+@pytest.mark.parametrize("field", ("partitions", "neighbors", "generations"))
+def test_moead_config_rejects_boolean_values(field):
+    values = {"partitions": 1, "neighbors": 2, "generations": 1}
+    values[field] = True
+    with pytest.raises(ValueError, match="integers"):
+        MoeadConfig(**values)
