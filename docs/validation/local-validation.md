@@ -713,3 +713,11 @@ En `57a08aa` la evaluación pendiente valida las identidades de candidatos antes
 de consultar la caché: rechaza valores vacíos, no textuales y duplicados. La
 suite ejecuta `513 passed, 1 skipped`; cobertura de líneas `93.03%`, ramas
 `86.30%`; Ruff, formato y Mypy pasan.
+
+En `2576bd1` se reforzaron los checkpoints GE con invariantes de mapeo: las
+posiciones únicas no pueden exceder los codones consumidos, el consumo no puede
+exceder las expansiones y los fallos requieren una causa no vacía. En `bcbdc71`
+se aplicaron las mismas garantías a los artefactos de muestreo gramatical. En
+`8a288e7` el banco semántico rechaza parejas que no son permutaciones
+compatibles. La suite conjunta ejecuta `520 passed, 1 skipped`; cobertura de
+líneas `93.06%`, ramas `86.41%`; Ruff, formato, Mypy y el gate de ramas pasan.
