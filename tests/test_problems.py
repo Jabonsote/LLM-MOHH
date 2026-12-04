@@ -3,6 +3,7 @@
 from itertools import permutations
 
 import numpy as np
+import pytest
 
 from mohh.adapters.pymoo_problem import PymooMQAP, PymooProblem
 from mohh.problems.mqap import MQAP
@@ -66,3 +67,11 @@ def test_generic_adapter_accepts_optional_continuous_bounds():
     assert adapter.xl.tolist() == [-1.0, -2.0]
     assert adapter.xu.tolist() == [1.0, 2.0]
     assert adapter.evaluate(np.array([0.5, -1.0])).tolist() == [0.25, 1.0]
+
+
+@pytest.mark.parametrize("field", ["n_var", "n_obj"])
+def test_generic_adapter_rejects_invalid_dimensions(field):
+    problem = SyntheticPermutationProblem()
+    setattr(problem, field, 0)
+    with pytest.raises(ValueError, match="count"):
+        PymooProblem(problem)
