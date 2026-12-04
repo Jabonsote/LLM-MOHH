@@ -23,3 +23,8 @@ def test_empty_summary_is_explicit_and_nonfinite_is_rejected():
 def test_summary_rejects_boolean_observations():
     with pytest.raises(ValueError, match="booleans"):
         summarize_numeric([True])
+
+
+def test_summary_rejects_numeric_strings():
+    with pytest.raises(ValueError, match="numbers"):
+        summarize_numeric(["1"])
