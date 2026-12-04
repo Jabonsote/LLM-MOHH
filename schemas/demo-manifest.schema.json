@@ -3,7 +3,7 @@
   "title": "Manifiesto del prototipo sintético",
   "type": "object",
   "additionalProperties": false,
-  "required": ["run_id", "schema_version", "config_id", "experiment_id", "configuration", "provenance", "dependencies", "evaluations", "solutions", "front", "content_sha256"],
+  "required": ["run_id", "schema_version", "config_id", "experiment_id", "configuration", "provenance", "dependencies", "evaluations", "generations", "solutions", "front", "content_sha256"],
   "properties": {
     "run_id": {"type": "string", "format": "uuid"},
     "schema_version": {"const": "prototype-1"},
@@ -30,6 +30,7 @@
       "properties": {"numpy": {"type": "string"}, "pymoo": {"type": "string"}}
     },
     "evaluations": {"type": "integer", "minimum": 1},
+    "generations": {"type": "integer", "minimum": 1},
     "solutions": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
     "front": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
     "content_sha256": {"$ref": "#/$defs/sha256"}

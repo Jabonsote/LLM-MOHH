@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from mohh.classical import cycle_child, ordered_child, pmx_child
+from mohh.classical import PermutationCrossover, cycle_child, ordered_child, pmx_child
 from mohh.mqap import MQAP
 
 
@@ -61,3 +61,21 @@ def test_order_crossover_preserves_permutation_and_parents():
     assert sorted(child.tolist()) == list(range(5))
     assert np.array_equal(first, original[0])
     assert np.array_equal(second, original[1])
+
+
+def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
+    first = np.array([0, 1, 2, 3, 4])
+    second = np.array([4, 3, 2, 1, 0])
+    crossover = PermutationCrossover("pmx")
+
+    class CountingRng:
+        calls = 0
+
+        def choice(self, *_args, **_kwargs):
+            self.calls += 1
+            return np.array([1, 4])
+
+    rng = CountingRng()
+    result = crossover._do(None, np.array([[first], [second]]), random_state=rng)
+    assert rng.calls == 1
+    assert result[:, 0, :].tolist() == [[4, 1, 2, 3, 0], [0, 3, 2, 1, 4]]

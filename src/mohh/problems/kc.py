@@ -25,16 +25,25 @@ def load_kc(path: Path) -> MQAP:
 
 
 def _matrix_values(text: str, n: int, objectives: int) -> NDArray[np.int64]:
-    tokens = [token for token in text.split() if _is_number(token)]
-    required = n * n * (objectives + 1)
-    if len(tokens) < required:
-        raise ValueError(f"KC instance is truncated: expected {required} values")
-    return np.asarray(tokens[-required:], dtype=np.int64)
+    lines = text.splitlines()[1:]
+    rows: list[list[int]] = []
+    for line in lines:
+        if not line.strip():
+            continue
+        tokens = line.split()
+        if len(tokens) != n or any(not _is_integer(token) for token in tokens):
+            raise ValueError("KC matrix row has an invalid width or value")
+        rows.append([int(token) for token in tokens])
+    expected_rows = n * (objectives + 1)
+    if len(rows) != expected_rows:
+        raise ValueError(
+            f"KC instance has {len(rows)} matrix rows; expected {expected_rows}"
+        )
+    return np.asarray(rows, dtype=np.int64).reshape(-1)
 
 
-def _is_number(token: str) -> bool:
+def _is_integer(token: str) -> bool:
     try:
-        float(token)
+        return int(token) == float(token)
     except ValueError:
         return False
-    return True

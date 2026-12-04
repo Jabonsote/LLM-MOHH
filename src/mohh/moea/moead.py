@@ -1,0 +1,73 @@
+"""MOEA/D adapter with a small, explicit experiment contract."""
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
+from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
+from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
+from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
+from pymoo.optimize import minimize  # type: ignore[import-untyped]
+from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
+
+
+@dataclass(frozen=True)
+class MoeadConfig:
+    partitions: int = 3
+    neighbors: int = 2
+    generations: int = 3
+
+    def __post_init__(self) -> None:
+        if self.partitions < 1:
+            raise ValueError("partitions must be positive")
+        if self.neighbors < 2 or self.neighbors > self.partitions + 1:
+            raise ValueError("neighbors must be between 2 and partitions + 1")
+        if self.generations < 1:
+            raise ValueError("generations must be positive")
+
+
+@dataclass(frozen=True)
+class MoeadResult:
+    front: NDArray[np.float64]
+    solutions: NDArray[np.int64]
+    evaluations: int
+    generations: int
+    seed: int
+    status: str
+
+
+class MoeadAdapter:
+    """Run MOEA/D for a pymoo-compatible problem and injected operators."""
+
+    def __init__(self, crossover: Crossover, mutation: Mutation):
+        self.crossover = crossover
+        self.mutation = mutation
+
+    def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeadResult:
+        directions = get_reference_directions(
+            "das-dennis", problem.n_obj, n_partitions=config.partitions
+        )
+        algorithm = MOEAD(
+            ref_dirs=directions,
+            n_neighbors=config.neighbors,
+            sampling=PermutationRandomSampling(),
+            crossover=self.crossover,
+            mutation=self.mutation,
+        )
+        result = minimize(
+            problem,
+            algorithm,
+            ("n_gen", config.generations),
+            seed=seed,
+            verbose=False,
+        )
+        return MoeadResult(
+            front=np.asarray(result.F, dtype=np.float64),
+            solutions=np.asarray(result.X, dtype=np.int64),
+            evaluations=int(result.algorithm.evaluator.n_eval),
+            generations=int(result.algorithm.n_gen),
+            seed=seed,
+            status="completed",
+        )
