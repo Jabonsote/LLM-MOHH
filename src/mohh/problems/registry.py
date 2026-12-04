@@ -50,12 +50,15 @@ def _is_problem(value: object) -> bool:
     evaluate = getattr(value, "evaluate", None)
     n_var = getattr(value, "n_var", None)
     n_obj = getattr(value, "n_obj", None)
+    representation = getattr(value, "representation", None)
     return (
         callable(evaluate)
         and type(n_var) is int
         and type(n_obj) is int
         and n_var > 0
         and n_obj > 0
+        and isinstance(representation, str)
+        and bool(representation.strip())
     )
 
 

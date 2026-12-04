@@ -72,7 +72,9 @@ class MoeaCapabilities:
     def validate(self, problem: Problem) -> None:
         if not _is_positive_integer(problem.n_obj):
             raise ValueError("problem objective count must be a positive integer")
-        representation = getattr(problem, "representation", "permutation")
+        representation = getattr(problem, "representation", None)
+        if not isinstance(representation, str) or not representation.strip():
+            raise ValueError("problem representation must be declared")
         if representation not in self.representations:
             supported = ", ".join(self.representations)
             raise ValueError(

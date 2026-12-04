@@ -10,5 +10,6 @@ class Problem(Protocol):
 
     n_var: int
     n_obj: int
+    representation: str
 
     def evaluate(self, solution: NDArray[Any]) -> NDArray[Any]: ...
