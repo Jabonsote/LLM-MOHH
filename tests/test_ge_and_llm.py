@@ -4,7 +4,14 @@ import numpy as np
 import pytest
 
 from mohh.grammar import parse_bnf
-from mohh.infrastructure.llm import LlmRequest, LlmResponse, ReplayProvider
+from mohh.infrastructure.llm import (
+    LlmError,
+    LlmProviderError,
+    LlmRequest,
+    LlmResponse,
+    MockProvider,
+    ReplayProvider,
+)
 from mohh.search.ge import Individual, initialize, replace, tournament
 
 
@@ -48,3 +55,75 @@ def test_replay_rejects_generation_parameters_without_consuming_response():
     with pytest.raises(ValueError, match="parameters"):
         provider.complete(request)
     assert provider._index == 0
+
+
+def test_mock_records_optional_usage_latency_and_request():
+    provider = MockProvider(
+        LlmResponse(
+            "<start>",
+            "test",
+            input_tokens=7,
+            output_tokens=3,
+            latency_ms=12.5,
+            response_id="response-0",
+        )
+    )
+    request = LlmRequest("prompt", "test", request_id="request-0")
+
+    assert provider.complete(request).text == "<start>"
+    assert provider.request_records[0].prompt_sha256 == request.prompt_sha256
+    attempt = provider.attempt_records[0]
+    assert attempt.status == "completed"
+    assert attempt.input_tokens == 7
+    assert attempt.output_tokens == 3
+    assert attempt.latency_ms == 12.5
+    assert attempt.response_id == "response-0"
+
+
+def test_replay_rejected_attempt_is_recorded_without_advancing():
+    request = LlmRequest("expected", "test", request_id="replay-0")
+    response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)
+    provider = ReplayProvider((response,))
+
+    with pytest.raises(ValueError, match="prompt"):
+        provider.complete(LlmRequest("wrong", "test", request_id="replay-0"))
+
+    assert provider._index == 0
+    assert provider.attempt_records[0].status == "rejected"
+    assert provider.attempt_records[0].error is not None
+
+
+def test_replay_records_provider_error_after_validating_request():
+    response = LlmResponse(
+        "",
+        "test",
+        input_tokens=None,
+        output_tokens=None,
+        error=LlmError("RATE_LIMIT", "temporary failure", retryable=True),
+    )
+    provider = ReplayProvider((response,))
+
+    with pytest.raises(LlmProviderError, match="RATE_LIMIT"):
+        provider.complete(LlmRequest("prompt", "test", request_id="replay-0"))
+
+    assert provider._index == 1
+    attempt = provider.attempt_records[0]
+    assert attempt.status == "error"
+    assert attempt.error is not None
+    assert attempt.error.retryable is True
+
+
+def test_replay_keeps_logical_request_and_counts_retries():
+    response = LlmResponse(
+        "ok", "test", prompt_sha256=LlmRequest("p", "test").prompt_sha256
+    )
+    provider = ReplayProvider((response, response))
+    request = LlmRequest("p", "test", request_id="replay-0")
+
+    provider.complete(request)
+    with pytest.raises(ValueError, match="order"):
+        provider.complete(request)
+
+    assert len(provider.request_records) == 1
+    assert len(provider.attempt_records) == 2
+    assert provider.attempt_records[1].ordinal == 1
