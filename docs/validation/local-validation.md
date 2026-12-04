@@ -8,7 +8,7 @@ Fecha de ejecución: 2026-12-03. Entorno reproducible: Python 3.12.2,
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 68 tests |
+| Suite reproducible (`uv run pytest -q`) | PASS: 70 tests |
 | Ruff (`uv run ruff check src tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
@@ -53,6 +53,10 @@ parcial (demo sintético MOEA/D) y no equivale a la entrega clásica del plan.
   `compare`, `report` y `replay` no existen.
 - La suite no puede medir cobertura hasta declarar una herramienta de cobertura
   en las dependencias de desarrollo.
+- El arnés de caracterización añade regresiones para procedencia, rutas
+  externas, contaminación por `PYTHONPATH` y protección de fixtures; todavía
+  no constituye una comparación contra Morales porque no se ha ejecutado un
+  checkout autorizado de esa referencia.
 - No hay aislamiento real para código generado; por diseño no se ejecutaron
   operadores no confiables.
 - No se realizaron llamadas LLM, SLURM, benchmarks de escala ni pruebas de
