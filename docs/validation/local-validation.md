@@ -624,3 +624,10 @@ proveniencia, dependencias, resultados alineados y payloads malformados. La
 suite ejecuta `411 passed, 1 skipped`; cobertura de líneas con ramas `91.34%`;
 Ruff, formato y Mypy pasan. La cobertura agregada de ramas aún no alcanza el
 objetivo científico del 85%.
+
+En `0c7fd28` se reforzaron los contratos estructurales de manifiestos y del
+adaptador genérico de pymoo, separando validación, construcción y traducción de
+resultados. Se añadieron pruebas de ramas para payloads malformados,
+capacidades, configuraciones y resultados incompletos. La suite ejecuta `433
+passed, 1 skipped`; cobertura de líneas con ramas `91.71%`; Ruff, formato y
+Mypy pasan. La cobertura de ramas agregada aún no alcanza el objetivo del 85%.
