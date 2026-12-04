@@ -166,6 +166,11 @@ coherentes entre soluciones y frentes, presupuestos de generaciones,
 evaluaciones, población y estado antes de publicarse. La suite ejecuta `264
 passed`, con `91.39%` de líneas y `79.97%` de ramas.
 
+En `a34d7d8` la prueba de composición ejecuta NSGA-II y SMS-EMOA mediante el
+mismo registro inyectable que MOEA/D, confirmando compatibilidad del contrato
+común sin modificar GE ni LLaMEA. La suite ejecuta `265 passed`, con `91.39%`
+de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
