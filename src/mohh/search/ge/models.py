@@ -18,14 +18,24 @@ class GESearchConfig:
     mutation_probability: float = 0.05
 
     def __post_init__(self) -> None:
-        if self.population_size < 2 or self.genome_length < 2:
+        if (
+            type(self.population_size) is not int
+            or type(self.genome_length) is not int
+            or self.population_size < 2
+            or self.genome_length < 2
+        ):
             raise ValueError("population and genome sizes must be at least two")
-        if self.generations < 1:
+        if type(self.generations) is not int or self.generations < 1:
             raise ValueError("generations must be positive")
-        if not 1 <= self.tournament_size <= self.population_size:
+        if (
+            type(self.tournament_size) is not int
+            or not 1 <= self.tournament_size <= self.population_size
+        ):
             raise ValueError("tournament size must fit the population")
         if (
-            not math.isfinite(self.mutation_probability)
+            isinstance(self.mutation_probability, bool)
+            or not isinstance(self.mutation_probability, (int, float))
+            or not math.isfinite(self.mutation_probability)
             or not 0.0 <= self.mutation_probability <= 1.0
         ):
             raise ValueError("mutation probability must be between zero and one")

@@ -185,6 +185,19 @@ def test_ge_rejects_invalid_mutation_probability(probability):
         GESearchConfig(mutation_probability=probability)
 
 
+@pytest.mark.parametrize("field", ["population_size", "genome_length", "generations"])
+def test_ge_rejects_boolean_budgets(field):
+    values = GESearchConfig().__dict__.copy()
+    values[field] = True
+    with pytest.raises(ValueError):
+        GESearchConfig(**values)
+
+
+def test_ge_rejects_boolean_mutation_probability():
+    with pytest.raises(ValueError, match="mutation probability"):
+        GESearchConfig(mutation_probability=True)
+
+
 def test_ge_rejects_non_finite_fitness():
     grammar = parse_bnf("<start> ::= cx")
     config = GESearchConfig(population_size=2, genome_length=2)
