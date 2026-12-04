@@ -386,3 +386,10 @@ preserva el evaluador escalar anterior. Se añadió una prueba de decisión basa
 en cohorte y se corrigió un ciclo de importación mediante importación diferida,
 sin crear una dependencia arquitectónica nueva. La suite ejecuta `302 passed`;
 Mypy, Ruff y formato pasan.
+
+En `10db6fd` se incorporó validación estática de respuestas LLM mediante
+`extract_source` y `validate_source`. La frontera extrae un único bloque,
+parsea sin ejecutar, exige al menos una función y rechaza imports, llamadas y
+atributos peligrosos. Estas pruebas no constituyen un sandbox: el backend
+aislado para ejecutar código no confiable sigue pendiente. La suite completa
+ejecuta `310 passed`; Mypy, Ruff y formato pasan.
