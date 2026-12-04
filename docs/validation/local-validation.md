@@ -234,6 +234,12 @@ MOEA/D se declara en su registro, mientras NSGA-II y SMS-EMOA reutilizan el
 contrato común. La validación global ejecuta `282 passed`, con `91.66%` de
 líneas y `79.97%` de ramas; Ruff, formato y Mypy pasan.
 
+En `b697e28` y `f346210` el caso de uso experimental resuelve presupuesto,
+operador y MOEA desde `ExperimentConfig`, recibe el problema mediante el
+contrato de dominio y ejecuta el mismo límite público usado por la API. La
+validación global ejecuta `283 passed`, con `91.63%` de líneas y `79.97%` de
+ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
