@@ -1,5 +1,8 @@
 """Typed adapters for multiobjective evolutionary algorithms."""
 
-from mohh.moea.moead import MoeadAdapter, MoeadConfig, MoeadResult
+from mohh.moea.contracts import Moea, MoeaResult
+from mohh.moea.moead import MoeadAdapter, MoeadConfig
 
-__all__ = ["MoeadAdapter", "MoeadConfig", "MoeadResult"]
+MoeadResult = MoeaResult
+
+__all__ = ["Moea", "MoeaResult", "MoeadAdapter", "MoeadConfig", "MoeadResult"]

@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from numpy.typing import NDArray
 from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
+
+from mohh.moea.contracts import MoeaResult
 
 
 @dataclass(frozen=True)
@@ -22,20 +23,10 @@ class MoeadConfig:
     def __post_init__(self) -> None:
         if self.partitions < 1:
             raise ValueError("partitions must be positive")
-        if self.neighbors < 2 or self.neighbors > self.partitions + 1:
-            raise ValueError("neighbors must be between 2 and partitions + 1")
+        if self.neighbors < 2:
+            raise ValueError("neighbors must be at least 2")
         if self.generations < 1:
             raise ValueError("generations must be positive")
-
-
-@dataclass(frozen=True)
-class MoeadResult:
-    front: NDArray[np.float64]
-    solutions: NDArray[np.int64]
-    evaluations: int
-    generations: int
-    seed: int
-    status: str
 
 
 class MoeadAdapter:
@@ -45,10 +36,15 @@ class MoeadAdapter:
         self.crossover = crossover
         self.mutation = mutation
 
-    def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeadResult:
+    def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
         directions = get_reference_directions(
             "das-dennis", problem.n_obj, n_partitions=config.partitions
         )
+        if config.neighbors > len(directions):
+            raise ValueError(
+                "neighbors cannot exceed the number of reference directions "
+                f"({len(directions)})"
+            )
         algorithm = MOEAD(
             ref_dirs=directions,
             n_neighbors=config.neighbors,
@@ -63,11 +59,15 @@ class MoeadAdapter:
             seed=seed,
             verbose=False,
         )
-        return MoeadResult(
+        internal_generations = int(result.algorithm.n_gen)
+        return MoeaResult(
             front=np.asarray(result.F, dtype=np.float64),
             solutions=np.asarray(result.X, dtype=np.int64),
             evaluations=int(result.algorithm.evaluator.n_eval),
-            generations=int(result.algorithm.n_gen),
+            generations=internal_generations,
+            requested_generations=config.generations,
+            completed_generations=max(0, internal_generations - 1),
+            population_size=int(len(result.algorithm.pop)),
             seed=seed,
             status="completed",
         )
