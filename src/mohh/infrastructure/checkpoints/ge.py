@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import os
-import tempfile
 from pathlib import Path
 from typing import Any, cast
 
 from mohh.search.ge.models import GEGenerationSnapshot, GESearchConfig
 
-from .codec import digest, encode, json_value, read_object
+from .codec import digest, encode, json_value, publish_once, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
@@ -54,24 +52,7 @@ def save_checkpoint(
     """Publish a checkpoint once and return its content digest."""
     payload = _payload(identity, state)
     document = {**payload, "checkpoint_sha256": digest(encode(payload))}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        raise FileExistsError(path)
-    temporary = tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=path.parent,
-        prefix=f".{path.name}.",
-        delete=False,
-    )
-    try:
-        with temporary:
-            temporary.write(encode(document))
-            temporary.flush()
-            os.fsync(temporary.fileno())
-        os.link(temporary.name, path)
-    finally:
-        Path(temporary.name).unlink(missing_ok=True)
+    publish_once(path, encode(document))
     return cast(str, document["checkpoint_sha256"])
 
 

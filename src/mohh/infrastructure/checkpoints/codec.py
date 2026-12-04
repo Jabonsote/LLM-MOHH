@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -20,6 +22,26 @@ def encode(value: Mapping[str, Any]) -> str:
 
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def publish_once(path: Path, content: str) -> None:
+    """Durably write a document without replacing an existing checkpoint."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        delete=False,
+    )
+    try:
+        with temporary:
+            temporary.write(content)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.link(temporary.name, path)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)
 
 
 def read_object(path: Path) -> dict[str, Any]:
@@ -45,7 +67,9 @@ def unique_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 def json_value(value: Any) -> Any:
     if isinstance(value, Mapping):
-        return {str(key): json_value(item) for key, item in value.items()}
+        if any(not isinstance(key, str) for key in value):
+            raise TypeError("checkpoint object keys must be strings")
+        return {key: json_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [json_value(item) for item in value]
     if hasattr(value, "tolist"):

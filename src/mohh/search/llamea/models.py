@@ -1,0 +1,106 @@
+"""Validated configuration and result contracts for LLaMEA search."""
+
+from dataclasses import dataclass
+from typing import Generic
+
+from mohh.search.llamea.contracts import Candidate, validated_score
+from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.state import LLaMEASearchState
+
+
+@dataclass(frozen=True)
+class LLaMEAConfig:
+    iterations: int = 1
+    accept_equal: bool = False
+
+    def __post_init__(self) -> None:
+        if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
+            raise ValueError("iterations must be an integer")
+        if self.iterations < 1:
+            raise ValueError("iterations must be positive")
+        if type(self.accept_equal) is not bool:
+            raise ValueError("accept_equal must be a boolean")
+
+
+@dataclass(frozen=True)
+class LLaMEAResult(Generic[Candidate]):
+    incumbent: Candidate
+    incumbent_score: float
+    scores: tuple[float, ...]
+    accepted: tuple[bool, ...]
+    iterations: int
+    feedback: tuple[FeedbackArtifact, ...] = ()
+    proposals: tuple[Candidate, ...] = ()
+    incumbent_id: str = "llamea:initial"
+    target_iterations: int | None = None
+    checkpoint_state: LLaMEASearchState[Candidate] | None = None
+
+    def __post_init__(self) -> None:
+        if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
+            raise ValueError("result iterations must be an integer")
+        if self.iterations < 1:
+            raise ValueError("result iterations must be positive")
+        if self.target_iterations is not None and (
+            type(self.target_iterations) is not int
+            or self.target_iterations < self.iterations
+        ):
+            raise ValueError("result target budget is invalid")
+        _validate_result_traces(self)
+        validated_score(self.incumbent_score, "result incumbent score")
+        if not isinstance(self.incumbent_id, str) or not self.incumbent_id.strip():
+            raise ValueError("result incumbent identity must be nonempty")
+        for score in self.scores:
+            validated_score(score, "result scores")
+        if self.incumbent_score != self.scores[-1]:
+            raise ValueError("result incumbent score must match the final score")
+        if self.checkpoint_state is not None and (
+            self.checkpoint_state.completed_iterations != self.iterations
+            or self.checkpoint_state.incumbent_id != self.incumbent_id
+        ):
+            raise ValueError("result checkpoint does not match the search result")
+
+    @property
+    def budget_complete(self) -> bool:
+        """Whether this result reached its configured iteration budget."""
+        target = self.target_iterations or self.iterations
+        return self.iterations == target
+
+    @classmethod
+    def from_state(
+        cls, state: LLaMEASearchState[Candidate], target_iterations: int
+    ) -> "LLaMEAResult[Candidate]":
+        return cls(
+            state.incumbent,
+            state.incumbent_score,
+            state.scores,
+            state.accepted,
+            state.completed_iterations,
+            state.feedback,
+            state.proposals,
+            state.incumbent_id,
+            target_iterations,
+            state,
+        )
+
+
+def _validate_result_traces(result: LLaMEAResult[Candidate]) -> None:
+    if not isinstance(result.scores, tuple):
+        raise ValueError("result scores must be a tuple")
+    if not isinstance(result.accepted, tuple) or not all(
+        isinstance(value, bool) for value in result.accepted
+    ):
+        raise ValueError("result acceptance trace must contain booleans")
+    if not isinstance(result.proposals, tuple):
+        raise ValueError("result proposal trace must be a tuple")
+    if not isinstance(result.feedback, tuple) or not all(
+        isinstance(value, FeedbackArtifact) for value in result.feedback
+    ):
+        raise ValueError("result feedback trace must contain artifacts")
+    if len(result.scores) != result.iterations + 1:
+        raise ValueError("result scores must include the initial score")
+    if len(result.accepted) != result.iterations:
+        raise ValueError("result acceptance trace is incomplete")
+    if len(result.proposals) != result.iterations:
+        raise ValueError("result proposal trace is incomplete")
+    if result.feedback and len(result.feedback) != result.iterations:
+        raise ValueError("result feedback trace is incomplete")

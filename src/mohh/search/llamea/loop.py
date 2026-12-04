@@ -1,0 +1,105 @@
+"""Iteration loop and (1+1) acceptance transition for LLaMEA."""
+
+from collections.abc import Callable
+
+from mohh.search.llamea.contracts import (
+    Candidate,
+    CandidateFingerprint,
+    EvaluateCohort,
+    FeedbackFactory,
+    Generate,
+    GenerateWithFeedback,
+    score_incumbent_and_proposal,
+    validated_score,
+)
+from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.generation import create_feedback, create_proposal
+from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.transitions import advance_state
+
+CheckpointObserver = Callable[[LLaMEASearchState[Candidate]], None]
+
+
+def run_iterations(
+    state: LLaMEASearchState[Candidate],
+    stop_at: int,
+    config: LLaMEAConfig,
+    fingerprint: CandidateFingerprint[Candidate],
+    evaluate: EvaluateCohort[Candidate],
+    generate: Generate[Candidate],
+    generate_with_feedback: GenerateWithFeedback[Candidate] | None,
+    feedback_factory: FeedbackFactory[Candidate] | None,
+    observer: CheckpointObserver[Candidate] | None,
+) -> LLaMEASearchState[Candidate]:
+    for iteration in range(state.completed_iterations, stop_at):
+        artifact = create_feedback(
+            feedback_factory, state.incumbent, state.incumbent_score, iteration
+        )
+        proposal = create_proposal(
+            generate, generate_with_feedback, state.incumbent, iteration, artifact
+        )
+        scores = score_incumbent_and_proposal(
+            state.incumbent,
+            state.incumbent_id,
+            proposal,
+            f"llamea:proposal:{iteration + 1}",
+            fingerprint,
+            evaluate,
+        )
+        state = _accept_or_reject(
+            state,
+            proposal,
+            f"llamea:proposal:{iteration + 1}",
+            artifact,
+            scores,
+            config,
+            fingerprint,
+            evaluate,
+            generate_with_feedback or generate,
+        )
+        _notify_checkpoint(observer, state)
+    return state
+
+
+def _notify_checkpoint(
+    observer: CheckpointObserver[Candidate] | None,
+    state: LLaMEASearchState[Candidate],
+) -> None:
+    if observer is not None:
+        observer(state)
+
+
+def _accept_or_reject(
+    state: LLaMEASearchState[Candidate],
+    proposal: Candidate,
+    proposal_id: str,
+    feedback: FeedbackArtifact,
+    scores: tuple[float, float],
+    config: LLaMEAConfig,
+    fingerprint: CandidateFingerprint[Candidate],
+    evaluate: EvaluateCohort[Candidate],
+    generator: Callable[..., object],
+) -> LLaMEASearchState[Candidate]:
+    current_score = validated_score(scores[0], "current score")
+    proposal_score = validated_score(scores[1], "proposal score")
+    accepted = proposal_score < current_score or (
+        config.accept_equal and proposal_score == current_score
+    )
+    incumbent, incumbent_id, score = (
+        (proposal, proposal_id, proposal_score)
+        if accepted
+        else (state.incumbent, state.incumbent_id, current_score)
+    )
+    return advance_state(
+        state,
+        proposal,
+        feedback,
+        accepted,
+        incumbent,
+        incumbent_id,
+        score,
+        fingerprint,
+        evaluate,
+        generator,
+    )
