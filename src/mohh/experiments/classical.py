@@ -15,7 +15,7 @@ from mohh.datasets_registry import load_verified_instance
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
 from mohh.moea import MoeadAdapter, MoeadConfig, build_moea
-from mohh.moea.contracts import Moea, MoeaResult
+from mohh.moea.contracts import Moea, MoeaResult, validate_seed
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
 from mohh.problems import default_problem_registry
@@ -62,8 +62,7 @@ def run_classical(settings: DemoConfig) -> dict[str, Any]:
 
 def run_problem(problem: Problem, algorithm: Moea, *, seed: int) -> MoeaResult:
     """Run injected components through the public experiment boundary."""
-    if seed < 0:
-        raise ValueError("seed must be non-negative")
+    validate_seed(seed)
     return algorithm.run(problem, seed)
 
 
