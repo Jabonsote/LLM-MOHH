@@ -102,6 +102,31 @@ def test_checkpoint_rejects_structurally_invalid_state_with_valid_hash(tmp_path)
         load_checkpoint(path, expected_identity=identity)
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    (
+        ("mapping", {"invalid": True}),
+        ("mapping", {"unique_codon_positions_used": [99]}),
+        ("mapping", {"genome": [9]}),
+    ),
+)
+def test_checkpoint_rejects_inconsistent_mapping_with_valid_hash(
+    tmp_path, field, value
+):
+    path = tmp_path / "run.checkpoint.json"
+    identity = CheckpointIdentity("experiment-1")
+    save_checkpoint(path, identity=identity, state=_state())
+    payload = json.loads(path.read_text())
+    payload["state"]["population"][0][field].update(value)
+    unsigned = {
+        key: item for key, item in payload.items() if key != "checkpoint_sha256"
+    }
+    payload["checkpoint_sha256"] = digest(encode(unsigned))
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="individual"):
+        load_checkpoint(path, expected_identity=identity)
+
+
 def test_checkpoint_rejects_non_list_variation_events(tmp_path):
     path = tmp_path / "run.checkpoint.json"
     identity = CheckpointIdentity("experiment-1")
