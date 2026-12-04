@@ -803,3 +803,8 @@ En `f9152ac` el resultado científico común de MOEA valida que el estado sea un
 texto no vacío, evitando publicar resultados con estado ambiguo. La suite
 ejecuta `551 passed, 1 skipped`; cobertura de líneas `92.76%`, ramas `86.03%`;
 Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `96ede42` la persistencia de resultados exige la estructura completa del
+artefacto, metadata, estado, contadores enteros e identidad de artefacto además
+del checksum. La suite ejecuta `552 passed, 1 skipped`; cobertura de líneas
+`92.78%`, ramas `86.08%`; Ruff, formato, Mypy y el gate de ramas pasan.
