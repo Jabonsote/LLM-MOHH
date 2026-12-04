@@ -1,6 +1,7 @@
 """CLI tests for grammar inspection and validation."""
 
 import json
+from pathlib import Path
 
 from mohh.cli import main
 
@@ -46,6 +47,34 @@ def test_cli_samples_grammar_and_persists_observations(tmp_path, capsys):
     assert result["summary"]["attempts"] == 3
     assert len(result["observations"]) == 3
     assert output.exists()
+
+
+def test_cli_samples_versioned_synthetic_composition_grammar(tmp_path, capsys):
+    grammar = Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
+    output = tmp_path / "composition-samples.json"
+    assert (
+        main(
+            [
+                "grammar",
+                "sample",
+                str(grammar),
+                "--samples",
+                "64",
+                "--genome-length",
+                "4",
+                "--seed",
+                "42",
+                "--output",
+                str(output),
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["summary"]["attempts"] == 64
+    assert result["summary"]["valid"] == 64
+    assert result["grammar_id"]
+    assert json.loads(output.read_text(encoding="utf-8")) == result
 
 
 def test_cli_compares_grammar_metrics_and_probabilities(tmp_path, capsys):
