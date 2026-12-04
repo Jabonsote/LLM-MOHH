@@ -62,17 +62,8 @@ def rank_cohort(
     candidate_fronts: Mapping[str, NDArray[np.float64]],
 ) -> RankingSnapshot:
     """Rank all candidates against the same consolidated minimization front."""
-    if not candidate_fronts:
-        raise ValueError("candidate cohort must not be empty")
-    candidate_ids = tuple(candidate_fronts)
-    if any(
-        not isinstance(candidate, str) or not candidate for candidate in candidate_ids
-    ):
-        raise ValueError("candidate identities must be nonempty strings")
-    fronts = [_front(candidate_fronts[candidate]) for candidate in candidate_ids]
-    objective_counts = {front.shape[1] for front in fronts}
-    if len(objective_counts) != 1:
-        raise ValueError("candidate fronts must have matching objective counts")
+    candidate_ids = _candidate_ids(candidate_fronts)
+    fronts = _validated_fronts(candidate_fronts, candidate_ids)
     consolidated = nondominated(np.vstack(fronts))
     reference = nadir(consolidated)
     values = {
@@ -96,6 +87,51 @@ def rank_cohort(
 
 def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
     """Rank a cohort of results evaluated under one identical context."""
+    context, candidate_ids = _validated_results(results)
+    instance_ranks, fitness = _rank_instances(results, context, candidate_ids)
+    return RankingSnapshot(
+        candidate_ids,
+        _readonly(np.empty((0, 0), dtype=np.float64)),
+        _readonly(np.empty((0,), dtype=np.float64)),
+        MappingProxyType({}),
+        MappingProxyType(_rank_fitness(candidate_ids, fitness)),
+        MappingProxyType(fitness),
+        instance_ranks=MappingProxyType(
+            {
+                instance: MappingProxyType(values)
+                for instance, values in instance_ranks.items()
+            }
+        ),
+        evaluation_context=context,
+    )
+
+
+def _candidate_ids(
+    candidate_fronts: Mapping[str, NDArray[np.float64]],
+) -> tuple[str, ...]:
+    if not candidate_fronts:
+        raise ValueError("candidate cohort must not be empty")
+    candidate_ids = tuple(candidate_fronts)
+    if any(
+        not isinstance(candidate, str) or not candidate for candidate in candidate_ids
+    ):
+        raise ValueError("candidate identities must be nonempty strings")
+    return candidate_ids
+
+
+def _validated_fronts(
+    candidate_fronts: Mapping[str, NDArray[np.float64]],
+    candidate_ids: tuple[str, ...],
+) -> list[NDArray[np.float64]]:
+    fronts = [_front(candidate_fronts[candidate]) for candidate in candidate_ids]
+    if len({front.shape[1] for front in fronts}) != 1:
+        raise ValueError("candidate fronts must have matching objective counts")
+    return fronts
+
+
+def _validated_results(
+    results: tuple[EvaluationResult, ...],
+) -> tuple[EvaluationContext, tuple[str, ...]]:
     if not results:
         raise ValueError("evaluation cohort must not be empty")
     for result in results:
@@ -106,42 +142,34 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
     candidate_ids = tuple(result.candidate_id for result in results)
     if len(set(candidate_ids)) != len(candidate_ids):
         raise ValueError("candidate identities must be unique")
+    return context, candidate_ids
+
+
+def _rank_instances(
+    results: tuple[EvaluationResult, ...],
+    context: EvaluationContext,
+    candidate_ids: tuple[str, ...],
+) -> tuple[dict[str, dict[str, float]], dict[str, float]]:
     instance_ranks: dict[str, dict[str, float]] = {}
-    values: dict[str, float] = {candidate: 0.0 for candidate in candidate_ids}
+    values = dict.fromkeys(candidate_ids, 0.0)
     for instance_id in context.instance_ids:
         fronts = {result.candidate_id: result.fronts[instance_id] for result in results}
-        instance_snapshot = rank_cohort(fronts)
-        instance_ranks[instance_id] = dict(instance_snapshot.ranks)
+        ranks = rank_cohort(fronts).ranks
+        instance_ranks[instance_id] = dict(ranks)
         for candidate_id in candidate_ids:
-            values[candidate_id] += instance_snapshot.ranks[candidate_id]
+            values[candidate_id] += ranks[candidate_id]
     count = len(context.instance_ids)
     fitness = {candidate: value / count for candidate, value in values.items()}
-    ranks = MappingProxyType(
-        dict(
-            zip(
-                candidate_ids,
-                descending_positions(
-                    tuple(-fitness[candidate] for candidate in candidate_ids)
-                ),
-                strict=True,
-            )
-        )
+    return instance_ranks, fitness
+
+
+def _rank_fitness(
+    candidate_ids: tuple[str, ...], fitness: Mapping[str, float]
+) -> dict[str, float]:
+    positions = descending_positions(
+        tuple(-fitness[candidate] for candidate in candidate_ids)
     )
-    return RankingSnapshot(
-        candidate_ids,
-        _readonly(np.empty((0, 0), dtype=np.float64)),
-        _readonly(np.empty((0,), dtype=np.float64)),
-        MappingProxyType({}),
-        ranks,
-        MappingProxyType(fitness),
-        instance_ranks=MappingProxyType(
-            {
-                instance: MappingProxyType(values)
-                for instance, values in instance_ranks.items()
-            }
-        ),
-        evaluation_context=context,
-    )
+    return dict(zip(candidate_ids, positions, strict=True))
 
 
 def _front(values: NDArray[np.float64]) -> NDArray[np.float64]:

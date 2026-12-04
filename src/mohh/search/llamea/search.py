@@ -21,6 +21,8 @@ class LLaMEAConfig:
     accept_equal: bool = False
 
     def __post_init__(self) -> None:
+        if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
+            raise ValueError("iterations must be an integer")
         if self.iterations < 1:
             raise ValueError("iterations must be positive")
 
@@ -36,6 +38,8 @@ class LLaMEAResult(Generic[Candidate]):
     proposals: tuple[Candidate, ...] = ()
 
     def __post_init__(self) -> None:
+        if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
+            raise ValueError("result iterations must be an integer")
         if self.iterations < 1:
             raise ValueError("result iterations must be positive")
         if len(self.scores) != self.iterations + 1:
@@ -46,8 +50,11 @@ class LLaMEAResult(Generic[Candidate]):
             raise ValueError("result proposal trace is incomplete")
         if self.feedback and len(self.feedback) != self.iterations:
             raise ValueError("result feedback trace is incomplete")
-        if any(not math.isfinite(float(score)) for score in self.scores):
-            raise ValueError("result scores must be finite")
+        _validate_score(self.incumbent_score, "result incumbent score")
+        for score in self.scores:
+            _validate_score(score, "result scores")
+        if self.incumbent_score != self.scores[-1]:
+            raise ValueError("result incumbent score must match the final score")
 
 
 def run_llamea(
@@ -61,7 +68,7 @@ def run_llamea(
     feedback_factory: FeedbackFactory[Candidate] | None = None,
 ) -> LLaMEAResult[Candidate]:
     """Run one-plus-one minimization without knowing candidate semantics."""
-    feedback_factory = _complete_feedback_factory(
+    feedback_factory = _resolve_feedback_factory(
         generate_with_feedback, feedback_factory
     )
     incumbent = initial
@@ -72,20 +79,20 @@ def run_llamea(
     feedback_records: list[FeedbackArtifact] = []
     proposals: list[Candidate] = []
     for iteration in range(config.iterations):
-        artifact = _build_iteration_feedback(
+        artifact = _create_iteration_feedback(
             feedback_factory, incumbent, score, iteration
         )
         feedback_records.append(artifact)
-        proposal = _generate_proposal(
+        proposal = _create_proposal(
             generate, generate_with_feedback, incumbent, iteration, artifact
         )
-        current_score, proposal_score = _evaluate_proposal(
+        current_score, proposal_score = _score_incumbent_and_proposal(
             incumbent, proposal, evaluate, evaluate_cohort, score
         )
         _validate_score(current_score)
         _validate_score(proposal_score)
         proposals.append(proposal)
-        is_better = _accepts(proposal_score, current_score, config.accept_equal)
+        is_better = _is_accepted(proposal_score, current_score, config.accept_equal)
         accepted.append(is_better)
         if is_better:
             incumbent, score = proposal, proposal_score
@@ -103,7 +110,7 @@ def run_llamea(
     )
 
 
-def _complete_feedback_factory(
+def _resolve_feedback_factory(
     generator: GenerateWithFeedback[Candidate] | None,
     factory: FeedbackFactory[Candidate] | None,
 ) -> FeedbackFactory[Candidate] | None:
@@ -112,7 +119,7 @@ def _complete_feedback_factory(
     return lambda _candidate, _score, _iteration: build_feedback("disabled")
 
 
-def _build_iteration_feedback(
+def _create_iteration_feedback(
     factory: FeedbackFactory[Candidate] | None,
     candidate: Candidate,
     score: float,
@@ -120,10 +127,13 @@ def _build_iteration_feedback(
 ) -> FeedbackArtifact:
     if factory is None:
         return build_feedback("disabled")
-    return factory(candidate, score, iteration)
+    feedback = factory(candidate, score, iteration)
+    if not isinstance(feedback, FeedbackArtifact):
+        raise ValueError("feedback factory must return a FeedbackArtifact")
+    return feedback
 
 
-def _generate_proposal(
+def _create_proposal(
     generate: Generate[Candidate],
     generate_with_feedback: GenerateWithFeedback[Candidate] | None,
     incumbent: Candidate,
@@ -135,18 +145,24 @@ def _generate_proposal(
     return generate(incumbent, iteration)
 
 
-def _accepts(proposal_score: float, current_score: float, accept_equal: bool) -> bool:
+def _is_accepted(
+    proposal_score: float, current_score: float, accept_equal: bool
+) -> bool:
     return proposal_score < current_score or (
         accept_equal and proposal_score == current_score
     )
 
 
-def _validate_score(score: float) -> None:
-    if not math.isfinite(float(score)):
-        raise ValueError("LLaMEA evaluator must return a finite score")
+def _validate_score(score: float, label: str = "LLaMEA evaluator") -> None:
+    try:
+        finite = math.isfinite(float(score))
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"{label} must be a finite score") from error
+    if not finite:
+        raise ValueError(f"{label} must be a finite score")
 
 
-def _evaluate_proposal(
+def _score_incumbent_and_proposal(
     incumbent: Candidate,
     proposal: Candidate,
     evaluate: Evaluate[Candidate],
