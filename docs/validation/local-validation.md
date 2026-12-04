@@ -262,6 +262,12 @@ ejecución, sin crear un camino alternativo de evaluación. La validación globa
 ejecuta `289 passed`, con `91.70%` de líneas y `79.97%` de ramas; Ruff,
 formato y Mypy pasan.
 
+En `c113277` el registro de indicadores valida nombres textuales, valores
+iniciales y funciones invocables, permitiendo extender indicadores sin tocar
+evaluación ni búsqueda. Se añadieron pruebas de registros iniciales inválidos.
+La suite ejecuta `498 passed, 1 skipped`; cobertura de líneas `92.97%`, ramas
+`86.06%`; Ruff, formato y Mypy pasan.
+
 En `c75ac6b` el caso de uso de instancia verificada se exporta desde
 `mohh.experiments`, manteniendo una única API pública para ejecución por
 configuración. La validación global conserva `289 passed`, `91.70%` de líneas
