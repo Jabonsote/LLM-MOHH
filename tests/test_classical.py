@@ -5,7 +5,12 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.mqap import MQAP
-from mohh.operators.permutation import cycle_child, ordered_child, pmx_child
+from mohh.operators.permutation import (
+    available_operators,
+    cycle_child,
+    ordered_child,
+    pmx_child,
+)
 
 
 def test_mqap_manual_cost():
@@ -62,6 +67,10 @@ def test_order_crossover_preserves_permutation_and_parents():
     assert sorted(child.tolist()) == list(range(5))
     assert np.array_equal(first, original[0])
     assert np.array_equal(second, original[1])
+
+
+def test_operator_registry_is_the_configuration_source_of_truth():
+    assert available_operators() == ("cx", "pmx", "ox")
 
 
 def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
