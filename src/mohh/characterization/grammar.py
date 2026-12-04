@@ -37,7 +37,7 @@ def analyze_grammar(grammar: Grammar) -> GrammarMetrics:
     productive = _productive(grammar, symbols)
     direct_productions, direct_symbols = _direct_recursion(grammar)
     components = cycle_components(references, symbols)
-    cyclic_symbols = _cycle_symbols(references, symbols)
+    cyclic_symbols = {symbol for component in components for symbol in component}
     indirect_productions, indirect_symbols = _indirect_recursion(grammar, components)
     duplicates = sum(
         len(choices) - len(set(choices)) for choices in grammar.productions.values()
@@ -141,18 +141,6 @@ def _productive(grammar: Grammar, symbols: set[str]) -> set[str]:
                 productive.add(symbol)
                 changed = True
     return productive & symbols
-
-
-def _cycle_count(references: dict[str, set[str]], symbols: set[str]) -> int:
-    return len(cycle_components(references, symbols))
-
-
-def _cycle_symbols(references: dict[str, set[str]], symbols: set[str]) -> set[str]:
-    return {
-        symbol
-        for component in cycle_components(references, symbols)
-        for symbol in component
-    }
 
 
 def _is_nonterminal(token: str) -> bool:
