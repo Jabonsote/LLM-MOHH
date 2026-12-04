@@ -515,3 +515,10 @@ inconsistentes aunque el checksum sea recalculado: genome serializado distinto,
 posiciones de codón fuera de rango y estados `invalid` incompatibles con
 fenotipo o causa de fallo. La suite completa ejecuta `328 passed, 1 skipped`;
 Ruff, formato y Mypy pasan.
+
+En `7cc76e3` se endurecieron los contratos de persistencia: `generation` ya no
+acepta booleanos como enteros y la codificación canónica convierte arrays
+NumPy multidimensionales mediante `tolist` antes de intentar escalares. Se
+añadieron pruebas de claves JSON duplicadas, raíces no objeto, valores no
+serializables y estados inválidos. La suite ejecuta `333 passed, 1 skipped`;
+Ruff, formato y Mypy pasan.
