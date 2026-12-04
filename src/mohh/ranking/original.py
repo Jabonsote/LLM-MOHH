@@ -30,6 +30,8 @@ class RankingSnapshot:
     protocol_version: str = "search-hv-1"
     instance_ranks: Mapping[str, Mapping[str, float]] = MappingProxyType({})
     evaluation_context: EvaluationContext | None = None
+    instance_hypervolumes: Mapping[str, Mapping[str, float]] = MappingProxyType({})
+    instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
 
 
 def rank_cohort(
