@@ -649,6 +649,12 @@ La suite ejecuta `469 passed, 1 skipped`; `llm_contracts.py` alcanza 98% de
 cobertura de líneas; Ruff, formato y Mypy pasan. El objetivo agregado de ramas
 del 85% continúa pendiente.
 
+En `e3865b2` se incorporó un quality gate explícito para cobertura de ramas en
+CI mediante `scripts/check_branch_coverage.py`; la ejecución local verifica
+`85.29% >= 85%`. También se añadieron casos de presupuesto, estado y contadores
+inválidos en `MoeaResult`. La suite ejecuta `482 passed, 1 skipped`, cobertura
+de líneas `92.68%`, y todos los gates de Ruff, formato y Mypy pasan.
+
 En `3f3a8d1` se cubrieron las fronteras del archivo histórico de ranking:
 identidades vacías, matrices inválidas, valores no finitos y estados vacíos. La
 suite ejecuta `476 passed, 1 skipped`; `ranking/archive.py` alcanza 89% de
