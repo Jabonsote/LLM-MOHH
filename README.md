@@ -14,6 +14,10 @@ uv run ruff format --check src scripts tests
 uv run mypy
 ```
 
+La suite incluye una comprobación estática de ciclos de imports y de que los
+módulos científicos actuales no dependan de la CLI; no detecta imports
+dinámicos ni sustituye pruebas de arquitectura en ejecución.
+
 `numpy` representa datos numéricos y `pymoo` proporciona MOEA/D. El lockfile
 fija las dependencias para este prototipo, no para experimentos históricos.
 
