@@ -34,6 +34,15 @@ class RankingSnapshot:
     instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
 
     def __post_init__(self) -> None:
+        _validate_snapshot_ids(self.candidate_ids)
+        candidate_ids = set(self.candidate_ids)
+        for name, values in (
+            ("hypervolumes", self.hypervolumes),
+            ("ranks", self.ranks),
+            ("fitness", self.fitness),
+        ):
+            if values and set(values) != candidate_ids:
+                raise ValueError(f"snapshot {name} keys must match candidates")
         object.__setattr__(
             self, "consolidated_front", _readonly(self.consolidated_front)
         )
@@ -56,6 +65,18 @@ class RankingSnapshot:
                 {key: _readonly(value) for key, value in self.instance_nadirs.items()}
             ),
         )
+
+
+def _validate_snapshot_ids(candidate_ids: tuple[str, ...]) -> None:
+    if not isinstance(candidate_ids, tuple) or not candidate_ids:
+        raise ValueError("snapshot candidate IDs must be a nonempty tuple")
+    if any(
+        not isinstance(candidate, str) or not candidate.strip()
+        for candidate in candidate_ids
+    ):
+        raise ValueError("snapshot candidate IDs must be nonempty strings")
+    if len(set(candidate_ids)) != len(candidate_ids):
+        raise ValueError("snapshot candidate IDs must be unique")
 
 
 def rank_cohort(
