@@ -22,7 +22,9 @@ el estado del evaluador histórico y el contador acumulado de evaluaciones
 objetivo. `LlmProposalGenerator` conserva el ordinal de solicitudes; cuando
 usa `ReplayProvider`, también restaura el cursor y valida el hash del corpus de
 respuestas. Se añadieron pruebas de equivalencia entre ejecución continua y
-reanudada, incluida una ruta con MOEA real y otra con replay serializado.
+reanudada con resultados controlados del runner, además de reanudación mediante
+checkpoint JSON con replay serializado. Una prueba distinta integra el
+evaluador con MOEA/D real, pero no verifica reanudación del MOEA.
 
 La reanudación de llamadas a proveedores remotos no ofrece semántica exactly-
 once: una interrupción después de que el servicio procese una solicitud pero
