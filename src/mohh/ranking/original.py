@@ -1,0 +1,72 @@
+"""Small, explicit ranking pipeline for a single comparable context."""
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Mapping
+
+import numpy as np
+from numpy.typing import NDArray
+
+from mohh.fronts import nadir, nondominated
+from mohh.indicators import morales_hypervolume
+from mohh.ranking.positions import descending_positions
+
+
+@dataclass(frozen=True)
+class RankingSnapshot:
+    """Complete ranking state for one cohort and one scientific context."""
+
+    candidate_ids: tuple[str, ...]
+    consolidated_front: NDArray[np.float64]
+    nadir: NDArray[np.float64]
+    hypervolumes: Mapping[str, float]
+    ranks: Mapping[str, float]
+    fitness: Mapping[str, float]
+    protocol_version: str = "search-hv-1"
+
+
+def rank_cohort(
+    candidate_fronts: Mapping[str, NDArray[np.float64]],
+) -> RankingSnapshot:
+    """Rank all candidates against the same consolidated minimization front."""
+    if not candidate_fronts:
+        raise ValueError("candidate cohort must not be empty")
+    candidate_ids = tuple(candidate_fronts)
+    fronts = [_front(candidate_fronts[candidate]) for candidate in candidate_ids]
+    objective_counts = {front.shape[1] for front in fronts}
+    if len(objective_counts) != 1:
+        raise ValueError("candidate fronts must have matching objective counts")
+    consolidated = nondominated(np.vstack(fronts))
+    reference = nadir(consolidated)
+    values = {
+        candidate: morales_hypervolume(front, reference)
+        for candidate, front in zip(candidate_ids, fronts, strict=True)
+    }
+    ranks_tuple = descending_positions(
+        tuple(values[candidate] for candidate in candidate_ids)
+    )
+    ranks = dict(zip(candidate_ids, ranks_tuple, strict=True))
+    fitness = dict(ranks)
+    return RankingSnapshot(
+        candidate_ids,
+        _readonly(consolidated),
+        _readonly(reference),
+        MappingProxyType(values),
+        MappingProxyType(ranks),
+        MappingProxyType(fitness),
+    )
+
+
+def _front(values: NDArray[np.float64]) -> NDArray[np.float64]:
+    front = np.asarray(values, dtype=np.float64)
+    if front.ndim != 2 or front.shape[0] == 0:
+        raise ValueError("candidate fronts must be nonempty matrices")
+    if not np.isfinite(front).all():
+        raise ValueError("candidate fronts must be finite")
+    return front
+
+
+def _readonly(values: NDArray[np.float64]) -> NDArray[np.float64]:
+    result = np.array(values, dtype=np.float64, copy=True)
+    result.setflags(write=False)
+    return result
