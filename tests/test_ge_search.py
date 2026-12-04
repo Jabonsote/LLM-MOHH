@@ -1,6 +1,7 @@
 """Vertical tests for the injected-evaluator GE loop."""
 
 import numpy as np
+import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
@@ -86,6 +87,24 @@ def test_ge_evaluator_must_return_a_complete_cohort():
         assert "one fitness" in str(error)
     else:
         raise AssertionError("incomplete evaluator result must be rejected")
+
+
+@pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan")])
+def test_ge_rejects_invalid_mutation_probability(probability):
+    with pytest.raises(ValueError, match="mutation probability"):
+        GESearchConfig(mutation_probability=probability)
+
+
+def test_ge_rejects_non_finite_fitness():
+    grammar = parse_bnf("<start> ::= cx")
+    config = GESearchConfig(population_size=2, genome_length=2)
+    with pytest.raises(ValueError, match="finite"):
+        run_ge(
+            grammar,
+            config,
+            seed=1,
+            evaluate=lambda population: (float("nan"),) * len(population),
+        )
 
 
 def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
