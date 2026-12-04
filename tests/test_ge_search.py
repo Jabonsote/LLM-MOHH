@@ -179,6 +179,20 @@ def test_ge_evaluator_must_return_a_complete_cohort():
         raise AssertionError("incomplete evaluator result must be rejected")
 
 
+@pytest.mark.parametrize("seed", [-1, 1.0, True])
+def test_ge_rejects_ambiguous_seed(seed):
+    grammar = parse_bnf("<start> ::= cx")
+    with pytest.raises(ValueError, match="non-negative integer"):
+        run_ge(
+            grammar,
+            GESearchConfig(population_size=2, genome_length=2),
+            seed=seed,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan")])
 def test_ge_rejects_invalid_mutation_probability(probability):
     with pytest.raises(ValueError, match="mutation probability"):
