@@ -22,3 +22,8 @@ def test_population_structure_reports_inactive_codons_and_depth():
 def test_population_structure_rejects_empty_population():
     with pytest.raises(ValueError, match="empty"):
         measure_population_structure(())
+
+
+def test_population_structure_rejects_incompatible_observations():
+    with pytest.raises(TypeError, match="MappingResult"):
+        measure_population_structure((object(),))

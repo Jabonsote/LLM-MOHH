@@ -21,8 +21,10 @@ def measure_population_structure(
     mappings: tuple[MappingResult, ...],
 ) -> PopulationStructure:
     """Summarize structural growth using individual mapping observations."""
-    if not mappings:
+    if not isinstance(mappings, tuple) or not mappings:
         raise ValueError("mappings must not be empty")
+    if any(not isinstance(item, MappingResult) for item in mappings):
+        raise TypeError("mappings must contain MappingResult values")
     lengths = [len(item.genome) for item in mappings]
     used = [item.used_codons for item in mappings]
     nodes = [item.nodes for item in mappings]
