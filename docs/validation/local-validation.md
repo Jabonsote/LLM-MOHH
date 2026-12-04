@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `f04e3d8`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `70fe761`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 231 tests |
+| Suite reproducible (`uv run pytest -q`) | PASS: 232 tests |
 | Ruff (`uv run ruff check src tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.94% líneas; 79.51% ramas; 231 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.88% líneas; 79.34% ramas; 232 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -74,9 +74,13 @@ Los snapshots de evaluación conservan ahora el contexto efectivo; la
 agregación cooperativa exige instancias, semilla y presupuesto compatibles,
 permitiendo variar el MOEA de forma explícita.
 
-La cobertura de ramas (79.51%) todavía está por debajo del objetivo del plan
+La cobertura de ramas (79.34%) todavía está por debajo del objetivo del plan
 (85%); por ello el gate actual mantiene el mínimo de líneas en 90% y esta
 puerta de ramas queda registrada como pendiente, no como aprobada.
+
+El ranking dispone ahora de una ruta histórica explícita que recalcula
+hipervolúmenes y ranks de la cohorte acumulada por instancia cuando cambia el
+nadir; la equivalencia con el protocolo histórico de Morales sigue pendiente.
 
 ## Métricas estructurales actuales
 
