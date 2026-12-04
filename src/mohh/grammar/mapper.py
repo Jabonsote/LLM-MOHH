@@ -69,6 +69,8 @@ class _MappingState:
 
 
 def _validate_limits(max_wraps: int, max_depth: int) -> None:
+    if any(type(value) is not int for value in (max_wraps, max_depth)):
+        raise ValueError("mapping limits must be integers")
     if max_wraps < 0 or max_depth < 0:
         raise ValueError("mapping limits must be non-negative")
 
