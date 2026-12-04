@@ -21,15 +21,33 @@ class ArchiveState:
     nadir: NDArray[np.float64]
 
     def __post_init__(self) -> None:
+        if not isinstance(self.context_id, str) or not self.context_id.strip():
+            raise ValueError("context_id must not be empty")
+        if not isinstance(self.fronts, Mapping):
+            raise ValueError("archive fronts must be a mapping")
+        validated = {key: _front(value) for key, value in self.fronts.items()}
+        if any(not isinstance(key, str) or not key.strip() for key in validated):
+            raise ValueError("archive candidate identity is invalid")
+        if validated and len({value.shape[1] for value in validated.values()}) != 1:
+            raise ValueError("archive objective counts must match")
+        consolidated = np.asarray(self.consolidated, dtype=np.float64)
+        reference = np.asarray(self.nadir, dtype=np.float64)
+        if validated:
+            if consolidated.ndim != 2 or consolidated.shape[0] == 0:
+                raise ValueError("archive consolidated front is invalid")
+            if reference.ndim != 1 or reference.shape[0] != consolidated.shape[1]:
+                raise ValueError("archive nadir shape is invalid")
+        elif consolidated.shape != (0, 0) or reference.shape != (0,):
+            raise ValueError("empty archive derived values are inconsistent")
         object.__setattr__(
             self,
             "fronts",
             MappingProxyType(
-                {key: _readonly(value) for key, value in self.fronts.items()}
+                {key: _readonly(value) for key, value in validated.items()}
             ),
         )
-        object.__setattr__(self, "consolidated", _readonly(self.consolidated))
-        object.__setattr__(self, "nadir", _readonly(self.nadir))
+        object.__setattr__(self, "consolidated", _readonly(consolidated))
+        object.__setattr__(self, "nadir", _readonly(reference))
 
     def to_payload(self) -> dict[str, Any]:
         """Return a JSON-compatible archive snapshot."""
@@ -80,7 +98,7 @@ def empty_archive(context_id: str) -> ArchiveState:
         raise ValueError("context_id must not be empty")
     empty = np.empty((0, 0), dtype=np.float64)
     empty.setflags(write=False)
-    nadir_value = empty.copy()
+    nadir_value = np.empty((0,), dtype=np.float64)
     nadir_value.setflags(write=False)
     return ArchiveState(context_id, MappingProxyType({}), empty, nadir_value)
 
