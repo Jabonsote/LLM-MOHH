@@ -840,3 +840,8 @@ unidimensionales y sin duplicados antes de calcular CX, PMX u OX. PMX también
 rechaza intervalos inválidos, preservando la semántica de cortes compartidos.
 La suite ejecuta `563 passed, 1 skipped`; cobertura de líneas `92.65%`, ramas
 `85.93%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `f53bf3e` los operadores clásicos rechazan además padres con dtype no entero,
+evitando aceptar permutaciones numéricamente equivalentes pero incompatibles
+con el contrato científico. Las pruebas específicas ejecutan `10 passed` y
+Ruff y Mypy pasan.
