@@ -28,6 +28,8 @@ def test_feedback_artifact_freezes_direct_inputs_and_validates_context():
         FeedbackArtifact("ranking", None, {})
     with pytest.raises(ValueError, match="disabled"):
         FeedbackArtifact("disabled", "context", {})
+    with pytest.raises(ValueError, match="performance"):
+        FeedbackArtifact("disabled", None, {"candidate": 1.0})
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), True, "1"])
