@@ -37,6 +37,7 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
             parts.pop()
         files[".".join(["mohh", *parts])] = path
     graph = {module: set() for module in files}
+    imports = {module: set() for module in files}
     for module, path in files.items():
         package = module if path.name == "__init__.py" else module.rpartition(".")[0]
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -49,6 +50,7 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
                 names = [base, *(f"{base}.{alias.name}" for alias in node.names)]
             else:
                 continue
+            imports[module].update(names)
             graph[module].update(
                 name for name in names if name in graph and name != module
             )
@@ -57,15 +59,16 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
     _assert_package_does_not_import(graph, "mohh.problems", "mohh.adapters")
     _assert_package_does_not_import(graph, "mohh.grammar", "mohh.moea")
     _assert_package_does_not_import(graph, "mohh.ranking", "mohh.search")
-    _assert_package_does_not_import(graph, "mohh.operators", "pymoo")
+    _assert_package_does_not_import(graph, "mohh.operators", "pymoo", imports=imports)
     for domain in ("mohh.mqap", "mohh.fronts", "mohh.classical", "mohh.identity"):
         _assert_package_does_not_import(graph, domain, "mohh.cli")
 
 
-def _assert_package_does_not_import(graph, package, forbidden):
+def _assert_package_does_not_import(graph, package, forbidden, *, imports=None):
+    source = graph if imports is None else imports
     imported = {
         dependency
-        for module, dependencies in graph.items()
+        for module, dependencies in source.items()
         if module == package or module.startswith(f"{package}.")
         for dependency in dependencies
     }
