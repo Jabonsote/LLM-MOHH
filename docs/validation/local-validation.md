@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `9dc92bf`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `95aef29`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 690 tests, 1 skipped |
+| Suite reproducible (`uv run pytest -q`) | PASS: 692 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS: 120 source files |
@@ -19,7 +19,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.94% líneas; 85.10% ramas; 690 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.95% líneas; 85.10% ramas; 692 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -1005,3 +1005,8 @@ En `9dc92bf` se prueba que un estado RNG inválido en un checkpoint se rechaza
 incluso cuando el contenido tiene un digest recalculado válido. Baseline
 reproducido con `uv sync --locked --group dev`: `690 passed, 1 skipped`,
 cobertura `91.94%` de líneas y `85.10%` de ramas; Ruff, formato y Mypy pasan.
+
+En `95aef29` el evaluador compartido rechaza resultados MOEA incompletos y
+semillas distintas a las solicitadas antes de publicar una evaluación como
+completada. Baseline: `692 passed, 1 skipped`, cobertura `91.95%` de líneas y
+`85.10%` de ramas.
