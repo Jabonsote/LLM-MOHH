@@ -3,15 +3,11 @@
 This is not the Morales search protocol or a scientific regression fixture.
 """
 
-import hashlib
 import importlib.metadata
-import json
-import uuid
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-import rfc8785
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_problem import PymooProblem
@@ -19,10 +15,12 @@ from mohh.classical import PermutationCrossover
 from mohh.configuration import DemoConfig
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
+from mohh.manifest import manifest_hash, save_run, verify_run
 from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.problems.mqap import MQAP
+
+__all__ = ["manifest_hash", "run_demo", "run_experiment", "save_run", "verify_run"]
 from mohh.provenance import experiment_provenance
-from mohh.storage import write_new_text
 
 
 class NoMutation(Mutation):  # type: ignore[misc]
@@ -73,63 +71,3 @@ def run_experiment(settings: DemoConfig) -> dict[str, Any]:
         "solutions": result.solutions.tolist(),
         "front": result.front.tolist(),
     }
-
-
-def save_run(directory: Path, observation: dict[str, Any]) -> Path:
-    """Create a unique result manifest without overwriting an earlier run."""
-    if not directory.is_dir():
-        raise ValueError("output directory must already exist")
-    if observation.get("experiment_id") is None:
-        raise ValueError("repository lockfile is required to save a verifiable run")
-    run_id = str(uuid.uuid4())
-    path = directory / f"{run_id}.json"
-    payload = {"run_id": run_id, **observation}
-    payload["content_sha256"] = manifest_hash(payload)
-    serialized = json.dumps(payload, indent=2, allow_nan=False) + "\n"
-    write_new_text(path, serialized)
-    return path
-
-
-def manifest_hash(payload: dict[str, Any]) -> str:
-    """Hash the manifest content, excluding the checksum itself."""
-    content = {key: value for key, value in payload.items() if key != "content_sha256"}
-    encoded = json.dumps(
-        content,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
-
-
-def verify_run(path: Path) -> bool:
-    """Check content and scientific-configuration integrity."""
-    try:
-        with path.open(encoding="utf-8") as stream:
-            payload = json.load(stream)
-        valid = bool(
-            isinstance(payload, dict)
-            and payload.get("content_sha256") == manifest_hash(payload)
-            and payload.get("config_id") == config_id(payload["configuration"])
-        )
-        if not valid or payload.get("experiment_id") is None:
-            return False
-        provenance = payload["provenance"]
-        config = payload["configuration"]
-        dataset_hash = hashlib.sha256(
-            rfc8785.dumps({"distance": config["distance"], "flows": config["flows"]})
-        ).hexdigest()
-        if dataset_hash != provenance["dataset_sha256"]:
-            return False
-        return bool(
-            payload["experiment_id"]
-            == experiment_id(
-                config,
-                dataset_sha256=provenance["dataset_sha256"],
-                code_sha256=provenance["code_sha256"],
-                lock_sha256=provenance["lock_sha256"],
-            )
-        )
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
