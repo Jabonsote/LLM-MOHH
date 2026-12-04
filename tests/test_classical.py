@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from mohh.classical import cycle_child, pmx_child
+from mohh.classical import cycle_child, ordered_child, pmx_child
 from mohh.mqap import MQAP
 
 
@@ -51,3 +51,13 @@ def test_pmx_preserves_selected_segment_for_all_intervals():
             child = pmx_child(first, second, left, right)
             assert child[left:right].tolist() == first[left:right].tolist()
             assert sorted(child.tolist()) == list(range(len(first)))
+
+
+def test_order_crossover_preserves_permutation_and_parents():
+    first = np.array([0, 1, 2, 3, 4])
+    second = np.array([4, 3, 2, 1, 0])
+    original = first.copy(), second.copy()
+    child = ordered_child(first, second, np.random.default_rng(42))
+    assert sorted(child.tolist()) == list(range(5))
+    assert np.array_equal(first, original[0])
+    assert np.array_equal(second, original[1])

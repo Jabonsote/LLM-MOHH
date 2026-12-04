@@ -1,8 +1,13 @@
 """Permutation crossovers written for the synthetic experimental prototype."""
 
+from typing import Callable, Mapping
+
 import numpy as np
 from numpy.typing import NDArray
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
+
+Permutation = NDArray[np.int64]
+Operator = Callable[[Permutation, Permutation, object], Permutation]
 
 
 def cycle_child(
@@ -48,25 +53,54 @@ def pmx_child(
     return child
 
 
+def ordered_child(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    """Order crossover using two cuts sampled from the supplied RNG."""
+    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
+    left, right = int(points[0]), int(points[1])
+    child = np.full(len(first), -1, dtype=np.int64)
+    child[left:right] = first[left:right]
+    remaining = [int(value) for value in second if value not in child]
+    positions = [index for index, value in enumerate(child) if value == -1]
+    child[positions] = remaining
+    return child
+
+
+def _cycle(first: Permutation, second: Permutation, _: object) -> Permutation:
+    return cycle_child(first, second)
+
+
+def _pmx(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
+    return pmx_child(first, second, int(points[0]), int(points[1]))
+
+
+def _ox(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    return ordered_child(first, second, rng)
+
+
+OPERATORS: Mapping[str, Operator] = {"cx": _cycle, "pmx": _pmx, "ox": _ox}
+
+
+def permutation_operator(name: str) -> Operator:
+    """Resolve a registered operator without exposing pymoo to the domain."""
+    try:
+        return OPERATORS[name]
+    except KeyError as error:
+        raise ValueError(f"unsupported crossover: {name}") from error
+
+
 class PermutationCrossover(Crossover):  # type: ignore[misc]
-    """Adapt the two pure crossover implementations to pymoo."""
+    """Adapt any registered permutation operator to pymoo."""
 
     def __init__(self, method: str):
-        if method not in {"cx", "pmx"}:
-            raise ValueError("unsupported crossover")
         super().__init__(2, 2, prob=1.0)
         self.method = method
+        self.operator = permutation_operator(method)
 
     def _do(self, problem, X, random_state=None, **kwargs):  # type: ignore[no-untyped-def]
         result = np.empty_like(X)
         for index in range(X.shape[1]):
             first, second = X[:, index, :]
-            if self.method == "cx":
-                result[0, index] = cycle_child(first, second)
-                result[1, index] = cycle_child(second, first)
-            else:
-                points = sorted(random_state.choice(len(first) + 1, 2, replace=False))
-                left, right = int(points[0]), int(points[1])
-                result[0, index] = pmx_child(first, second, left, right)
-                result[1, index] = pmx_child(second, first, left, right)
+            result[0, index] = self.operator(first, second, random_state)
+            result[1, index] = self.operator(second, first, random_state)
         return result
