@@ -50,3 +50,17 @@ def test_termination_probabilities_reject_non_finite_tolerance():
     grammar = parse_bnf("<start> ::= x")
     with pytest.raises(ValueError, match="tolerance"):
         termination_probabilities(grammar, tolerance=float("nan"))
+
+
+@pytest.mark.parametrize("value", [True, "1", 0])
+def test_termination_probabilities_rejects_invalid_tolerance(value):
+    grammar = parse_bnf("<start> ::= x")
+    with pytest.raises(ValueError, match="tolerance"):
+        termination_probabilities(grammar, tolerance=value)
+
+
+@pytest.mark.parametrize("value", [True, "1", 0])
+def test_termination_probabilities_rejects_invalid_iteration_budget(value):
+    grammar = parse_bnf("<start> ::= x")
+    with pytest.raises(ValueError):
+        termination_probabilities(grammar, max_iterations=value)

@@ -66,10 +66,17 @@ def termination_probabilities(
 ) -> TerminationAnalysis:
     """Estimate least fixed-point termination probabilities from zero."""
     _validate_codon_values(codon_values)
-    if not isfinite(tolerance) or tolerance <= 0 or max_iterations < 1:
-        raise ValueError("tolerance must be positive and iterations must be positive")
+    if (
+        isinstance(tolerance, bool)
+        or not isinstance(tolerance, (int, float))
+        or not isfinite(tolerance)
+        or tolerance <= 0
+    ):
+        raise ValueError("tolerance must be positive")
     if isinstance(max_iterations, bool) or not isinstance(max_iterations, int):
         raise ValueError("max_iterations must be an integer")
+    if max_iterations < 1:
+        raise ValueError("iterations must be positive")
     symbols = tuple(grammar.productions)
     previous = np.zeros(len(symbols), dtype=np.float64)
     positions = {symbol: index for index, symbol in enumerate(symbols)}
