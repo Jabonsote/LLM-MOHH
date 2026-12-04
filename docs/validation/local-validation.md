@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-04. Commit evaluado: `82ca204`.
+Fecha de ejecución: 2026-12-04. Commit evaluado: `9dc92bf`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 681 tests, 1 skipped |
+| Suite reproducible (`uv run pytest -q`) | PASS: 690 tests, 1 skipped |
 | Ruff (`uv run ruff check src scripts tests`) | PASS |
 | Ruff format (`uv run ruff format --check src scripts tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS: 120 source files |
@@ -19,7 +19,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.93% líneas; 85.01% ramas; 681 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-report=json:coverage.json -q`) | PASS: 91.94% líneas; 85.10% ramas; 690 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -1000,3 +1000,8 @@ En `82ca204` los archivos históricos validan que el frente consolidado y el
 nadir coincidan con los frentes individuales antes de publicar un snapshot.
 La suite ejecuta `681 passed, 1 skipped`; cobertura de líneas `91.93%` y ramas
 `85.01%`.
+
+En `9dc92bf` se prueba que un estado RNG inválido en un checkpoint se rechaza
+incluso cuando el contenido tiene un digest recalculado válido. Baseline
+reproducido con `uv sync --locked --group dev`: `690 passed, 1 skipped`,
+cobertura `91.94%` de líneas y `85.10%` de ramas; Ruff, formato y Mypy pasan.
