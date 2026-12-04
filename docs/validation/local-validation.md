@@ -104,6 +104,17 @@ Los contratos LLM rechazan modelos/prompts vacíos, contadores negativos y
 latencias no finitas. LLaMEA rechaza scores no finitos antes de aceptar o
 rechazar propuestas.
 
+En el commit `03a2820` se integró el adaptador `LlmProposalGenerator` con el
+bucle LLaMEA mediante una operación explícita de generación con
+`FeedbackArtifact`. La prueba de integración verifica que el proveedor mock,
+el prompt con feedback y el ranking de aceptación recorren el mismo caso de
+uso sin duplicar evaluación.
+
+Validación ejecutada sobre `03a2820`: `247 passed`; cobertura de líneas
+`90.99%` y cobertura de ramas `79.97%` con `pytest --cov-branch`. Ruff,
+formato, Mypy y `git diff --check` pasaron. La puerta de ramas continúa
+pendiente porque el objetivo del plan es 85%.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
