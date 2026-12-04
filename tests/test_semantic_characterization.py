@@ -3,6 +3,8 @@
 import numpy as np
 import pytest
 
+from mohh.characterization.semantic_contracts import SemanticRecord
+from mohh.characterization.semantic_summary import summarize
 from mohh.characterization.semantics import (
     ParentPair,
     characterize_classics,
@@ -71,3 +73,23 @@ def test_unique_offspring_counts_distinct_output_pairs_not_record_positions():
         "identity", identity, (ParentPair((0, 1), (1, 0)),), repetitions=3
     )
     assert summary.unique_offspring == 1
+
+
+def test_summary_uses_nearest_parent_for_each_offspring():
+    record = SemanticRecord(
+        "test",
+        0,
+        0,
+        (True, True),
+        (False, False),
+        (10, 1),
+        (2, 9),
+        (0, 0),
+        (0, 0),
+        (0, 0),
+        (0, 0),
+        "signature",
+        None,
+    )
+    summary = summarize("test", [record])
+    assert summary.mean_hamming_to_nearest_parent == 1.5
