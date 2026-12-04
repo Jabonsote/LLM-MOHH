@@ -925,3 +925,8 @@ En `d3bf116` los modelos probabilísticos de gramáticas manejan reglas vacías
 como no reproductivas y con terminación cero, y el radio espectral rechaza
 matrices no finitas. La suite ejecuta `590 passed, 1 skipped`; cobertura de
 líneas `92.48%`, ramas `85.84%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `1f9ae1f` las capacidades de MOEA validan también el número de restricciones
+del problema y rechazan ejecutar adaptadores que no declaran soporte para
+problemas restringidos. La suite ejecuta `591 passed, 1 skipped`; cobertura de
+líneas `92.50%`, ramas `85.89%`; Ruff, formato, Mypy y el gate de ramas pasan.
