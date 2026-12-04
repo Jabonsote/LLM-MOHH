@@ -36,6 +36,7 @@ class MoeaResult:
             raise ValueError("front must be a nonempty finite matrix")
         if solutions.ndim == 0 or len(solutions) != len(front):
             raise ValueError("solutions and front must have matching rows")
+        _validate_solutions(solutions)
         counters = (
             self.evaluations,
             self.generations,
@@ -64,6 +65,13 @@ class MoeaResult:
         solutions.setflags(write=False)
         object.__setattr__(self, "front", front)
         object.__setattr__(self, "solutions", solutions)
+
+
+def _validate_solutions(solutions: NDArray[Any]) -> None:
+    if not np.issubdtype(solutions.dtype, np.number):
+        raise ValueError("solutions must contain numeric decision values")
+    if not np.isfinite(solutions).all():
+        raise ValueError("solutions must contain finite decision values")
 
 
 class Moea(Protocol):
