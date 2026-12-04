@@ -87,6 +87,35 @@ def test_moead_config_rejects_boolean_values(field):
         MoeadConfig(**values)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("partitions", 0, "partitions must be positive"),
+        ("neighbors", 1, "neighbors must be at least 2"),
+        ("generations", 0, "generations must be positive"),
+    ],
+)
+def test_moead_config_rejects_nonpositive_values(field, value, message):
+    settings = {"partitions": 1, "neighbors": 2, "generations": 1}
+    settings[field] = value
+    with pytest.raises(ValueError, match=message):
+        MoeadConfig(**settings)
+
+
+def test_moead_rejects_neighbors_above_effective_three_objective_population():
+    domain = MQAP(
+        np.zeros((3, 3), dtype=int),
+        np.zeros((3, 3, 3), dtype=int),
+    )
+    adapter = MoeadAdapter(PermutationCrossover(permutation_pair("cx")), NoMutation())
+    with pytest.raises(ValueError, match=r"reference directions \(3\)"):
+        adapter.run(
+            PymooMQAP(domain),
+            MoeadConfig(partitions=1, neighbors=4, generations=1),
+            seed=42,
+        )
+
+
 @pytest.mark.parametrize("seed", [-1, 1.0, True])
 def test_moead_rejects_ambiguous_seed(seed):
     with pytest.raises(ValueError, match="non-negative integer"):
