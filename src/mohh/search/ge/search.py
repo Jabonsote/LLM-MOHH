@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from mohh.grammar import Grammar
+from mohh.grammar import Grammar, map_genome
 from mohh.search.ge.core import Individual, initialize, replace, tournament
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
@@ -72,7 +72,7 @@ def resume_ge(
         and snapshot.codon_values != config.codon_values
     ):
         raise ValueError("snapshot codon values do not match the requested experiment")
-    _validate_snapshot(snapshot, config)
+    _validate_snapshot(grammar, snapshot, config)
     rng = np.random.default_rng(seed)
     rng.bit_generator.state = dict(snapshot.rng_state)
     return _continue_ge(
@@ -89,7 +89,9 @@ def resume_ge(
     )
 
 
-def _validate_snapshot(snapshot: GEGenerationSnapshot, config: GESearchConfig) -> None:
+def _validate_snapshot(
+    grammar: Grammar, snapshot: GEGenerationSnapshot, config: GESearchConfig
+) -> None:
     """Check that a snapshot belongs to the configured GE state machine."""
     if len(snapshot.population) != config.population_size:
         raise ValueError(
@@ -104,8 +106,12 @@ def _validate_snapshot(snapshot: GEGenerationSnapshot, config: GESearchConfig) -
     for individual in snapshot.population:
         if len(individual.genome) != config.genome_length:
             raise ValueError("snapshot genome length must match the configured genome")
+        if individual.codon_values != config.codon_values:
+            raise ValueError("snapshot individual codon values do not match the config")
         if individual.mapping.genome != individual.genome:
             raise ValueError("snapshot mapping does not match its genome")
+        if individual.mapping != map_genome(grammar, individual.genome):
+            raise ValueError("snapshot mapping does not match the configured grammar")
         if individual.fitness is None or not math.isfinite(individual.fitness):
             raise ValueError("snapshot population must contain finite fitness values")
 

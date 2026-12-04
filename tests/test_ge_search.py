@@ -6,7 +6,7 @@ import pytest
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation import EvaluationContext
-from mohh.grammar import parse_bnf
+from mohh.grammar import map_genome, parse_bnf
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
@@ -17,6 +17,7 @@ from mohh.search.ge import (
     resume_ge,
     run_ge,
 )
+from mohh.search.ge.core import Individual
 
 
 def test_ge_runs_generations_with_reproducible_evaluation_count():
@@ -197,6 +198,70 @@ def test_ge_resume_matches_continuous_run():
         evaluate=evaluate,
     )
     assert resumed == continuous
+
+
+def test_ge_resume_rejects_snapshot_mapped_with_another_grammar():
+    original_grammar = parse_bnf("<start> ::= cx")
+    changed_grammar = parse_bnf("<start> ::= pmx")
+    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    snapshots = []
+    run_ge(
+        original_grammar,
+        config,
+        seed=11,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+
+    with pytest.raises(ValueError, match="configured grammar"):
+        resume_ge(
+            changed_grammar,
+            config,
+            snapshots[0],
+            seed=11,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
+
+
+def test_ge_resume_rejects_individual_with_different_codon_domain():
+    grammar = parse_bnf("<start> ::= cx")
+    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=12,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    snapshot = snapshots[0]
+    genome = (0, 0)
+    altered = tuple(
+        Individual(genome, map_genome(grammar, genome), 1.0, 16)
+        for _ in snapshot.population
+    )
+    inconsistent = type(snapshot)(
+        snapshot.generation,
+        altered,
+        snapshot.evaluations,
+        snapshot.rng_state,
+        snapshot.variation_events,
+        snapshot.seed,
+        snapshot.codon_values,
+    )
+
+    with pytest.raises(ValueError, match="individual codon values"):
+        resume_ge(
+            grammar,
+            config,
+            inconsistent,
+            seed=12,
+            evaluate=lambda population: tuple(
+                float(i) for i, _ in enumerate(population)
+            ),
+        )
 
 
 @pytest.mark.parametrize(
