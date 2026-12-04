@@ -58,6 +58,23 @@ def test_sampling_observer_does_not_change_results():
     assert summary.attempts == 4
 
 
+def test_sampling_supports_explicit_codon_domain():
+    grammar = parse_bnf("<start> ::= cx")
+    observations, _ = sample_genomes(
+        grammar, samples=8, genome_length=2, seed=3, codon_values=16
+    )
+    assert all(0 <= codon < 16 for item in observations for codon in item.genome)
+    payload = sampling_payload(
+        observations,
+        sample_genomes(grammar, samples=8, genome_length=2, seed=3, codon_values=16)[1],
+        grammar_id="g1",
+        seed=3,
+        genome_length=2,
+        codon_values=16,
+    )
+    assert payload["codon_values"] == 16
+
+
 def test_sampling_summary_failure_counts_are_immutable():
     grammar = parse_bnf("<start> ::= cx")
     _, summary = sample_genomes(grammar, samples=2, genome_length=1, seed=3)
@@ -131,7 +148,8 @@ def test_load_sampling_rejects_inconsistent_observations(tmp_path):
     path = tmp_path / "invalid.json"
     path.write_text(
         '{"schema_version": 1, "grammar_id": "g", "seed": 1, '
-        '"genome_length": 2, "summary": {"attempts": 1}, '
+            '"genome_length": 2, "codon_values": 256, '
+            '"summary": {"attempts": 1}, '
         '"observations": []}',
         encoding="utf-8",
     )

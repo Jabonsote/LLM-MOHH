@@ -17,6 +17,7 @@ def sample_genomes(
     seed: int,
     max_wraps: int = 2,
     max_depth: int = 32,
+    codon_values: int = 256,
     observer: Callable[[MappingSample], None] | None = None,
 ) -> tuple[tuple[MappingSample, ...], SamplingSummary]:
     """Sample fixed-length genomes with an RNG local to characterization."""
@@ -29,15 +30,20 @@ def sample_genomes(
         or seed < 0
         or type(max_wraps) is not int
         or type(max_depth) is not int
+        or type(codon_values) is not int
         or max_wraps < 0
         or max_depth < 0
+        or codon_values < 1
     ):
         raise ValueError(
             "sampling counts must be positive and mapping limits must be non-negative"
         )
     rng = np.random.default_rng(seed)
     observations = tuple(
-        _observe(_map_one(grammar, rng, genome_length, max_wraps, max_depth), observer)
+        _observe(
+            _map_one(grammar, rng, genome_length, max_wraps, max_depth, codon_values),
+            observer,
+        )
         for _ in range(samples)
     )
     return observations, _summarize(observations)
@@ -49,8 +55,9 @@ def _map_one(
     length: int,
     max_wraps: int,
     max_depth: int,
+    codon_values: int,
 ) -> MappingSample:
-    genome = tuple(int(value) for value in rng.integers(0, 256, length))
+    genome = tuple(int(value) for value in rng.integers(0, codon_values, length))
     return MappingSample(
         genome,
         map_genome(grammar, genome, max_wraps=max_wraps, max_depth=max_depth),

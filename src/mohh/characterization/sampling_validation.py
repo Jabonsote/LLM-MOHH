@@ -10,6 +10,7 @@ def validate_payload(payload: dict[str, object]) -> None:
         "grammar_id",
         "seed",
         "genome_length",
+        "codon_values",
         "summary",
         "observations",
     }
@@ -17,12 +18,18 @@ def validate_payload(payload: dict[str, object]) -> None:
         raise ValueError("sampling payload has an invalid structure")
     if not isinstance(payload["grammar_id"], str) or not payload["grammar_id"].strip():
         raise ValueError("sampling grammar identity is invalid")
-    seed, genome_length = payload["seed"], payload["genome_length"]
+    seed, genome_length, codon_values = (
+        payload["seed"],
+        payload["genome_length"],
+        payload["codon_values"],
+    )
     if (
         type(seed) is not int
         or seed < 0
         or type(genome_length) is not int
         or genome_length < 1
+        or type(codon_values) is not int
+        or codon_values < 1
     ):
         raise ValueError("sampling configuration is invalid")
     summary, observations = payload["summary"], payload["observations"]
