@@ -72,15 +72,15 @@ class EvaluationContext:
         """Identify an archive by every evaluation condition and its instance."""
         if instance_id not in self.instance_ids:
             raise ValueError("archive instance must belong to the evaluation context")
-        payload = [
-            self.context_id,
-            list(self.instance_ids),
-            instance_id,
-            self.moea_id,
-            self.seed,
-            self.budget_id,
-        ]
-        return "evaluation-archive-v1:" + config_id({"context": payload})
+        identity = {
+            "context": self.context_id,
+            "instances": list(self.instance_ids),
+            "instance": instance_id,
+            "moea": self.moea_id,
+            "seed": self.seed,
+            "budget": self.budget_id,
+        }
+        return "evaluation-archive-v2:" + config_id(identity)
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from mohh.evaluation import EvaluationContext
 from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
 
-_SCHEMA = "ge-historical-evaluator-4"
+_SCHEMA = "ge-historical-evaluator-5"
 
 
 def encode_state(
