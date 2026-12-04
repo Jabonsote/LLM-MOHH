@@ -950,3 +950,8 @@ enteras antes de construir el objeto pymoo, preservando la independencia entre
 problemas compatibles y el adaptador. La suite ejecuta `595 passed, 1 skipped`;
 cobertura de líneas `92.56%`, ramas `85.98%`; Ruff, formato, Mypy y el gate de
 ramas pasan.
+
+En `3328324` el cargador KC exige dimensiones positivas y encabezados completos,
+pero conserva metadatos estructurados autorizados como `max flows` y `seed`.
+La suite ejecuta `598 passed, 1 skipped`; cobertura de líneas `92.56%`, ramas
+`86.00%`; Ruff, formato, Mypy y el gate de ramas pasan.
