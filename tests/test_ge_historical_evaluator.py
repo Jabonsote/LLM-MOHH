@@ -1,6 +1,7 @@
 """Multi-generation GE fitness remains comparable through historical ranks."""
 
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -130,7 +131,10 @@ def _real_moead_ge_evaluator():
 
 
 def test_real_moead_ge_checkpoint_resume_matches_continuous_search(tmp_path):
-    grammar = parse_bnf("<start> ::= <op> <op>\n<op> ::= cx | pmx | ox")
+    grammar_file = (
+        Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
+    )
+    grammar = parse_bnf(grammar_file.read_text(encoding="utf-8"))
     config = GESearchConfig(
         population_size=2,
         genome_length=2,
