@@ -297,3 +297,28 @@ def test_shared_ge_evaluator_rejects_invalid_mappings_before_execution():
 
     with pytest.raises(ValueError, match="invalid mappings"):
         evaluate_population((invalid,), {}, None, None)
+
+
+def test_resume_rejects_a_different_snapshot_seed():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=19,
+        evaluate=lambda population: tuple(
+            float(index) for index, _ in enumerate(population)
+        ),
+        on_generation=snapshots.append,
+    )
+    with pytest.raises(ValueError, match="snapshot seed"):
+        resume_ge(
+            grammar,
+            config,
+            snapshots[0],
+            seed=20,
+            evaluate=lambda population: tuple(
+                float(index) for index, _ in enumerate(population)
+            ),
+        )

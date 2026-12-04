@@ -45,6 +45,7 @@ def _state() -> CheckpointState:
         completed_tasks=("train-0",),
         pending_tasks=("train-1",),
         variation_events=(GEVariationEvent(2, ((1, 2),), ((2, 1),)),),
+        seed=11,
     )
 
 
@@ -61,6 +62,7 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored.evaluations == 7
     assert restored.population == _state().population
     assert restored.rng_state == _state().rng_state
+    assert restored.seed == 11
     assert restored.completed_tasks == ("train-0",)
     assert restored.variation_events == _state().variation_events
 
