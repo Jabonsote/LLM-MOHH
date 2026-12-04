@@ -1,5 +1,6 @@
 """Validation and reconstruction of checkpoint state."""
 
+from math import isfinite
 from typing import Any
 
 from mohh.grammar.mapper import MappingResult
@@ -71,11 +72,9 @@ def read_individual(value: Any) -> Individual:
     if not isinstance(value, dict) or set(value) != {"genome", "mapping", "fitness"}:
         raise ValueError("checkpoint individual is invalid")
     genome, mapping = value["genome"], value["mapping"]
-    if (
-        not _ints(genome)
-        or not isinstance(mapping, dict)
-        or set(mapping) != _MAPPING_FIELDS
-    ):
+    if not _ints(genome) or not isinstance(mapping, dict):
+        raise ValueError("checkpoint individual values are invalid")
+    if set(mapping) != _MAPPING_FIELDS or not _valid_mapping(mapping):
         raise ValueError("checkpoint individual values are invalid")
     phenotype = mapping["phenotype"]
     if phenotype is not None and not _strings(phenotype):
@@ -93,7 +92,14 @@ def read_individual(value: Any) -> Individual:
         mapping["invalid"],
         mapping["failure_reason"],
     )
-    return Individual(tuple(genome), result, value["fitness"])
+    fitness = value["fitness"]
+    if fitness is not None and (
+        not isinstance(fitness, (int, float))
+        or isinstance(fitness, bool)
+        or not isfinite(float(fitness))
+    ):
+        raise ValueError("checkpoint fitness is invalid")
+    return Individual(tuple(genome), result, fitness)
 
 
 def _tasks(value: Any) -> bool:
@@ -101,8 +107,35 @@ def _tasks(value: Any) -> bool:
 
 
 def _ints(value: Any) -> bool:
-    return isinstance(value, list) and all(isinstance(item, int) for item in value)
+    return isinstance(value, list) and all(
+        isinstance(item, int) and not isinstance(item, bool) for item in value
+    )
 
 
 def _strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def _valid_mapping(value: dict[str, Any]) -> bool:
+    integer_fields = {
+        "used_codons",
+        "codon_cursor",
+        "expansions",
+        "nodes",
+        "wraps",
+        "depth",
+    }
+    return (
+        (_strings(value["phenotype"]) or value["phenotype"] is None)
+        and _ints(value["genome"])
+        and _ints(value["unique_codon_positions_used"])
+        and all(_nonnegative_int(value[field]) for field in integer_fields)
+        and isinstance(value["invalid"], bool)
+        and (
+            value["failure_reason"] is None or isinstance(value["failure_reason"], str)
+        )
+    )
+
+
+def _nonnegative_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
