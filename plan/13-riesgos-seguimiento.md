@@ -29,3 +29,24 @@ Cada entrada futura debe incluir: incremento y fecha UTC; requisito, decisión y
 4. Diseñar y aprobar estrategia cooperativa, faltantes y equidad de recursos; demostrar primero identidad para un MOEA.
 5. Verificar localmente y en clúster autorizado aislamiento, scheduler y filesystem; elegir controles medibles antes de ejecutar código no confiable.
 6. Aprobar umbrales, política de excepciones, herramientas mínimas y denominadores de métricas; medir solo tras existir código representativo.
+
+## Evidencia incremental posterior
+
+### 2026-12-04 — `66e14d86b445c28a807bc80833270b2871bb9fdb`
+
+Se conectaron pruebas de búsqueda GE y LLaMEA con evaluación histórica,
+MOEA/D real y checkpoints JSON. El smoke GE usa población 2, dos generaciones
+y una generación MOEA por evaluación; el smoke LLaMEA usa dos iteraciones y
+replay local. Ambas rutas comparan ejecución continua y reanudada. Evidencia
+detallada: `docs/validation/local-validation.md`.
+
+Validación del commit: `764 passed, 1 skipped`; cobertura 90.24% de líneas y
+82.03% de ramas; Ruff, formato Ruff, Mypy y `uv sync --locked --group dev`
+aprobados. La puerta de ramas permanece pendiente. El análisis de tamaño
+reporta 13 módulos, 42 funciones y 3 clases sobre el umbral de revisión; se
+requiere revisión gradual por responsabilidad y no fragmentación automática.
+
+El estado de los incrementos científicos no cambia por estas pruebas: son
+integraciones reducidas sintéticas y no demuestran equivalencia con una
+referencia externa, búsqueda de calidad, sandbox validado, proveedor LLM
+remoto, ni terminación de GE o LLaMEA bajo sus protocolos completos.
