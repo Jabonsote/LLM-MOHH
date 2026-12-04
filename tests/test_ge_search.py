@@ -86,6 +86,32 @@ def test_ge_rejects_invalid_codon_domain():
         GESearchConfig(codon_values=0)
 
 
+@pytest.mark.parametrize("field", ("size", "genome_length"))
+def test_ge_initializer_rejects_boolean_dimensions_before_rng_use(field):
+    grammar = parse_bnf("<start> ::= cx")
+    rng = np.random.default_rng(7)
+    before = rng.bit_generator.state
+    arguments = {"size": 2, "genome_length": 2, "rng": rng}
+    arguments[field] = True
+    with pytest.raises(ValueError, match="positive"):
+        initialize(grammar, **arguments)
+    assert rng.bit_generator.state == before
+
+
+def test_ge_tournament_rejects_boolean_size():
+    from mohh.search.ge.core import Individual
+
+    grammar = parse_bnf("<start> ::= cx")
+    population = initialize(
+        grammar, size=2, genome_length=2, rng=np.random.default_rng(3)
+    )
+    evaluated = tuple(Individual(item.genome, item.mapping, 1.0) for item in population)
+    with pytest.raises(ValueError, match="tournament population or size"):
+        from mohh.search.ge.core import tournament
+
+        tournament(evaluated, size=True, rng=np.random.default_rng(1))
+
+
 def test_ge_resume_rejects_a_different_codon_domain():
     grammar = parse_bnf("<start> ::= cx | pmx")
     config = GESearchConfig(

@@ -46,7 +46,9 @@ def initialize(
     codon_values: int = 256,
 ) -> tuple[Individual, ...]:
     if (
-        size < 1
+        type(size) is not int
+        or size < 1
+        or type(genome_length) is not int
         or genome_length < 1
         or type(codon_values) is not int
         or codon_values < 1
@@ -64,7 +66,7 @@ def initialize(
 def tournament(
     population: tuple[Individual, ...], *, size: int, rng: np.random.Generator
 ) -> Individual:
-    if not population or size < 1 or size > len(population):
+    if not population or type(size) is not int or size < 1 or size > len(population):
         raise ValueError("invalid tournament population or size")
     indexes = rng.choice(len(population), size=size, replace=False)
     candidates = [population[int(index)] for index in indexes]
