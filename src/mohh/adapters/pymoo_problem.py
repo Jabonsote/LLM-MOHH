@@ -16,7 +16,11 @@ class PymooProblem(ElementwiseProblem):  # type: ignore[misc]
             raise ValueError("problem variable count must be a positive integer")
         if not _is_positive_integer(getattr(problem, "n_obj", None)):
             raise ValueError("problem objective count must be a positive integer")
+        representation = getattr(problem, "representation", None)
+        if not isinstance(representation, str) or not representation.strip():
+            raise ValueError("problem representation must be declared")
         self.domain_problem = problem
+        self.representation = representation
         lower = getattr(problem, "lower_bounds", 0)
         upper = getattr(problem, "upper_bounds", problem.n_var - 1)
         super().__init__(
