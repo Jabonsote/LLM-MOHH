@@ -82,12 +82,15 @@ def run_llamea(
         current_score, proposal_score = _evaluate_proposal(
             incumbent, proposal, evaluate, evaluate_cohort, score
         )
+        _validate_score(current_score)
         _validate_score(proposal_score)
         proposals.append(proposal)
-        is_better = _accepts(proposal_score, score, config.accept_equal)
+        is_better = _accepts(proposal_score, current_score, config.accept_equal)
         accepted.append(is_better)
         if is_better:
             incumbent, score = proposal, proposal_score
+        else:
+            score = current_score
         scores.append(score)
     return LLaMEAResult(
         incumbent,
