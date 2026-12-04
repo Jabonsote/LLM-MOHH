@@ -5,8 +5,10 @@ import json
 from dataclasses import asdict
 
 from mohh.characterization.grammar import analyze_grammar
+from mohh.characterization.probabilities import modulo_probabilities
 from mohh.characterization.sampling import sample_genomes
 from mohh.grammar import parse_bnf
+from mohh.grammar.parser import Grammar
 from mohh.grammar.validation import validate_grammar
 
 
@@ -41,4 +43,34 @@ def run_grammar_command(args: argparse.Namespace) -> None:
             )
         )
         return
+    if args.grammar_command == "compare":
+        other = parse_bnf(args.other.read_text(encoding="utf-8"))
+        validate_grammar(other)
+        print(json.dumps(_comparison(grammar, other), sort_keys=True))
+        return
     print(json.dumps(asdict(analyze_grammar(grammar)), sort_keys=True))
+
+
+def _comparison(first: Grammar, second: Grammar) -> dict[str, object]:
+    first_metrics = asdict(analyze_grammar(first))
+    second_metrics = asdict(analyze_grammar(second))
+    symbols = sorted(set(first.productions) | set(second.productions))
+    probabilities = {
+        symbol: {
+            "first": _probabilities(first, symbol),
+            "second": _probabilities(second, symbol),
+        }
+        for symbol in symbols
+    }
+    return {
+        "first": first_metrics,
+        "second": second_metrics,
+        "probabilities": probabilities,
+    }
+
+
+def _probabilities(grammar: Grammar, symbol: str) -> list[float] | None:
+    choices = grammar.productions.get(symbol)
+    if choices is None:
+        return None
+    return list(modulo_probabilities(len(choices)).probabilities)
