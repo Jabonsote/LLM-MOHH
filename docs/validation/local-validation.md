@@ -318,7 +318,31 @@ ramas; Ruff, formato y Mypy pasan.
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
 revisión de líneas; no se declara aún un gate completo de complejidad cognitiva
-o duplicación. La cobertura total de la validación actual es 91.41% de líneas
-con ramas
-instrumentadas; los módulos con menor cobertura permanecen identificados en el
-reporte `term-missing` y no se ocultan mediante exclusiones.
+o duplicación. La última validación registrada (`419605a`) alcanza 91.05% de
+líneas y 79.97% de ramas instrumentadas; los módulos con menor cobertura
+permanecen identificados en el reporte `term-missing` y no se ocultan mediante
+exclusiones.
+
+## Handoff para la siguiente sesión
+
+Punto de reanudación: `132e90a` (`desarrollo/caracterizacion-01`). El baseline
+validado es de 300 pruebas, 91.05% de líneas y 79.97% de ramas; Ruff, formato y
+Mypy pasan. La rama sigue por debajo del objetivo de 85% de ramas y ese gate no
+debe marcarse como satisfecho.
+
+Siguiente orden técnico recomendado:
+
+1. Integrar la evaluación real de individuos GE con el evaluador y ranking
+   compartidos, sin duplicar el flujo MOEA.
+2. Ejecutar el flujo vertical GE con gramática, mapeo, MOEA, ranking, reemplazo,
+   persistencia y reanudación.
+3. Completar el contrato de replay LLM y los artefactos de prompts antes de
+   iniciar LLaMEA.
+4. Implementar el sandbox validado antes de ejecutar código generado externo.
+5. Medir y cerrar gates de ramas, complejidad y duplicación con evidencia del
+   commit efectivo.
+
+Pendientes explícitos: LLaMEA completo, sandbox real, cooperación, evaluación
+final, paralelismo/SLURM, análisis estadístico y validación integral. El
+directorio local `.artifacts/` contiene salidas no versionadas y debe conservarse
+fuera del commit salvo que una prueba requiera publicar un artefacto concreto.
