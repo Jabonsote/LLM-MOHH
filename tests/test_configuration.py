@@ -119,6 +119,24 @@ def test_experiment_config_rejects_missing_and_unknown_fields():
             "moea": {"name": "nsga2"},
             "execution": {"workers": 0},
         },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "seed": True,
+        },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "budget": {"value": True},
+        },
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2"},
+            "execution": {"workers": True},
+        },
     ],
 )
 def test_experiment_config_rejects_invalid_component_values(mapping):
