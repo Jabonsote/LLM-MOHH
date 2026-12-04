@@ -35,6 +35,34 @@ class SamplingSummary:
         )
 
 
+def sampling_payload(
+    observations: tuple[MappingSample, ...],
+    summary: SamplingSummary,
+    *,
+    grammar_id: str,
+    seed: int,
+    genome_length: int,
+) -> dict[str, object]:
+    """Build a JSON-compatible document preserving observations."""
+    if not grammar_id or seed < 0 or genome_length < 1:
+        raise ValueError("sampling identity and configuration are required")
+    return {
+        "schema_version": 1,
+        "grammar_id": grammar_id,
+        "seed": seed,
+        "genome_length": genome_length,
+        "summary": {
+            "attempts": summary.attempts,
+            "valid": summary.valid,
+            "invalid": summary.invalid,
+            "unique_genomes": summary.unique_genomes,
+            "unique_phenotypes": summary.unique_phenotypes,
+            "failure_counts": dict(summary.failure_counts),
+        },
+        "observations": [_observation_payload(item) for item in observations],
+    }
+
+
 def sample_genomes(
     grammar: Grammar,
     *,
@@ -93,3 +121,20 @@ def _observe(
     if observer is not None:
         observer(sample)
     return sample
+
+
+def _observation_payload(sample: MappingSample) -> dict[str, object]:
+    result = sample.result
+    return {
+        "genome": list(sample.genome),
+        "phenotype": list(result.phenotype) if result.phenotype is not None else None,
+        "used_codons": result.used_codons,
+        "codon_cursor": result.codon_cursor,
+        "unique_codon_positions_used": list(result.unique_codon_positions_used),
+        "expansions": result.expansions,
+        "nodes": result.nodes,
+        "wraps": result.wraps,
+        "depth": result.depth,
+        "invalid": result.invalid,
+        "failure_reason": result.failure_reason,
+    }
