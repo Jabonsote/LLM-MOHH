@@ -2,7 +2,28 @@
 
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.nsga2 import NSGA2Config, nsga2_adapter, nsga2_registry
+from mohh.moea.pymoo_adapter import (
+    MoeaCapabilities,
+    PymooMoeaAdapter,
+    PymooRunConfig,
+)
+from mohh.moea.registry import MoeaRegistration, MoeaRegistry
 
 MoeadResult = MoeaResult
 
-__all__ = ["Moea", "MoeaResult", "MoeadAdapter", "MoeadConfig", "MoeadResult"]
+__all__ = [
+    "Moea",
+    "MoeaResult",
+    "MoeadAdapter",
+    "MoeadConfig",
+    "MoeadResult",
+    "MoeaCapabilities",
+    "MoeaRegistration",
+    "MoeaRegistry",
+    "NSGA2Config",
+    "PymooMoeaAdapter",
+    "PymooRunConfig",
+    "nsga2_adapter",
+    "nsga2_registry",
+]

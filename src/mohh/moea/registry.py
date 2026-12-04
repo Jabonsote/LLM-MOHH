@@ -1,0 +1,62 @@
+"""Immutable, injectable registry for MOEA adapters."""
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Callable, Mapping
+
+from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
+from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
+from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
+
+from mohh.moea.contracts import Moea
+from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
+
+MoeaBuilder = Callable[[PymooRunConfig, Crossover, Mutation, Sampling | None], Moea]
+
+
+@dataclass(frozen=True)
+class MoeaRegistration:
+    """One named adapter and its declared capabilities."""
+
+    name: str
+    capabilities: MoeaCapabilities
+    builder: MoeaBuilder
+
+
+class MoeaRegistry:
+    """Persistent registry; registration returns a new registry instance."""
+
+    def __init__(self, registrations: Mapping[str, MoeaRegistration] | None = None):
+        self._registrations = MappingProxyType(dict(registrations or {}))
+
+    def register(self, registration: MoeaRegistration) -> "MoeaRegistry":
+        if registration.name in self._registrations:
+            raise ValueError(f"MOEA already registered: {registration.name}")
+        entries = dict(self._registrations)
+        entries[registration.name] = registration
+        return MoeaRegistry(entries)
+
+    def names(self) -> tuple[str, ...]:
+        return tuple(self._registrations)
+
+    def capabilities(self, name: str) -> MoeaCapabilities:
+        return self._registration(name).capabilities
+
+    def build(
+        self,
+        name: str,
+        config: PymooRunConfig,
+        crossover: Crossover,
+        mutation: Mutation,
+        sampling: Sampling | None = None,
+    ) -> Moea:
+        return self._registration(name).builder(config, crossover, mutation, sampling)
+
+    def _registration(self, name: str) -> MoeaRegistration:
+        try:
+            return self._registrations[name]
+        except KeyError as error:
+            available = ", ".join(self.names()) or "none"
+            raise ValueError(
+                f"unknown MOEA {name!r}; available: {available}"
+            ) from error

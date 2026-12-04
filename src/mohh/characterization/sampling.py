@@ -1,0 +1,78 @@
+"""Reproducible genotype sampling without MOEA or selection side effects."""
+
+from dataclasses import dataclass
+from typing import TypeAlias
+
+import numpy as np
+
+from mohh.grammar.mapper import MappingResult, map_genome
+from mohh.grammar.parser import Grammar
+
+Genome: TypeAlias = tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class MappingSample:
+    genome: Genome
+    result: MappingResult
+
+
+@dataclass(frozen=True)
+class SamplingSummary:
+    attempts: int
+    valid: int
+    invalid: int
+    unique_genomes: int
+    unique_phenotypes: int
+    failure_counts: dict[str, int]
+
+
+def sample_genomes(
+    grammar: Grammar,
+    *,
+    samples: int,
+    genome_length: int,
+    seed: int,
+    max_wraps: int = 2,
+    max_depth: int = 32,
+) -> tuple[tuple[MappingSample, ...], SamplingSummary]:
+    """Sample fixed-length genomes with an RNG local to this characterization."""
+    if samples < 1 or genome_length < 1:
+        raise ValueError("samples and genome_length must be positive")
+    rng = np.random.default_rng(seed)
+    observations = tuple(
+        _map_one(grammar, rng, genome_length, max_wraps, max_depth)
+        for _ in range(samples)
+    )
+    return observations, _summarize(observations)
+
+
+def _map_one(
+    grammar: Grammar,
+    rng: np.random.Generator,
+    length: int,
+    max_wraps: int,
+    max_depth: int,
+) -> MappingSample:
+    genome = tuple(int(value) for value in rng.integers(0, 256, length))
+    return MappingSample(
+        genome,
+        map_genome(grammar, genome, max_wraps=max_wraps, max_depth=max_depth),
+    )
+
+
+def _summarize(observations: tuple[MappingSample, ...]) -> SamplingSummary:
+    valid = [sample for sample in observations if not sample.result.invalid]
+    failures: dict[str, int] = {}
+    for sample in observations:
+        reason = sample.result.failure_reason
+        if reason is not None:
+            failures[reason] = failures.get(reason, 0) + 1
+    return SamplingSummary(
+        attempts=len(observations),
+        valid=len(valid),
+        invalid=len(observations) - len(valid),
+        unique_genomes=len({sample.genome for sample in observations}),
+        unique_phenotypes=len({sample.result.phenotype for sample in valid}),
+        failure_counts=failures,
+    )

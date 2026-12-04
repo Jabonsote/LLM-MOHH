@@ -1,4 +1,4 @@
-"""Safe JSON checkpoints for the current GE state."""
+"""Exclusive JSON checkpoint publication for GE state."""
 
 from __future__ import annotations
 
@@ -6,15 +6,9 @@ import os
 from pathlib import Path
 from typing import Any, cast
 
-from mohh.infrastructure.checkpoints.codec import (
-    digest,
-    encode,
-    json_value,
-    read_object,
-)
-from mohh.infrastructure.checkpoints.models import CheckpointIdentity, CheckpointState
-from mohh.infrastructure.checkpoints.validation import read_identity, read_state
-from mohh.search.ge.core import Individual
+from .codec import digest, encode, json_value, read_object
+from .models import CheckpointIdentity, CheckpointState
+from .validation import read_identity, read_state
 
 _SCHEMA = "ge-checkpoint-1"
 
@@ -22,18 +16,13 @@ _SCHEMA = "ge-checkpoint-1"
 def save_checkpoint(
     path: Path, *, identity: CheckpointIdentity, state: CheckpointState
 ) -> str:
-    """Publish a checkpoint exactly once and return its content digest."""
+    """Publish a checkpoint once and return its content digest."""
     payload = _payload(identity, state)
     document = {**payload, "checkpoint_sha256": digest(encode(payload))}
     path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(encode(document))
-    except FileExistsError:
-        raise
-    except OSError as error:
-        raise ValueError(f"cannot publish checkpoint: {path}") from error
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        stream.write(encode(document))
     return cast(str, document["checkpoint_sha256"])
 
 
@@ -41,16 +30,16 @@ def load_checkpoint(
     path: Path, *, expected_identity: CheckpointIdentity
 ) -> tuple[CheckpointIdentity, CheckpointState]:
     """Load and validate a checkpoint without executing serialized code."""
-    raw = read_object(path)
-    recorded = raw.pop("checkpoint_sha256", None)
-    if not isinstance(recorded, str) or digest(encode(raw)) != recorded:
+    document = read_object(path)
+    recorded = document.pop("checkpoint_sha256", None)
+    if not isinstance(recorded, str) or digest(encode(document)) != recorded:
         raise ValueError("checkpoint hash does not match content")
-    if raw.get("schema") != _SCHEMA:
+    if document.get("schema") != _SCHEMA:
         raise ValueError("unsupported checkpoint schema")
-    identity = read_identity(raw.get("identity"))
+    identity = read_identity(document.get("identity"))
     if identity != expected_identity:
         raise ValueError("checkpoint identity does not match the requested experiment")
-    return identity, read_state(raw.get("state"))
+    return identity, read_state(document.get("state"))
 
 
 def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, Any]:
@@ -72,7 +61,7 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
     }
 
 
-def _serialize_individual(individual: Individual) -> dict[str, Any]:
+def _serialize_individual(individual: Any) -> dict[str, Any]:
     mapping = individual.mapping
     return {
         "genome": list(individual.genome),
