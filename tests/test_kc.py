@@ -44,3 +44,13 @@ def test_kc_loader_rejects_extra_matrix_values(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="matrix row"):
         load_kc(path)
+
+
+def test_kc_loader_requires_header_as_first_nonempty_record(tmp_path: Path):
+    path = tmp_path / "invalid-header.txt"
+    path.write_text(
+        "metadata 1\nfacilities = 2 objectives = 2\n0 1\n1 0\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="header"):
+        load_kc(path)
