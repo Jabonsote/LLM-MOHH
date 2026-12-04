@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping
 
 from mohh.search.ge.core import Individual
-from mohh.search.ge.search import GEVariationEvent
+from mohh.search.ge.models import GEVariationEvent
 
 
 @dataclass(frozen=True)

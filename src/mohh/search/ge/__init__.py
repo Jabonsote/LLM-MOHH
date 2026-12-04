@@ -1,11 +1,13 @@
 """Minimal, trusted GE building blocks."""
 
 from mohh.search.ge.core import Individual, initialize, replace, tournament
-from mohh.search.ge.search import (
+from mohh.search.ge.models import (
     GEGenerationSnapshot,
     GESearchConfig,
     GESearchResult,
     GEVariationEvent,
+)
+from mohh.search.ge.search import (
     resume_ge,
     run_ge,
 )
