@@ -648,3 +648,9 @@ modelos, solicitudes, errores, hashes, tokens, latencia y tipos incompatibles.
 La suite ejecuta `469 passed, 1 skipped`; `llm_contracts.py` alcanza 98% de
 cobertura de líneas; Ruff, formato y Mypy pasan. El objetivo agregado de ramas
 del 85% continúa pendiente.
+
+En `3f3a8d1` se cubrieron las fronteras del archivo histórico de ranking:
+identidades vacías, matrices inválidas, valores no finitos y estados vacíos. La
+suite ejecuta `476 passed, 1 skipped`; `ranking/archive.py` alcanza 89% de
+cobertura de líneas; Ruff, formato y Mypy pasan. La cobertura agregada de ramas
+del 85% continúa pendiente.
