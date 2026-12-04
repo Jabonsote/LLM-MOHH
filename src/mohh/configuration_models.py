@@ -1,6 +1,7 @@
 """Composable experiment configuration models."""
 
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 
@@ -12,7 +13,11 @@ class ComponentConfig:
     def __post_init__(self) -> None:
         if not self.name:
             raise ValueError("component name is required")
-        object.__setattr__(self, "parameters", dict(self.parameters or {}))
+        if self.parameters is not None and not isinstance(self.parameters, dict):
+            raise ValueError("component parameters must be a mapping")
+        object.__setattr__(
+            self, "parameters", MappingProxyType(dict(self.parameters or {}))
+        )
 
 
 @dataclass(frozen=True)

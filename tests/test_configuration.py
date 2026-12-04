@@ -53,6 +53,21 @@ def test_experiment_config_resolves_components_and_defaults():
     assert config.problem.name == "mqap"
     assert config.moea.parameters["population_size"] == 4
     assert config.execution.backend == "local"
+    with pytest.raises(TypeError):
+        config.moea.parameters["new"] = 1
+
+
+def test_experiment_config_copies_component_parameters():
+    parameters = {"population_size": 4}
+    config = ExperimentConfig.from_mapping(
+        {
+            "problem": {"name": "mqap"},
+            "operator": {"name": "cx"},
+            "moea": {"name": "nsga2", "parameters": parameters},
+        }
+    )
+    parameters["population_size"] = 99
+    assert config.moea.parameters["population_size"] == 4
 
 
 def test_experiment_config_rejects_missing_and_unknown_fields():
