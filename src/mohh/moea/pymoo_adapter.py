@@ -1,6 +1,7 @@
 """Generic adapter for compatible pymoo algorithms."""
 
 from dataclasses import dataclass
+from numbers import Integral
 from typing import Any, Protocol
 
 import numpy as np
@@ -166,15 +167,28 @@ def _translate_result(
     """Translate pymoo's final state into the domain result contract."""
     if result.F is None or result.X is None:
         raise RuntimeError("pymoo returned no final solutions")
-    internal_generations = int(result.algorithm.n_gen)
+    internal_generations = _counter(result.algorithm.n_gen, "generation")
+    evaluations = _counter(result.algorithm.evaluator.n_eval, "evaluation")
+    population_size = len(result.algorithm.pop)
+    if population_size < 1:
+        raise RuntimeError("pymoo returned an empty population")
     return MoeaResult(
         front=np.asarray(result.F, dtype=np.float64),
         solutions=np.asarray(result.X),
-        evaluations=int(result.algorithm.evaluator.n_eval),
+        evaluations=evaluations,
         generations=internal_generations,
         requested_generations=config.generations,
         completed_generations=max(0, internal_generations - 1),
-        population_size=int(len(result.algorithm.pop)),
+        population_size=population_size,
         seed=seed,
         status="completed",
     )
+
+
+def _counter(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, Integral):
+        raise RuntimeError(f"pymoo returned an invalid {name} counter")
+    result = int(value)
+    if result < 0:
+        raise RuntimeError(f"pymoo returned a negative {name} counter")
+    return result
