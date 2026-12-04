@@ -1,12 +1,40 @@
 """Tests for the provider-independent LLaMEA search core."""
 
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 
+from mohh.evaluation import EvaluationContext
 from mohh.infrastructure.llm import MockProvider
 from mohh.infrastructure.llm_contracts import LlmResponse
-from mohh.search.llamea import LLaMEAConfig, run_llamea
+from mohh.operators.permutation import cycle_pair, ordered_pair
+from mohh.search.llamea import (
+    LLaMEAConfig,
+    permutation_cohort_evaluator,
+    run_llamea,
+)
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.provider import LlmProposalGenerator
+
+
+def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
+    context = EvaluationContext("ctx", ("instance",), "moead", 1, "budget")
+    instances = {"instance": SimpleNamespace(n_var=2, n_obj=2)}
+
+    def run(operator, _problem, _seed):
+        value = 0.0 if operator is cycle_pair else 1.0
+        return SimpleNamespace(front=np.array([[value, value]]), evaluations=1)
+
+    scorer = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        instances,
+        context,
+        run,
+    )
+    scores = scorer((cycle_pair, ordered_pair))
+    assert len(scores) == 2
+    assert all(np.isfinite(scores))
 
 
 def test_llamea_accepts_only_improvements_by_default():
