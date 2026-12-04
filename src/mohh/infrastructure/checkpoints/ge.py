@@ -13,7 +13,7 @@ from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-7"
+_SCHEMA = "ge-checkpoint-8"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:

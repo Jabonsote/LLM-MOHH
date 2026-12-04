@@ -207,3 +207,63 @@ def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix(
     assert len(resumed_calls) == 4
     assert len(continuous_calls) == 10
     assert resumed_evaluator.evaluation_count == continuous_evaluator.evaluation_count
+
+
+@pytest.mark.parametrize(
+    ("corruption", "message"),
+    [
+        ("archive_context", "archive context"),
+        ("missing_candidate_count", "counts and candidates"),
+        ("wrong_total_count", "counts and candidates"),
+        ("boolean_codon", "codons"),
+        ("unknown_archive", "archives are invalid"),
+    ],
+)
+def test_evaluator_restore_rejects_inconsistent_checkpoint(corruption, message):
+    source = _populated_evaluator()
+    state = source.snapshot_state()
+    if corruption == "archive_context":
+        state["archives"]["train-1"]["context_id"] = "wrong-context"
+    elif corruption == "missing_candidate_count":
+        state["evaluations_by_candidate"].clear()
+    elif corruption == "wrong_total_count":
+        state["evaluation_count"] += 1
+    elif corruption == "boolean_codon":
+        state["genomes"]["checkpoint-candidate"] = [True]
+    else:
+        state["archives"]["unknown"] = state["archives"].pop("train-1")
+    target = _populated_evaluator()
+
+    with pytest.raises(ValueError, match=message):
+        target.restore_state(state)
+
+
+def _populated_evaluator():
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (1, 1))
+    candidate = Individual((1, 1), mapping, candidate_id="checkpoint-candidate")
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+
+    def run_moea(operator, instance, seed):
+        return MoeaResult(
+            np.array([[1.0, 2.0]]),
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+        )
+
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        run_moea,
+    )
+    evaluator((candidate,))
+    return evaluator
