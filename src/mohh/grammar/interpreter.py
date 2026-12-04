@@ -1,5 +1,6 @@
-"""Restricted interpretation of mapped primitive names."""
+"""Restricted interpretation of mapped primitive names and compositions."""
 
+from mohh.operators.permutation import Permutation
 from mohh.operators.primitives import Primitive, PrimitiveRegistry, primitive
 
 
@@ -7,9 +8,27 @@ def interpret_permutation(
     phenotype: tuple[str, ...] | None,
     registry: PrimitiveRegistry | None = None,
 ) -> Primitive:
-    """Resolve a one-token permutation phenotype without dynamic execution."""
-    if phenotype is None or len(phenotype) != 1:
-        raise ValueError("permutation phenotype must contain one primitive")
-    if registry is None:
-        return primitive(phenotype[0])
-    return primitive(phenotype[0], registry)
+    """Resolve trusted primitives, composing them without dynamic execution."""
+    if phenotype is None or not phenotype:
+        raise ValueError("permutation phenotype must contain primitives")
+    resolve = registry.resolve if registry is not None else primitive
+    primitives = tuple(resolve(name) for name in phenotype)
+    if len(primitives) == 1:
+        return primitives[0]
+
+    def composed(
+        first: Permutation, second: Permutation, rng: object
+    ) -> tuple[Permutation, Permutation]:
+        current_first, current_second = first, second
+        for item in primitives:
+            current_first, current_second = item.implementation(
+                current_first, current_second, rng
+            )
+        return current_first, current_second
+
+    return Primitive(
+        "compose(" + ",".join(item.name for item in primitives) + ")",
+        primitives[0].representation,
+        primitives[0].arity,
+        composed,
+    )
