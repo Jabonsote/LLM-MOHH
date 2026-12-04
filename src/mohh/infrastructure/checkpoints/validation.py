@@ -7,6 +7,7 @@ from .models import CheckpointIdentity, CheckpointState
 
 _STATE_FIELDS = {
     "generation",
+    "evaluations",
     "population",
     "rng_state",
     "completed_tasks",
@@ -36,6 +37,9 @@ def read_state(value: Any) -> CheckpointState:
         or generation < 0
     ):
         raise ValueError("checkpoint generation is invalid")
+    evaluations = value["evaluations"]
+    if not _nonnegative_int(evaluations):
+        raise ValueError("checkpoint evaluations are invalid")
     tasks = (value["completed_tasks"], value["pending_tasks"])
     events = value["variation_events"]
     if (
@@ -54,6 +58,7 @@ def read_state(value: Any) -> CheckpointState:
         generation,
         tuple(read_individual(item) for item in population),
         value["rng_state"],
+        evaluations,
         tuple(tasks[0]),
         tuple(tasks[1]),
         parsed_events,

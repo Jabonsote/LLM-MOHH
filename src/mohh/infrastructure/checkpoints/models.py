@@ -26,6 +26,7 @@ class CheckpointState:
     generation: int
     population: tuple[Individual, ...]
     rng_state: Mapping[str, Any]
+    evaluations: int = 0
     completed_tasks: tuple[str, ...] = ()
     pending_tasks: tuple[str, ...] = ()
     variation_events: tuple[GEVariationEvent, ...] = ()
@@ -33,6 +34,10 @@ class CheckpointState:
     def __post_init__(self) -> None:
         if self.generation < 0:
             raise ValueError("checkpoint generation must be non-negative")
+        if not isinstance(self.evaluations, int) or isinstance(self.evaluations, bool):
+            raise ValueError("checkpoint evaluations must be an integer")
+        if self.evaluations < 0:
+            raise ValueError("checkpoint evaluations must be non-negative")
         if not self.population:
             raise ValueError("checkpoint population must not be empty")
         if not isinstance(self.rng_state, Mapping):

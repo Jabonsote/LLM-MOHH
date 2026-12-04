@@ -25,6 +25,7 @@ def _state() -> CheckpointState:
         generation=3,
         population=population,
         rng_state=np.random.default_rng(11).bit_generator.state,
+        evaluations=7,
         completed_tasks=("train-0",),
         pending_tasks=("train-1",),
         variation_events=(GEVariationEvent(2, ((1, 2),), ((2, 1),)),),
@@ -41,6 +42,7 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored_identity == identity
     assert digest == json.loads(path.read_text())["checkpoint_sha256"]
     assert restored.generation == 3
+    assert restored.evaluations == 7
     assert restored.population == _state().population
     assert restored.rng_state == _state().rng_state
     assert restored.completed_tasks == ("train-0",)
@@ -127,5 +129,13 @@ def test_checkpoint_models_reject_impossible_states():
         CheckpointIdentity("")
     with pytest.raises(ValueError, match="population"):
         CheckpointState(0, (), {})
+    with pytest.raises(ValueError, match="evaluations"):
+        CheckpointState(0, _state().population, {}, evaluations=-1)
     with pytest.raises(ValueError, match="tasks"):
-        CheckpointState(0, _state().population, {}, ("x",), ("x",))
+        CheckpointState(
+            0,
+            _state().population,
+            {},
+            completed_tasks=("x",),
+            pending_tasks=("x",),
+        )

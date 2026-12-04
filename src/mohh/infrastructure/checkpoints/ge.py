@@ -11,7 +11,7 @@ from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-2"
+_SCHEMA = "ge-checkpoint-3"
 
 
 def save_checkpoint(
@@ -68,6 +68,7 @@ def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, 
         },
         "state": {
             "generation": state.generation,
+            "evaluations": state.evaluations,
             "population": [_serialize_individual(item) for item in state.population],
             "rng_state": json_value(state.rng_state),
             "completed_tasks": list(state.completed_tasks),
