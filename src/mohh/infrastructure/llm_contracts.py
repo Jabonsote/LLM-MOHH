@@ -1,5 +1,6 @@
 """Stable contracts and records for deterministic LLM integrations."""
 
+import math
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Protocol
@@ -21,6 +22,11 @@ class TokenUsage:
     input_tokens: int | None = None
     output_tokens: int | None = None
 
+    def __post_init__(self) -> None:
+        for value in (self.input_tokens, self.output_tokens):
+            if value is not None and (not isinstance(value, int) or value < 0):
+                raise ValueError("token counts must be non-negative integers")
+
 
 @dataclass(frozen=True)
 class LlmRequest:
@@ -28,6 +34,10 @@ class LlmRequest:
     model: str
     request_id: str = ""
     parameters: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.prompt or not self.model:
+            raise ValueError("LLM prompt and model are required")
 
     @property
     def prompt_sha256(self) -> str:
@@ -48,6 +58,19 @@ class LlmResponse:
     latency_ms: float | None = None
     response_id: str | None = None
     error: LlmError | None = None
+
+    def __post_init__(self) -> None:
+        if not self.model:
+            raise ValueError("LLM response model is required")
+        if self.tokens is not None and (
+            not isinstance(self.tokens, int) or self.tokens < 0
+        ):
+            raise ValueError("legacy token count must be non-negative")
+        TokenUsage(self.input_tokens, self.output_tokens)
+        if self.latency_ms is not None and (
+            not math.isfinite(self.latency_ms) or self.latency_ms < 0
+        ):
+            raise ValueError("latency must be finite and non-negative")
 
     @property
     def token_usage(self) -> TokenUsage:

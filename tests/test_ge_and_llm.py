@@ -95,6 +95,13 @@ def test_mock_records_optional_usage_latency_and_request():
     assert attempt.response_id == "response-0"
 
 
+def test_llm_contracts_reject_invalid_usage_and_latency():
+    with pytest.raises(ValueError, match="token"):
+        LlmResponse("text", "test", input_tokens=-1)
+    with pytest.raises(ValueError, match="latency"):
+        LlmResponse("text", "test", latency_ms=float("nan"))
+
+
 def test_replay_rejected_attempt_is_recorded_without_advancing():
     request = LlmRequest("expected", "test", request_id="replay-0")
     response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)

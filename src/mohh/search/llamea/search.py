@@ -1,5 +1,6 @@
 """Small deterministic (1+1) search core with injected generation and scoring."""
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Generic, TypeVar
@@ -53,6 +54,7 @@ def run_llamea(
         feedback_factory = disabled_feedback
     incumbent = initial
     score = evaluate(incumbent)
+    _validate_score(score)
     scores: list[float] = [score]
     accepted: list[bool] = []
     feedback_records: list[FeedbackArtifact] = []
@@ -69,6 +71,7 @@ def run_llamea(
             else generate(incumbent, iteration)
         )
         proposal_score = evaluate(proposal)
+        _validate_score(proposal_score)
         is_better = proposal_score < score or (
             config.accept_equal and proposal_score == score
         )
@@ -84,3 +87,8 @@ def run_llamea(
         config.iterations,
         tuple(feedback_records),
     )
+
+
+def _validate_score(score: float) -> None:
+    if not math.isfinite(float(score)):
+        raise ValueError("LLaMEA evaluator must return a finite score")
