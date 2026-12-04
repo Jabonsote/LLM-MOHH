@@ -27,6 +27,22 @@ class MoeaResult:
         """Protect numerical results from mutation after publication."""
         front = np.array(self.front, dtype=np.float64, copy=True)
         solutions = np.array(self.solutions, copy=True)
+        if front.ndim != 2 or front.shape[0] == 0 or not np.isfinite(front).all():
+            raise ValueError("front must be a nonempty finite matrix")
+        if solutions.ndim == 0 or len(solutions) != len(front):
+            raise ValueError("solutions and front must have matching rows")
+        if self.evaluations < 0 or self.population_size < 1:
+            raise ValueError("evaluations and population size must be non-negative")
+        if self.requested_generations < 1:
+            raise ValueError("requested generations must be positive")
+        if not 0 <= self.completed_generations <= self.requested_generations:
+            raise ValueError("completed generations must fit the requested budget")
+        if self.generations < self.completed_generations:
+            raise ValueError(
+                "internal generations cannot precede completed generations"
+            )
+        if not self.status:
+            raise ValueError("result status is required")
         front.setflags(write=False)
         solutions.setflags(write=False)
         object.__setattr__(self, "front", front)
