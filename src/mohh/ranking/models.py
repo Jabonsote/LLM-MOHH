@@ -1,14 +1,18 @@
 """Immutable result models shared by ranking implementations."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.evaluation.contracts import EvaluationContext
 from mohh.identity import config_id
+
+if TYPE_CHECKING:
+    from mohh.evaluation.contracts import EvaluationContext
 
 
 @dataclass(frozen=True)
@@ -30,38 +34,7 @@ class RankingSnapshot:
     @property
     def snapshot_id(self) -> str:
         """Content identity for this cohort, context, and published metrics."""
-        context = self.evaluation_context
-        context_payload = (
-            None
-            if context is None
-            else {
-                "context_id": context.context_id,
-                "instance_ids": list(context.instance_ids),
-                "moea_id": context.moea_id,
-                "seed": context.seed,
-                "budget_id": context.budget_id,
-            }
-        )
-        payload = {
-            "protocol_version": self.protocol_version,
-            "candidate_ids": list(self.candidate_ids),
-            "context": context_payload,
-            "consolidated_front": self.consolidated_front.tolist(),
-            "nadir": self.nadir.tolist(),
-            "hypervolumes": dict(self.hypervolumes),
-            "fitness": dict(self.fitness),
-            "ranks": dict(self.ranks),
-            "instance_ranks": {
-                key: dict(value) for key, value in self.instance_ranks.items()
-            },
-            "instance_hypervolumes": {
-                key: dict(value) for key, value in self.instance_hypervolumes.items()
-            },
-            "instance_nadirs": {
-                key: value.tolist() for key, value in self.instance_nadirs.items()
-            },
-        }
-        return "ranking-snapshot-v1:" + config_id(payload)
+        return "ranking-snapshot-v1:" + config_id(_snapshot_payload(self))
 
     def __post_init__(self) -> None:
         validate_candidate_ids(self.candidate_ids)
@@ -105,6 +78,41 @@ def validate_candidate_ids(candidate_ids: tuple[str, ...]) -> None:
         raise ValueError("snapshot candidate identities must be nonempty strings")
     if len(set(candidate_ids)) != len(candidate_ids):
         raise ValueError("snapshot candidate IDs must be unique")
+
+
+def _snapshot_payload(snapshot: RankingSnapshot) -> dict[str, object]:
+    context = snapshot.evaluation_context
+    return {
+        "protocol_version": snapshot.protocol_version,
+        "candidate_ids": list(snapshot.candidate_ids),
+        "context": _context_payload(context),
+        "consolidated_front": snapshot.consolidated_front.tolist(),
+        "nadir": snapshot.nadir.tolist(),
+        "hypervolumes": dict(snapshot.hypervolumes),
+        "fitness": dict(snapshot.fitness),
+        "ranks": dict(snapshot.ranks),
+        "instance_ranks": {
+            key: dict(value) for key, value in snapshot.instance_ranks.items()
+        },
+        "instance_hypervolumes": {
+            key: dict(value) for key, value in snapshot.instance_hypervolumes.items()
+        },
+        "instance_nadirs": {
+            key: value.tolist() for key, value in snapshot.instance_nadirs.items()
+        },
+    }
+
+
+def _context_payload(context: EvaluationContext | None) -> dict[str, object] | None:
+    if context is None:
+        return None
+    return {
+        "context_id": context.context_id,
+        "instance_ids": list(context.instance_ids),
+        "moea_id": context.moea_id,
+        "seed": context.seed,
+        "budget_id": context.budget_id,
+    }
 
 
 def readonly(values: NDArray[np.float64]) -> NDArray[np.float64]:
