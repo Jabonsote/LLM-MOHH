@@ -189,6 +189,10 @@ operadores de permutación. Una extensión registrada no modifica el registro
 por defecto y se prueba mediante ejecución real del operador. La suite
 ejecuta `272 passed`, con `91.42%` de líneas y `79.97%` de ramas.
 
+En `8c04a6f` el registro rechaza mapas parciales entre operadores individuales
+y operadores por pareja, garantizando composición atómica. La suite ejecuta
+`273 passed`, con `91.39%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
