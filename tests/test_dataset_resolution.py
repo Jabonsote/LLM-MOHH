@@ -3,7 +3,7 @@
 import pytest
 
 from mohh.datasets import build_manifest
-from mohh.datasets_registry import resolve_instance
+from mohh.datasets_registry import load_verified_instance, resolve_instance
 
 
 def test_resolve_instance_uses_manifest_identity_and_hash(tmp_path):
@@ -26,3 +26,19 @@ def test_resolve_instance_rejects_malformed_manifest(tmp_path):
             {"instances": [{"id": "x", "path": "x.dat"}]},
             "x",
         )
+
+
+def test_load_verified_instance_injects_format_loader(tmp_path):
+    path = tmp_path / "one.dat"
+    path.write_text("payload", encoding="utf-8")
+    manifest = build_manifest(
+        tmp_path, [{"id": "one", "path": path.name, "split": "train"}]
+    )
+    assert (
+        load_verified_instance(
+            tmp_path, manifest, "one", lambda resolved: resolved.read_text()
+        )
+        == "payload"
+    )
+    with pytest.raises(TypeError, match="loader"):
+        load_verified_instance(tmp_path, manifest, "one", object())
