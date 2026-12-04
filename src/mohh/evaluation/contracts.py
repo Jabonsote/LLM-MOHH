@@ -1,6 +1,7 @@
 """Typed data exchanged between candidate generation and scientific evaluation."""
 
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Mapping
 
 import numpy as np
@@ -27,6 +28,20 @@ class EvaluationResult:
     fronts: Mapping[str, NDArray[np.float64]]
     evaluations: int
     status: str = "completed"
+
+    def __post_init__(self) -> None:
+        """Freeze copied fronts so published results remain trustworthy."""
+        copied = {
+            instance_id: _readonly_front(front)
+            for instance_id, front in self.fronts.items()
+        }
+        object.__setattr__(self, "fronts", MappingProxyType(copied))
+
+
+def _readonly_front(front: NDArray[np.float64]) -> NDArray[np.float64]:
+    array = np.array(front, dtype=np.float64, copy=True)
+    array.setflags(write=False)
+    return array
 
 
 def validate_result(result: EvaluationResult) -> None:

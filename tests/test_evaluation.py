@@ -34,3 +34,20 @@ def test_incompatible_evaluation_result_is_rejected():
 
     with pytest.raises(ValueError, match="exactly"):
         evaluate_pending(("a",), {}, context, evaluate)
+
+
+def test_evaluation_fronts_are_read_only_copies():
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    source = np.array([[1.0, 2.0]])
+    result = EvaluationResult("a", context, {"i1": source}, 1)
+    source[0, 0] = 99.0
+    assert result.fronts["i1"][0, 0] == 1.0
+    with pytest.raises(ValueError):
+        result.fronts["i1"][0, 0] = 0.0
+
+
+def test_cached_evaluation_is_validated_before_reuse():
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    cached = EvaluationResult("a", context, {}, -1)
+    with pytest.raises(ValueError, match="instances"):
+        evaluate_pending(("a",), {("ctx", "a"): cached}, context, lambda *_: cached)

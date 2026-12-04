@@ -23,6 +23,15 @@ class MoeaResult:
     seed: int
     status: str
 
+    def __post_init__(self) -> None:
+        """Protect numerical results from mutation after publication."""
+        front = np.array(self.front, dtype=np.float64, copy=True)
+        solutions = np.array(self.solutions, dtype=np.int64, copy=True)
+        front.setflags(write=False)
+        solutions.setflags(write=False)
+        object.__setattr__(self, "front", front)
+        object.__setattr__(self, "solutions", solutions)
+
 
 class Moea(Protocol):
     """Minimal execution contract shared by MOEA adapters."""
