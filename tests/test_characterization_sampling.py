@@ -38,6 +38,14 @@ def test_sampling_rejects_empty_profiles():
         raise AssertionError("empty sampling profile must be rejected")
 
 
+@pytest.mark.parametrize("field", ["max_wraps", "max_depth"])
+def test_sampling_rejects_invalid_mapping_limits_before_sampling(field):
+    grammar = parse_bnf("<start> ::= cx")
+    values = {"samples": 2, "genome_length": 2, "seed": 1, field: -1}
+    with pytest.raises(ValueError, match="limits"):
+        sample_genomes(grammar, **values)
+
+
 def test_sampling_observer_does_not_change_results():
     grammar = parse_bnf("<start> ::= cx | pmx")
     observed = []

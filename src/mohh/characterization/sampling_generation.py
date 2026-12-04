@@ -27,8 +27,14 @@ def sample_genomes(
         or samples < 1
         or genome_length < 1
         or seed < 0
+        or type(max_wraps) is not int
+        or type(max_depth) is not int
+        or max_wraps < 0
+        or max_depth < 0
     ):
-        raise ValueError("samples and genome_length must be positive")
+        raise ValueError(
+            "sampling counts must be positive and mapping limits must be non-negative"
+        )
     rng = np.random.default_rng(seed)
     observations = tuple(
         _observe(_map_one(grammar, rng, genome_length, max_wraps, max_depth), observer)
