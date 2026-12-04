@@ -10,7 +10,7 @@ from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.moea.contracts import MoeaResult
+from mohh.moea.contracts import MoeaResult, validate_seed
 from mohh.problems.contracts import Problem
 
 
@@ -134,6 +134,7 @@ class PymooMoeaAdapter:
         self.sampling = sampling
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
+        validate_seed(seed)
         self.capabilities.validate(problem)
         algorithm = self._build_algorithm()
         result = minimize(

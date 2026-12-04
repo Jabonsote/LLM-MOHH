@@ -64,3 +64,9 @@ class Moea(Protocol):
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
         """Execute the algorithm and return a typed scientific result."""
+
+
+def validate_seed(seed: object) -> None:
+    """Reject ambiguous seeds before they reach an algorithm or RNG."""
+    if type(seed) is not int or seed < 0:
+        raise ValueError("seed must be a non-negative integer")

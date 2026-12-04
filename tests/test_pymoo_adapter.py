@@ -84,6 +84,12 @@ def test_run_preserves_false_duplicate_configuration():
     assert observed == [False]
 
 
+@pytest.mark.parametrize("seed", [-1, 1.0, True])
+def test_run_rejects_ambiguous_seed(seed):
+    with pytest.raises(ValueError, match="non-negative integer"):
+        make_adapter(lambda *_: object()).run(BinaryProblem(), seed=seed)
+
+
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
