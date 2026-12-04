@@ -97,6 +97,31 @@ class GESearchResult:
     seed: int
     variation_events: tuple[GEVariationEvent, ...] = ()
 
+    def __post_init__(self) -> None:
+        if not self.population or any(
+            not isinstance(item, Individual) for item in self.population
+        ):
+            raise ValueError("GE result population must contain individuals")
+        if any(
+            item.fitness is None
+            or not math.isfinite(item.fitness)
+            or item.mapping.genome != item.genome
+            for item in self.population
+        ):
+            raise ValueError("GE result population must be evaluated and consistent")
+        if type(self.generations) is not int or self.generations < 0:
+            raise ValueError("GE result generations must be non-negative")
+        if type(self.evaluations) is not int or self.evaluations < 0:
+            raise ValueError("GE result evaluations must be non-negative")
+        if type(self.seed) is not int or self.seed < 0:
+            raise ValueError("GE result seed must be a non-negative integer")
+        if len(self.variation_events) != self.generations:
+            raise ValueError("GE result variation history is incomplete")
+        if tuple(event.generation for event in self.variation_events) != tuple(
+            range(self.generations)
+        ):
+            raise ValueError("GE result variation history is not ordered")
+
     @property
     def best(self) -> Individual:
         return self.population[0]

@@ -10,7 +10,13 @@ from mohh.grammar import parse_bnf
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
-from mohh.search.ge import GESearchConfig, evaluate_population, resume_ge, run_ge
+from mohh.search.ge import (
+    GESearchConfig,
+    evaluate_population,
+    initialize,
+    resume_ge,
+    run_ge,
+)
 
 
 def test_ge_runs_generations_with_reproducible_evaluation_count():
@@ -191,6 +197,17 @@ def test_ge_rejects_ambiguous_seed(seed):
                 float(i) for i, _ in enumerate(population)
             ),
         )
+
+
+def test_ge_result_rejects_invalid_direct_construction():
+    grammar = parse_bnf("<start> ::= cx")
+    individual = initialize(
+        grammar, size=1, genome_length=2, rng=np.random.default_rng(2)
+    )[0]
+    from mohh.search.ge.models import GESearchResult
+
+    with pytest.raises(ValueError, match="must be evaluated"):
+        GESearchResult((individual,), 0, 0, 1)
 
 
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan")])
