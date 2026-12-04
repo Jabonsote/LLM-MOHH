@@ -877,3 +877,9 @@ En `5cae004` `MappingResult` valida invariantes de contadores, cursor, posicione
 de codones y coherencia entre estado válido o inválido y su motivo de fallo. La
 suite ejecuta `578 passed, 1 skipped`; cobertura de líneas `92.48%`, ramas
 `85.70%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `a1caca5` los contratos LLM aceptan parámetros escalares JSON tipados para
+temperatura, límites y semillas, rechazan valores no finitos y conservan el
+hash efectivo determinista. La suite ejecuta `580 passed, 1 skipped`; cobertura
+de líneas `92.50%`, ramas `85.75%`; Ruff, formato, Mypy y el gate de ramas
+pasan.
