@@ -28,7 +28,7 @@ class BudgetConfig:
     def __post_init__(self) -> None:
         if self.unit not in {"generations", "evaluations", "queries", "seconds"}:
             raise ValueError("unsupported budget unit")
-        if self.value < 1:
+        if type(self.value) is not int or self.value < 1:
             raise ValueError("budget value must be positive")
 
 
@@ -38,7 +38,7 @@ class ExecutionConfig:
     workers: int = 1
 
     def __post_init__(self) -> None:
-        if not self.backend or self.workers < 1:
+        if not self.backend or type(self.workers) is not int or self.workers < 1:
             raise ValueError("execution backend and workers must be valid")
 
 
@@ -52,7 +52,7 @@ class ExperimentConfig:
     seed: int = 42
 
     def __post_init__(self) -> None:
-        if not 0 <= self.seed <= 2**32 - 1:
+        if type(self.seed) is not int or not 0 <= self.seed <= 2**32 - 1:
             raise ValueError("seed must be between 0 and 2**32 - 1")
 
     @classmethod
