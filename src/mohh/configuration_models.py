@@ -1,5 +1,6 @@
 """Composable experiment configuration models."""
 
+from collections.abc import Mapping as MappingABC
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -62,6 +63,8 @@ class ExperimentConfig:
 
     @classmethod
     def from_mapping(cls, values: dict[str, Any]) -> "ExperimentConfig":
+        if not isinstance(values, MappingABC):
+            raise ValueError("experiment configuration must be a mapping")
         required = {"problem", "operator", "moea"}
         missing = required - set(values)
         if missing:
@@ -73,14 +76,33 @@ class ExperimentConfig:
             raise ValueError(
                 f"unknown configuration fields: {', '.join(sorted(unknown))}"
             )
-        components = [
-            ComponentConfig(**values[name]) for name in ("problem", "operator", "moea")
-        ]
-        return cls(
-            components[0],
-            components[1],
-            components[2],
-            budget=BudgetConfig(**values.get("budget", {})),
-            execution=ExecutionConfig(**values.get("execution", {})),
-            seed=values.get("seed", 42),
-        )
+        try:
+            components = [
+                ComponentConfig(**_component_values(values[name], name))
+                for name in ("problem", "operator", "moea")
+            ]
+            budget = BudgetConfig(**_optional_mapping(values, "budget"))
+            execution = ExecutionConfig(**_optional_mapping(values, "execution"))
+            return cls(
+                components[0],
+                components[1],
+                components[2],
+                budget=budget,
+                execution=execution,
+                seed=values.get("seed", 42),
+            )
+        except TypeError as error:
+            raise ValueError("experiment configuration values are invalid") from error
+
+
+def _component_values(value: Any, name: str) -> dict[str, Any]:
+    if not isinstance(value, MappingABC):
+        raise ValueError(f"{name} configuration must be a mapping")
+    return dict(value)
+
+
+def _optional_mapping(values: MappingABC[str, Any], name: str) -> dict[str, Any]:
+    value = values.get(name, {})
+    if not isinstance(value, MappingABC):
+        raise ValueError(f"{name} configuration must be a mapping")
+    return dict(value)
