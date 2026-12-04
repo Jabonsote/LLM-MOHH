@@ -9,6 +9,8 @@ from numpy.typing import NDArray
 class MQAP:
     """Finite minimization problem over facility permutations."""
 
+    representation = "permutation"
+
     def __init__(self, distance: NDArray[np.int64], flows: NDArray[np.int64]):
         distance = _matrix(distance, "distance")
         flows = np.asarray(flows)
