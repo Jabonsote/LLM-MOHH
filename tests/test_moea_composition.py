@@ -5,6 +5,8 @@ import numpy as np
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import MoeadRunConfig, default_moea_registry
 from mohh.moea.mutation import NoMutation
+from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
+from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
 
@@ -46,3 +48,35 @@ def test_default_registry_runs_all_registered_permutation_moeas():
             NoMutation(),
         )
         assert adapter.run(problem, seed=4).status == "completed"
+
+
+def test_registry_registers_external_pymoo_algorithm_without_core_changes():
+    from pymoo.algorithms.moo.nsga2 import NSGA2  # type: ignore[import-untyped]
+    from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
+
+    def factory(config, sampling, crossover, mutation):
+        return NSGA2(
+            pop_size=config.population_size,
+            sampling=sampling,
+            crossover=crossover,
+            mutation=mutation,
+            eliminate_duplicates=config.eliminate_duplicates,
+        )
+
+    registry = MoeaRegistry().register_pymoo(
+        "external-nsga2",
+        MoeaCapabilities("external-nsga2", ("permutation",)),
+        factory,
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    adapter = registry.build(
+        "external-nsga2",
+        PymooRunConfig(population_size=4, generations=1),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+        PermutationRandomSampling(),
+    )
+    assert adapter.run(problem, seed=4).status == "completed"
