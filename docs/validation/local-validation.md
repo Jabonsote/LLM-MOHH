@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `cb1d10f`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `3109f16`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.10% líneas; 80.12% ramas; 241 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.05% líneas; 80.00% ramas; 241 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -88,6 +88,10 @@ ordenar o reemplazar individuos.
 Los modelos de checkpoint rechazan identidades vacías, poblaciones vacías,
 RNG no mapeable y tareas simultáneamente pendientes y completadas antes de
 publicar el artefacto.
+
+El checkpoint GE conserva también el contador acumulado de evaluaciones y
+actualiza el esquema a `ge-checkpoint-3`, evitando reanudar con un presupuesto
+científico ambiguo.
 
 ## Métricas estructurales actuales
 
