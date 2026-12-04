@@ -556,3 +556,8 @@ formato y Mypy pasan.
 En `49ec22b` los contratos LLM validan parámetros como pares de cadenas no
 vacíos y rechazan claves duplicadas antes de registrar o reproducir solicitudes.
 La suite completa ejecuta `346 passed, 1 skipped`; Ruff, formato y Mypy pasan.
+
+En `4355955` cada solicitud LLM expone `effective_sha256`, derivado de modelo,
+prompt y parámetros, y el registro conserva ese hash. Replay puede verificarlo
+además de la identidad textual. La suite completa ejecuta `347 passed, 1
+skipped`; Ruff, formato y Mypy pasan.
