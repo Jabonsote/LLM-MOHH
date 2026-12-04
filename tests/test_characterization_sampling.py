@@ -88,3 +88,15 @@ def test_load_sampling_rejects_duplicate_keys(tmp_path):
     path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
     with pytest.raises(ValueError, match="cannot read"):
         load_sampling(path)
+
+
+def test_load_sampling_rejects_inconsistent_observations(tmp_path):
+    path = tmp_path / "invalid.json"
+    path.write_text(
+        '{"schema_version": 1, "grammar_id": "g", "seed": 1, '
+        '"genome_length": 2, "summary": {"attempts": 1}, '
+        '"observations": []}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="summary"):
+        load_sampling(path)
