@@ -618,3 +618,9 @@ límites del mapper, cohortes y resultados LLaMEA. La suite ejecuta `392 passed,
 1 skipped`; la cobertura de líneas con ramas es `91.29%`; Ruff, formato y Mypy
 pasan. La cobertura de ramas agregada continúa por debajo del objetivo de 85% y
 queda pendiente como deuda explícita.
+
+En `bd27720` se añadieron pruebas de contrato para manifiestos persistidos,
+proveniencia, dependencias, resultados alineados y payloads malformados. La
+suite ejecuta `411 passed, 1 skipped`; cobertura de líneas con ramas `91.34%`;
+Ruff, formato y Mypy pasan. La cobertura agregada de ramas aún no alcanza el
+objetivo científico del 85%.
