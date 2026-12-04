@@ -116,6 +116,18 @@ def test_capabilities_rejects_objective_limits_and_unsupported_problem():
         )
 
 
+def test_capabilities_reject_unsupported_constraints():
+    capabilities = MoeaCapabilities("dummy", ("binary",))
+    with pytest.raises(ValueError, match="constrained"):
+        capabilities.validate(
+            SimpleNamespace(n_obj=2, representation="binary", n_constr=1)
+        )
+    with pytest.raises(ValueError, match="constraint count"):
+        capabilities.validate(
+            SimpleNamespace(n_obj=2, representation="binary", n_constr=-1)
+        )
+
+
 def test_capabilities_rejects_ambiguous_identity_and_problem_objectives():
     with pytest.raises(ValueError, match="name"):
         MoeaCapabilities(" ", ("binary",))
