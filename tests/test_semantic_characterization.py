@@ -1,0 +1,58 @@
+"""Tests for semantic operator characterization, independent of ranking/evaluation."""
+
+import numpy as np
+import pytest
+
+from mohh.characterization.semantics import (
+    ParentPair,
+    characterize_classics,
+    characterize_operator,
+    small_parent_bank,
+)
+from mohh.operators.permutation import permutation_pair
+
+
+def test_small_bank_is_reproducible_and_contains_control_cases():
+    assert small_parent_bank() == small_parent_bank()
+    assert small_parent_bank()[0].first == small_parent_bank()[0].second
+    assert len(small_parent_bank()) == 4
+
+
+@pytest.mark.parametrize("name", ["cx", "pmx", "ox"])
+def test_classic_operator_summary_is_valid(name):
+    summary = characterize_operator(name, permutation_pair(name), small_parent_bank())
+    assert summary.calls == 8
+    assert summary.expected_offspring == 16
+    assert summary.valid_offspring == 16
+    assert summary.invalid_offspring == 0
+    assert summary.unique_offspring >= 1
+
+
+def test_classics_share_one_characterization_path():
+    summaries = characterize_classics()
+    assert set(summaries) == {"cx", "pmx", "ox"}
+    assert all(summary.valid_offspring == 16 for summary in summaries.values())
+
+
+def test_characterization_is_reproducible_for_same_seed():
+    bank = small_parent_bank()
+    left = characterize_operator("pmx", permutation_pair("pmx"), bank, seed=19)
+    right = characterize_operator("pmx", permutation_pair("pmx"), bank, seed=19)
+    assert left == right
+
+
+def test_characterization_detects_parent_mutation():
+    def mutating(first: np.ndarray, second: np.ndarray, _: object):
+        first[0] = -1
+        return first.copy(), second.copy()
+
+    summary = characterize_operator(
+        "bad", mutating, (ParentPair((0, 1), (1, 0)),), repetitions=1
+    )
+    assert summary.valid_offspring == 0
+    assert summary.records[0].error == "parents mutated"
+
+
+def test_invalid_repetition_count_is_rejected():
+    with pytest.raises(ValueError, match="positive"):
+        characterize_operator("cx", permutation_pair("cx"), small_parent_bank(), 0)
