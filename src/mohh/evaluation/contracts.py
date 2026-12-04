@@ -18,6 +18,16 @@ class EvaluationContext:
     seed: int
     budget_id: str
 
+    def __post_init__(self) -> None:
+        if not self.context_id or not self.moea_id or not self.budget_id:
+            raise ValueError("context identities are required")
+        if not self.instance_ids or len(set(self.instance_ids)) != len(
+            self.instance_ids
+        ):
+            raise ValueError("instance identities must be unique and nonempty")
+        if any(not instance_id for instance_id in self.instance_ids):
+            raise ValueError("instance identities must be nonempty")
+
 
 @dataclass(frozen=True)
 class EvaluationResult:
@@ -46,7 +56,9 @@ def _readonly_front(front: NDArray[np.float64]) -> NDArray[np.float64]:
 
 def validate_result(result: EvaluationResult) -> None:
     """Reject incomplete or dimensionally inconsistent scientific results."""
-    if not result.candidate_id or not result.context.context_id:
+    if not result.candidate_id:
+        raise ValueError("candidate identity is required")
+    if not result.context.context_id:
         raise ValueError("candidate and context identities are required")
     if not result.fronts or set(result.fronts) != set(result.context.instance_ids):
         raise ValueError("results must contain exactly the declared instances")
@@ -60,3 +72,7 @@ def validate_result(result: EvaluationResult) -> None:
         dimensions.add(array.shape[1])
     if len(dimensions) != 1:
         raise ValueError("all instance fronts must have the same objective count")
+    if result.status != "completed":
+        raise ValueError("only completed candidates can be ranked")
+    if result.evaluations <= 0:
+        raise ValueError("completed results require positive evaluations")

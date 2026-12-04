@@ -25,3 +25,9 @@ def test_empty_or_incompatible_cohorts_are_rejected():
         descending_positions([])
     with pytest.raises(ValueError):
         average_fitness([[1.0], [1.0, 2.0]])
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), True])
+def test_non_finite_or_boolean_indicators_are_rejected(value):
+    with pytest.raises(TypeError):
+        descending_positions([value])

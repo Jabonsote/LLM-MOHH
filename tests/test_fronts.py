@@ -41,3 +41,10 @@ def test_invalid_fronts_are_rejected(values):
 def test_reference_box_is_validated():
     with pytest.raises(ValueError, match="weakly dominate"):
         hypervolume(np.array([[2, 3]], dtype=float), np.array([1, 4], dtype=float))
+
+
+def test_hypervolume_rejects_empty_or_non_finite_inputs():
+    with pytest.raises(ValueError):
+        hypervolume(np.empty((0, 2)), np.array([1.0, 1.0]))
+    with pytest.raises(ValueError):
+        hypervolume(np.array([[1.0, np.nan]]), np.array([2.0, 2.0]))

@@ -69,6 +69,8 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
     if any(result.context != context for result in results):
         raise ValueError("ranking requires one shared evaluation context")
     candidate_ids = tuple(result.candidate_id for result in results)
+    if len(set(candidate_ids)) != len(candidate_ids):
+        raise ValueError("candidate identities must be unique")
     instance_ranks: dict[str, dict[str, float]] = {}
     values: dict[str, float] = {candidate: 0.0 for candidate in candidate_ids}
     for instance_id in context.instance_ids:
