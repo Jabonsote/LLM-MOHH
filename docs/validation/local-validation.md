@@ -1,5 +1,24 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `cd7284d`
+
+Fecha: 2026-12-04. Python 3.12.2. Cobertura calculada desde el árbol de trabajo
+correspondiente a este commit y escrita fuera del repositorio.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term` | PASS: 774 passed, 1 skipped; líneas 90.39%, ramas 82.33% |
+| Gate de ramas, mínimo 85% | FAIL: 82.33% |
+| Ruff check | PASS |
+| Ruff format check | PASS: 204 archivos |
+| Mypy | PASS: 135 archivos fuente |
+| `scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos, 41 funciones y 3 clases sobre umbral |
+
+Se extrajo la lógica de muestreo y random walk de `run_grammar_command` a
+helpers por caso de uso. La función dejó de exceder el umbral de 30 líneas;
+no se cambió la semántica de generación. La suite de CLI grammar pasa (7
+pruebas). La deuda global de complejidad y el gate de ramas permanecen abiertos.
+
 ## Evidencia de trabajo actual — random walk persistible
 
 Fecha: 2026-12-04. Validación sobre el árbol de trabajo derivado de `2ca8823`.
