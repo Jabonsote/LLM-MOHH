@@ -13,7 +13,7 @@ from mohh.evaluation.contracts import (
 )
 from mohh.indicators import morales_hypervolume
 from mohh.ranking.archive import ArchiveState, add_front
-from mohh.ranking.original import RankingSnapshot, _readonly
+from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly
 from mohh.ranking.positions import descending_positions
 
 
@@ -41,14 +41,14 @@ def rank_historical(
     )
     return RankingSnapshot(
         candidates,
-        _readonly(np.empty((0, 0), dtype=np.float64)),
-        _readonly(np.empty((0,), dtype=np.float64)),
+        readonly(np.empty((0, 0), dtype=np.float64)),
+        readonly(np.empty((0,), dtype=np.float64)),
         MappingProxyType({}),
         MappingProxyType(dict(zip(candidates, global_ranks, strict=True))),
         MappingProxyType(fitness),
-        instance_ranks=_freeze_nested(ranks),
+        instance_ranks=freeze_nested(ranks),
         evaluation_context=context,
-        instance_hypervolumes=_freeze_nested(hypervolumes),
+        instance_hypervolumes=freeze_nested(hypervolumes),
         instance_nadirs=MappingProxyType(nadirs),
     )
 
@@ -105,11 +105,3 @@ def _per_instance_values(
         )
         nadirs[instance] = archive.nadir
     return ranks, hypervolumes, nadirs
-
-
-def _freeze_nested(
-    values: Mapping[str, Mapping[str, float]],
-) -> Mapping[str, Mapping[str, float]]:
-    return MappingProxyType(
-        {key: MappingProxyType(dict(value)) for key, value in values.items()}
-    )
