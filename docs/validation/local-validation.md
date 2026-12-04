@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `19969ac`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `107c1ed`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.91% líneas; ramas instrumentadas; 224 tests |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 91.15% líneas; ramas instrumentadas; 224 tests |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
