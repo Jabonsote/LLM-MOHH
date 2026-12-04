@@ -5,8 +5,10 @@ import numpy as np
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration_models import ComponentConfig, ExperimentConfig
+from mohh.datasets import build_manifest
 from mohh.experiments.classical import (
     run_configured_experiment,
+    run_configured_instance,
     run_experiment,
     run_problem,
 )
@@ -80,4 +82,30 @@ def test_configured_experiment_can_build_problem_from_registry():
         seed=5,
     )
     result = run_configured_experiment(config)
+    assert result.status == "completed"
+
+
+def test_configured_instance_verifies_manifest_before_execution(tmp_path):
+    instance_file = tmp_path / "sample.kc"
+    instance_file.write_text("synthetic", encoding="utf-8")
+    manifest = build_manifest(
+        tmp_path,
+        [{"id": "train:sample", "path": instance_file.name, "split": "train"}],
+    )
+    config = ExperimentConfig(
+        ComponentConfig("mqap"),
+        ComponentConfig("cx"),
+        ComponentConfig("nsga2", {"population_size": 6, "generations": 1}),
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    result = run_configured_instance(
+        config,
+        dataset_root=tmp_path,
+        manifest=manifest,
+        instance_id="train:sample",
+        loader=lambda _: problem,
+    )
     assert result.status == "completed"

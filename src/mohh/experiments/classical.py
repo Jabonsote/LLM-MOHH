@@ -1,6 +1,7 @@
 """Classical synthetic experiment use case."""
 
 import importlib.metadata
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,7 @@ from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration import DemoConfig
 from mohh.configuration_models import ComponentConfig, ExperimentConfig
+from mohh.datasets_registry import load_verified_instance
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id
 from mohh.moea import MoeadAdapter, MoeadConfig, build_moea
@@ -84,6 +86,19 @@ def run_configured_experiment(
     moea_config = ComponentConfig(config.moea.name, parameters)
     algorithm = build_moea(config.operator, moea_config)
     return run_experiment(PymooProblem(selected_problem), algorithm, seed=config.seed)
+
+
+def run_configured_instance(
+    config: ExperimentConfig,
+    *,
+    dataset_root: Path,
+    manifest: dict[str, Any],
+    instance_id: str,
+    loader: Callable[[Path], Problem],
+) -> MoeaResult:
+    """Run configured components after identity-checked instance loading."""
+    problem = load_verified_instance(dataset_root, manifest, instance_id, loader)
+    return run_configured_experiment(config, problem)
 
 
 def _experiment_id(config: dict[str, Any], provenance: dict[str, Any]) -> str | None:
