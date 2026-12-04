@@ -1,9 +1,11 @@
 """Tests for the common execution contract around MOEA/D."""
 
 import numpy as np
+import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig
+from mohh.moea.contracts import MoeaResult
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
@@ -22,3 +24,23 @@ def test_moead_contract_adapter_returns_common_result():
     result = adapter.run(problem, seed=5)
     assert result.status == "completed"
     assert result.completed_generations == 1
+
+
+def test_common_moea_result_rejects_inconsistent_scientific_shapes():
+    values = dict(
+        front=np.ones((2, 2)),
+        solutions=np.ones((1, 2)),
+        evaluations=1,
+        generations=1,
+        requested_generations=1,
+        completed_generations=1,
+        population_size=2,
+        seed=1,
+        status="completed",
+    )
+    with pytest.raises(ValueError, match="matching rows"):
+        MoeaResult(**values)
+    values["solutions"] = np.ones((2, 2))
+    values["front"] = np.array([[np.nan, 1.0], [1.0, 2.0]])
+    with pytest.raises(ValueError, match="finite"):
+        MoeaResult(**values)
