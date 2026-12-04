@@ -30,7 +30,7 @@ def valid_payload(payload: Any) -> bool:
     return (
         payload["schema_version"] == "prototype-1"
         and isinstance(payload["run_id"], str)
-        and bool(payload["run_id"])
+        and bool(payload["run_id"].strip())
         and _valid_hash_fields(
             payload, ("config_id", "experiment_id", "content_sha256")
         )
@@ -68,6 +68,8 @@ def valid_results(solutions: Any, front: Any) -> bool:
         and len(solutions) == len(front)
         and all(_integer_vector(item) for item in solutions)
         and all(_finite_vector(item) for item in front)
+        and len({len(item) for item in solutions}) == 1
+        and len({len(item) for item in front}) == 1
     )
 
 
@@ -80,7 +82,9 @@ def _valid_hash_fields(value: dict[str, Any], fields: tuple[str, ...]) -> bool:
 
 
 def _all_non_empty_strings(value: dict[str, Any], fields: tuple[str, ...]) -> bool:
-    return all(isinstance(value[field], str) and value[field] for field in fields)
+    return all(
+        isinstance(value[field], str) and value[field].strip() for field in fields
+    )
 
 
 def _valid_configuration(payload: dict[str, Any]) -> bool:
