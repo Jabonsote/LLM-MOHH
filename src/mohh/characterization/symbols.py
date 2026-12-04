@@ -74,6 +74,8 @@ def _metrics(
 
 
 def _expected_pending_delta(choices: tuple[tuple[str, ...], ...]) -> float:
+    if not choices:
+        return 0.0
     probabilities = modulo_probabilities(len(choices)).probabilities
     return sum(
         probability * (sum(_is_nonterminal(token) for token in choice) - 1)
