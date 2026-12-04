@@ -79,6 +79,8 @@ def test_crossovers_reject_invalid_parent_permutations():
         pmx_child(first, second, 0, 2)
     with pytest.raises(ValueError, match="permutations"):
         ordered_child(first, second, np.random.default_rng(42))
+    with pytest.raises(ValueError, match="nonempty"):
+        cycle_child(first.astype(float), second.astype(float))
 
 
 def test_pmx_rejects_invalid_cut_interval():
