@@ -1,5 +1,28 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `3bb77b1`
+
+Fecha: 2026-12-04. Python 3.12.2. Cobertura JSON escrita en `/tmp` para no
+alterar artefactos locales del repositorio.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite con cobertura de ramas | PASS: 778 passed, 1 skipped; líneas 90.38%, ramas 82.32% |
+| Gate de ramas, mínimo 85% | FAIL: 82.32% |
+| Ruff check y formato | PASS: 204 archivos formateados |
+| Mypy | PASS: 135 archivos fuente |
+| `git diff --check` | PASS |
+| Revisión de tamaño | REVIEW: 14 módulos, 41 funciones y 3 clases sobre umbral |
+
+Los archivos históricos ahora se identifican mediante todas las condiciones
+de evaluación: identidad contextual, conjunto y orden de instancias, MOEA,
+semilla y presupuesto. `rank_archives` rechaza archivos de otro contexto antes
+de calcular HV o posiciones. Se versionaron los esquemas internos de estado GE
+y del ledger LLaMEA; checkpoints con el esquema previo se rechazan en vez de
+reinterpretar sus identidades antiguas. Las pruebas negativas varían contexto,
+semilla, MOEA y presupuesto. Esto evita mezclar evidencia incompatible; no
+demuestra equivalencia del protocolo de ranking con una referencia externa.
+
 ## Validación del commit `cd7284d`
 
 Fecha: 2026-12-04. Python 3.12.2. Cobertura calculada desde el árbol de trabajo
