@@ -51,6 +51,15 @@ def test_archive_payload_rejects_inconsistent_derived_values():
         type(archive).from_payload(payload)
 
 
+def test_archive_payload_rejects_non_mapping_and_inconsistent_empty_values():
+    with pytest.raises(ValueError, match="mapping"):
+        type(empty_archive("ctx")).from_payload([])
+    payload = empty_archive("ctx").to_payload()
+    payload["consolidated"] = [[1.0, 2.0]]
+    with pytest.raises(ValueError, match="empty archive"):
+        type(empty_archive("ctx")).from_payload(payload)
+
+
 def test_restored_archive_matches_continuous_historical_ranking():
     context = EvaluationContext("ctx", ("instance-a",), "nsga2", 3, "g1")
     first = EvaluationResult("a", context, {"instance-a": np.array([[1.0, 4.0]])}, 2)

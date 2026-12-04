@@ -43,6 +43,8 @@ class ArchiveState:
     @classmethod
     def from_payload(cls, payload: Mapping[str, Any]) -> "ArchiveState":
         """Restore an archive and verify its derived front and nadir."""
+        if not isinstance(payload, Mapping):
+            raise ValueError("archive payload must be a mapping")
         if set(payload) != {"context_id", "fronts", "consolidated", "nadir"}:
             raise ValueError("archive payload has an invalid structure")
         context_id = payload["context_id"]
