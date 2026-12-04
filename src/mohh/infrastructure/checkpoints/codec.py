@@ -48,10 +48,10 @@ def json_value(value: Any) -> Any:
         return {str(key): json_value(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [json_value(item) for item in value]
-    if hasattr(value, "item"):
-        return json_value(value.item())
     if hasattr(value, "tolist"):
         return json_value(value.tolist())
+    if hasattr(value, "item"):
+        return json_value(value.item())
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     raise TypeError(f"unsupported checkpoint value: {type(value).__name__}")
