@@ -18,7 +18,14 @@ class SandboxPolicy:
 
     def __post_init__(self) -> None:
         if (
-            self.network
+            type(self.network) is not bool
+            or isinstance(self.max_seconds, bool)
+            or not isinstance(self.max_seconds, (int, float))
+            or isinstance(self.max_output_bytes, bool)
+            or not isinstance(self.max_output_bytes, int)
+            or isinstance(self.max_memory_bytes, bool)
+            or not isinstance(self.max_memory_bytes, int)
+            or self.network
             or self.max_seconds <= 0
             or self.max_output_bytes < 1
             or self.max_memory_bytes < 1
