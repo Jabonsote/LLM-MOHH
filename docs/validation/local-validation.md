@@ -180,6 +180,10 @@ convierte en una vista inmutable, manteniendo copia defensiva de la
 configuración. La suite ejecuta `267 passed`, con `91.35%` de líneas y
 `79.97%` de ramas.
 
+En `00d3b69` la configuración rechaza booleanos usados como `seed`,
+presupuesto o número de workers, evitando la coerción implícita de Python. La
+suite ejecuta `270 passed`, con `91.46%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
