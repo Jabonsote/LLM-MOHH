@@ -888,3 +888,8 @@ En `4f2ce26` `MoeaResult` rechaza también semillas negativas cuando el resultad
 se construye directamente, cerrando la ruta de publicación que no pasa por un
 adaptador. La suite ejecuta `581 passed, 1 skipped`; cobertura de líneas
 `92.50%`, ramas `85.77%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `e03d9be` `EvaluationContext` exige identidades no vacías y no ambiguas y
+semillas no negativas, evitando asociar resultados de ranking a contextos
+inválidos. La suite ejecuta `584 passed, 1 skipped`; cobertura de líneas
+`92.51%`, ramas `85.80%`; Ruff, formato, Mypy y el gate de ramas pasan.
