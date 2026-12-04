@@ -145,6 +145,7 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
         lambda: LlmError("code", ""),
         lambda: LlmError("code", "message", retryable="yes"),
         lambda: LlmRequest("", "test"),
+        lambda: LlmRequest(" ", "test"),
         lambda: LlmRequest("prompt", " "),
         lambda: LlmRequest("prompt", "test", request_id=" "),
         lambda: LlmResponse(1, "test"),
