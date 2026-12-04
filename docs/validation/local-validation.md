@@ -1,6 +1,6 @@
 # Validación local y estado de ingeniería
 
-Fecha de ejecución: 2026-12-03. Commit evaluado: `2227632`.
+Fecha de ejecución: 2026-12-03. Commit evaluado: `29acb3f`.
 Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 `uv sync --locked --group dev`.
 
@@ -9,7 +9,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Comprobación | Resultado |
 |---|---|
 | Instalación bloqueada (`uv sync --locked --group dev`) | PASS |
-| Suite reproducible (`uv run pytest -q`) | PASS: 172 tests |
+| Suite reproducible (`uv run pytest -q`) | PASS: 182 tests |
 | Ruff (`uv run ruff check src tests`) | PASS |
 | Mypy (`uv run mypy`) | PASS |
 | Smoke CX | PASS; 3 generaciones, 12 evaluaciones |
@@ -18,7 +18,7 @@ Entorno reproducible: Python 3.12.2, `uv.lock`, instalación mediante
 | Entry point desde `/tmp` | PASS |
 | Configuración inválida | PASS; rechazada con código 2 |
 | `mohh verify` sobre manifiestos | PASS |
-| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.04% líneas; ramas instrumentadas |
+| Cobertura (`uv run pytest --cov=mohh --cov-branch --cov-fail-under=90`) | PASS: 90.30% líneas; ramas instrumentadas |
 | Wheel en entorno temporal con dependencias | PASS: importación y configuración componible |
 
 Los artefactos de ejecución están bajo `.artifacts/validation/` y no son
@@ -64,6 +64,6 @@ el subcomponente. No se declara ninguna entrega científica completa.
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
 revisión de líneas; no se declara aún un gate completo de complejidad cognitiva
-o duplicación. La cobertura total del commit es 90.04% de líneas con ramas
+o duplicación. La cobertura total del commit es 90.30% de líneas con ramas
 instrumentadas; los módulos con menor cobertura permanecen identificados en el
 reporte `term-missing` y no se ocultan mediante exclusiones.
