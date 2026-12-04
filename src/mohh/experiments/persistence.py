@@ -119,12 +119,19 @@ def _valid_result_bounds(payload: dict[str, Any]) -> bool:
 def _valid_result_arrays(payload: dict[str, Any]) -> bool:
     front = np.asarray(payload["front"], dtype=np.float64)
     solutions = np.asarray(payload["solutions"])
+    numeric_solutions = np.issubdtype(solutions.dtype, np.number)
+    finite_solutions = (
+        bool(np.isfinite(solutions).all()) if numeric_solutions else False
+    )
     return (
         front.ndim == 2
         and front.shape[0] > 0
+        and front.shape[1] > 0
         and solutions.ndim > 0
         and len(solutions) == len(front)
         and bool(np.isfinite(front).all())
+        and numeric_solutions
+        and finite_solutions
     )
 
 

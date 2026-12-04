@@ -62,6 +62,15 @@ def test_verify_result_rejects_structurally_invalid_payload_with_valid_hash(tmp_
     assert not verify_result(path)
 
 
+def test_verify_result_rejects_non_numeric_solutions_with_valid_hash(tmp_path):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["solutions"] = [["not-a-solution", "value"]]
+    payload["content_sha256"] = artifact_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    assert not verify_result(path)
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     (("seed", -1), ("requested_generations", 0), ("completed_generations", 3)),
