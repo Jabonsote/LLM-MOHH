@@ -610,3 +610,11 @@ passed, 1 skipped`; `uv run ruff check src scripts tests`, `uv run ruff format
 cobertura de ramas objetivo del 85%, la reducción de complejidad de módulos
 científicos grandes y la ejecución del sandbox host cuando el kernel no permite
 crear el namespace requerido.
+
+En `1072271` se redujo la complejidad de `grammar/mapper.py`,
+`ranking/original.py` y `search/llamea/search.py`, separando validaciones y
+manteniendo los contratos científicos existentes. Se añadieron regresiones para
+límites del mapper, cohortes y resultados LLaMEA. La suite ejecuta `392 passed,
+1 skipped`; la cobertura de líneas con ramas es `91.29%`; Ruff, formato y Mypy
+pasan. La cobertura de ramas agregada continúa por debajo del objetivo de 85% y
+queda pendiente como deuda explícita.
