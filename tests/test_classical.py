@@ -93,6 +93,11 @@ def test_operator_registry_is_the_configuration_source_of_truth():
     assert available_operators() == ("cx", "pmx", "ox")
 
 
+def test_permutation_crossover_rejects_non_callable_operator():
+    with pytest.raises(TypeError, match="callable"):
+        PermutationCrossover(object())
+
+
 def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
     first = np.array([0, 1, 2, 3, 4])
     second = np.array([4, 3, 2, 1, 0])

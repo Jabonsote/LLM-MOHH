@@ -10,6 +10,8 @@ class PermutationCrossover(Crossover):  # type: ignore[misc]
     """Adapt a selected permutation operator to pymoo's batch contract."""
 
     def __init__(self, operator: PairOperator):
+        if not callable(operator):
+            raise TypeError("permutation crossover operator must be callable")
         super().__init__(2, 2, prob=1.0)
         self.operator = operator
 
