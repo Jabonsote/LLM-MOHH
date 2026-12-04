@@ -64,7 +64,7 @@ def read_state(value: Any) -> CheckpointState:
         raise ValueError("checkpoint event is ahead of the checkpoint generation")
     return CheckpointState(
         generation,
-        tuple(read_individual(item) for item in population),
+        tuple(read_individual(item, codon_values=codon_values) for item in population),
         value["rng_state"],
         evaluations,
         tuple(tasks[0]),

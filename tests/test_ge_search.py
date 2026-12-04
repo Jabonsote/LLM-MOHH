@@ -67,6 +67,20 @@ def test_ge_configures_non_byte_codon_domain():
     assert all(0 <= value < 16 for item in result.population for value in item.genome)
 
 
+def test_ge_preserves_large_codon_domain_in_individuals():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    result = run_ge(
+        grammar,
+        GESearchConfig(
+            population_size=2, genome_length=2, generations=1, codon_values=512
+        ),
+        seed=4,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+    )
+    assert all(item.codon_values == 512 for item in result.population)
+    assert all(0 <= value < 512 for item in result.population for value in item.genome)
+
+
 def test_ge_rejects_invalid_codon_domain():
     with pytest.raises(ValueError, match="codon values"):
         GESearchConfig(codon_values=0)

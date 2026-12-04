@@ -35,7 +35,11 @@ from mohh.search.ge import (
 def _state() -> CheckpointState:
     grammar = parse_bnf("<start> ::= cx | pmx")
     population = initialize(
-        grammar, size=2, genome_length=3, rng=np.random.default_rng(7)
+        grammar,
+        size=2,
+        genome_length=3,
+        rng=np.random.default_rng(7),
+        codon_values=16,
     )
     return CheckpointState(
         generation=3,
