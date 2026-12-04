@@ -80,10 +80,9 @@ def summarize(name: str, records: list[SemanticRecord]) -> SemanticSummary:
         if record.error is None
     ]
     signatures = {
-        f"{record.signature}:{index}"
+        record.signature
         for record in records
-        for index, is_valid in enumerate(record.valid)
-        if is_valid
+        if record.error is None and all(record.valid)
     }
     return SemanticSummary(
         name,

@@ -56,3 +56,13 @@ def test_characterization_detects_parent_mutation():
 def test_invalid_repetition_count_is_rejected():
     with pytest.raises(ValueError, match="positive"):
         characterize_operator("cx", permutation_pair("cx"), small_parent_bank(), 0)
+
+
+def test_unique_offspring_counts_distinct_output_pairs_not_record_positions():
+    def identity(first: np.ndarray, second: np.ndarray, _: object):
+        return first.copy(), second.copy()
+
+    summary = characterize_operator(
+        "identity", identity, (ParentPair((0, 1), (1, 0)),), repetitions=3
+    )
+    assert summary.unique_offspring == 1
