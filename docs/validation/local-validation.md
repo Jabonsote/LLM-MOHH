@@ -373,3 +373,10 @@ En `3193120` el evaluador de población GE reutiliza directamente
 del módulo GE. La suite completa permanece en `301 passed` y Mypy, Ruff y
 formato pasan. El cambio mantiene el flujo científico existente y reduce el
 acoplamiento entre estrategias de búsqueda y evaluación.
+
+En `33ef8cf` LLaMEA admite un `evaluate_cohort` opcional para comparar
+incumbente y propuesta bajo el mismo contexto científico; sin ese argumento se
+preserva el evaluador escalar anterior. Se añadió una prueba de decisión basada
+en cohorte y se corrigió un ciclo de importación mediante importación diferida,
+sin crear una dependencia arquitectónica nueva. La suite ejecuta `302 passed`;
+Mypy, Ruff y formato pasan.
