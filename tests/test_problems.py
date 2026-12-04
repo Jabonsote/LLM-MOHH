@@ -18,6 +18,7 @@ def test_three_facility_objective_is_defined_for_all_permutations():
         ]
     )
     problem = MQAP(distance, flows)
+    assert problem.representation == "permutation"
     values = [
         problem.evaluate(np.array(candidate)).tolist()
         for candidate in permutations(range(3))
