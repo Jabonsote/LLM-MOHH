@@ -777,3 +777,8 @@ En `d1ddb5b` la política de sandbox valida tipos estrictos para red, tiempo,
 salida y memoria, además de límites positivos, antes de construir una ejecución
 aislada. La suite ejecuta `539 passed, 1 skipped`; cobertura de líneas `92.68%`,
 ramas `85.94%`; Ruff, formato, Mypy y el gate de ramas pasan.
+
+En `111c3fa` el archivo histórico del ranking valida identidades textuales y no
+vacías para contextos y candidatos, evitando estados de archivo ambiguos. La
+suite ejecuta `543 passed, 1 skipped`; cobertura de líneas `92.68%`, ramas
+`85.94%`; Ruff, formato, Mypy y el gate de ramas pasan.
