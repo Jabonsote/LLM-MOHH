@@ -1,0 +1,62 @@
+"""Classical synthetic experiment use case."""
+
+import importlib.metadata
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.configuration import DemoConfig
+from mohh.demo_data import synthetic_configuration, synthetic_mqap
+from mohh.identity import config_id, experiment_id
+from mohh.moea import MoeadAdapter, MoeadConfig
+from mohh.moea.mutation import NoMutation
+from mohh.problems.mqap import MQAP
+from mohh.provenance import experiment_provenance
+
+
+def run_classical(settings: DemoConfig) -> dict[str, Any]:
+    distance, flows = synthetic_mqap()
+    config = synthetic_configuration(distance, flows, settings)
+    problem = PymooProblem(MQAP(np.array(distance), np.array(flows)))
+    result = MoeadAdapter(PermutationCrossover(settings.operator), NoMutation()).run(
+        problem,
+        MoeadConfig(
+            partitions=settings.partitions,
+            neighbors=settings.neighbors,
+            generations=settings.generations,
+        ),
+        seed=settings.seed,
+    )
+    provenance = experiment_provenance(
+        Path(__file__).resolve().parents[1], distance, flows
+    )
+    experiment = _experiment_id(config, provenance)
+    return {
+        "schema_version": "prototype-1",
+        "config_id": config_id(config),
+        "experiment_id": experiment,
+        "configuration": config,
+        "provenance": provenance,
+        "dependencies": {
+            "numpy": np.__version__,
+            "pymoo": importlib.metadata.version("pymoo"),
+        },
+        "evaluations": result.evaluations,
+        "generations": result.generations,
+        "solutions": result.solutions.tolist(),
+        "front": result.front.tolist(),
+    }
+
+
+def _experiment_id(config: dict[str, Any], provenance: dict[str, Any]) -> str | None:
+    if provenance["lock_sha256"] is None:
+        return None
+    return experiment_id(
+        config,
+        dataset_sha256=provenance["dataset_sha256"],
+        code_sha256=provenance["code_sha256"],
+        lock_sha256=provenance["lock_sha256"],
+    )
