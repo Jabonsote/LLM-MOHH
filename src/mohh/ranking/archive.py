@@ -1,5 +1,6 @@
 """Historical nondominated archive scoped to one scientific context."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
@@ -38,10 +39,13 @@ def add_front(
     if not candidate_id:
         raise ValueError("candidate_id must not be empty")
     incoming = _front(front)
-    previous = archive.fronts.get(candidate_id)
+    if archive.fronts and any(
+        value.shape[1] != incoming.shape[1] for value in archive.fronts.values()
+    ):
+        raise ValueError("archive objective counts must match")
     fronts = dict(archive.fronts)
     fronts[candidate_id] = _readonly(incoming)
-    consolidated = _consolidate(archive.consolidated, incoming, previous)
+    consolidated = _consolidate(fronts.values())
     reference = _readonly(nadir(consolidated))
     return ArchiveState(
         archive.context_id,
@@ -51,29 +55,12 @@ def add_front(
     )
 
 
-def _consolidate(
-    consolidated: NDArray[np.float64],
-    incoming: NDArray[np.float64],
-    previous: NDArray[np.float64] | None,
-) -> NDArray[np.float64]:
-    if previous is not None:
-        if previous.shape != incoming.shape:
-            raise ValueError("candidate front cannot be replaced with another shape")
-        consolidated = np.asarray(consolidated, dtype=np.float64)
-        consolidated = consolidated[~_contains_rows(consolidated, previous)]
-    if consolidated.size == 0:
-        return incoming.copy()
-    if consolidated.shape[1] != incoming.shape[1]:
-        raise ValueError("archive objective counts must match")
-    return update_front(consolidated, incoming)
-
-
-def _contains_rows(
-    values: NDArray[np.float64], rows: NDArray[np.float64]
-) -> NDArray[np.bool_]:
-    return np.array(
-        [any(np.array_equal(value, row) for row in rows) for value in values]
-    )
+def _consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:
+    values = list(fronts)
+    if not values:
+        raise ValueError("archive must contain at least one front")
+    combined = np.vstack(values)
+    return update_front(combined[:1], combined[1:]) if len(combined) > 1 else combined
 
 
 def _front(values: NDArray[np.float64]) -> NDArray[np.float64]:

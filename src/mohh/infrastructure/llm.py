@@ -24,6 +24,7 @@ class LlmResponse:
     tokens: int | None = None
     request_id: str | None = None
     prompt_sha256: str | None = None
+    parameters: tuple[tuple[str, str], ...] | None = None
 
 
 class LlmProvider(Protocol):
@@ -48,6 +49,8 @@ class ReplayProvider:
             raise ValueError("replay request identity does not match request")
         if response.prompt_sha256 not in (None, request.prompt_sha256):
             raise ValueError("replay prompt does not match request")
+        if response.parameters not in (None, request.parameters):
+            raise ValueError("replay parameters do not match request")
         if request.request_id and request.request_id != f"replay-{index}":
             raise ValueError("replay request order does not match request")
         self._index += 1

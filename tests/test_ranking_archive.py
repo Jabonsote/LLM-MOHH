@@ -22,3 +22,11 @@ def test_archive_rejects_incompatible_replacement():
     archive = add_front(empty_archive("context"), "a", np.ones((1, 2)))
     with pytest.raises(ValueError):
         add_front(archive, "a", np.ones((1, 3)))
+
+
+def test_replacing_a_candidate_recomputes_from_all_candidate_fronts():
+    archive = empty_archive("context")
+    archive = add_front(archive, "a", np.array([[1.0, 4.0]]))
+    archive = add_front(archive, "b", np.array([[2.0, 2.0]]))
+    updated = add_front(archive, "a", np.array([[5.0, 5.0]]))
+    assert np.array_equal(updated.consolidated, np.array([[2.0, 2.0]]))
