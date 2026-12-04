@@ -20,6 +20,7 @@ def test_llamea_accepts_only_improvements_by_default():
     assert result.incumbent == 1
     assert result.scores == (4.0, 3.0, 1.0, 1.0)
     assert result.accepted == (True, True, False)
+    assert result.proposals == (3, 1, 2)
 
 
 def test_llamea_rejects_invalid_budget():
