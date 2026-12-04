@@ -967,3 +967,11 @@ contiene un `pyproject.toml` cuyo proyecto es `llm-mohh`; se ignoran lockfiles
 de proyectos ascendientes no relacionados. La suite ejecuta `605 passed, 1
 skipped`; cobertura de líneas `92.57%`, ramas `86.08%`; Ruff, formato, Mypy y el
 gate de ramas pasan.
+
+En `f68db9d` las pruebas arquitectónicas protegen las fronteras de paquetes:
+`problems` no depende de adaptadores o infraestructura, `grammar` no depende de
+MOEAs, `ranking` no depende de búsqueda, `operators` no depende de pymoo y la
+búsqueda no depende de la CLI. También se verifica la ausencia de ciclos y se
+mantiene una prueba negativa que demuestra que una dependencia prohibida hace
+fallar la regla. La suite ejecuta `605 passed, 1 skipped`; cobertura de líneas
+`92.57%`, ramas `86.08%`; Ruff, formato, Mypy y el gate de ramas pasan.
