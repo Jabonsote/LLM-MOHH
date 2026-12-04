@@ -1,16 +1,22 @@
-"""Contract tests for explicit indicator profiles."""
+"""Tests for auxiliary indicators and their immutable registry."""
 
 import numpy as np
 import pytest
 
-from mohh.indicators import morales_hypervolume
+from mohh.indicators import IndicatorRegistry, inverted_generational_distance
 
 
-def test_morales_hypervolume_delegates_without_normalization():
-    front = np.array([[1.0, 3.0], [2.0, 2.0], [3.0, 1.0]])
-    assert morales_hypervolume(front, np.array([4.0, 4.0])) == pytest.approx(6.0)
+def test_igd_requires_explicit_compatible_reference():
+    front = np.array([[1.0, 1.0], [2.0, 0.5]])
+    assert inverted_generational_distance(front, front) == pytest.approx(0.0)
+    with pytest.raises(ValueError, match="finite nonempty"):
+        inverted_generational_distance(front, np.empty((0, 2)))
 
 
-def test_morales_hypervolume_rejects_incompatible_dimensions():
-    with pytest.raises(ValueError):
-        morales_hypervolume(np.ones((2, 2)), np.ones(3))
+def test_indicator_registry_is_immutable_and_explicit():
+    registry = IndicatorRegistry().register("igd", inverted_generational_distance)
+    assert registry.names() == ("igd",)
+    with pytest.raises(ValueError, match="already"):
+        registry.register("igd", inverted_generational_distance)
+    with pytest.raises(ValueError, match="unknown"):
+        registry.resolve("hv")
