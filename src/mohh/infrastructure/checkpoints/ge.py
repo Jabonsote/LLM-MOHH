@@ -7,11 +7,35 @@ import tempfile
 from pathlib import Path
 from typing import Any, cast
 
+from mohh.search.ge.models import GEGenerationSnapshot
+
 from .codec import digest, encode, json_value, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
 _SCHEMA = "ge-checkpoint-3"
+
+
+def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
+    """Convert a GE generation snapshot to the persistence contract."""
+    return CheckpointState(
+        generation=snapshot.generation,
+        population=snapshot.population,
+        rng_state=snapshot.rng_state,
+        evaluations=snapshot.evaluations,
+        variation_events=snapshot.variation_events,
+    )
+
+
+def generation_snapshot(state: CheckpointState) -> GEGenerationSnapshot:
+    """Reconstruct a resumable GE snapshot from validated checkpoint state."""
+    return GEGenerationSnapshot(
+        generation=state.generation,
+        population=state.population,
+        evaluations=state.evaluations,
+        rng_state=state.rng_state,
+        variation_events=state.variation_events,
+    )
 
 
 def save_checkpoint(

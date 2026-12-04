@@ -9,11 +9,13 @@ from mohh.grammar import parse_bnf
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
     CheckpointState,
+    checkpoint_state,
+    generation_snapshot,
     load_checkpoint,
     save_checkpoint,
 )
 from mohh.infrastructure.checkpoints.codec import digest, encode
-from mohh.search.ge import GEVariationEvent, initialize
+from mohh.search.ge import GEGenerationSnapshot, GEVariationEvent, initialize
 
 
 def _state() -> CheckpointState:
@@ -139,3 +141,19 @@ def test_checkpoint_models_reject_impossible_states():
             completed_tasks=("x",),
             pending_tasks=("x",),
         )
+
+
+def test_ge_snapshot_bridge_preserves_resume_state():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    population = initialize(
+        grammar, size=2, genome_length=3, rng=np.random.default_rng(7)
+    )
+    snapshot = GEGenerationSnapshot(
+        generation=2,
+        population=population,
+        evaluations=6,
+        rng_state=np.random.default_rng(11).bit_generator.state,
+        variation_events=(),
+    )
+    restored = generation_snapshot(checkpoint_state(snapshot))
+    assert restored == snapshot
