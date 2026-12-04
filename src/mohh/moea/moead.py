@@ -21,6 +21,11 @@ class MoeadConfig:
     generations: int = 3
 
     def __post_init__(self) -> None:
+        values = (self.partitions, self.neighbors, self.generations)
+        if any(
+            not isinstance(value, int) or isinstance(value, bool) for value in values
+        ):
+            raise ValueError("MOEA/D configuration values must be integers")
         if self.partitions < 1:
             raise ValueError("partitions must be positive")
         if self.neighbors < 2:
