@@ -62,14 +62,16 @@ def _readonly_front(front: NDArray[np.float64]) -> NDArray[np.float64]:
 
 def validate_result(result: EvaluationResult) -> None:
     """Reject incomplete or dimensionally inconsistent scientific results."""
-    if not result.candidate_id:
+    if not isinstance(result.candidate_id, str) or not result.candidate_id:
         raise ValueError("candidate identity is required")
     if not result.context.context_id:
         raise ValueError("candidate and context identities are required")
     if not result.fronts or set(result.fronts) != set(result.context.instance_ids):
         raise ValueError("results must contain exactly the declared instances")
-    if result.evaluations < 0:
+    if type(result.evaluations) is not int or result.evaluations < 0:
         raise ValueError("evaluations cannot be negative")
+    if not isinstance(result.status, str) or result.status != "completed":
+        raise ValueError("only completed candidates can be ranked")
     dimensions = set()
     for front in result.fronts.values():
         array = np.asarray(front, dtype=np.float64)
@@ -78,7 +80,5 @@ def validate_result(result: EvaluationResult) -> None:
         dimensions.add(array.shape[1])
     if len(dimensions) != 1:
         raise ValueError("all instance fronts must have the same objective count")
-    if result.status != "completed":
-        raise ValueError("only completed candidates can be ranked")
     if result.evaluations <= 0:
         raise ValueError("completed results require positive evaluations")

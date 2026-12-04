@@ -3,7 +3,12 @@
 import numpy as np
 import pytest
 
-from mohh.evaluation import EvaluationContext, EvaluationResult, evaluate_pending
+from mohh.evaluation import (
+    EvaluationContext,
+    EvaluationResult,
+    evaluate_pending,
+    validate_result,
+)
 
 
 def test_evaluate_pending_reuses_only_matching_context_results():
@@ -74,3 +79,22 @@ def test_evaluation_context_rejects_noncanonical_identity_values(kwargs):
     values.update(kwargs)
     with pytest.raises(ValueError):
         EvaluationContext(**values)
+
+
+@pytest.mark.parametrize(
+    ("candidate_id", "evaluations", "status"),
+    ((1, 1, "completed"), ("candidate", True, "completed"), ("candidate", 1, 1)),
+)
+def test_evaluation_result_rejects_noncanonical_identity_and_status(
+    candidate_id, evaluations, status
+):
+    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
+    result = EvaluationResult(
+        candidate_id,
+        context,
+        {"i1": np.array([[1.0, 2.0]])},
+        evaluations,
+        status,
+    )
+    with pytest.raises(ValueError):
+        validate_result(result)
