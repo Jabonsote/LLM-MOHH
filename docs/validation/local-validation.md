@@ -273,6 +273,11 @@ de coherencia entre soluciones y frente. La validación global ejecuta `291
 passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasan.
 
+En `b558dea` los artefactos de resultados pueden verificarse y reconstruirse
+como `MoeaResult` tipado, rechazando archivos alterados o estructuralmente
+inválidos. La validación global ejecuta `292 passed`, con `91.60%` de líneas y
+`79.97%` de ramas; Ruff, formato y Mypy pasan.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
