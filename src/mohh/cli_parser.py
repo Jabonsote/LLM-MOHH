@@ -30,6 +30,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("configuration", type=Path)
     run.add_argument("--output-dir", type=Path, required=True)
     _add_dataset_commands(commands)
+    report = commands.add_parser("analysis-report", help="build a JSON analysis report")
+    report.add_argument("observations", type=Path)
+    report.add_argument("--experiment-id", required=True)
+    report.add_argument("--commit", required=True)
     return parser
 
 
