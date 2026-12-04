@@ -14,6 +14,16 @@ class Primitive:
     arity: int
     implementation: PairOperator
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("primitive name is required")
+        if not isinstance(self.representation, str) or not self.representation.strip():
+            raise ValueError("primitive representation is required")
+        if type(self.arity) is not int or self.arity < 1:
+            raise ValueError("primitive arity must be a positive integer")
+        if not callable(self.implementation):
+            raise TypeError("primitive implementation must be callable")
+
 
 class PrimitiveRegistry:
     """Immutable registry of trusted primitive implementations."""
@@ -22,7 +32,9 @@ class PrimitiveRegistry:
         self._values = MappingProxyType(dict(values or {}))
 
     def register(self, value: Primitive) -> "PrimitiveRegistry":
-        if not value.name or value.name in self._values:
+        if not isinstance(value, Primitive):
+            raise TypeError("primitive registration must be a Primitive")
+        if value.name in self._values:
             raise ValueError(f"primitive already registered: {value.name}")
         values = dict(self._values)
         values[value.name] = value
