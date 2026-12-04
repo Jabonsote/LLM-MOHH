@@ -55,3 +55,17 @@ def test_mapper_rejects_negative_limits():
     grammar = parse_bnf("<start> ::= cx")
     with pytest.raises(ValueError, match="limits"):
         map_genome(grammar, (0,), max_depth=-1)
+
+
+def test_mapper_observer_is_passive_and_structured():
+    grammar = parse_bnf("<start> ::= <op>\n<op> ::= cx | pmx")
+    events = []
+    plain = map_genome(grammar, (1, 0))
+    observed = map_genome(grammar, (1, 0), observer=events.append)
+    assert observed == plain
+    assert [event.kind for event in events] == [
+        "mapping_started",
+        "production_selected",
+        "production_selected",
+        "mapping_completed",
+    ]
