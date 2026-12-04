@@ -35,8 +35,17 @@ def characterize_operator(
     seed: int = 11,
 ) -> SemanticSummary:
     """Measure functional behavior without evaluating a scientific problem."""
-    if repetitions < 1:
-        raise ValueError("repetitions must be positive")
+    if (
+        type(repetitions) is not int
+        or repetitions < 1
+        or not isinstance(seed, (int, np.integer))
+        or isinstance(seed, bool)
+        or seed < 0
+        or not parents
+    ):
+        raise ValueError(
+            "repetitions must be positive, seed must be valid, and parents are required"
+        )
     records: list[SemanticRecord] = []
     rng = np.random.default_rng(seed)
     for pair_index, pair in enumerate(parents):
