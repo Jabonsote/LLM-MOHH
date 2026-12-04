@@ -3,7 +3,7 @@
 import pytest
 
 from mohh.infrastructure.llm import MockProvider, ReplayProvider
-from mohh.infrastructure.llm_contracts import LlmResponse
+from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.search.llamea import LlmProposalGenerator
 from mohh.search.llamea.feedback import FeedbackArtifact
 
@@ -23,7 +23,16 @@ def test_provider_generator_renders_parses_and_records_request():
 
 
 def test_provider_generator_supports_verified_replay():
-    provider = ReplayProvider((LlmResponse("candidate-2", "mock"),))
+    request = LlmRequest("candidate-1", "mock", request_id="replay-0")
+    response = LlmResponse(
+        "candidate-2",
+        "mock",
+        request_id=request.request_id,
+        prompt_sha256=request.prompt_sha256,
+        effective_sha256=request.effective_sha256,
+        parameters=request.parameters,
+    )
+    provider = ReplayProvider((response,))
     generate = LlmProposalGenerator(
         provider, "mock", str, lambda text: text, request_id_prefix="replay"
     )

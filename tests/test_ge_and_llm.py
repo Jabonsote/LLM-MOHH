@@ -76,15 +76,16 @@ def test_ge_tournament_requires_evaluated_candidates():
 
 
 def test_replay_provider_is_finite_and_model_bound():
-    provider = ReplayProvider((LlmResponse("<start>", "test", 2),))
-    assert provider.complete(LlmRequest("prompt", "test")).text == "<start>"
+    request = LlmRequest("prompt", "test", request_id="replay-0")
+    provider = ReplayProvider((_replay_response(request, "<start>", tokens=2),))
+    assert provider.complete(request).text == "<start>"
     with pytest.raises(RuntimeError, match="exhausted"):
-        provider.complete(LlmRequest("prompt", "test"))
+        provider.complete(request)
 
 
 def test_replay_rejects_prompt_without_consuming_response():
     request = LlmRequest("expected", "test", request_id="replay-0")
-    response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)
+    response = _replay_response(request, "<start>")
     provider = ReplayProvider((response,))
     with pytest.raises(ValueError, match="prompt"):
         provider.complete(LlmRequest("wrong", "test", request_id="replay-0"))
@@ -95,7 +96,10 @@ def test_replay_rejects_generation_parameters_without_consuming_response():
     request = LlmRequest(
         "expected", "test", request_id="replay-0", parameters=(("temperature", "0"),)
     )
-    response = LlmResponse("<start>", "test", parameters=(("temperature", "1"),))
+    recorded = LlmRequest(
+        "expected", "test", request_id="replay-0", parameters=(("temperature", "1"),)
+    )
+    response = _replay_response(recorded, "<start>")
     provider = ReplayProvider((response,))
     with pytest.raises(ValueError, match="parameters"):
         provider.complete(request)
@@ -103,17 +107,20 @@ def test_replay_rejects_generation_parameters_without_consuming_response():
 
 
 @pytest.mark.parametrize(
-    ("response", "message"),
+    ("model", "response_id", "message"),
     [
-        (LlmResponse("<start>", "other"), "model"),
-        (LlmResponse("<start>", "test", request_id="other"), "identity"),
+        ("other-model", "replay-0", "model"),
+        ("test", "other", "identity"),
     ],
 )
-def test_replay_rejects_response_identity_mismatches(response, message):
+def test_replay_rejects_response_identity_mismatches(model, response_id, message):
+    expected = LlmRequest("prompt", "test", request_id="replay-0")
+    response = _replay_response(
+        expected, "<start>", model=model, request_id=response_id
+    )
     provider = ReplayProvider((response,))
-    request = LlmRequest("prompt", "test", request_id="replay-0")
     with pytest.raises(ValueError, match=message):
-        provider.complete(request)
+        provider.complete(expected)
     assert provider._index == 0
 
 
@@ -206,12 +213,30 @@ def test_replay_requires_an_immutable_response_sequence():
 
 
 def test_replay_rejects_response_hash_without_consuming_it():
-    provider = ReplayProvider((LlmResponse("text", "test", effective_sha256="0" * 64),))
-
+    request = LlmRequest("prompt", "test", request_id="replay-0")
+    response = _replay_response(request, "text", effective_sha256="0" * 64)
+    provider = ReplayProvider((response,))
     with pytest.raises(ValueError, match="hash"):
-        provider.complete(LlmRequest("prompt", "test", request_id="replay-0"))
+        provider.complete(request)
 
     assert provider._index == 0
+
+
+def test_replay_rejects_unbound_response_without_consuming_it():
+    provider = ReplayProvider((LlmResponse("text", "test"),))
+    request = LlmRequest("prompt", "test", request_id="replay-0")
+
+    with pytest.raises(ValueError, match="not bound"):
+        provider.complete(request)
+
+    assert provider._index == 0
+
+
+def test_replay_requires_request_identity():
+    provider = ReplayProvider((LlmResponse("text", "test"),))
+
+    with pytest.raises(ValueError, match="explicit request identity"):
+        provider.complete(LlmRequest("prompt", "test"))
 
 
 @pytest.mark.parametrize(
@@ -267,7 +292,7 @@ def test_request_record_validates_effective_hash_when_prompt_is_retained():
 
 def test_replay_rejected_attempt_is_recorded_without_advancing():
     request = LlmRequest("expected", "test", request_id="replay-0")
-    response = LlmResponse("<start>", "test", prompt_sha256=request.prompt_sha256)
+    response = _replay_response(request, "<start>")
     provider = ReplayProvider((response,))
 
     with pytest.raises(ValueError, match="prompt"):
@@ -279,17 +304,16 @@ def test_replay_rejected_attempt_is_recorded_without_advancing():
 
 
 def test_replay_records_provider_error_after_validating_request():
-    response = LlmResponse(
+    request = LlmRequest("prompt", "test", request_id="replay-0")
+    response = _replay_response(
+        request,
         "",
-        "test",
-        input_tokens=None,
-        output_tokens=None,
         error=LlmError("RATE_LIMIT", "temporary failure", retryable=True),
     )
     provider = ReplayProvider((response,))
 
     with pytest.raises(LlmProviderError, match="RATE_LIMIT"):
-        provider.complete(LlmRequest("prompt", "test", request_id="replay-0"))
+        provider.complete(request)
 
     assert provider._index == 1
     attempt = provider.attempt_records[0]
@@ -298,20 +322,29 @@ def test_replay_records_provider_error_after_validating_request():
     assert attempt.error.retryable is True
 
 
-def test_replay_keeps_logical_request_and_counts_retries():
-    response = LlmResponse(
-        "ok", "test", prompt_sha256=LlmRequest("p", "test").prompt_sha256
-    )
-    provider = ReplayProvider((response, response))
+def test_replay_keeps_logical_request_across_recorded_retries():
     request = LlmRequest("p", "test", request_id="replay-0")
+    response = _replay_response(request, "ok")
+    provider = ReplayProvider((response, response))
 
     provider.complete(request)
-    with pytest.raises(ValueError, match="order"):
-        provider.complete(request)
+    provider.complete(request)
 
     assert len(provider.request_records) == 1
     assert len(provider.attempt_records) == 2
-    assert provider.attempt_records[1].ordinal == 1
+    assert tuple(attempt.ordinal for attempt in provider.attempt_records) == (0, 1)
+
+
+def _replay_response(request, text, **changes):
+    return LlmResponse(
+        text,
+        changes.pop("model", request.model),
+        request_id=changes.pop("request_id", request.request_id),
+        prompt_sha256=request.prompt_sha256,
+        effective_sha256=changes.pop("effective_sha256", request.effective_sha256),
+        parameters=request.parameters,
+        **changes,
+    )
 
 
 def test_recording_rejects_request_identity_collisions():
