@@ -213,6 +213,12 @@ semántica. La validación posterior ejecuta `278 passed`, con `91.59%` de
 líneas y `79.97%` de ramas. Ruff, formato y Mypy pasan; la puerta de ramas de
 85% continúa pendiente.
 
+En `cefae47` el registro común de MOEAs valida nombres y builders invocables
+antes de aceptar extensiones, manteniendo la composición persistente y el
+contrato compartido. La validación global posterior ejecuta `279 passed`, con
+`91.61%` de líneas y `79.97%` de ramas. Ruff, formato y Mypy pasan; la puerta
+de ramas continúa pendiente.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
