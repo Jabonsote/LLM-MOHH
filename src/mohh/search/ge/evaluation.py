@@ -18,6 +18,15 @@ def evaluate_population(
     registry: PrimitiveRegistry | None = None,
 ) -> tuple[float, ...]:
     """Map, execute and rank one GE cohort under a shared context."""
+    if any(individual.mapping.invalid for individual in population):
+        reasons = sorted(
+            {
+                individual.mapping.failure_reason or "UNKNOWN"
+                for individual in population
+                if individual.mapping.invalid
+            }
+        )
+        raise ValueError(f"GE cohort contains invalid mappings: {', '.join(reasons)}")
     candidates = {
         str(index): interpret_permutation(
             individual.mapping.phenotype, registry

@@ -212,3 +212,34 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
     )
     assert result.evaluations == 4
     assert all(item.fitness is not None for item in result.population)
+
+
+def test_shared_ge_evaluator_rejects_invalid_mappings_before_execution():
+    grammar = parse_bnf("<start> ::= cx")
+    config = GESearchConfig(population_size=2, genome_length=2)
+    invalid = run_ge(
+        grammar,
+        config,
+        seed=3,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+    ).population[0]
+    invalid = type(invalid)(
+        invalid.genome,
+        type(invalid.mapping)(
+            None,
+            invalid.mapping.genome,
+            invalid.mapping.used_codons,
+            invalid.mapping.codon_cursor,
+            invalid.mapping.unique_codon_positions_used,
+            invalid.mapping.expansions,
+            invalid.mapping.nodes,
+            invalid.mapping.wraps,
+            invalid.mapping.depth,
+            True,
+            "DEPTH_LIMIT",
+        ),
+    )
+    from mohh.search.ge.evaluation import evaluate_population
+
+    with pytest.raises(ValueError, match="invalid mappings"):
+        evaluate_population((invalid,), {}, None, None)
