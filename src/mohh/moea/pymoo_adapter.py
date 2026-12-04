@@ -45,12 +45,15 @@ class MoeaCapabilities:
     supports_checkpoints: bool = False
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name:
+        if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("MOEA capability name is required")
         if not self.representations or any(
-            not isinstance(value, str) or not value for value in self.representations
+            not isinstance(value, str) or not value.strip()
+            for value in self.representations
         ):
             raise ValueError("MOEA representations must contain non-empty names")
+        if len(set(self.representations)) != len(self.representations):
+            raise ValueError("MOEA representations must be unique")
         if not _is_positive_integer(self.min_objectives):
             raise ValueError("min_objectives must be a positive integer")
         if self.max_objectives is not None and (
@@ -66,6 +69,8 @@ class MoeaCapabilities:
             raise ValueError("capability flags must be booleans")
 
     def validate(self, problem: Problem) -> None:
+        if not _is_positive_integer(problem.n_obj):
+            raise ValueError("problem objective count must be a positive integer")
         representation = getattr(problem, "representation", "permutation")
         if representation not in self.representations:
             supported = ", ".join(self.representations)
