@@ -36,3 +36,10 @@ class ProblemRegistry:
                 f"unknown problem {name!r}; available: {self.names()}"
             ) from error
         return builder(**parameters)
+
+
+def default_problem_registry() -> ProblemRegistry:
+    """Build the standard trusted problem registry without global state."""
+    from mohh.problems.mqap import MQAP
+
+    return ProblemRegistry().register("mqap", MQAP)

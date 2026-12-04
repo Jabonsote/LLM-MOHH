@@ -16,6 +16,7 @@ from mohh.moea import MoeadAdapter, MoeadConfig, build_moea
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import permutation_pair
+from mohh.problems import default_problem_registry
 from mohh.problems.contracts import Problem
 from mohh.problems.mqap import MQAP
 from mohh.provenance import experiment_provenance
@@ -69,15 +70,20 @@ def run_experiment(problem: Problem, algorithm: Moea, *, seed: int) -> MoeaResul
     return run_problem(problem, algorithm, seed=seed)
 
 
-def run_configured_experiment(config: ExperimentConfig, problem: Problem) -> MoeaResult:
+def run_configured_experiment(
+    config: ExperimentConfig, problem: Problem | None = None
+) -> MoeaResult:
     """Resolve configured components and execute one domain problem."""
     if config.budget.unit != "generations":
         raise ValueError("the local experiment currently requires generation budget")
+    selected_problem = problem or default_problem_registry().build(
+        config.problem.name, **dict(config.problem.parameters or {})
+    )
     parameters = dict(config.moea.parameters or {})
     parameters.setdefault("generations", config.budget.value)
     moea_config = ComponentConfig(config.moea.name, parameters)
     algorithm = build_moea(config.operator, moea_config)
-    return run_experiment(PymooProblem(problem), algorithm, seed=config.seed)
+    return run_experiment(PymooProblem(selected_problem), algorithm, seed=config.seed)
 
 
 def _experiment_id(config: dict[str, Any], provenance: dict[str, Any]) -> str | None:

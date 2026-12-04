@@ -64,3 +64,20 @@ def test_configured_experiment_resolves_budget_and_components():
     result = run_configured_experiment(config, problem)
     assert result.requested_generations == 2
     assert result.seed == 9
+
+
+def test_configured_experiment_can_build_problem_from_registry():
+    config = ExperimentConfig(
+        ComponentConfig(
+            "mqap",
+            {
+                "distance": np.array([[0, 1], [1, 0]]),
+                "flows": np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+            },
+        ),
+        ComponentConfig("cx"),
+        ComponentConfig("nsga2", {"population_size": 6}),
+        seed=5,
+    )
+    result = run_configured_experiment(config)
+    assert result.status == "completed"
