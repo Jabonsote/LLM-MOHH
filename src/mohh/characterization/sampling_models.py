@@ -14,6 +14,16 @@ class MappingSample:
     genome: Genome
     result: MappingResult
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.genome, tuple) or any(
+            type(value) is not int for value in self.genome
+        ):
+            raise ValueError("sampling genome must contain integer codons")
+        if not isinstance(self.result, MappingResult):
+            raise ValueError("sampling result must be a MappingResult")
+        if self.result.genome != self.genome:
+            raise ValueError("sampling genome and mapping genome must match")
+
 
 @dataclass(frozen=True)
 class SamplingSummary:
