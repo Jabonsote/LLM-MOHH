@@ -3,6 +3,8 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from mohh.operators.permutation import available_operators
+
 
 @dataclass(frozen=True)
 class DemoConfig:
@@ -13,12 +15,11 @@ class DemoConfig:
     neighbors: int = 2
 
     def __post_init__(self) -> None:
-        if not isinstance(self.operator, str) or self.operator not in {
-            "cx",
-            "pmx",
-            "ox",
-        }:
-            raise ValueError("operator must be cx, pmx, or ox")
+        if (
+            not isinstance(self.operator, str)
+            or self.operator not in available_operators()
+        ):
+            raise ValueError(f"operator must be one of {available_operators()}")
         for name in ("seed", "generations", "partitions", "neighbors"):
             if type(getattr(self, name)) is not int:
                 raise ValueError(f"{name} must be an integer")

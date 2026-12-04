@@ -85,6 +85,11 @@ def permutation_operator(name: str) -> Operator:
         raise ValueError(f"unsupported crossover: {name}") from error
 
 
+def available_operators() -> tuple[str, ...]:
+    """Return registered operator names in stable order."""
+    return tuple(OPERATORS)
+
+
 def pmx_pair(
     first: Permutation, second: Permutation, rng: object
 ) -> tuple[Permutation, Permutation]:

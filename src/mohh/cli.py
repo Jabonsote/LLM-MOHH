@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Sequence
 
 from mohh.identity import config_id
+from mohh.operators.permutation import available_operators
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -26,7 +27,7 @@ def _add_demo_commands(commands: Any) -> None:
     demo = commands.add_parser(
         "demo", help="run a small synthetic classical experiment"
     )
-    demo.add_argument("--operator", choices=["cx", "pmx"], default="cx")
+    demo.add_argument("--operator", choices=available_operators(), default="cx")
     demo.add_argument("--seed", type=int, default=42)
     demo.add_argument("--output-dir", type=Path, required=True)
 
