@@ -393,3 +393,11 @@ parsea sin ejecutar, exige al menos una función y rechaza imports, llamadas y
 atributos peligrosos. Estas pruebas no constituyen un sandbox: el backend
 aislado para ejecutar código no confiable sigue pendiente. La suite completa
 ejecuta `310 passed`; Mypy, Ruff y formato pasan.
+
+En `f0552e3` se añadió `BubblewrapSandbox` como backend Linux explícito con
+namespaces, filesystem de solo lectura, `/tmp` efímero, límites de CPU/memoria,
+timeout y salida. El backend valida estáticamente antes de ejecutar y falla
+cerrado si el host no puede inicializar namespaces. En el entorno de validación
+actual `bwrap` está instalado, pero el host rechaza `RTM_NEWADDR`; por ello la
+prueba de ejecución queda omitida y no se declara aislamiento operativo en este
+entorno. La suite ejecuta `311 passed, 1 skipped`; Mypy, Ruff y formato pasan.
