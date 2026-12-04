@@ -139,6 +139,11 @@ de indicadores, empates y cohortes vacías. La suite actual ejecuta `252
 passed` y alcanza `91.49%` de líneas; la cobertura de ramas permanece en
 `79.97%`.
 
+En `263bc23` se refactorizó el ciclo LLaMEA separando construcción de
+feedback, generación de propuestas y decisión de aceptación. El algoritmo y
+su contrato `(1+1)` permanecen sin cambios. La suite ejecuta `252 passed`, con
+`91.58%` de líneas y `79.97%` de ramas.
+
 ## Métricas estructurales actuales
 
 Los límites de tamaño y complejidad se miden durante CI mediante Ruff/Mypy y
