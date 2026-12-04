@@ -1,6 +1,5 @@
 """Small, explicit ranking pipeline for a single comparable context."""
 
-from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
 
@@ -14,69 +13,8 @@ from mohh.evaluation.contracts import (
 )
 from mohh.fronts import nadir, nondominated
 from mohh.indicators import morales_hypervolume
+from mohh.ranking.models import RankingSnapshot, readonly, validate_candidate_ids
 from mohh.ranking.positions import descending_positions
-
-
-@dataclass(frozen=True)
-class RankingSnapshot:
-    """Complete ranking state for one cohort and one scientific context."""
-
-    candidate_ids: tuple[str, ...]
-    consolidated_front: NDArray[np.float64]
-    nadir: NDArray[np.float64]
-    hypervolumes: Mapping[str, float]
-    ranks: Mapping[str, float]
-    fitness: Mapping[str, float]
-    protocol_version: str = "search-hv-1"
-    instance_ranks: Mapping[str, Mapping[str, float]] = MappingProxyType({})
-    evaluation_context: EvaluationContext | None = None
-    instance_hypervolumes: Mapping[str, Mapping[str, float]] = MappingProxyType({})
-    instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
-
-    def __post_init__(self) -> None:
-        _validate_snapshot_ids(self.candidate_ids)
-        candidate_ids = set(self.candidate_ids)
-        for name, values in (
-            ("hypervolumes", self.hypervolumes),
-            ("ranks", self.ranks),
-            ("fitness", self.fitness),
-        ):
-            if values and set(values) != candidate_ids:
-                raise ValueError(f"snapshot {name} keys must match candidates")
-        object.__setattr__(
-            self, "consolidated_front", _readonly(self.consolidated_front)
-        )
-        object.__setattr__(self, "nadir", _readonly(self.nadir))
-        object.__setattr__(
-            self, "hypervolumes", MappingProxyType(dict(self.hypervolumes))
-        )
-        object.__setattr__(self, "ranks", MappingProxyType(dict(self.ranks)))
-        object.__setattr__(self, "fitness", MappingProxyType(dict(self.fitness)))
-        object.__setattr__(self, "instance_ranks", _freeze_nested(self.instance_ranks))
-        object.__setattr__(
-            self,
-            "instance_hypervolumes",
-            _freeze_nested(self.instance_hypervolumes),
-        )
-        object.__setattr__(
-            self,
-            "instance_nadirs",
-            MappingProxyType(
-                {key: _readonly(value) for key, value in self.instance_nadirs.items()}
-            ),
-        )
-
-
-def _validate_snapshot_ids(candidate_ids: tuple[str, ...]) -> None:
-    if not isinstance(candidate_ids, tuple) or not candidate_ids:
-        raise ValueError("snapshot candidate IDs must be a nonempty tuple")
-    if any(
-        not isinstance(candidate, str) or not candidate.strip()
-        for candidate in candidate_ids
-    ):
-        raise ValueError("snapshot candidate IDs must be nonempty strings")
-    if len(set(candidate_ids)) != len(candidate_ids):
-        raise ValueError("snapshot candidate IDs must be unique")
 
 
 def rank_cohort(
@@ -98,8 +36,8 @@ def rank_cohort(
     fitness = dict(ranks)
     return RankingSnapshot(
         candidate_ids,
-        _readonly(consolidated),
-        _readonly(reference),
+        readonly(consolidated),
+        readonly(reference),
         MappingProxyType(values),
         MappingProxyType(ranks),
         MappingProxyType(fitness),
@@ -114,8 +52,8 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
     )
     return RankingSnapshot(
         candidate_ids,
-        _readonly(np.empty((0, 0), dtype=np.float64)),
-        _readonly(np.empty((0,), dtype=np.float64)),
+        readonly(np.empty((0, 0), dtype=np.float64)),
+        readonly(np.empty((0,), dtype=np.float64)),
         MappingProxyType({}),
         MappingProxyType(_rank_fitness(candidate_ids, fitness)),
         MappingProxyType(fitness),
@@ -142,6 +80,7 @@ def _candidate_ids(
     if not candidate_fronts:
         raise ValueError("candidate cohort must not be empty")
     candidate_ids = tuple(candidate_fronts)
+    validate_candidate_ids(candidate_ids)
     if any(
         not isinstance(candidate, str) or not candidate for candidate in candidate_ids
     ):
@@ -219,17 +158,3 @@ def _front(values: NDArray[np.float64]) -> NDArray[np.float64]:
     if not np.isfinite(front).all():
         raise ValueError("candidate fronts must be finite")
     return front
-
-
-def _readonly(values: NDArray[np.float64]) -> NDArray[np.float64]:
-    result = np.array(values, dtype=np.float64, copy=True)
-    result.setflags(write=False)
-    return result
-
-
-def _freeze_nested(
-    values: Mapping[str, Mapping[str, float]],
-) -> Mapping[str, Mapping[str, float]]:
-    return MappingProxyType(
-        {key: MappingProxyType(dict(value)) for key, value in values.items()}
-    )

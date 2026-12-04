@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from mohh.ranking.original import RankingSnapshot
+from mohh.ranking.models import RankingSnapshot
 
 
 def aggregate_mean_ranks(
