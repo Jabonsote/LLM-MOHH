@@ -1,5 +1,6 @@
 """Minimal complete GE loop over an injected scientific evaluator."""
 
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -135,4 +136,8 @@ def _evaluate(
         Individual(item.genome, item.mapping, float(value))
         for item, value in zip(population, values, strict=True)
     )
+    if any(
+        item.fitness is None or not math.isfinite(item.fitness) for item in evaluated
+    ):
+        raise ValueError("evaluator must return finite fitness values")
     return evaluated, len(evaluated)

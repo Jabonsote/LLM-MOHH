@@ -1,5 +1,6 @@
 """Immutable contracts for GE configuration, events, snapshots and results."""
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -21,6 +22,11 @@ class GESearchConfig:
             raise ValueError("generations must be positive")
         if not 1 <= self.tournament_size <= self.population_size:
             raise ValueError("tournament size must fit the population")
+        if (
+            not math.isfinite(self.mutation_probability)
+            or not 0.0 <= self.mutation_probability <= 1.0
+        ):
+            raise ValueError("mutation probability must be between zero and one")
 
 
 @dataclass(frozen=True)
