@@ -273,6 +273,11 @@ de coherencia entre soluciones y frente. La validación global ejecuta `291
 passed`, con `91.58%` de líneas y `79.97%` de ramas; Ruff, formato y Mypy
 pasan.
 
+En `7152cc0` `CooperativeEvaluation` valida que la agregación cubra exactamente
+la cohorte publicada y que todos los fitness sean finitos. Se añadió una prueba
+negativa para una agregación inconsistente. La suite completa ejecuta `319
+passed, 1 skipped`; Mypy, Ruff y formato pasan.
+
 En `508f63e` se añadió la regresión de cooperación con un único MOEA: compara
 fitness del camino cooperativo contra `evaluate_permutation_cohort` bajo el
 mismo contexto y exige igualdad. La suite completa ejecuta `318 passed, 1
