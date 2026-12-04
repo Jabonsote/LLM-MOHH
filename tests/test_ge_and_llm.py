@@ -87,6 +87,7 @@ def test_mock_records_optional_usage_latency_and_request():
 
     assert provider.complete(request).text == "<start>"
     assert provider.request_records[0].prompt_sha256 == request.prompt_sha256
+    assert provider.request_records[0].effective_sha256 == request.effective_sha256
     attempt = provider.attempt_records[0]
     assert attempt.status == "completed"
     assert attempt.input_tokens == 7
@@ -111,6 +112,12 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
 def test_llm_contracts_reject_ambiguous_parameters(parameters):
     with pytest.raises(ValueError, match="parameters"):
         LlmRequest("prompt", "test", parameters=parameters)
+
+
+def test_effective_request_identity_changes_with_parameters():
+    first = LlmRequest("prompt", "test", parameters=(("temperature", "0"),))
+    second = LlmRequest("prompt", "test", parameters=(("temperature", "1"),))
+    assert first.effective_sha256 != second.effective_sha256
 
 
 def test_replay_rejected_attempt_is_recorded_without_advancing():
