@@ -3,6 +3,7 @@
 import pytest
 
 from mohh.characterization.sampling import (
+    load_sampling,
     sample_genomes,
     sampling_payload,
     save_sampling,
@@ -79,3 +80,11 @@ def test_save_sampling_publishes_once(tmp_path):
     assert '"grammar_id": "g1"' in path.read_text(encoding="utf-8")
     with pytest.raises(FileExistsError):
         save_sampling(path, payload)
+    assert load_sampling(path) == payload
+
+
+def test_load_sampling_rejects_duplicate_keys(tmp_path):
+    path = tmp_path / "invalid.json"
+    path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot read"):
+        load_sampling(path)

@@ -12,6 +12,7 @@ from mohh.characterization.distances import (
 from mohh.characterization.neutrality import NeutralitySummary, measure_neutrality
 from mohh.characterization.random_walk import RandomWalkStep, random_walk
 from mohh.characterization.sampling import (
+    load_sampling,
     sample_genomes,
     sampling_payload,
     save_sampling,
@@ -48,5 +49,6 @@ __all__ = [
     "measure_population_structure",
     "sample_genomes",
     "sampling_payload",
+    "load_sampling",
     "save_sampling",
 ]

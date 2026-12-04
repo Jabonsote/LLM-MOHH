@@ -77,6 +77,35 @@ def save_sampling(path: Path, payload: dict[str, object]) -> None:
     )
 
 
+def load_sampling(path: Path) -> dict[str, object]:
+    """Load and validate a previously published sampling payload."""
+    try:
+        payload = json.loads(
+            path.read_text(encoding="utf-8"), object_pairs_hook=_unique_pairs
+        )
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        raise ValueError(f"cannot read sampling artifact: {path}") from error
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise ValueError("unsupported sampling payload schema")
+    required = {
+        "schema_version",
+        "grammar_id",
+        "seed",
+        "genome_length",
+        "summary",
+        "observations",
+    }
+    if set(payload) != required:
+        raise ValueError("sampling payload has an invalid structure")
+    if not isinstance(payload["grammar_id"], str) or not payload["grammar_id"]:
+        raise ValueError("sampling grammar identity is invalid")
+    if not isinstance(payload["summary"], dict) or not isinstance(
+        payload["observations"], list
+    ):
+        raise ValueError("sampling payload values are invalid")
+    return payload
+
+
 def sample_genomes(
     grammar: Grammar,
     *,
@@ -152,3 +181,12 @@ def _observation_payload(sample: MappingSample) -> dict[str, object]:
         "invalid": result.invalid,
         "failure_reason": result.failure_reason,
     }
+
+
+def _unique_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate sampling key: {key}")
+        result[key] = value
+    return result
