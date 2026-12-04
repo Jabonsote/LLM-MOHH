@@ -62,3 +62,18 @@ def test_kc_loader_requires_header_as_first_nonempty_record(tmp_path: Path):
     )
     with pytest.raises(ValueError, match="header"):
         load_kc(path)
+
+
+@pytest.mark.parametrize(
+    "header",
+    (
+        "facilities = 0 objectives = 1",
+        "facilities = 1 objectives = 0",
+        "facilities = 1 objectives = 1 extra",
+    ),
+)
+def test_kc_loader_rejects_invalid_header(tmp_path: Path, header: str):
+    path = tmp_path / "invalid-header-values.txt"
+    path.write_text(header + "\n0\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="header"):
+        load_kc(path)
