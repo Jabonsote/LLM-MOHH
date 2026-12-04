@@ -1,6 +1,12 @@
 """Reproducible dynamic grammar sampling tests."""
 
-from mohh.characterization.sampling import sample_genomes, sampling_payload
+import pytest
+
+from mohh.characterization.sampling import (
+    sample_genomes,
+    sampling_payload,
+    save_sampling,
+)
 from mohh.grammar import parse_bnf
 
 
@@ -60,3 +66,16 @@ def test_sampling_payload_preserves_individual_mapping_evidence():
     assert payload["schema_version"] == 1
     assert len(payload["observations"]) == 2
     assert payload["observations"][0]["genome"] == list(observations[0].genome)
+
+
+def test_save_sampling_publishes_once(tmp_path):
+    grammar = parse_bnf("<start> ::= cx")
+    observations, summary = sample_genomes(grammar, samples=1, genome_length=2, seed=3)
+    payload = sampling_payload(
+        observations, summary, grammar_id="g1", seed=3, genome_length=2
+    )
+    path = tmp_path / "sampling.json"
+    save_sampling(path, payload)
+    assert '"grammar_id": "g1"' in path.read_text(encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        save_sampling(path, payload)

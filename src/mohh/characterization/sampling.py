@@ -1,7 +1,9 @@
 """Reproducible genotype sampling without MOEA or selection side effects."""
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping, TypeAlias
 
@@ -9,6 +11,7 @@ import numpy as np
 
 from mohh.grammar.mapper import MappingResult, map_genome
 from mohh.grammar.parser import Grammar
+from mohh.storage import write_new_text
 
 Genome: TypeAlias = tuple[int, ...]
 
@@ -61,6 +64,17 @@ def sampling_payload(
         },
         "observations": [_observation_payload(item) for item in observations],
     }
+
+
+def save_sampling(path: Path, payload: dict[str, object]) -> None:
+    """Publish one sampling payload without replacing an existing artifact."""
+    if payload.get("schema_version") != 1:
+        raise ValueError("unsupported sampling payload schema")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_new_text(
+        path,
+        json.dumps(payload, sort_keys=True, indent=2, ensure_ascii=True) + "\n",
+    )
 
 
 def sample_genomes(

@@ -11,7 +11,11 @@ from mohh.characterization.distances import (
 )
 from mohh.characterization.neutrality import NeutralitySummary, measure_neutrality
 from mohh.characterization.random_walk import RandomWalkStep, random_walk
-from mohh.characterization.sampling import sample_genomes, sampling_payload
+from mohh.characterization.sampling import (
+    sample_genomes,
+    sampling_payload,
+    save_sampling,
+)
 from mohh.characterization.semantic_contracts import (
     ParentPair,
     SemanticRecord,
@@ -44,4 +48,5 @@ __all__ = [
     "measure_population_structure",
     "sample_genomes",
     "sampling_payload",
+    "save_sampling",
 ]
