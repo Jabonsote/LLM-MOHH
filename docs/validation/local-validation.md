@@ -488,3 +488,11 @@ evaluación MOEA y ranking compartido. La validación del HEAD ejecutó `323
 passed, 1 skipped`; Ruff, formato y Mypy pasan. La prueba no ejecuta código
 arbitrario y no constituye todavía el cierre del algoritmo GE completo ni de
 la ejecución LLaMEA.
+
+En `f85b609` se amplió la caracterización estática por símbolo con el
+crecimiento esperado de símbolos pendientes, calculado mediante las
+probabilidades efectivas del mapeo módulo. También se exportaron las APIs ya
+implementadas de probabilidades, matriz de reproducción, radio espectral y
+terminación. La suite ejecuta `324 passed, 1 skipped`; Ruff, formato y Mypy
+pasan. La métrica es descriptiva y no convierte por sí sola una gramática en
+adecuada para un protocolo científico.
