@@ -20,6 +20,7 @@ from mohh.infrastructure.checkpoints.codec import (
     json_value,
     read_object,
 )
+from mohh.infrastructure.checkpoints.validation import read_identity, read_state
 from mohh.search.ge import (
     GEGenerationSnapshot,
     GESearchConfig,
@@ -193,6 +194,43 @@ def test_checkpoint_rng_state_is_defensively_frozen():
 def test_checkpoint_models_reject_invalid_generation_and_rng(generation, rng_state):
     with pytest.raises(ValueError):
         CheckpointState(generation, _state().population, rng_state)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, {}, {"experiment_id": "x"}, {"experiment_id": 1, "protocol_version": "v1"}],
+)
+def test_read_identity_rejects_invalid_payloads(value):
+    with pytest.raises(ValueError, match="identity"):
+        read_identity(value)
+
+
+@pytest.mark.parametrize(
+    "field_value",
+    [
+        {"generation": -1},
+        {"generation": True},
+        {"evaluations": -1},
+        {"completed_tasks": [1]},
+        {"pending_tasks": [None]},
+        {"rng_state": []},
+        {"variation_events": {}},
+        {"population": {}},
+    ],
+)
+def test_read_state_rejects_invalid_structural_values(field_value):
+    state = {
+        "generation": 0,
+        "evaluations": 0,
+        "population": [],
+        "rng_state": {},
+        "completed_tasks": [],
+        "pending_tasks": [],
+        "variation_events": [],
+    }
+    state.update(field_value)
+    with pytest.raises(ValueError):
+        read_state(state)
 
 
 def test_checkpoint_encoding_rejects_non_finite_values():
