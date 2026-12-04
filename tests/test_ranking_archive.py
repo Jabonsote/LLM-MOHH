@@ -44,6 +44,23 @@ def test_archive_state_validates_direct_construction():
         )
 
 
+def test_archive_state_rejects_inconsistent_derived_values():
+    with pytest.raises(ValueError, match="consolidated front"):
+        ArchiveState(
+            "ctx",
+            {"a": np.array([[1.0, 2.0]])},
+            np.array([[2.0, 3.0]]),
+            np.array([2.0, 3.0]),
+        )
+    with pytest.raises(ValueError, match="nadir"):
+        ArchiveState(
+            "ctx",
+            {"a": np.array([[1.0, 2.0]])},
+            np.array([[1.0, 2.0]]),
+            np.array([9.0, 9.0]),
+        )
+
+
 @pytest.mark.parametrize("candidate_id", ["", " ", None, 1])
 def test_archive_rejects_empty_candidate_identity(candidate_id):
     archive = empty_archive("context")
