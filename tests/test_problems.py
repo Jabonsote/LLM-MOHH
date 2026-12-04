@@ -4,7 +4,7 @@ from itertools import permutations
 
 import numpy as np
 
-from mohh.adapters.pymoo_problem import PymooMQAP
+from mohh.adapters.pymoo_problem import PymooMQAP, PymooProblem
 from mohh.problems.mqap import MQAP
 
 
@@ -32,3 +32,19 @@ def test_pymoo_adapter_delegates_to_domain_problem():
     assert adapter.n_var == domain.n_var
     assert adapter.n_obj == domain.n_obj
     assert adapter.evaluate(np.array([2, 0, 1])).tolist() == [3, 3]
+
+
+class SyntheticPermutationProblem:
+    n_var = 3
+    n_obj = 2
+
+    def evaluate(self, solution):
+        values = np.asarray(solution)
+        return np.array([int(values[0]), int(values[-1])], dtype=np.int64)
+
+
+def test_generic_adapter_accepts_second_problem_without_changes():
+    adapter = PymooProblem(SyntheticPermutationProblem())
+    assert adapter.n_var == 3
+    assert adapter.n_obj == 2
+    assert adapter.evaluate(np.array([2, 1, 0])).tolist() == [2, 0]
