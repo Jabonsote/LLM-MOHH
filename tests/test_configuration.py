@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from mohh.configuration import DemoConfig
+from mohh.configuration import DemoConfig, ExperimentConfig
 
 
 def test_defaults_are_resolved_consistently():
@@ -39,3 +39,31 @@ def test_demo_schema_accepts_defaults_and_rejects_unknown_fields():
     validator = Draft202012Validator(schema)
     assert validator.is_valid(DemoConfig().to_dict())
     assert not validator.is_valid({"unknown": 1})
+
+
+def test_experiment_config_resolves_components_and_defaults():
+    config = ExperimentConfig.from_mapping(
+        {
+            "problem": {"name": "mqap", "parameters": {"instance": "small"}},
+            "operator": {"name": "pmx"},
+            "moea": {"name": "smsemoa", "parameters": {"population_size": 4}},
+            "budget": {"unit": "generations", "value": 2},
+        }
+    )
+    assert config.problem.name == "mqap"
+    assert config.moea.parameters["population_size"] == 4
+    assert config.execution.backend == "local"
+
+
+def test_experiment_config_rejects_missing_and_unknown_fields():
+    with pytest.raises(ValueError, match="missing"):
+        ExperimentConfig.from_mapping({"problem": {"name": "mqap"}})
+    with pytest.raises(ValueError, match="unknown"):
+        ExperimentConfig.from_mapping(
+            {
+                "problem": {"name": "mqap"},
+                "operator": {"name": "cx"},
+                "moea": {"name": "nsga2"},
+                "extra": True,
+            }
+        )
