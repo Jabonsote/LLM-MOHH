@@ -7,6 +7,7 @@ from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.mutation import NoMutation
+from mohh.moea.pymoo_adapter import PymooRunConfig
 from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
 
@@ -63,3 +64,11 @@ def test_common_moea_result_rejects_boolean_counters_and_seed():
         invalid[field] = True
         with pytest.raises(ValueError, match="integers"):
             MoeaResult(**invalid)
+
+
+@pytest.mark.parametrize("field", ("population_size", "generations"))
+def test_pymoo_run_config_rejects_boolean_budgets(field):
+    values = {"population_size": 2, "generations": 1}
+    values[field] = True
+    with pytest.raises(ValueError, match="integers"):
+        PymooRunConfig(**values)
