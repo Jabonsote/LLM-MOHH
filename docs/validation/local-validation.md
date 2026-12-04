@@ -1,5 +1,24 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `066c6c6`
+
+Fecha: 2026-12-04. Python 3.12.2; dependencias con lockfile.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term --cov-report=json:coverage.json` | PASS: 770 passed, 1 skipped; líneas 90.37%, ramas 82.31% |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 204 archivos |
+| `uv run mypy` | PASS: 135 archivos fuente |
+| `uv run python scripts/check_branch_coverage.py coverage.json --minimum 85` | FAIL esperado: ramas 82.31%, bajo el gate de 85% |
+| `git diff --check` | PASS |
+
+Las pruebas MOEA/D ejercitan límites inválidos de particiones, vecinos y
+generaciones, además de comprobar que K=3 con una partición genera tres
+direcciones y rechaza cuatro vecinos antes de iniciar el algoritmo. La prueba
+reduce el riesgo de confundir particiones con población efectiva. El gate
+global de ramas no se considera satisfecho.
+
 ## Validación del commit `fc799bb66c7bf841ff4e9118f3ba0db46724b16d`
 
 Fecha: 2026-12-04. Python 3.12.2; instalación `uv sync --locked --group dev`.

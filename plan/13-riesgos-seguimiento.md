@@ -97,6 +97,14 @@ caracterizador y sus salidas para ese banco pequeño; no demuestra propiedades
 generales de los operadores ni superioridad relativa. El reporte JSON se
 conserva localmente bajo `.artifacts/operator-characterization/`.
 
+### Límites MOEA/D y calidad de ramas — `066c6c6`
+
+Se probaron valores inválidos de particiones, vecinos y generaciones, y el
+límite efectivo de direcciones de referencia para K=3. Resultado global:
+770 pruebas aprobadas, 1 omitida, 90.37% de líneas y 82.31% de ramas. Ruff,
+formato y Mypy pasan. El comando `check_branch_coverage.py --minimum 85`
+confirma que el gate de ramas falla; no se reduce el umbral.
+
 ### Gramática versionada y muestreo — `fc799bb`
 
 Se añadió una BNF sintética pequeña como fixture versionado y se reutiliza en
