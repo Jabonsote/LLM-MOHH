@@ -51,3 +51,26 @@ def test_cached_evaluation_is_validated_before_reuse():
     cached = EvaluationResult("a", context, {}, -1)
     with pytest.raises(ValueError, match="instances"):
         evaluate_pending(("a",), {("ctx", "a"): cached}, context, lambda *_: cached)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    (
+        {"context_id": 1},
+        {"moea_id": 1},
+        {"budget_id": 1},
+        {"seed": True},
+        {"instance_ids": (1,)},
+    ),
+)
+def test_evaluation_context_rejects_noncanonical_identity_values(kwargs):
+    values = {
+        "context_id": "ctx",
+        "instance_ids": ("i1",),
+        "moea_id": "moead",
+        "seed": 1,
+        "budget_id": "b1",
+    }
+    values.update(kwargs)
+    with pytest.raises(ValueError):
+        EvaluationContext(**values)
