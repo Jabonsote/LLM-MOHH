@@ -44,3 +44,22 @@ def test_common_moea_result_rejects_inconsistent_scientific_shapes():
     values["front"] = np.array([[np.nan, 1.0], [1.0, 2.0]])
     with pytest.raises(ValueError, match="finite"):
         MoeaResult(**values)
+
+
+def test_common_moea_result_rejects_boolean_counters_and_seed():
+    values = dict(
+        front=np.ones((1, 2)),
+        solutions=np.ones((1, 2)),
+        evaluations=1,
+        generations=1,
+        requested_generations=1,
+        completed_generations=1,
+        population_size=2,
+        seed=1,
+        status="completed",
+    )
+    for field in ("evaluations", "requested_generations", "seed"):
+        invalid = dict(values)
+        invalid[field] = True
+        with pytest.raises(ValueError, match="integers"):
+            MoeaResult(**invalid)
