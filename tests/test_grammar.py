@@ -1,5 +1,7 @@
 """Pure grammar and mapper tests; no scientific equivalence claim."""
 
+from dataclasses import replace
+
 import pytest
 
 from mohh.grammar import Grammar, MappingResult, map_genome, parse_bnf
@@ -154,6 +156,21 @@ def test_mapping_result_rejects_inconsistent_counters_and_status():
         MappingResult(values[0], values[1], 0, 1, values[4], 1, 2, 0, 1, False)
     with pytest.raises(ValueError, match="phenotype"):
         MappingResult(None, values[1], 1, 1, values[4], 1, 2, 0, 1, False)
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("used_codons", -1, "non-negative integers"),
+        ("depth", True, "non-negative integers"),
+        ("unique_codon_positions_used", (0, 0), "positions are invalid"),
+        ("invalid", 1, "flag must be boolean"),
+    ],
+)
+def test_mapping_result_rejects_invalid_contract_fields(field, value, message):
+    result = MappingResult(("cx",), (0,), 1, 1, (0,), 1, 2, 0, 1, False)
+    with pytest.raises(ValueError, match=message):
+        replace(result, **{field: value})
 
 
 def test_interpreter_rejects_incompatible_primitive_capabilities():
