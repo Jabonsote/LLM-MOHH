@@ -151,7 +151,7 @@ def test_test_observations_require_and_freeze_initial_evaluation_cohort():
         repetition=0,
         run_id="run",
         seed=500,
-        moea_id="moead",
+        evaluator_moea_id="moead",
         budget_id="small",
         requested_generations=1,
         objective_evaluations=4,
@@ -161,8 +161,8 @@ def test_test_observations_require_and_freeze_initial_evaluation_cohort():
     )
     with pytest.raises(ValueError, match="initial population"):
         FinalObservation(**values)
-    initial = np.asarray([[0, 1], [1, 0]])
-    objectives = np.asarray([[2.0, 1.0], [1.0, 2.0]])
+    initial = np.asarray([[0, 1], [1, 0], [0, 0], [1, 1]])
+    objectives = np.asarray([[2.0, 1.0], [1.0, 2.0], [0.5, 0.5], [0.8, 0.8]])
     item = FinalObservation(
         **values,
         initial_population=initial,
@@ -171,10 +171,32 @@ def test_test_observations_require_and_freeze_initial_evaluation_cohort():
     )
     initial[0, 0] = 99
     assert item.initial_population[0, 0] == 0
+    assert item.initial_population.dtype == np.dtype(np.int64)
     assert not item.initial_population.flags.writeable
     assert not item.initial_objectives.flags.writeable
     with pytest.raises(ValueError):
         item.initial_population.setflags(write=True)
+
+
+def test_initial_population_preserves_real_decision_dtype():
+    source = np.asarray([[0, 1], [2, 0], [1, 1], [0, 0]], dtype=np.int64)
+    observation = replace(
+        _observations()[0],
+        initial_population=source,
+        initial_objectives=np.asarray([[1.0, 2.0], [2.0, 1.0], [0.5, 0.5], [0.8, 0.8]]),
+    )
+
+    assert observation.initial_population.dtype == source.dtype
+    assert not observation.initial_population.flags.writeable
+
+
+def test_initial_population_rejects_nonnumeric_decisions():
+    with pytest.raises(ValueError, match="finite numeric matrix"):
+        replace(
+            _observations()[0],
+            initial_population=np.asarray([["x"]]),
+            initial_objectives=np.asarray([[1.0, 2.0]]),
+        )
 
 
 def test_frames_reject_degenerate_normalization_without_silent_nan():
@@ -196,7 +218,7 @@ def test_frames_reject_training_data_mixed_context_and_unpaired_runs():
     baseline = _observations()
     with pytest.raises(ValueError, match="test or synthetic"):
         replace(baseline[0], dataset_split="train")
-    with pytest.raises(ValueError, match="mix datasets, MOEAs, or budgets"):
+    with pytest.raises(ValueError, match="mix datasets or budgets"):
         evaluate_final_frames(
             (baseline[0], replace(baseline[1], budget_id="budget-other"), *baseline[2:])
         )
@@ -211,6 +233,69 @@ def test_frames_reject_training_data_mixed_context_and_unpaired_runs():
     )
     with pytest.raises(ValueError, match="incomplete or unpaired"):
         evaluate_final_frames(incomplete)
+
+
+def _multi_evaluator_observations():
+    values = []
+    initial = np.asarray([[0, 1], [1, 0], [0, 0], [1, 1]], dtype=np.int64)
+    objectives = np.asarray([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5], [0.8, 0.8]])
+    for item in _observations():
+        for evaluator in ("moead", "nsga2"):
+            values.append(
+                replace(
+                    item,
+                    run_id=f"{item.run_id}-{evaluator}",
+                    evaluator_moea_id=evaluator,
+                    evaluation_configuration_id=f"{evaluator}-null-mutation",
+                    initial_population_group_id=(
+                        f"{item.instance_id}-repetition-{item.repetition}"
+                    ),
+                    initial_population=initial,
+                    initial_objectives=objectives,
+                    front=(
+                        np.vstack((item.front, [[-1.0, 5.0], [5.0, -1.0]]))
+                        if evaluator == "nsga2"
+                        else item.front
+                    ),
+                    mutation_id="null",
+                    crossover_probability=0.9,
+                    mutation_probability=0.0,
+                )
+            )
+    return tuple(values)
+
+
+def test_frame_aggregates_evaluator_moeas_but_medians_keep_configurations_separate():
+    observations = _multi_evaluator_observations()
+    result = evaluate_final_frames(observations)["all"]
+
+    assert result.evaluator_moea_ids == ("moead", "nsga2")
+    assert len(result.scores) == len(observations) - 4
+    assert len(result.median_fronts) == len(result.scores)
+    assert {score.evaluator_moea_id for score in result.scores} == {
+        "moead",
+        "nsga2",
+    }
+    base = evaluate_final_frames(
+        tuple(item for item in observations if item.evaluator_moea_id == "moead")
+    )["all"]
+    assert result.instance_bounds != base.instance_bounds
+
+
+def test_paired_initial_population_mismatch_is_rejected_even_with_same_seed():
+    observations = list(_multi_evaluator_observations())
+    index = next(
+        index
+        for index, item in enumerate(observations)
+        if item.evaluator_moea_id == "nsga2"
+    )
+    observations[index] = replace(
+        observations[index],
+        initial_population=observations[index].initial_population + 1,
+    )
+
+    with pytest.raises(ValueError, match="different initial populations"):
+        evaluate_final_frames(tuple(observations))
 
 
 def test_median_front_is_an_observed_run_selected_by_sorted_hypervolume():
@@ -265,15 +350,32 @@ def test_frame_snapshot_identity_tracks_context_and_raw_fronts():
     )
 
 
+def test_frame_snapshot_identity_tracks_sampling_configuration_and_seed():
+    baseline = _observations()
+    changed = tuple(
+        replace(
+            item,
+            sampling_configuration_id="shared-permutation-population-v1",
+            sampling_seed=777,
+        )
+        for item in baseline
+    )
+
+    assert (
+        evaluate_final_frames(baseline)["all"].snapshot_id
+        != evaluate_final_frames(changed)["all"].snapshot_id
+    )
+
+
 def test_frame_snapshot_identity_tracks_initial_cohort():
     baseline = _observations()
     item = baseline[0]
-    initial = np.asarray([[0, 1], [1, 0]])
-    objectives = np.asarray([[1.0, 2.0], [2.0, 1.0]])
+    initial = np.asarray([[0, 1], [1, 0], [0, 0], [1, 1]])
+    objectives = np.asarray([[1.0, 2.0], [2.0, 1.0], [0.5, 0.5], [0.8, 0.8]])
     captured = replace(item, initial_population=initial, initial_objectives=objectives)
     altered = replace(
         captured,
-        initial_population=np.asarray([[1, 0], [0, 1]]),
+        initial_population=np.asarray([[1, 0], [0, 1], [0, 0], [1, 1]]),
     )
     first = evaluate_final_frames((captured, *baseline[1:]))
     second = evaluate_final_frames((altered, *baseline[1:]))
@@ -304,8 +406,8 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     observations = list(_observations())
     observations[0] = replace(
         observations[0],
-        initial_population=np.asarray([[0, 1], [1, 0]]),
-        initial_objectives=np.asarray([[1.0, 2.0], [2.0, 1.0]]),
+        initial_population=np.asarray([[0, 1], [1, 0], [0, 0], [1, 1]]),
+        initial_objectives=np.asarray([[1.0, 2.0], [2.0, 1.0], [0.5, 0.5], [0.8, 0.8]]),
         moea_elapsed_ns=100,
         adapter_setup_ns=20,
         pymoo_run_ns=70,
@@ -323,8 +425,18 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     }
     raw = json.loads((run.directory / "raw/final-observations.json").read_text())
     assert len(raw["observations"]) == len(observations)
-    assert raw["schema"] == "final-observations-3"
-    assert raw["observations"][0]["initial_population"] == [[0.0, 1.0], [1.0, 0.0]]
+    assert raw["schema"] == "final-observations-6"
+    assert raw["observations"][0]["initial_population"] == [
+        [0, 1],
+        [1, 0],
+        [0, 0],
+        [1, 1],
+    ]
+    assert raw["observations"][0]["initial_population_dtype"] == np.dtype(np.int64).str
+    assert (
+        raw["observations"][0]["initial_population_sha256"]
+        == sha256(observations[0].initial_population.tobytes()).hexdigest()
+    )
     assert raw["observations"][0]["adapter_setup_ns"] == 20
     assert raw["observations"][0]["pymoo_run_ns"] == 70
     for artifact in artifacts:

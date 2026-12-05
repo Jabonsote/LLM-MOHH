@@ -14,9 +14,9 @@ from mohh.evaluation.final_contracts import (
     FinalScore,
 )
 from mohh.evaluation.final_fronts import reference_hv_frame
+from mohh.evaluation.final_identity import frame_snapshot_id
 from mohh.evaluation.final_medians import select_median_fronts
 from mohh.evaluation.final_validation import (
-    frame_snapshot_id,
     validate_frame_balance,
     validate_observations,
 )
@@ -77,7 +77,9 @@ def _evaluate_frame(
         frame_id=frame_id,
         snapshot_id=frame_snapshot_id(frame_id, observations),
         dataset_split=context.dataset_split,
-        moea_id=context.moea_id,
+        evaluator_moea_ids=tuple(
+            sorted({item.evaluator_moea_id for item in observations})
+        ),
         budget_id=context.budget_id,
         candidate_ids=tuple(sorted({item.candidate_id for item in observations})),
         instance_bounds=MappingProxyType(bounds),
@@ -121,7 +123,14 @@ def _score(
     low, high = (np.asarray(values, dtype=np.float64) for values in bounds)
     normalized = (item.front - low) / (high - low)
     value = hypervolume(normalized, np.full(normalized.shape[1], FINAL_REFERENCE))
-    return FinalScore(item.candidate_id, item.instance_id, item.repetition, value)
+    return FinalScore(
+        item.candidate_id,
+        item.evaluator_moea_id,
+        item.evaluation_configuration_id,
+        item.instance_id,
+        item.repetition,
+        value,
+    )
 
 
 def _normalize_fronts(

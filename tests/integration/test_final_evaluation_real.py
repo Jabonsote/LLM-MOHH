@@ -32,6 +32,13 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
     assert timings["training_stage_ns"]["ge_search_and_evaluation"] >= 0
     assert timings["training_stage_ns"]["llamea_iteration_end_to_end"] >= 0
     raw = json.loads((run_directory / "raw/final-observations.json").read_text())
+    assert raw["schema"] == "final-observations-6"
+    assert all(
+        isinstance(value, int)
+        for row in raw["observations"]
+        for decision in row["initial_population"]
+        for value in decision
+    )
     assert all(row["adapter_setup_ns"] >= 0 for row in raw["observations"])
     assert all(row["pymoo_run_ns"] >= 0 for row in raw["observations"])
 

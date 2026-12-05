@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Mapping
+from hashlib import sha256
 from typing import Any
 
 from mohh.evaluation.final import (
@@ -47,7 +48,7 @@ def _validate_frame_bindings(
 
 def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
     return {
-        "schema": "final-observations-3",
+        "schema": "final-observations-6",
         "observations": [
             {
                 "candidate_id": item.candidate_id,
@@ -58,8 +59,19 @@ def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
                 "repetition": item.repetition,
                 "run_id": item.run_id,
                 "seed": item.seed,
-                "moea_id": item.moea_id,
+                "evaluator_moea_id": item.evaluator_moea_id,
                 "budget_id": item.budget_id,
+                "evaluation_configuration_id": item.evaluation_configuration_id,
+                "initial_population_group_id": item.initial_population_group_id,
+                "sampling_configuration_id": item.sampling_configuration_id,
+                "sampling_seed": item.sampling_seed,
+                "generator_moea_id": item.generator_moea_id,
+                "generator_model_id": item.generator_model_id,
+                "operator_artifact_id": item.operator_artifact_id,
+                "representative": item.representative,
+                "mutation_id": item.mutation_id,
+                "crossover_probability": item.crossover_probability,
+                "mutation_probability": item.mutation_probability,
                 "requested_generations": item.requested_generations,
                 "completed_generations": item.completed_generations,
                 "objective_evaluations": item.objective_evaluations,
@@ -70,11 +82,18 @@ def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
                     if item.initial_population is None
                     else item.initial_population.tolist()
                 ),
+                "initial_population_sha256": _array_sha256(item.initial_population),
+                "initial_population_dtype": (
+                    None
+                    if item.initial_population is None
+                    else item.initial_population.dtype.str
+                ),
                 "initial_objectives": (
                     None
                     if item.initial_objectives is None
                     else item.initial_objectives.tolist()
                 ),
+                "initial_objectives_sha256": _array_sha256(item.initial_objectives),
                 "moea_elapsed_ns": item.moea_elapsed_ns,
                 "adapter_setup_ns": item.adapter_setup_ns,
                 "pymoo_run_ns": item.pymoo_run_ns,
@@ -87,12 +106,12 @@ def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
 def _frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
     objectives = next(iter(frame.consolidated_fronts.values())).shape[1]
     return {
-        "schema": "final-frame-result-1",
+        "schema": "final-frame-result-2",
         "snapshot_id": frame.snapshot_id,
         "frame_id": frame.frame_id,
         "protocol_version": frame.protocol_version,
         "dataset_split": frame.dataset_split,
-        "moea_id": frame.moea_id,
+        "evaluator_moea_ids": list(frame.evaluator_moea_ids),
         "budget_id": frame.budget_id,
         "candidate_ids": list(frame.candidate_ids),
         "raw_observations_sha256": raw_sha256,
@@ -111,6 +130,8 @@ def _frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
         "scores": [
             {
                 "candidate_id": item.candidate_id,
+                "evaluator_moea_id": item.evaluator_moea_id,
+                "evaluation_configuration_id": item.evaluation_configuration_id,
                 "instance_id": item.instance_id,
                 "repetition": item.repetition,
                 "hypervolume": item.hypervolume,
@@ -120,6 +141,8 @@ def _frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
         "median_fronts": [
             {
                 "candidate_id": item.candidate_id,
+                "evaluator_moea_id": item.evaluator_moea_id,
+                "evaluation_configuration_id": item.evaluation_configuration_id,
                 "instance_id": item.instance_id,
                 "repetition": item.repetition,
                 "hypervolume": item.hypervolume,
@@ -135,3 +158,9 @@ def _json_bytes(value: dict[str, Any]) -> bytes:
     return (
         json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n"
     ).encode()
+
+
+def _array_sha256(values: Any) -> str | None:
+    if values is None:
+        return None
+    return sha256(values.tobytes()).hexdigest()

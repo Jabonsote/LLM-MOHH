@@ -9,7 +9,7 @@ from mohh.operators.permutation import cycle_pair, pmx_pair
 from tests.integration.smoke_searches import MOEA_COMPONENT, run_moea
 
 
-def evaluate_real_instances(files, instances, ge_operator, llm_operator):
+def evaluate_real_instances(files, instances, ge_operator, llm_operator, model_id):
     operators = {
         "ge": ge_operator,
         "llamea": llm_operator,
@@ -23,13 +23,15 @@ def evaluate_real_instances(files, instances, ge_operator, llm_operator):
     for candidate_id, operator in operators.items():
         observations.extend(
             _candidate_observations(
-                candidate_id, operator, files, instances, instance_hashes
+                candidate_id, operator, files, instances, instance_hashes, model_id
             )
         )
     return tuple(observations)
 
 
-def _candidate_observations(candidate_id, operator, files, instances, instance_hashes):
+def _candidate_observations(
+    candidate_id, operator, files, instances, instance_hashes, model_id
+):
     results = []
     for index, path in enumerate(files):
         instance_hash = instance_hashes[path.name]
@@ -60,6 +62,22 @@ def _candidate_observations(candidate_id, operator, files, instances, instance_h
                     elapsed_ns,
                     result.adapter_setup_ns,
                     result.pymoo_run_ns,
+                    evaluation_configuration_id=(
+                        f"{moea_budget_id(MOEA_COMPONENT)}-cx-prob-1-null-mutation"
+                    ),
+                    initial_population_group_id=(
+                        f"{path.name}-repetition-{repetition}"
+                    ),
+                    sampling_configuration_id="PermutationRandomSampling",
+                    sampling_seed=seed,
+                    generator_moea_id=(
+                        "moead" if candidate_id in {"ge", "llamea"} else None
+                    ),
+                    generator_model_id=(model_id if candidate_id == "llamea" else None),
+                    representative="Best" if candidate_id == "ge" else None,
+                    mutation_id="none",
+                    crossover_probability=1.0,
+                    mutation_probability=0.0,
                 )
             )
     return results

@@ -111,7 +111,9 @@ def _execute(files, grammar_source, llm_config):
         load_started = perf_counter_ns()
         instances[path.name] = load_kc(path)
         timings["kc_parse_ns"][path.name] = perf_counter_ns() - load_started
-    observations = evaluate_real_instances(files, instances, ge_operator, llm_operator)
+    observations = evaluate_real_instances(
+        files, instances, ge_operator, llm_operator, llm_config.model
+    )
     candidates = {
         "ge": ge_details,
         "llamea": llm_details,
