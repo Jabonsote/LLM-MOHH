@@ -1,6 +1,7 @@
 """Tests for provider-backed, non-executing LLaMEA proposal generation."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -9,7 +10,12 @@ from mohh.infrastructure.checkpoints import (
     load_llamea_checkpoint,
     save_llamea_checkpoint,
 )
-from mohh.infrastructure.llm import LlmError, MockProvider, ReplayProvider
+from mohh.infrastructure.llm import (
+    LlmError,
+    MockProvider,
+    RecordingProvider,
+    ReplayProvider,
+)
 from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.ranking import rank_cohort
 from mohh.search.llamea import (
@@ -71,6 +77,63 @@ def test_provider_generator_sends_effective_generation_parameters():
     generator("candidate-1", 0)
 
     assert provider.request_records[0].parameters == (("temperature", 0.2),)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "diagnostic"),
+    (
+        ("model", "different-model", "model does not match"),
+        ("request_id", "other-request", "request identity does not match"),
+        ("prompt_sha256", "0" * 64, "prompt hash does not match"),
+        ("effective_sha256", "1" * 64, "request hash does not match"),
+    ),
+)
+def test_generator_rejects_response_for_different_effective_request(
+    field, value, diagnostic
+):
+    request = LlmRequest("parent", "requested-model", request_id="llamea-0")
+    response = replace(
+        LlmResponse(
+            "proposal",
+            request.model,
+            request_id=request.request_id,
+            prompt_sha256=request.prompt_sha256,
+            effective_sha256=request.effective_sha256,
+            parameters=request.parameters,
+        ),
+        **{field: value},
+    )
+
+    class MismatchedResponseProvider(RecordingProvider):
+        def complete(self, effective_request):
+            self.record_attempt(effective_request, response, "completed")
+            return response
+
+    provider = MismatchedResponseProvider()
+    validation_calls = []
+    parsing_calls = []
+    generator = LlmProposalGenerator(
+        provider,
+        "requested-model",
+        str,
+        lambda text: parsing_calls.append(text),
+        validate=lambda text: validation_calls.append(text),
+    )
+
+    with pytest.raises(InvalidProposalError) as captured:
+        generator("parent", 0)
+
+    error = captured.value
+    assert error.stage == "provider"
+    assert error.cause_type.startswith("ResponseIdentityMismatch:")
+    assert diagnostic in error.cause_type
+    assert error.request_id == "llamea-0"
+    assert error.response_received
+    assert error.retryable is False
+    assert len(provider.attempt_records) == 1
+    assert provider.attempt_records[0].request_id == "llamea-0"
+    assert validation_calls == []
+    assert parsing_calls == []
 
 
 def test_provider_generator_supports_verified_replay():
