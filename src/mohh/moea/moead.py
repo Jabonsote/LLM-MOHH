@@ -1,6 +1,7 @@
 """MOEA/D adapter with a small, explicit experiment contract."""
 
 from dataclasses import dataclass
+from time import perf_counter_ns
 from typing import Any
 
 import numpy as np
@@ -50,6 +51,7 @@ class MoeadAdapter:
 
     def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
         validate_seed(seed)
+        setup_started = perf_counter_ns()
         directions = get_reference_directions(
             "das-dennis", problem.n_obj, n_partitions=config.partitions
         )
@@ -66,6 +68,8 @@ class MoeadAdapter:
             mutation=self.mutation,
         )
         record_initial_evaluation(algorithm)
+        setup_time_ns = perf_counter_ns() - setup_started
+        solve_started = perf_counter_ns()
         result = minimize(
             problem,
             algorithm,
@@ -73,6 +77,7 @@ class MoeadAdapter:
             seed=seed,
             verbose=False,
         )
+        solve_time_ns = perf_counter_ns() - solve_started
         internal_generations = int(result.algorithm.n_gen)
         recorder = result.algorithm.evaluator.callback
         return MoeaResult(
@@ -87,4 +92,6 @@ class MoeadAdapter:
             status="completed",
             initial_population=recorder.solutions,
             initial_objectives=recorder.objectives,
+            setup_time_ns=setup_time_ns,
+            solve_time_ns=solve_time_ns,
         )

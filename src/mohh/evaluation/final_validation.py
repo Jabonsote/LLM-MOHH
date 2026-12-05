@@ -70,6 +70,8 @@ def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...])
             "initial_population": _array_identity(item.initial_population),
             "initial_objectives": _array_identity(item.initial_objectives),
             "moea_elapsed_ns": item.moea_elapsed_ns,
+            "setup_time_ns": item.setup_time_ns,
+            "solve_time_ns": item.solve_time_ns,
         }
         for item in observations
     ]

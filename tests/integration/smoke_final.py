@@ -3,6 +3,7 @@
 import json
 from dataclasses import asdict, replace
 from pathlib import Path
+from time import perf_counter_ns
 from typing import Any
 
 from mohh.evaluation.final import evaluate_final_frames
@@ -32,6 +33,7 @@ def run_final_smoke(
     model: str, output_root: Path, test_directory: Path = TEST_DIRECTORY
 ) -> dict[str, Any]:
     """Use synthetic training search and two real held-out KC instances."""
+    workflow_started = perf_counter_ns()
     files = selected_test_instances(test_directory)
     grammar_source = GRAMMAR_PATH.read_bytes()
     manifest_source = DATASET_MANIFEST_PATH.read_bytes()
@@ -49,8 +51,12 @@ def run_final_smoke(
     run.write_artifact("resources", "mqap-original-test-smoke.json", manifest_source)
 
     try:
-        observations, candidates, provider = _execute(files, grammar_source, llm_config)
+        observations, candidates, provider, timings = _execute(
+            files, grammar_source, llm_config
+        )
         frames = evaluate_final_frames(observations)
+        timings["workflow_through_scoring_ns"] = perf_counter_ns() - workflow_started
+        run.write_artifact("resources", "phase-timings.json", _json_bytes(timings))
         run.write_artifact("operators", "candidates.json", _json_bytes(candidates))
         run.write_artifact(
             "llm",
@@ -68,7 +74,7 @@ def run_final_smoke(
             _json_bytes([asdict(item) for item in provider.response_records]),
         )
         publish_final_evaluation(run, observations, frames)
-        summary = _summary(run, files, observations, frames, model)
+        summary = _summary(run, files, observations, frames, model, timings)
         run.write_artifact("reports", "smoke-summary.json", _json_bytes(summary))
         summary["verified_artifact_count"] = len(run.verify())
         run.publish_status("completed", summary)
@@ -81,24 +87,38 @@ def run_final_smoke(
 
 
 def _execute(files, grammar_source, llm_config):
+    timings: dict[str, Any] = {
+        "dataset_load_ns": {},
+        "candidate_generation_ns": {},
+    }
+    ge_started = perf_counter_ns()
     ge_operator, ge_details = generate_ge_candidate(grammar_source.decode("utf-8"))
+    timings["candidate_generation_ns"]["ge"] = perf_counter_ns() - ge_started
     provider = OllamaProvider(
         llm_config.model, llm_config.endpoint or "http://127.0.0.1:11434"
     )
+    llm_started = perf_counter_ns()
     llm_operator, llm_details = generate_llamea_candidate(
         provider, llm_config.model, LLM_CONFIG_PATH
     )
-    instances = {path.name: load_kc(path) for path in files}
+    timings["candidate_generation_ns"]["llm_request_and_selection"] = (
+        perf_counter_ns() - llm_started
+    )
+    instances = {}
+    for path in files:
+        load_started = perf_counter_ns()
+        instances[path.name] = load_kc(path)
+        timings["dataset_load_ns"][path.name] = perf_counter_ns() - load_started
     observations = evaluate_real_instances(files, instances, ge_operator, llm_operator)
     candidates = {
         "ge": ge_details,
         "llamea": llm_details,
         "classics": ["cx", "pmx"],
     }
-    return observations, candidates, provider
+    return observations, candidates, provider, timings
 
 
-def _summary(run, files, observations, frames, model):
+def _summary(run, files, observations, frames, model, timings):
     return {
         "experiment_id": run.experiment_id,
         "run_id": run.run_id,
@@ -110,6 +130,7 @@ def _summary(run, files, observations, frames, model):
         "objective_evaluations": sum(
             item.objective_evaluations for item in observations
         ),
+        "timings": timings,
         "frame_snapshot_ids": {
             name: frame.snapshot_id for name, frame in frames.items()
         },
