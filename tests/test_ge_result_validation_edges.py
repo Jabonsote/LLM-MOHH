@@ -9,6 +9,7 @@ import pytest
 
 from mohh.cli import main
 from mohh.experiments.ge_verification import artifact_hash, verify_run
+from mohh.identity import config_id
 from mohh.infrastructure.checkpoints.codec import digest, encode
 from mohh.infrastructure.checkpoints.ge import load_checkpoint
 from mohh.infrastructure.checkpoints.models import CheckpointIdentity
@@ -105,6 +106,7 @@ def _downgrade_checkpoint(
         checkpoint["schema"] = schema
         checkpoint["identity"]["protocol_version"] = protocol
         search_config = checkpoint["state"]["search_config"]
+        search_config.pop("variation_profile", None)
         if schema == "ge-checkpoint-9":
             search_config.pop("rejection_attempt_factor")
         if schema in {"ge-checkpoint-9", "ge-checkpoint-10"}:
@@ -287,6 +289,29 @@ def test_verifier_reads_legacy_run_checkpoint_without_enabling_resume(
             run_copy / document["checkpoint"]["path"],
             expected_identity=CheckpointIdentity(document["experiment_id"], protocol),
         )
+
+
+def test_verifier_migrates_ge_checkpoint_13_profile_to_modern(run_copy: Path) -> None:
+    document = _read_run(run_copy)
+    config_path = run_copy / "config.resolved.json"
+    resolved = json.loads(config_path.read_text(encoding="utf-8"))
+    resolved["search"].pop("variation_profile")
+    config_path.write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
+    document["configuration"] = resolved
+    document["experiment_id"] = config_id(
+        {"configuration": resolved, "provenance": document["provenance"]}
+    )
+
+    def downgrade_profile(checkpoint: dict[str, Any]) -> None:
+        checkpoint["schema"] = "ge-checkpoint-13"
+        checkpoint["identity"]["experiment_id"] = document["experiment_id"]
+        checkpoint["identity"]["protocol_version"] = "ge-search-6"
+        checkpoint["state"]["search_config"].pop("variation_profile")
+
+    _rewrite_checkpoint(run_copy, document, downgrade_profile)
+    _write_run(run_copy, document)
+
+    assert verify_run(run_copy)
 
 
 def test_verifier_rejects_unsupported_checkpoint_schema_protocol_pair(
