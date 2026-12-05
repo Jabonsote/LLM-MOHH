@@ -1,8 +1,8 @@
-"""Opt-in live LLaMEA smoke using only a local Ollama model and safe operators."""
+"""Opt-in end-to-end LLaMEA smoke using a local model and isolated code."""
 
-import hashlib
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,14 +14,19 @@ from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation import EvaluationContext
 from mohh.infrastructure import (
     BubblewrapSandbox,
+    PermutationSourceArtifact,
     SandboxPolicy,
     sandboxed_permutation_crossover,
+)
+from mohh.infrastructure.checkpoints import (
+    CheckpointIdentity,
+    load_llamea_checkpoint,
+    save_llamea_checkpoint,
 )
 from mohh.infrastructure.llm import OllamaProvider
 from mohh.infrastructure.llm_ledger import JsonlLlmLedger
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
-from mohh.operators.permutation import cycle_pair
 from mohh.problems.mqap import MQAP
 from mohh.search.llamea import (
     LLaMEAConfig,
@@ -30,6 +35,28 @@ from mohh.search.llamea import (
     permutation_cohort_evaluator,
     run_llamea,
 )
+
+_INITIAL_CX_SOURCE = """def cycle_child(first, second):
+    size = len(first)
+    child = second[:]
+    positions = {value: index for index, value in enumerate(first)}
+    visited = set()
+    cycle = 0
+    for start in range(size):
+        if start in visited:
+            continue
+        index = start
+        while index not in visited:
+            visited.add(index)
+            if cycle % 2 == 0:
+                child[index] = first[index]
+            index = positions[second[index]]
+        cycle += 1
+    return child
+
+def crossover(parent_a, parent_b, random_seed):
+    return cycle_child(parent_a, parent_b), cycle_child(parent_b, parent_a)
+"""
 
 
 @pytest.mark.skipif(not os.getenv("MOHH_OLLAMA_MODEL"), reason="local model opt-in")
@@ -59,11 +86,20 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
         )
 
     context = EvaluationContext("ollama-smoke", ("synthetic",), "moead", 42, "g1")
-    evaluator = permutation_cohort_evaluator(
-        lambda operator: operator, {"synthetic": problem}, context, run
-    )
     sandbox = BubblewrapSandbox()
     policy = SandboxPolicy(max_seconds=2.0, max_output_bytes=16_384)
+
+    def resolve_operator(candidate):
+        return sandboxed_permutation_crossover(
+            candidate.source,
+            sandbox,
+            policy,
+            function_name=candidate.function_name,
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        resolve_operator, {"synthetic": problem}, context, run
+    )
 
     def render(incumbent):
         current = getattr(incumbent, "source", "the trusted initial cycle crossover")
@@ -81,9 +117,7 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
         )
 
     def parse(source):
-        return sandboxed_permutation_crossover(
-            source, sandbox, policy, function_name="crossover"
-        )
+        return PermutationSourceArtifact.create(source)
 
     generator = build_proposal_generator(
         generation_config,
@@ -96,17 +130,16 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
         parse,
     )
     result = run_llamea(
-        cycle_pair,
+        PermutationSourceArtifact.create(_INITIAL_CX_SOURCE),
         LLaMEAConfig(iterations=1, generation_retries=2),
         generate=generator,
         evaluate_cohort=evaluator,
-        candidate_fingerprint=lambda operator: hashlib.sha256(
-            getattr(operator, "source", "trusted:cycle_pair").encode("utf-8")
-        ).hexdigest(),
+        candidate_fingerprint=lambda artifact: artifact.artifact_sha256,
     )
 
     assert result.iterations == 1
-    assert getattr(result.proposals[0], "source", "").startswith("def crossover(")
+    assert isinstance(result.proposals[0], PermutationSourceArtifact)
+    assert result.proposals[0].source.startswith("def crossover(")
     assert 1 <= generator.requests_used <= 3
     assert evaluator.ranking_snapshot is not None
     assert evaluator.ranking_snapshot.candidate_ids == (
@@ -122,3 +155,24 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
         for _ in range(generator.requests_used)
         for event_type in ("llm.request", "llm.attempt", "llm.response")
     )
+    checkpoint_identity = CheckpointIdentity("llamea-local-smoke", "llamea-1")
+    checkpoint_path = tmp_path / "checkpoint.json"
+    assert result.checkpoint_state is not None
+    save_llamea_checkpoint(
+        checkpoint_path,
+        identity=checkpoint_identity,
+        state=result.checkpoint_state,
+        encode_candidate=lambda artifact: artifact.to_payload(),
+    )
+    _, restored = load_llamea_checkpoint(
+        checkpoint_path,
+        expected_identity=checkpoint_identity,
+        decode_candidate=_decode_artifact,
+    )
+    assert restored.incumbent.artifact_sha256 == result.incumbent.artifact_sha256
+
+
+def _decode_artifact(payload):
+    if not isinstance(payload, Mapping):
+        raise ValueError("checkpoint candidate must be an object")
+    return PermutationSourceArtifact.from_payload(payload)

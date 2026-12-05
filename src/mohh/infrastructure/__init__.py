@@ -5,6 +5,9 @@ from mohh.infrastructure.code_validation import (
     extract_source,
     validate_source,
 )
+from mohh.infrastructure.permutation_source_artifact import (
+    PermutationSourceArtifact,
+)
 from mohh.infrastructure.sandbox import (
     BubblewrapSandbox,
     RejectingSandbox,
@@ -30,6 +33,7 @@ __all__ = [
     "SandboxResult",
     "SandboxedOperatorError",
     "SandboxedPermutationCrossover",
+    "PermutationSourceArtifact",
     "extract_source",
     "validate_source",
     "probe_sandbox",
