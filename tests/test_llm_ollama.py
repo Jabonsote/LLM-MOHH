@@ -1,0 +1,92 @@
+"""Unit tests for the local-only Ollama adapter."""
+
+import json
+
+import pytest
+
+from mohh.infrastructure.llm import LlmProviderError, LlmRequest, OllamaProvider
+from mohh.search.llamea.generation_config import LlmGenerationConfig
+
+
+class _Response:
+    def __init__(self, payload: dict[str, object]):
+        self._body = json.dumps(payload).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return None
+
+    def read(self):
+        return self._body
+
+
+def test_ollama_adapter_passes_effective_request_and_records_usage(monkeypatch):
+    captured = []
+    payload = {
+        "model": "small-local",
+        "response": "CX",
+        "prompt_eval_count": 12,
+        "eval_count": 2,
+        "created_at": "local-response-1",
+    }
+
+    def fake_urlopen(request, timeout):
+        captured.append((request, timeout))
+        return _Response(payload)
+
+    monkeypatch.setattr("mohh.infrastructure.llm_ollama.urlopen", fake_urlopen)
+    provider = OllamaProvider("small-local")
+    request = LlmRequest("choose CX", "small-local", "smoke-1", (("temperature", 0),))
+
+    response = provider.complete(request)
+
+    sent = json.loads(captured[0][0].data)
+    assert sent["prompt"] == "choose CX"
+    assert sent["options"] == {"temperature": 0}
+    assert captured[0][1] == 120
+    assert response.text == "CX"
+    assert response.input_tokens == 12
+    assert response.output_tokens == 2
+    assert response.prompt_sha256 == request.prompt_sha256
+    assert provider.request_records[0].effective_sha256 == request.effective_sha256
+    assert provider.attempt_records[0].status == "completed"
+
+
+def test_ollama_adapter_rejects_remote_endpoint():
+    with pytest.raises(ValueError, match="local HTTP"):
+        OllamaProvider("small-local", "https://example.invalid")
+
+
+def test_llm_generation_identity_includes_configurable_model_and_parameters():
+    config = LlmGenerationConfig.from_mapping(
+        {
+            "provider": "ollama",
+            "model": "small-a",
+            "parameters": {"temperature": 0, "num_predict": 8},
+            "max_requests": 2,
+            "endpoint": "http://127.0.0.1:11434",
+        }
+    )
+    changed = LlmGenerationConfig.from_mapping(
+        {**config.to_mapping(), "model": "small-b"}
+    )
+
+    assert config.parameters == (("num_predict", 8), ("temperature", 0))
+    assert config.identity != changed.identity
+    assert LlmGenerationConfig.from_mapping(config.to_mapping()) == config
+
+
+def test_ollama_adapter_records_server_failures(monkeypatch):
+    def fail_urlopen(*_args, **_kwargs):
+        raise TimeoutError("local server timeout")
+
+    monkeypatch.setattr("mohh.infrastructure.llm_ollama.urlopen", fail_urlopen)
+    provider = OllamaProvider("small-local")
+
+    with pytest.raises(LlmProviderError, match="local server timeout"):
+        provider.complete(LlmRequest("prompt", "small-local", "timeout-1"))
+
+    assert provider.attempt_records[0].status == "error"
+    assert provider.attempt_records[0].error is not None

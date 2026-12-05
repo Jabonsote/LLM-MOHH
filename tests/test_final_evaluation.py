@@ -1,0 +1,261 @@
+"""Protocol tests for isolated final evaluation frames."""
+
+import json
+from dataclasses import replace
+from hashlib import sha256
+
+import numpy as np
+import pytest
+
+from mohh.evaluation.final import (
+    FRAME_METHODS,
+    FinalObservation,
+    evaluate_final_frame,
+    evaluate_final_frames,
+)
+from mohh.experiments import ExperimentStore, publish_final_evaluation
+
+
+def _observation(candidate, method, instance, repetition, front):
+    return FinalObservation(
+        candidate,
+        method,
+        instance,
+        sha256(instance.encode()).hexdigest(),
+        "synthetic",
+        repetition,
+        f"{candidate}-{instance}-{repetition}",
+        500 + repetition,
+        "moead-v1",
+        "budget-small-v1",
+        1,
+        4,
+        1,
+        4,
+        np.asarray(front),
+    )
+
+
+def _observations() -> tuple[FinalObservation, ...]:
+    data = (
+        ("ge-best", "ge", 0.0),
+        ("llm-best", "llamea", 1.0),
+        ("cx", "cx", 2.0),
+        ("pmx", "pmx", 3.0),
+        ("ox", "ox", 4.0),
+    )
+    return tuple(
+        _observation(
+            candidate,
+            method,
+            f"instance-{instance_index}",
+            0,
+            [[offset, 5.0 - offset], [offset + 0.5, 4.0 - offset]],
+        )
+        for candidate, method, offset in data
+        for instance_index in range(2)
+    )
+
+
+def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
+    result = evaluate_final_frames(_observations())
+
+    assert set(result) == {
+        "ge_vs_classics",
+        "llamea_vs_classics",
+        "llamea_vs_ge",
+        "all",
+    }
+    assert result["ge_vs_classics"].candidate_ids == ("cx", "ge-best", "pmx")
+    assert result["llamea_vs_classics"].candidate_ids == (
+        "cx",
+        "llm-best",
+        "pmx",
+    )
+    assert result["llamea_vs_ge"].candidate_ids == ("ge-best", "llm-best")
+    assert result["all"].candidate_ids == ("cx", "ge-best", "llm-best", "pmx")
+    assert "ox" not in result["all"].candidate_ids
+    for frame in result.values():
+        assert len(frame.observations) == len(frame.scores)
+        assert set(frame.instance_bounds) == {"instance-0", "instance-1"}
+        assert set(frame.consolidated_fronts) == set(frame.instance_bounds)
+        assert set(frame.normalized_consolidated_fronts) == set(frame.instance_bounds)
+        assert all(
+            not front.flags.writeable
+            for front in frame.normalized_consolidated_fronts.values()
+        )
+        assert all(np.isfinite(score.hypervolume) for score in frame.scores)
+        assert len(frame.median_fronts) == len(frame.candidate_ids) * 2
+        assert frame.protocol_version == "final-hv-v1"
+
+
+def test_a_single_frame_can_be_evaluated_without_unrelated_methods():
+    selected = tuple(
+        item for item in _observations() if item.method in {"ge", "cx", "pmx"}
+    )
+
+    result = evaluate_final_frame(selected, "ge_vs_classics")
+
+    assert result.frame_id == "ge_vs_classics"
+    assert set(result.candidate_ids) == {"ge-best", "cx", "pmx"}
+    with pytest.raises(ValueError, match="missing participant"):
+        evaluate_final_frame(selected, "llamea_vs_ge")
+
+
+def test_a_ge_change_does_not_contaminate_llamea_classics_frame():
+    baseline = evaluate_final_frames(_observations())
+    changed = list(_observations())
+    original = changed[0]
+    changed[0] = _observation(
+        original.candidate_id,
+        original.method,
+        original.instance_id,
+        original.repetition,
+        original.front + np.asarray([[0.25, 0.0], [0.25, 0.0]]),
+    )
+    updated = evaluate_final_frames(tuple(changed))
+
+    assert (
+        baseline["llamea_vs_classics"].instance_bounds
+        == updated["llamea_vs_classics"].instance_bounds
+    )
+    assert baseline["ge_vs_classics"].instance_bounds != (
+        updated["ge_vs_classics"].instance_bounds
+    )
+    assert baseline["llamea_vs_ge"].instance_bounds != (
+        updated["llamea_vs_ge"].instance_bounds
+    )
+
+
+@pytest.mark.parametrize("method", ["ge", "llamea", "cx", "pmx", "ox"])
+def test_observations_copy_and_freeze_raw_fronts(method):
+    source = np.asarray([[1.0, 2.0], [2.0, 1.0]])
+    item = _observation("candidate", method, "instance", 0, source)
+    source[0, 0] = -100.0
+
+    assert item.front[0, 0] == 1.0
+    assert not item.front.flags.writeable
+
+
+def test_frames_reject_degenerate_normalization_without_silent_nan():
+    observations = tuple(
+        _observation(name, method, "instance", 0, [[value, 1.0]])
+        for name, method, value in (
+            ("ge", "ge", 1.0),
+            ("llm", "llamea", 2.0),
+            ("cx", "cx", 3.0),
+            ("pmx", "pmx", 4.0),
+        )
+    )
+
+    with pytest.raises(ValueError, match="degenerate scale"):
+        evaluate_final_frames(observations)
+
+
+def test_frames_reject_training_data_mixed_context_and_unpaired_runs():
+    baseline = _observations()
+    with pytest.raises(ValueError, match="test or synthetic"):
+        replace(baseline[0], dataset_split="train")
+    with pytest.raises(ValueError, match="mix datasets, MOEAs, or budgets"):
+        evaluate_final_frames(
+            (baseline[0], replace(baseline[1], budget_id="budget-other"), *baseline[2:])
+        )
+    with pytest.raises(ValueError, match="same seed"):
+        evaluate_final_frames(
+            (baseline[0], replace(baseline[1], seed=999), *baseline[2:])
+        )
+    incomplete = tuple(
+        item
+        for item in baseline
+        if not (item.candidate_id == "pmx" and item.instance_id == "instance-0")
+    )
+    with pytest.raises(ValueError, match="incomplete or unpaired"):
+        evaluate_final_frames(incomplete)
+
+
+def test_median_front_is_an_observed_run_selected_by_sorted_hypervolume():
+    observations = tuple(
+        replace(
+            item,
+            repetition=repetition,
+            run_id=f"{item.run_id}-{repetition}",
+            seed=item.seed + repetition * 100,
+            front=item.front + np.asarray([[repetition * 0.1, -repetition * 0.1]] * 2),
+        )
+        for item in _observations()
+        for repetition in range(3)
+    )
+
+    frame = evaluate_final_frames(observations)["all"]
+
+    for median in frame.median_fronts:
+        scores = sorted(
+            (
+                item
+                for item in frame.scores
+                if item.candidate_id == median.candidate_id
+                and item.instance_id == median.instance_id
+            ),
+            key=lambda item: item.hypervolume,
+        )
+        assert median.hypervolume == scores[1].hypervolume
+        assert median.repetition == scores[1].repetition
+        assert not median.raw_front.flags.writeable
+        assert not median.normalized_front.flags.writeable
+
+
+def test_frame_snapshot_identity_tracks_context_and_raw_fronts():
+    first = evaluate_final_frames(_observations())
+    changed = list(_observations())
+    old = changed[0]
+    changed[0] = _observation(
+        old.candidate_id,
+        old.method,
+        old.instance_id,
+        old.repetition,
+        old.front + np.asarray([[0.0, 0.1], [0.0, 0.1]]),
+    )
+    second = evaluate_final_frames(tuple(changed))
+
+    assert first["all"].snapshot_id != second["all"].snapshot_id
+    assert first["llamea_vs_classics"].snapshot_id == (
+        second["llamea_vs_classics"].snapshot_id
+    )
+
+
+def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
+    assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx"}
+    with pytest.raises(TypeError):
+        FRAME_METHODS["new"] = frozenset({"ge"})
+
+
+def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_path):
+    observations = _observations()
+    frames = evaluate_final_frames(observations)
+    run = ExperimentStore(tmp_path).create_run(
+        {"protocol": "final-smoke"}, {"dataset": "synthetic"}, seed=500
+    )
+
+    artifacts = publish_final_evaluation(run, observations, frames)
+
+    assert {item["path"] for item in artifacts} == {
+        f"results/final-frame-{name}.json" for name in FRAME_METHODS
+    }
+    raw = json.loads((run.directory / "raw/final-observations.json").read_text())
+    assert len(raw["observations"]) == len(observations)
+    for artifact in artifacts:
+        content = (run.directory / artifact["path"]).read_bytes()
+        assert sha256(content).hexdigest() == artifact["sha256"]
+        snapshot = json.loads(content)
+        assert (
+            snapshot["raw_observations_sha256"]
+            == sha256(
+                (run.directory / "raw/final-observations.json").read_bytes()
+            ).hexdigest()
+        )
+        assert snapshot["dataset_split"] == "synthetic"
+        assert len(snapshot["median_fronts"]) == len(snapshot["candidate_ids"]) * 2
+        assert set(snapshot["normalized_consolidated_fronts"]) == {
+            "instance-0",
+            "instance-1",
+        }

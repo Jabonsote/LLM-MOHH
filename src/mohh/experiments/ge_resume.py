@@ -15,8 +15,8 @@ from mohh.experiments.ge_artifacts import (
     publish_checkpoint,
     publish_run,
     record_failure,
-    result_payload,
 )
+from mohh.experiments.ge_result_payload import result_payload
 from mohh.experiments.ge_resume_state import (
     InterruptedRun,
     load_interrupted_run,

@@ -1,0 +1,36 @@
+"""Explicit composition of configured LLM providers and proposal parsing."""
+
+from collections.abc import Callable, Mapping
+from typing import TypeVar
+
+from mohh.infrastructure.llm_contracts import LlmProvider
+from mohh.search.llamea.generation_config import LlmGenerationConfig
+from mohh.search.llamea.provider import LlmProposalGenerator
+
+Candidate = TypeVar("Candidate")
+ProviderFactory = Callable[[LlmGenerationConfig], LlmProvider]
+
+
+def build_proposal_generator(
+    config: LlmGenerationConfig,
+    providers: Mapping[str, ProviderFactory],
+    render: Callable[[object], str],
+    parse: Callable[[str], Candidate],
+) -> LlmProposalGenerator:
+    """Resolve one injected provider factory and build its configured adapter."""
+    factory = providers.get(config.provider)
+    if factory is None:
+        available = ", ".join(sorted(providers)) or "none"
+        raise ValueError(
+            f"unknown LLM provider {config.provider!r}; available: {available}"
+        )
+    provider = factory(config)
+    return LlmProposalGenerator(
+        provider,
+        config.model,
+        render,
+        parse,
+        max_requests=config.max_requests,
+        configuration_id=config.identity,
+        parameters=config.parameters,
+    )

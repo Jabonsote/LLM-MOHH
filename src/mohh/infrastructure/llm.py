@@ -9,6 +9,7 @@ from mohh.infrastructure.llm_contracts import (
     LlmRequestRecord,
     LlmResponse,
 )
+from mohh.infrastructure.llm_ollama import OllamaProvider
 from mohh.infrastructure.llm_recording import RecordingProvider
 from mohh.infrastructure.llm_replay import (
     LlmProviderError,
@@ -53,6 +54,7 @@ __all__ = [
     "LlmRequestRecord",
     "LlmResponse",
     "MockProvider",
+    "OllamaProvider",
     "ReplayProvider",
     "TokenUsage",
 ]

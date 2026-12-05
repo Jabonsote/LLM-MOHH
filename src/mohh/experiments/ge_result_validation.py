@@ -5,6 +5,10 @@ from typing import Any
 
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge_representative_validation import representatives_match
+from mohh.experiments.ge_result_details import (
+    matches_instance_results,
+    matches_population,
+)
 from mohh.identity import config_id
 from mohh.search.ge.evaluator_checkpoint import decode_state
 from mohh.search.ge.models import GESearchConfig
@@ -17,10 +21,17 @@ def validate_result_summary(
     config: dict[str, Any],
     *,
     require_representatives: bool = False,
+    require_extended_results: bool = False,
 ) -> bool:
     ranking = _ranking_from_state(state.evaluation_state, config)
     return ranking is not None and _matches(
-        state, checkpoint, result, config, ranking, require_representatives
+        state,
+        checkpoint,
+        result,
+        config,
+        ranking,
+        require_representatives,
+        require_extended_results,
     )
 
 
@@ -47,12 +58,14 @@ def _matches(
     config: dict[str, Any],
     ranking: Any,
     require_representatives: bool,
+    require_extended_results: bool,
 ) -> bool:
     if not _matches_budget(state, checkpoint, result, config):
         return False
     return (
         _matches_ranking(result, ranking)
-        and _matches_population(state, result)
+        and matches_population(state, result, require_extended_results)
+        and (not require_extended_results or matches_instance_results(result, ranking))
         and representatives_match(result, config, require_representatives)
     )
 
@@ -104,40 +117,6 @@ def _matches_ranking(result: Any, ranking: Any) -> bool:
     if ranks != dict(ranking.ranks) or fitness != dict(ranking.fitness):
         return False
     return all(_finite_number(value) for value in (*ranks.values(), *fitness.values()))
-
-
-def _matches_population(state: Any, result: dict[str, Any]) -> bool:
-    population = result.get("population")
-    return (
-        isinstance(population, list)
-        and len(population) == len(state.population)
-        and all(
-            _same_individual(saved, current)
-            for saved, current in zip(state.population, population, strict=True)
-        )
-    )
-
-
-def _same_individual(saved: Any, current: Any) -> bool:
-    phenotype = saved.mapping.phenotype
-    return (
-        isinstance(current, dict)
-        and current.get("candidate_id") == saved.candidate_id
-        and _integer_genome(current.get("genome"), saved.genome)
-        and type(current.get("fitness")) in (int, float)
-        and math.isfinite(current["fitness"])
-        and current.get("fitness") == saved.fitness
-        and current.get("phenotype")
-        == (list(phenotype) if phenotype is not None else None)
-    )
-
-
-def _integer_genome(value: Any, expected: tuple[int, ...]) -> bool:
-    return (
-        isinstance(value, list)
-        and all(type(codon) is int for codon in value)
-        and value == list(expected)
-    )
 
 
 def _finite_number(value: Any) -> bool:

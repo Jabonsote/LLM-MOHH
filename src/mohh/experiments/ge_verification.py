@@ -21,7 +21,11 @@ def verify_run(directory: Path) -> bool:
             return False
         document = read_object(directory / "run.json")
         schema = document.get("schema")
-        if set(document) != _RUN_FIELDS or schema not in {"ge-run-1", "ge-run-2"}:
+        if set(document) != _RUN_FIELDS or schema not in {
+            "ge-run-1",
+            "ge-run-2",
+            "ge-run-3",
+        }:
             return False
         if document.get("content_sha256") != artifact_hash(document):
             return False
@@ -92,8 +96,10 @@ def _valid_result_record(value: Any, schema: str) -> bool:
         "fitness",
         "population",
     }
-    if schema == "ge-run-2":
+    if schema != "ge-run-1":
         fields.add("representatives")
+    if schema == "ge-run-3":
+        fields.add("instance_results")
     return isinstance(value, dict) and set(value) == fields
 
 
@@ -125,7 +131,8 @@ def _verify_checkpoint(
         checkpoint,
         document["result"],
         config,
-        require_representatives=document["schema"] == "ge-run-2",
+        require_representatives=document["schema"] != "ge-run-1",
+        require_extended_results=document["schema"] == "ge-run-3",
     )
 
 

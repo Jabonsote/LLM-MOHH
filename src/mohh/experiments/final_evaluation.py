@@ -1,0 +1,108 @@
+"""Persistence adapters for immutable final-evaluation snapshots."""
+
+import json
+from collections.abc import Mapping
+from typing import Any
+
+from mohh.evaluation.final import FinalFrameResult, FinalObservation
+from mohh.experiments.store import ExperimentRun
+
+
+def publish_final_evaluation(
+    run: ExperimentRun,
+    observations: tuple[FinalObservation, ...],
+    frames: Mapping[str, FinalFrameResult],
+) -> tuple[dict[str, Any], ...]:
+    """Persist raw fronts once and publish one traceable artifact per frame."""
+    raw = _raw_payload(observations)
+    raw_record = run.write_artifact("raw", "final-observations.json", _json_bytes(raw))
+    published = []
+    for frame_id, frame in sorted(frames.items()):
+        if frame_id != frame.frame_id:
+            raise ValueError("frame mapping key does not match snapshot identity")
+        record = run.write_artifact(
+            "results",
+            f"final-frame-{frame_id}.json",
+            _json_bytes(_frame_payload(frame, raw_record["sha256"])),
+        )
+        published.append(record)
+    return tuple(published)
+
+
+def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
+    return {
+        "schema": "final-observations-1",
+        "observations": [
+            {
+                "candidate_id": item.candidate_id,
+                "method": item.method,
+                "instance_id": item.instance_id,
+                "instance_sha256": item.instance_sha256,
+                "dataset_split": item.dataset_split,
+                "repetition": item.repetition,
+                "run_id": item.run_id,
+                "seed": item.seed,
+                "moea_id": item.moea_id,
+                "budget_id": item.budget_id,
+                "requested_generations": item.requested_generations,
+                "completed_generations": item.completed_generations,
+                "objective_evaluations": item.objective_evaluations,
+                "population_size": item.population_size,
+                "front": item.front.tolist(),
+            }
+            for item in observations
+        ],
+    }
+
+
+def _frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
+    objectives = next(iter(frame.consolidated_fronts.values())).shape[1]
+    return {
+        "schema": "final-frame-result-1",
+        "snapshot_id": frame.snapshot_id,
+        "frame_id": frame.frame_id,
+        "protocol_version": frame.protocol_version,
+        "dataset_split": frame.dataset_split,
+        "moea_id": frame.moea_id,
+        "budget_id": frame.budget_id,
+        "candidate_ids": list(frame.candidate_ids),
+        "raw_observations_sha256": raw_sha256,
+        "instance_bounds": {
+            key: {"minimum": low, "maximum": high}
+            for key, (low, high) in frame.instance_bounds.items()
+        },
+        "consolidated_fronts": {
+            key: value.tolist() for key, value in frame.consolidated_fronts.items()
+        },
+        "normalized_consolidated_fronts": {
+            key: value.tolist()
+            for key, value in frame.normalized_consolidated_fronts.items()
+        },
+        "reference_point": [1.1] * objectives,
+        "scores": [
+            {
+                "candidate_id": item.candidate_id,
+                "instance_id": item.instance_id,
+                "repetition": item.repetition,
+                "hypervolume": item.hypervolume,
+            }
+            for item in frame.scores
+        ],
+        "median_fronts": [
+            {
+                "candidate_id": item.candidate_id,
+                "instance_id": item.instance_id,
+                "repetition": item.repetition,
+                "hypervolume": item.hypervolume,
+                "raw_front": item.raw_front.tolist(),
+                "normalized_front": item.normalized_front.tolist(),
+            }
+            for item in frame.median_fronts
+        ],
+    }
+
+
+def _json_bytes(value: dict[str, Any]) -> bytes:
+    return (
+        json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n"
+    ).encode()

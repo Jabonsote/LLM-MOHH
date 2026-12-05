@@ -22,6 +22,53 @@ def test_kc_loader_reads_realistic_header_and_matrices(tmp_path: Path):
     assert problem.evaluate(np.array([0, 1])).tolist() == [4, 6]
 
 
+def test_kc_loader_reads_objective_markers_between_real_matrix_blocks(tmp_path: Path):
+    path = tmp_path / "marked.txt"
+    path.write_text(
+        "facilities= 2 objectives= 2 max_flows= 3 seed= 8\n"
+        "0 1\n1 0\nk=0\n0 2\n2 0\nk=1\n0 3\n3 0\n",
+        encoding="utf-8",
+    )
+
+    problem = load_kc(path)
+
+    assert problem.evaluate(np.array([0, 1])).tolist() == [4, 6]
+
+
+@pytest.mark.parametrize(
+    ("markers", "message"),
+    [
+        (("k=1", "k=0"), "marker must be k=0"),
+        (("k=0", ""), "missing its marker"),
+        (("k=0", "k=2"), "marker must be k=1"),
+    ],
+)
+def test_kc_loader_rejects_mixed_or_misordered_objective_markers(
+    tmp_path: Path, markers: tuple[str, str], message: str
+):
+    path = tmp_path / "invalid-markers.txt"
+    path.write_text(
+        "facilities=2 objectives=2\n0 1\n1 0\n"
+        f"{markers[0]}\n0 2\n2 0\n{markers[1]}\n0 3\n3 0\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match=message):
+        load_kc(path)
+
+
+def test_kc_loader_reads_every_original_test_instance_without_modifying_files():
+    directory = Path("plan/ref-cluster/datasets/mqap_original/test")
+    files = sorted(directory.glob("*.txt"))
+    before = {path: path.read_bytes() for path in files}
+
+    problems = [load_kc(path) for path in files]
+
+    assert len(problems) == 16
+    assert all(problem.n_obj >= 2 for problem in problems)
+    assert all(path.read_bytes() == content for path, content in before.items())
+
+
 def test_manifest_entries_are_split_and_sorted(tmp_path: Path):
     for split in ("train", "test"):
         (tmp_path / split).mkdir()
@@ -42,7 +89,7 @@ def test_kc_loader_rejects_extra_matrix_values(tmp_path: Path):
         "facilities = 2 objectives = 2\n0 1\n1 0\n\n0 2\n2 0\n\n0 3\n3 0\n4\n",
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match="matrix row"):
+    with pytest.raises(ValueError, match="unexpected data"):
         load_kc(path)
 
 

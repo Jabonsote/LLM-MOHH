@@ -185,9 +185,53 @@ def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
     document = _read_run(run_copy)
     document["schema"] = "ge-run-1"
     document["result"].pop("representatives")
+    document["result"].pop("instance_results")
+    for individual in document["result"]["population"]:
+        individual.pop("mapping")
     _write_run(run_copy, document)
 
     assert verify_run(run_copy)
+
+
+def test_verifier_keeps_ge_run_v2_compatibility(run_copy: Path) -> None:
+    document = _read_run(run_copy)
+    document["schema"] = "ge-run-2"
+    document["result"].pop("instance_results")
+    for individual in document["result"]["population"]:
+        individual.pop("mapping")
+    _write_run(run_copy, document)
+
+    assert verify_run(run_copy)
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    (
+        (("seed",), True),
+        (("archive_id",), "wrong-archive"),
+        (("ranks",), {"not-a-candidate": 1}),
+        (("nadir",), [True, 2.0]),
+    ),
+)
+def test_instance_results_are_checked_against_checkpoint(
+    run_copy: Path, path: tuple[str, ...], value: Any
+) -> None:
+    document = _read_run(run_copy)
+    instance = next(iter(document["result"]["instance_results"].values()))
+    field = path[0]
+    instance[field] = value
+    _write_run(run_copy, document)
+
+    assert not verify_run(run_copy)
+
+
+def test_population_mapping_diagnostics_are_verified(run_copy: Path) -> None:
+    document = _read_run(run_copy)
+    mapping = document["result"]["population"][0]["mapping"]
+    mapping["depth"] += 1
+    _write_run(run_copy, document)
+
+    assert not verify_run(run_copy)
 
 
 def test_result_rejects_checkpoint_generation_divergence(run_copy: Path) -> None:

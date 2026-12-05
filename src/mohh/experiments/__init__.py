@@ -4,6 +4,7 @@ from mohh.experiments.classical import (
     run_configured_experiment,
     run_configured_instance,
 )
+from mohh.experiments.final_evaluation import publish_final_evaluation
 from mohh.experiments.ge import (
     GESearchExperimentResult,
     moea_budget_id,
@@ -15,6 +16,7 @@ from mohh.experiments.persistence import (
     save_result,
     verify_result,
 )
+from mohh.experiments.store import ExperimentRun, ExperimentStore
 
 __all__ = [
     "run_configured_experiment",
@@ -26,4 +28,7 @@ __all__ = [
     "verify_result",
     "load_result",
     "load_evaluation",
+    "ExperimentRun",
+    "ExperimentStore",
+    "publish_final_evaluation",
 ]
