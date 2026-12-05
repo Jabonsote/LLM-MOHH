@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.grammar.parser import Grammar
+from mohh.grammar.validation import validate_grammar
 
 
 @dataclass(frozen=True)
@@ -26,13 +27,19 @@ class TerminationAnalysis:
     iterations: int
     tolerance: float
     converged: bool
+    distribution_model: str = "uniform_codon_modulo"
+    assumptions: tuple[str, ...] = (
+        "production choices are independent",
+        "finite-genome wrapping is not modeled",
+    )
 
 
 def reproduction_matrix(
     grammar: Grammar, *, codon_values: int = 256
 ) -> tuple[tuple[str, ...], NDArray[np.float64]]:
-    """Build the expected nonterminal reproduction matrix."""
+    """Build expected counts under independent uniform modulo codon choices."""
     _validate_codon_values(codon_values)
+    validate_grammar(grammar)
     symbols = tuple(grammar.productions)
     positions = {symbol: index for index, symbol in enumerate(symbols)}
     matrix = np.zeros((len(symbols), len(symbols)), dtype=np.float64)
@@ -47,8 +54,7 @@ def reproduction_matrix(
             for token in choice:
                 if token.startswith("<") and token.endswith(">"):
                     target = token[1:-1]
-                    if target in positions:
-                        matrix[row, positions[target]] += probability
+                    matrix[row, positions[target]] += probability
     return symbols, matrix
 
 
@@ -69,8 +75,13 @@ def termination_probabilities(
     tolerance: float = 1e-12,
     max_iterations: int = 10_000,
 ) -> TerminationAnalysis:
-    """Estimate least fixed-point termination probabilities from zero."""
+    """Estimate branching-model termination probabilities from zero.
+
+    This assumes independent production choices and does not model finite
+    genomes, codon reuse, or wrapping in the operational mapper.
+    """
     _validate_termination_arguments(codon_values, tolerance, max_iterations)
+    validate_grammar(grammar)
     symbols = tuple(grammar.productions)
     previous: NDArray[np.float64] = np.zeros(len(symbols), dtype=np.float64)
     positions = {symbol: index for index, symbol in enumerate(symbols)}

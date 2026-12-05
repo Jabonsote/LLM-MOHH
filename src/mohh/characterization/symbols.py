@@ -4,11 +4,14 @@ from dataclasses import dataclass
 from math import inf
 
 from mohh.characterization.probabilities import modulo_probabilities
+from mohh.characterization.symbol_recursion import recursive_alternatives
 from mohh.grammar.parser import Grammar
 
 
 @dataclass(frozen=True)
 class SymbolMetrics:
+    """Per-symbol counts; reference counts count token occurrences."""
+
     alternatives: int
     incoming_references: int
     outgoing_references: int
@@ -17,6 +20,8 @@ class SymbolMetrics:
     minimum_derivation_depth: int | None
     minimum_codon_consumption: int | None
     expected_pending_delta: float
+    directly_recursive_alternatives: int = 0
+    indirectly_recursive_alternatives: int = 0
 
 
 def analyze_symbols(
@@ -30,6 +35,7 @@ def analyze_symbols(
     incoming = {symbol: 0 for symbol in grammar.productions}
     depths = {symbol: inf for symbol in grammar.productions}
     codons = {symbol: inf for symbol in grammar.productions}
+    direct_recursive, indirect_recursive = recursive_alternatives(grammar)
     for choices in grammar.productions.values():
         for choice in choices:
             for token in choice:
@@ -52,7 +58,14 @@ def analyze_symbols(
                 changed = True
     return {
         symbol: _metrics(
-            symbol, choices, incoming[symbol], depths, codons, codon_values
+            symbol,
+            choices,
+            incoming[symbol],
+            depths,
+            codons,
+            codon_values,
+            direct_recursive[symbol],
+            indirect_recursive[symbol],
         )
         for symbol, choices in grammar.productions.items()
     }
@@ -65,6 +78,8 @@ def _metrics(
     depths: dict[str, float],
     codons: dict[str, float],
     codon_values: int,
+    direct_recursive: int,
+    indirect_recursive: int,
 ) -> SymbolMetrics:
     return SymbolMetrics(
         alternatives=len(choices),
@@ -75,12 +90,12 @@ def _metrics(
         terminal_alternatives=sum(
             not any(_is_nonterminal(token) for token in choice) for choice in choices
         ),
-        recursive_alternatives=sum(
-            any(token == f"<{symbol}>" for token in choice) for choice in choices
-        ),
+        recursive_alternatives=direct_recursive + indirect_recursive,
         minimum_derivation_depth=_finite_value(depths[symbol]),
         minimum_codon_consumption=_finite_value(codons[symbol]),
         expected_pending_delta=_expected_pending_delta(choices, codon_values),
+        directly_recursive_alternatives=direct_recursive,
+        indirectly_recursive_alternatives=indirect_recursive,
     )
 
 
