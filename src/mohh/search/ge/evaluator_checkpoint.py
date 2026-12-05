@@ -7,11 +7,11 @@ from mohh.evaluation.contracts import (
     CandidateInstanceResult,
     InitialPopulationSnapshot,
 )
-from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
-from mohh.search.ge._evaluator_checkpoint_arrays import (
-    _encode_initial_populations,
-    _restore_initial_populations,
+from mohh.evaluation.initial_population_codec import (
+    encode_initial_populations,
+    restore_initial_populations,
 )
+from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
 from mohh.search.ge._evaluator_checkpoint_candidates import (
     _encode_instance_results,
     _restore_instance_results,
@@ -46,7 +46,7 @@ def encode_state(
         "evaluations_by_candidate": dict(evaluations_by_candidate),
         "evaluation_count": evaluation_count,
         "active_cohort": list(active_cohort),
-        "initial_populations": _encode_initial_populations(initial_populations),
+        "initial_populations": encode_initial_populations(initial_populations),
         "candidate_instance_results": _encode_instance_results(
             instance_results_by_candidate
         ),
@@ -99,7 +99,7 @@ def decode_state(
     genomes = _restore_genomes(raw_genomes)
     evaluations = _restore_evaluations(raw_evaluations)
     instance_results = _restore_instance_results(raw_instance_results, context)
-    initial_populations = _restore_initial_populations(raw_initial_populations, context)
+    initial_populations = restore_initial_populations(raw_initial_populations, context)
     active_cohort = _restore_active_cohort(raw_cohort, genomes)
     cohorts = {frozenset(archive.fronts) for archive in archives.values()}
     if len(cohorts) != 1 or next(iter(cohorts)) != set(genomes):

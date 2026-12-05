@@ -1,4 +1,4 @@
-"""Private array codecs for GE evaluator checkpoints."""
+"""JSON codec for immutable initial-population evidence in checkpoints."""
 
 from collections.abc import Mapping
 from typing import cast
@@ -6,13 +6,16 @@ from typing import cast
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.evaluation import EvaluationContext
-from mohh.evaluation.contracts import InitialPopulationSnapshot
+from mohh.evaluation.contracts import (
+    EvaluationContext,
+    InitialPopulationSnapshot,
+)
 
 
-def _encode_initial_populations(
+def encode_initial_populations(
     values: Mapping[str, InitialPopulationSnapshot],
 ) -> dict[str, object]:
+    """Encode snapshots without losing array dtype or shape."""
     return {
         instance: {
             "population": value.population.tolist(),
@@ -27,9 +30,10 @@ def _encode_initial_populations(
     }
 
 
-def _restore_initial_populations(
+def restore_initial_populations(
     raw: Mapping[object, object], context: EvaluationContext
 ) -> dict[str, InitialPopulationSnapshot]:
+    """Restore and validate snapshots belonging to the evaluation context."""
     if not set(raw).issubset(set(context.instance_ids)):
         raise ValueError("initial population snapshot has an unknown instance")
     restored = {}

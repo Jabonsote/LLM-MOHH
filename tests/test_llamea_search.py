@@ -53,6 +53,8 @@ def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
             completed_generations=1,
             population_size=1,
             seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
             status="completed",
         )
 
@@ -90,6 +92,8 @@ def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
             completed_generations=1,
             population_size=1,
             seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
             status="completed",
         )
 
@@ -149,6 +153,8 @@ def test_llamea_evaluator_rejects_reused_identity_with_changed_content():
             completed_generations=1,
             population_size=1,
             seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
             status="completed",
         )
 
@@ -198,6 +204,8 @@ def test_llamea_evaluator_failed_restore_does_not_change_live_state():
             completed_generations=1,
             population_size=1,
             seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
             status="completed",
         )
 
@@ -215,6 +223,182 @@ def test_llamea_evaluator_failed_restore_does_not_change_live_state():
     with pytest.raises(ValueError, match="identities are inconsistent"):
         scorer.restore_state(invalid)
     assert scorer.snapshot_state() == before
+
+
+def test_llamea_evaluator_retains_initial_population_evidence_in_checkpoint():
+    context = EvaluationContext("snapshot", ("instance",), "moead", 4, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+
+    def run(_operator, _problem, seed):
+        return MoeaResult(
+            front=np.array([[1.0, 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
+            status="completed",
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    evaluator((EvaluationSubject("candidate", cycle_pair, "cycle-v1"),))
+    expected = evaluator.initial_populations["instance"].content_sha256
+    state = evaluator.snapshot_state()
+
+    restored = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    restored.restore_state(state)
+    assert restored.initial_populations["instance"].content_sha256 == expected
+    assert restored.initial_populations["instance"].population.dtype == np.int64
+    assert restored.snapshot_state() == state
+
+
+def test_llamea_evaluator_rejects_mismatched_cohort_initial_populations_atomically():
+    context = EvaluationContext("mismatch", ("instance",), "moead", 4, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+    calls = 0
+
+    def run(operator, _problem, seed):
+        nonlocal calls
+        calls += 1
+        return MoeaResult(
+            front=np.array([[float(calls), 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            initial_population=np.array(
+                [[0, 1] if operator is cycle_pair else [1, 0]], dtype=np.int64
+            ),
+            initial_objectives=np.array([[1.0, 1.0]]),
+            status="completed",
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    before = evaluator.snapshot_state()
+    with pytest.raises(ValueError, match="disagree on initial population"):
+        evaluator(
+            (
+                EvaluationSubject("first", cycle_pair, "first-v1"),
+                EvaluationSubject("second", ordered_pair, "second-v1"),
+            )
+        )
+    assert evaluator.snapshot_state() == before
+    assert evaluator.ranking_snapshot is None
+    assert evaluator.initial_populations == {}
+
+
+def test_llamea_evaluator_restores_legacy_checkpoint_as_unavailable_evidence():
+    context = EvaluationContext("legacy", ("instance",), "moead", 4, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+
+    def run(_operator, _problem, seed):
+        return MoeaResult(
+            front=np.array([[1.0, 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
+            status="completed",
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    evaluator((EvaluationSubject("candidate", cycle_pair, "cycle-v1"),))
+    legacy = evaluator.snapshot_state()
+    legacy["schema"] = "historical-ranking-ledger-5"
+    legacy.pop("initial_populations")
+    legacy.pop("legacy_initial_population_evidence_unavailable")
+
+    resumed = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    resumed.restore_state(legacy)
+    migrated = resumed.snapshot_state()
+    assert migrated["schema"] == "historical-ranking-ledger-6"
+    assert migrated["legacy_initial_population_evidence_unavailable"] is True
+    assert migrated["initial_populations"] == {}
+
+
+def test_llamea_evaluator_rejects_missing_initial_population_without_publishing():
+    context = EvaluationContext("missing", ("instance",), "moead", 4, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+
+    def run(_operator, _problem, seed):
+        return MoeaResult(
+            front=np.array([[1.0, 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            status="completed",
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    before = evaluator.snapshot_state()
+    with pytest.raises(ValueError, match="initial populations are incomplete"):
+        evaluator((EvaluationSubject("candidate", cycle_pair, "cycle-v1"),))
+    assert evaluator.snapshot_state() == before
+    assert evaluator.ranking_snapshot is None
+
+
+def test_llamea_evaluator_rejects_corrupt_initial_population_checkpoint_atomically():
+    context = EvaluationContext("corrupt", ("instance",), "moead", 4, "budget")
+    problem = SimpleNamespace(n_var=2, n_obj=2)
+
+    def run(_operator, _problem, seed):
+        return MoeaResult(
+            front=np.array([[1.0, 1.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 1.0]]),
+            status="completed",
+        )
+
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate, {"instance": problem}, context, run
+    )
+    evaluator((EvaluationSubject("candidate", cycle_pair, "cycle-v1"),))
+    before = evaluator.snapshot_state()
+    corrupted = dict(before)
+    snapshots = dict(before["initial_populations"])
+    snapshot = dict(snapshots["instance"])
+    snapshot["content_sha256"] = "0" * 64
+    snapshots["instance"] = snapshot
+    corrupted["initial_populations"] = snapshots
+
+    with pytest.raises(ValueError, match="content identity does not match"):
+        evaluator.restore_state(corrupted)
+    assert evaluator.snapshot_state() == before
 
 
 def test_llamea_checkpoint_resume_matches_continuous_cohort_search(tmp_path):
@@ -239,6 +423,8 @@ def test_llamea_checkpoint_resume_matches_continuous_cohort_search(tmp_path):
                 completed_generations=1,
                 population_size=1,
                 seed=seed,
+                initial_population=np.array([[0, 1]], dtype=np.int64),
+                initial_objectives=np.array([[1.0, 1.0]]),
                 status="completed",
             )
 

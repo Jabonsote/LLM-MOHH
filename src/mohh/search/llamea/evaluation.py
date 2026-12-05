@@ -1,6 +1,7 @@
 """Adapt LLaMEA candidates to shared historical cohort evaluation."""
 
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import Generic, TypeVar
 
 from mohh.evaluation import (
@@ -8,6 +9,7 @@ from mohh.evaluation import (
     EvaluationResult,
     EvaluationSubject,
     HistoricalRankingLedger,
+    InitialPopulationSnapshot,
 )
 from mohh.evaluation.permutation import (
     MoeaRunner,
@@ -47,6 +49,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._candidate_fingerprints: dict[str, str] = {}
         self._active_cohort: tuple[str, ...] = ()
         self._evaluations_by_candidate: dict[str, int] = {}
+        self._initial_populations: dict[str, InitialPopulationSnapshot] = {}
+        self._legacy_initial_population_evidence_unavailable = False
 
     def __call__(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
@@ -62,6 +66,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             for subject in cohort
             if not self._ledger.contains(subject.candidate_id)
         )
+        prepared_initial = self._validate_initial_populations(results)
         snapshot = self._ledger.publish(results, ids)
         self._candidate_fingerprints.update(
             {subject.candidate_id: subject.candidate_fingerprint for subject in cohort}
@@ -69,9 +74,37 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._evaluations_by_candidate.update(
             {result.candidate_id: result.evaluations for result in results}
         )
+        self._initial_populations.update(prepared_initial)
         self._ranking_snapshot = snapshot
         self._active_cohort = ids
         return tuple(snapshot.fitness[candidate_id] for candidate_id in ids)
+
+    def _validate_initial_populations(
+        self, results: tuple[EvaluationResult, ...]
+    ) -> dict[str, InitialPopulationSnapshot]:
+        prepared: dict[str, InitialPopulationSnapshot] = {}
+        for result in results:
+            snapshots = result.initial_populations
+            if snapshots is None or set(snapshots) != set(self._context.instance_ids):
+                raise ValueError("LLaMEA initial populations are incomplete")
+            for instance, snapshot in snapshots.items():
+                existing = self._initial_populations.get(instance)
+                pending = prepared.setdefault(instance, snapshot)
+                if pending.content_sha256 != snapshot.content_sha256:
+                    raise ValueError(
+                        f"candidates disagree on initial population for {instance!r}"
+                    )
+                if (
+                    not self._legacy_initial_population_evidence_unavailable
+                    and existing is not None
+                    and existing.content_sha256 != snapshot.content_sha256
+                ):
+                    raise ValueError(
+                        f"initial population changed for instance {instance!r}"
+                    )
+        if results and set(prepared) != set(self._context.instance_ids):
+            raise ValueError("LLaMEA initial populations are incomplete")
+        return prepared
 
     def _validate_fingerprints(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
@@ -100,6 +133,11 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         """Number of objective evaluations reported by all completed MOEAs."""
         return sum(self._evaluations_by_candidate.values())
 
+    @property
+    def initial_populations(self) -> Mapping[str, InitialPopulationSnapshot]:
+        """Return immutable snapshots known for each evaluation instance."""
+        return MappingProxyType(dict(self._initial_populations))
+
     def snapshot_state(self) -> Mapping[str, object]:
         """Return archive fronts for checkpoint/replay without executable objects."""
         return snapshot_evaluator_state(
@@ -108,6 +146,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             self._candidate_fingerprints,
             self._active_cohort,
             self._evaluations_by_candidate,
+            self._initial_populations,
+            self._legacy_initial_population_evidence_unavailable,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
@@ -118,6 +158,10 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._active_cohort = restored.active_cohort
         self._ranking_snapshot = restored.ranking_snapshot
         self._evaluations_by_candidate = restored.evaluations_by_candidate
+        self._initial_populations = restored.initial_populations
+        self._legacy_initial_population_evidence_unavailable = (
+            restored.legacy_initial_population_evidence_unavailable
+        )
 
     def validate_search_checkpoint(
         self,

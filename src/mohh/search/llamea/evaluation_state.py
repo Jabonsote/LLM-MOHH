@@ -3,10 +3,19 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from mohh.evaluation import EvaluationContext, HistoricalRankingLedger
+from mohh.evaluation import (
+    EvaluationContext,
+    HistoricalRankingLedger,
+    InitialPopulationSnapshot,
+)
+from mohh.evaluation.initial_population_codec import (
+    encode_initial_populations,
+    restore_initial_populations,
+)
 from mohh.ranking import ArchiveState, RankingSnapshot
 
-_SCHEMA = "historical-ranking-ledger-5"
+_SCHEMA = "historical-ranking-ledger-6"
+_LEGACY_SCHEMA = "historical-ranking-ledger-5"
 
 
 @dataclass(frozen=True)
@@ -16,6 +25,8 @@ class RestoredEvaluationState:
     active_cohort: tuple[str, ...]
     ranking_snapshot: RankingSnapshot | None
     evaluations_by_candidate: dict[str, int]
+    initial_populations: dict[str, InitialPopulationSnapshot]
+    legacy_initial_population_evidence_unavailable: bool
 
 
 def snapshot_evaluator_state(
@@ -24,6 +35,8 @@ def snapshot_evaluator_state(
     fingerprints: Mapping[str, str],
     active_cohort: tuple[str, ...],
     evaluations_by_candidate: Mapping[str, int],
+    initial_populations: Mapping[str, InitialPopulationSnapshot],
+    legacy_initial_population_evidence_unavailable: bool,
 ) -> dict[str, object]:
     return {
         "schema": _SCHEMA,
@@ -35,13 +48,18 @@ def snapshot_evaluator_state(
         "candidate_fingerprints": dict(fingerprints),
         "active_cohort": list(active_cohort),
         "evaluations_by_candidate": dict(evaluations_by_candidate),
+        "initial_populations": encode_initial_populations(initial_populations),
+        "legacy_initial_population_evidence_unavailable": (
+            legacy_initial_population_evidence_unavailable
+        ),
     }
 
 
 def restore_evaluator_state(
     context: EvaluationContext, state: Mapping[str, object]
 ) -> RestoredEvaluationState:
-    if state.get("schema") != _SCHEMA:
+    schema = state.get("schema")
+    if schema not in {_SCHEMA, _LEGACY_SCHEMA}:
         raise ValueError("unsupported historical ranking ledger state")
     if state.get("context") != _context_payload(context):
         raise ValueError("historical ranking ledger context does not match")
@@ -49,11 +67,39 @@ def restore_evaluator_state(
     fingerprints = _read_fingerprints(state.get("candidate_fingerprints"), archives)
     evaluations = _read_evaluations(state.get("evaluations_by_candidate"), archives)
     active_cohort = _read_active_cohort(state.get("active_cohort"), archives)
+    raw_initial = state.get("initial_populations", {})
+    if not isinstance(raw_initial, Mapping):
+        raise ValueError("historical ranking ledger initial populations are invalid")
+    initial_populations = restore_initial_populations(raw_initial, context)
+    legacy_unavailable = (
+        schema == _LEGACY_SCHEMA
+        or state.get("legacy_initial_population_evidence_unavailable") is True
+    )
+    if (
+        schema == _SCHEMA
+        and type(state.get("legacy_initial_population_evidence_unavailable"))
+        is not bool
+    ):
+        raise ValueError("historical ranking ledger evidence status is invalid")
+    if (
+        schema == _SCHEMA
+        and archives
+        and next(iter(archives.values())).fronts
+        and not legacy_unavailable
+        and set(initial_populations) != set(context.instance_ids)
+    ):
+        raise ValueError("historical ranking ledger initial populations are incomplete")
     ledger = HistoricalRankingLedger(context)
     ledger.restore(archives)
     ranking = ledger.rank(active_cohort) if active_cohort else None
     return RestoredEvaluationState(
-        ledger, fingerprints, active_cohort, ranking, evaluations
+        ledger,
+        fingerprints,
+        active_cohort,
+        ranking,
+        evaluations,
+        initial_populations,
+        legacy_unavailable,
     )
 
 

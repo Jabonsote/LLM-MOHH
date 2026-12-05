@@ -97,9 +97,14 @@ La revisión de priors y cooperación confirmó lo siguiente:
 - **Contabilidad GE: PARTIAL.** El contador llamado `evaluations` cuenta
   miembros de cohorte, incluidos padres evaluados; separar candidatos nuevos,
   evaluaciones MOEA, intentos rechazados y participaciones de ranking.
-- **Población inicial GE/LLaMEA: PARTIAL.** La semilla compartida no demuestra
-  población efectiva común. El evaluador LLaMEA no conserva actualmente la
-  población inicial efectiva para comprobar igualdad.
+- **Población inicial GE/LLaMEA: PARTIAL.** GE conserva snapshots por instancia
+  y valida hash, forma y tipo. LLaMEA ahora conserva esos snapshots en su
+  checkpoint y exige cobertura completa para evaluaciones nuevas; compara
+  candidatos dentro de su propio contexto. Los checkpoints históricos de
+  esquema 5 se migran marcando explícitamente la evidencia previa como
+  `legacy_unavailable`, sin inventarla. Esto no demuestra igualdad entre GE y
+  LLaMEA ni equivalencia con el muestreo de Morales; falta compartir un artefacto
+  de población inicial entre ambos evaluadores cuando el protocolo lo requiera.
 - El supervisor prioriza semillas y transiciones de fallos antes de ampliar
   métricas. Las referencias de código y los casos pendientes quedan listados
   aquí; verificar que aún corresponden al HEAD antes de editarlos.
