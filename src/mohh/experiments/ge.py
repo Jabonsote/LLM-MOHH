@@ -7,7 +7,11 @@ from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration_models import ComponentConfig
-from mohh.evaluation.contracts import CandidateInstanceResult, EvaluationContext
+from mohh.evaluation.contracts import (
+    CandidateInstanceResult,
+    EvaluationContext,
+    InitialPopulationSnapshot,
+)
 from mohh.grammar import Grammar
 from mohh.identity import config_id
 from mohh.moea.composition import default_moea_registry
@@ -36,6 +40,7 @@ class GESearchExperimentResult:
     search: GESearchResult
     selection_ranking: RankingSnapshot
     candidate_instance_results: Mapping[str, Mapping[str, CandidateInstanceResult]]
+    initial_populations: Mapping[str, InitialPopulationSnapshot]
 
 
 def run_configured_ge(
@@ -70,7 +75,10 @@ def run_configured_ge(
     if ranking is None:
         raise RuntimeError("GE completed without a ranking snapshot")
     return GESearchExperimentResult(
-        result, ranking, evaluator.candidate_instance_results
+        result,
+        ranking,
+        evaluator.candidate_instance_results,
+        evaluator.initial_populations,
     )
 
 
@@ -112,7 +120,10 @@ def resume_configured_ge(
     if ranking is None:
         raise RuntimeError("resumed GE completed without a ranking snapshot")
     return GESearchExperimentResult(
-        result, ranking, evaluator.candidate_instance_results
+        result,
+        ranking,
+        evaluator.candidate_instance_results,
+        evaluator.initial_populations,
     )
 
 

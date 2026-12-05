@@ -3,9 +3,12 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from mohh.moea.initial_population import (
+    FixedPopulationSampling,
     InitialPopulationRecorder,
+    fixed_population_sampling,
     record_initial_evaluation,
 )
 
@@ -70,3 +73,35 @@ def test_recorder_capture_failure_does_not_interrupt_evaluator_callback():
     assert recorder.solutions is None
     assert "matching rows" in recorder.capture_error
     assert calls == [population]
+
+
+def test_fixed_population_sampling_returns_defensive_exact_copy():
+    source = np.array([[0, 1, 2], [2, 1, 0]], dtype=np.int32)
+    sampler = fixed_population_sampling(source)
+    source[:] = 9
+
+    sampled = sampler.do(SimpleNamespace(n_var=3), 2).get("X")
+    assert sampled.tolist() == [[0, 1, 2], [2, 1, 0]]
+    sampled[:] = 7
+    assert sampler.do(SimpleNamespace(n_var=3), 2).get("X").tolist() == [
+        [0, 1, 2],
+        [2, 1, 0],
+    ]
+    assert isinstance(sampler, FixedPopulationSampling)
+
+
+@pytest.mark.parametrize(
+    ("population", "problem_size", "requested_size", "message"),
+    [
+        ([[0, 1]], 2, 2, "different initial population size"),
+        ([[0, 1], [1, 0]], 3, 2, "width does not match problem"),
+        ([[0, 2], [1, 0]], 2, 2, "invalid decisions"),
+        ([[0, 0], [1, 0]], 2, 2, "invalid permutations"),
+    ],
+)
+def test_fixed_population_sampling_rejects_incompatible_cohorts(
+    population, problem_size, requested_size, message
+):
+    sampler = fixed_population_sampling(np.asarray(population, dtype=np.int64))
+    with pytest.raises(ValueError, match=message):
+        sampler.do(SimpleNamespace(n_var=problem_size), requested_size)

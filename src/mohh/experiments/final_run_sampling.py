@@ -6,7 +6,6 @@ import hashlib
 import json
 from collections.abc import MutableMapping
 from math import comb
-from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -16,6 +15,7 @@ from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: igno
 
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.experiments.final_run_config import FinalRunConfig, FinalRunEvaluator
+from mohh.moea.initial_population import fixed_population_sampling as _fixed_sampling
 from mohh.moea.mutation import NoMutation, SwapMutation
 from mohh.moea.pymoo_contracts import PymooRunConfig
 from mohh.problems.contracts import Problem
@@ -54,7 +54,8 @@ def initial_population(
 
 
 def fixed_population_sampling(population: NDArray[np.int64]) -> Sampling:
-    return _FixedPopulationSampling(population)
+    """Compatibility wrapper for the shared MOEA fixed sampler."""
+    return _fixed_sampling(population)
 
 
 def make_mutation(definition: FinalRunEvaluator) -> Mutation:
@@ -106,17 +107,3 @@ def _derived_seed(scope: tuple[object, ...]) -> int:
 
 def _scope_bytes(scope: tuple[object, ...]) -> bytes:
     return json.dumps(scope, separators=(",", ":"), ensure_ascii=True).encode()
-
-
-class _FixedPopulationSampling(Sampling):  # type: ignore[misc]
-    """Supply a copy of one immutable cohort to a MOEA adapter."""
-
-    def __init__(self, population: NDArray[np.int64]) -> None:
-        super().__init__()
-        self._population = np.array(population, copy=True)
-        self._population.setflags(write=False)
-
-    def _do(self, problem: Any, n_samples: int, *args: Any, **kwargs: Any) -> Any:
-        if n_samples != len(self._population):
-            raise ValueError("evaluator requested a different initial population size")
-        return np.array(self._population, copy=True)

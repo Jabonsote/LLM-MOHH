@@ -3,6 +3,10 @@
 from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.moea.composition import build_moea, default_moea_registry
 from mohh.moea.contracts import Moea, MoeaResult
+from mohh.moea.initial_population import (
+    FixedPopulationSampling,
+    fixed_population_sampling,
+)
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.moead_contract import MoeadContractAdapter, MoeadRunConfig
 from mohh.moea.nsga2 import NSGA2Config, nsga2_adapter, nsga2_registry
@@ -20,6 +24,8 @@ __all__ = [
     "Moea",
     "MoeaResult",
     "MoeaCheckpoint",
+    "FixedPopulationSampling",
+    "fixed_population_sampling",
     "MoeadAdapter",
     "MoeadConfig",
     "MoeadContractAdapter",

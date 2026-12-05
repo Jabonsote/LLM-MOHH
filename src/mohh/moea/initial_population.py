@@ -6,6 +6,7 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 
 @dataclass
@@ -43,6 +44,36 @@ def record_initial_evaluation(algorithm: Any) -> InitialPopulationRecorder:
     recorder = InitialPopulationRecorder(getattr(evaluator, "callback", None))
     evaluator.callback = recorder
     return recorder
+
+
+class FixedPopulationSampling(Sampling):  # type: ignore[misc]
+    """Supply the same immutable decision cohort to any compatible MOEA."""
+
+    def __init__(self, population: NDArray[Any]) -> None:
+        super().__init__()
+        cohort = np.array(population, copy=True)
+        if cohort.ndim != 2 or not len(cohort):
+            raise ValueError("fixed initial population must be a nonempty matrix")
+        if not np.issubdtype(cohort.dtype, np.integer):
+            raise ValueError("fixed permutation population must contain integers")
+        cohort.setflags(write=False)
+        self._population = cohort
+
+    def _do(self, problem: Any, n_samples: int, *args: Any, **kwargs: Any) -> Any:
+        if n_samples != len(self._population):
+            raise ValueError("evaluator requested a different initial population size")
+        if self._population.shape[1] != problem.n_var:
+            raise ValueError("fixed initial population width does not match problem")
+        if np.any(self._population < 0) or np.any(self._population >= problem.n_var):
+            raise ValueError("fixed initial population contains invalid decisions")
+        if any(len(np.unique(row)) != problem.n_var for row in self._population):
+            raise ValueError("fixed initial population contains invalid permutations")
+        return np.array(self._population, copy=True)
+
+
+def fixed_population_sampling(population: NDArray[Any]) -> Sampling:
+    """Build a reusable sampler from a persisted initial decision matrix."""
+    return FixedPopulationSampling(population)
 
 
 def _copy_matrix(values: Any, name: str) -> NDArray[Any]:

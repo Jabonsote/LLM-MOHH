@@ -68,6 +68,8 @@ def test_configured_ge_runs_registered_moeas(moea_name, parameters):
         result.selection_ranking.candidate_ids
     )
     assert result.selection_ranking.evaluation_context == context
+    assert set(result.initial_populations) == set(context.instance_ids)
+    assert result.initial_populations["train-1"].population.shape[1] == 2
     assert set(result.selection_ranking.fitness) == set(
         result.selection_ranking.candidate_ids
     )
