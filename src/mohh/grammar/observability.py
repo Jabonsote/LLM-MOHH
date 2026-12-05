@@ -20,6 +20,13 @@ class MappingEvent:
     wraps: int = 0
     depth: int = 0
     nodes: int = 0
+    mapping_id: str | None = None
+    grammar_id: str | None = None
+    grammar_fingerprint: str | None = None
+    genotype_id: str | None = None
+    phenotype_id: str | None = None
+    alternative_count: int | None = None
+    production: tuple[str, ...] | None = None
 
 
 class MappingObserver(Protocol):
