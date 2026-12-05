@@ -25,26 +25,42 @@ def validate_observations(observations: tuple[FinalObservation, ...]) -> None:
     ]
     if len(set(identities)) != len(identities):
         raise ValueError("duplicate candidate/instance/repetition observation")
-    methods: dict[str, str] = {}
+    _validate_candidate_and_configuration_identities(observations)
+    _validate_shared_context(observations)
+
+
+def _validate_candidate_and_configuration_identities(
+    observations: tuple[FinalObservation, ...],
+) -> None:
+    candidates: dict[str, tuple[object, ...]] = {}
     configurations: dict[tuple[str, str], tuple[object, ...]] = {}
     for item in observations:
-        if methods.setdefault(item.candidate_id, item.method) != item.method:
-            raise ValueError("candidate identity cannot refer to multiple methods")
-        key = (item.candidate_id, item.evaluation_configuration_id)
+        candidate = _candidate_identity(item)
+        if candidates.setdefault(item.candidate_id, candidate) != candidate:
+            raise ValueError(
+                f"candidate identity {item.candidate_id} refers to different methods "
+                "or different generator or operator provenance"
+            )
+        key = (item.evaluator_moea_id, item.evaluation_configuration_id)
         identity = _configuration_identity(item)
         if configurations.setdefault(key, identity) != identity:
             raise ValueError(
                 "evaluation configuration identity refers to different settings"
             )
-    _validate_shared_context(observations)
 
 
-def _configuration_identity(item: FinalObservation) -> tuple[object, ...]:
+def _candidate_identity(item: FinalObservation) -> tuple[object, ...]:
     return (
+        item.method,
         item.generator_moea_id,
         item.generator_model_id,
         item.operator_artifact_id,
         item.representative,
+    )
+
+
+def _configuration_identity(item: FinalObservation) -> tuple[object, ...]:
+    return (
         item.mutation_id,
         item.crossover_probability,
         item.mutation_probability,
@@ -55,38 +71,60 @@ def _configuration_identity(item: FinalObservation) -> tuple[object, ...]:
 def validate_frame_balance(
     frame_id: str, observations: tuple[FinalObservation, ...]
 ) -> None:
-    candidates = sorted({item.candidate_id for item in observations})
-    instances = sorted({item.instance_id for item in observations})
-    for instance_id in instances:
-        configurations = {
-            (item.evaluator_moea_id, item.evaluation_configuration_id)
-            for item in observations
-            if item.instance_id == instance_id
-        }
-        schedules = []
-        for candidate in candidates:
-            for evaluator, configuration in sorted(configurations):
-                schedule = {
-                    item.repetition: (
-                        item.seed,
-                        item.requested_generations,
-                        item.population_size,
-                        item.sampling_configuration_id,
-                        item.sampling_seed,
-                    )
-                    for item in observations
-                    if item.candidate_id == candidate
-                    and item.instance_id == instance_id
-                    and item.evaluator_moea_id == evaluator
-                    and item.evaluation_configuration_id == configuration
-                }
-                schedules.append(schedule)
-        if any(schedule != schedules[0] for schedule in schedules[1:]):
+    configurations = {
+        (item.candidate_id, item.evaluator_moea_id, item.evaluation_configuration_id)
+        for item in observations
+    }
+    _validate_configuration_coverage(frame_id, configurations)
+    repetitions = {item.repetition for item in observations}
+    expected_runs = len(configurations) * len(repetitions)
+    instances: dict[str, list[FinalObservation]] = {}
+    for item in observations:
+        instances.setdefault(item.instance_id, []).append(item)
+    for instance_id, members in sorted(instances.items()):
+        # Rows are unique and drawn from the frame-wide configuration and repetition
+        # sets, so the expected count guarantees every cell is present.
+        if len(members) != expected_runs or not _has_paired_schedule(members):
             raise ValueError(
                 f"frame {frame_id} has incomplete or unpaired repetitions for "
                 f"{instance_id}"
             )
-        _validate_initial_population_groups(observations, instance_id, frame_id)
+        _validate_initial_population_groups(members, instance_id, frame_id)
+
+
+def _validate_configuration_coverage(
+    frame_id: str, configurations: set[tuple[str, str, str]]
+) -> None:
+    candidates = {candidate for candidate, _, _ in configurations}
+    evaluators = {evaluator for _, evaluator, _ in configurations}
+    pairs = {(candidate, evaluator) for candidate, evaluator, _ in configurations}
+    if len(pairs) != len(candidates) * len(evaluators):
+        raise ValueError(
+            f"frame {frame_id} has incomplete or unpaired evaluator coverage"
+        )
+
+    defaults = {
+        (candidate, evaluator)
+        for candidate, evaluator, name in configurations
+        if name == "default"
+    }
+    if len(defaults) != len(candidates) * len({evaluator for _, evaluator in defaults}):
+        raise ValueError(f"frame {frame_id} requires explicit candidate configurations")
+
+
+def _has_paired_schedule(members: list[FinalObservation]) -> bool:
+    schedules: dict[int, tuple[object, ...]] = {}
+    for item in members:
+        schedule = (
+            item.seed,
+            item.requested_generations,
+            item.population_size,
+            item.sampling_configuration_id,
+            item.sampling_seed,
+        )
+        if schedules.setdefault(item.repetition, schedule) != schedule:
+            return False
+    return True
 
 
 def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None:
@@ -112,9 +150,8 @@ def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None
 
 
 def _validate_initial_population_groups(
-    observations: tuple[FinalObservation, ...], instance_id: str, frame_id: str
+    members: list[FinalObservation], instance_id: str, frame_id: str
 ) -> None:
-    members = [item for item in observations if item.instance_id == instance_id]
     strict_test_pairing = any(item.dataset_split == "test" for item in members)
     if strict_test_pairing and not _has_test_population_provenance(members):
         raise ValueError(
