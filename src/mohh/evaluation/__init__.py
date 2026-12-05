@@ -25,6 +25,10 @@ from mohh.evaluation.final_plan import (
     PlannedEvaluator,
 )
 from mohh.evaluation.history import HistoricalRankingLedger
+from mohh.evaluation.initial_population_plan import (
+    InitialPopulationCohort,
+    InitialPopulationPlan,
+)
 from mohh.evaluation.pending import evaluate_pending
 from mohh.evaluation.permutation import (
     evaluate_permutation_cohort,
@@ -37,6 +41,8 @@ __all__ = [
     "EvaluationResult",
     "EvaluationSubject",
     "InitialPopulationSnapshot",
+    "InitialPopulationCohort",
+    "InitialPopulationPlan",
     "FRAME_METHODS",
     "FinalFrameResult",
     "FinalMedianFront",
