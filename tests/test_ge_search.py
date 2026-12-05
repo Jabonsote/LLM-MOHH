@@ -20,6 +20,7 @@ from mohh.search.ge import (
     resume_ge,
     run_ge,
 )
+from mohh.search.ge import offspring_generation as offspring_generation_module
 from mohh.search.ge.core import Individual
 from mohh.search.ge.core import replace as replace_population
 
@@ -79,6 +80,81 @@ def test_ge_configures_non_byte_codon_domain():
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
     )
     assert all(0 <= value < 16 for item in result.population for value in item.genome)
+
+
+def test_ge_initialization_discards_invalid_mappings_and_retries():
+    grammar = parse_bnf("<start> ::= <start> | cx")
+
+    class PresetRng:
+        def __init__(self):
+            self.genomes = iter(((0, 0), (1, 0)))
+
+        def integers(self, low, high, size):
+            values = next(self.genomes)
+            assert (low, high, size) == (0, 256, 2)
+            return np.asarray(values)
+
+    population = initialize(
+        grammar,
+        size=1,
+        genome_length=2,
+        rng=PresetRng(),
+    )
+    assert len(population) == 1
+    assert population[0].mapping.invalid is False
+    assert population[0].mapping.phenotype == ("cx",)
+
+
+def test_ge_initialization_reports_exhausted_rejection_budget():
+    grammar = parse_bnf("<start> ::= <start>")
+    with pytest.raises(RuntimeError, match="0 of 1 valid"):
+        initialize(
+            grammar,
+            size=1,
+            genome_length=2,
+            rng=np.random.default_rng(3),
+            rejection_attempt_factor=2,
+        )
+
+
+def test_ge_offspring_discards_invalid_mappings_and_retries(monkeypatch):
+    grammar = parse_bnf("<start> ::= <start> | cx")
+    valid_mapping = map_genome(grammar, (1, 0))
+    parents = (
+        Individual((1, 0), valid_mapping, 0.0, candidate_id="parent-0"),
+        Individual(
+            (1, 1),
+            map_genome(grammar, (1, 1)),
+            1.0,
+            candidate_id="parent-1",
+        ),
+    )
+    invalid_mapping = map_genome(grammar, (0, 0))
+    calls = 0
+
+    def produce(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        genome, mapping = (
+            ((0, 0), invalid_mapping) if calls == 1 else ((1, 0), valid_mapping)
+        )
+        return (Individual(genome, mapping, candidate_id=f"attempt-{calls}"),)
+
+    monkeypatch.setattr(offspring_generation_module, "make_children", produce)
+    config = GESearchConfig(
+        population_size=2,
+        genome_length=2,
+        generations=1,
+        offspring_size=1,
+        rejection_attempt_factor=2,
+    )
+    _, children = offspring_generation_module.generate_offspring(
+        grammar, parents, config, 0, np.random.default_rng(5)
+    )
+    assert calls == 2
+    assert len(children) == 1
+    assert children[0].mapping.invalid is False
+    assert children[0].candidate_id == "generation:1:offspring:0"
 
 
 def test_ge_generates_configured_odd_offspring_count_with_unique_ids():
@@ -329,6 +405,7 @@ class _StatefulEvaluator:
     [
         ({"tournament_size": 1}, "search configuration"),
         ({"mutation_probability": 0.25}, "search configuration"),
+        ({"rejection_attempt_factor": 31}, "search configuration"),
     ],
 )
 def test_ge_resume_rejects_changed_evolution_dynamics(change, message):
@@ -593,6 +670,12 @@ def test_ge_result_distinguishes_unknown_and_invalid_objective_counts():
 def test_ge_rejects_invalid_mutation_probability(probability):
     with pytest.raises(ValueError, match="mutation probability"):
         GESearchConfig(mutation_probability=probability)
+
+
+@pytest.mark.parametrize("factor", [0, -1, True, 1.5])
+def test_ge_rejects_invalid_rejection_attempt_factor(factor):
+    with pytest.raises(ValueError, match="rejection attempt factor"):
+        GESearchConfig(rejection_attempt_factor=factor)
 
 
 @pytest.mark.parametrize("field", ["population_size", "genome_length", "generations"])

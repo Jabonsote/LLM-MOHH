@@ -14,6 +14,7 @@ class GESearchConfig:
     crossover_probability: float = 1.0
     mutation_probability: float = 0.05
     codon_values: int = 256
+    rejection_attempt_factor: int = 30
 
     def __post_init__(self) -> None:
         _validate_dimensions(self)
@@ -38,6 +39,11 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         raise ValueError("offspring size must fit the population")
     if type(config.codon_values) is not int or config.codon_values < 1:
         raise ValueError("codon values must be positive")
+    if (
+        type(config.rejection_attempt_factor) is not int
+        or config.rejection_attempt_factor < 1
+    ):
+        raise ValueError("rejection attempt factor must be positive")
 
 
 def _validate_probabilities(config: GESearchConfig) -> None:

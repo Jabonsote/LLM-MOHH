@@ -77,6 +77,23 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored.variation_events == _state().variation_events
 
 
+def test_checkpoint_round_trip_preserves_rejection_policy(tmp_path):
+    config = GESearchConfig(
+        population_size=2,
+        genome_length=3,
+        generations=4,
+        rejection_attempt_factor=7,
+    )
+    state = replace(_state(), search_config=config)
+    identity = CheckpointIdentity("retry-policy", "ge-search-2")
+    path = tmp_path / "retry-policy.checkpoint.json"
+
+    save_checkpoint(path, identity=identity, state=state)
+    _, restored = load_checkpoint(path, expected_identity=identity)
+
+    assert restored.search_config == config
+
+
 def test_checkpoint_round_trip_preserves_large_codon_domain(tmp_path):
     grammar = parse_bnf("<start> ::= cx | pmx")
     population = initialize(

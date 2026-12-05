@@ -53,29 +53,44 @@ def initialize(
     genome_length: int,
     rng: np.random.Generator,
     codon_values: int = 256,
+    rejection_attempt_factor: int = 30,
 ) -> tuple[Individual, ...]:
-    if (
-        type(size) is not int
-        or size < 1
-        or type(genome_length) is not int
-        or genome_length < 1
-        or type(codon_values) is not int
-        or codon_values < 1
-    ):
-        raise ValueError("population and genome lengths must be positive")
-    genomes = (
-        tuple(int(x) for x in rng.integers(0, codon_values, genome_length))
-        for _ in range(size)
-    )
-    return tuple(
-        Individual(
-            genome,
-            map_genome(grammar, genome),
-            codon_values=codon_values,
-            candidate_id=f"initial:{index}",
+    _validate_initialization(size, genome_length, codon_values)
+    if type(rejection_attempt_factor) is not int or rejection_attempt_factor < 1:
+        raise ValueError("rejection attempt factor must be positive")
+    population: list[Individual] = []
+    max_rejections = size * rejection_attempt_factor
+    rejections = 0
+    while len(population) < size:
+        genome = tuple(
+            int(value) for value in rng.integers(0, codon_values, genome_length)
         )
-        for index, genome in enumerate(genomes)
-    )
+        mapping = map_genome(grammar, genome)
+        if mapping.invalid:
+            rejections += 1
+            if rejections > max_rejections:
+                raise RuntimeError(
+                    f"GE initialization produced {len(population)} of {size} valid "
+                    f"individuals after {rejections} rejected attempts"
+                )
+            continue
+        population.append(
+            Individual(
+                genome,
+                mapping,
+                codon_values=codon_values,
+                candidate_id=f"initial:{len(population)}",
+            )
+        )
+    return tuple(population)
+
+
+def _validate_initialization(size: int, genome_length: int, codon_values: int) -> None:
+    if any(
+        type(value) is not int or value < 1
+        for value in (size, genome_length, codon_values)
+    ):
+        raise ValueError("population, genome, and codon dimensions must be positive")
 
 
 def tournament(

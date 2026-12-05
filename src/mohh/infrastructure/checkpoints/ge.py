@@ -11,7 +11,7 @@ from .codec import digest, encode, json_value, publish_once, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-9"
+_SCHEMA = "ge-checkpoint-10"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -117,6 +117,7 @@ def _serialize_search_config(config: GESearchConfig | None) -> dict[str, Any] | 
         "crossover_probability": config.crossover_probability,
         "mutation_probability": config.mutation_probability,
         "codon_values": config.codon_values,
+        "rejection_attempt_factor": config.rejection_attempt_factor,
     }
 
 

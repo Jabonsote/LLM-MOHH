@@ -91,11 +91,36 @@ objetivo por corrida. Los tres artefactos tipados verifican. Los detalles y
 límites están en `docs/validation/local-validation.md`.
 
 La revisión supervisora del mismo HEAD encontró dos asuntos a mantener
-explícitos: la política GE ante mapeos inválidos es fail-fast y cualquier
-penalización/reintento alteraría el protocolo; además, los checkpoints aún no
-identifican todos los semánticos de mapper/primitivas y callbacks LLM. No se
-introdujo una política científica implícita. La unidad `candidate_evaluations`
-de GE debe mantenerse diferenciada de las evaluaciones objetivo MOEA.
+explícitos: los mappings inválidos no deben llegar a ejecutar el MOEA y los
+checkpoints aún no identifican todos los semánticos de mapper/primitivas y
+callbacks LLM. Se implementó después rechazo y regeneración acotada de mappings
+inválidos en inicialización y variación; el factor de intentos es parte de la
+configuración y de la identidad de dinámica al reanudar. Esto no resuelve la
+deduplicación de fenotipos ni la validación funcional con el protocolo original.
+La unidad `candidate_evaluations` de GE debe mantenerse diferenciada de las
+evaluaciones objetivo MOEA.
+
+### Regeneración de mappings inválidos — parcial
+
+GE descarta mappings inválidos durante la inicialización y generación de hijos,
+y vuelve a muestrear hasta completar el tamaño solicitado. La configuración
+`rejection_attempt_factor` limita cada etapa; al agotarse, falla con un error
+explícito en vez de evaluar una cohorte incompleta o entrar en un bucle sin fin.
+El valor predeterminado 30 sigue el límite de rechazos de RVD de Morales para
+inicialización: las muestras válidas no consumen ese presupuesto. El límite en
+descendencia es una salvaguarda de ingeniería, porque el bucle de descendencia
+original no tiene límite. No se filtran fenotipos duplicados ni se ejecuta la
+validación funcional histórica de candidatos todavía. Los intentos rechazados
+tampoco se persisten como eventos individuales. El checkpoint pasó al esquema
+10 y la identidad de protocolo GE a `ge-search-2`; no se reanudan checkpoints
+del protocolo anterior bajo una dinámica distinta.
+
+Verificación final: 1,061 pruebas aprobadas y 8 omitidas; 90.53% de líneas y
+81.81% de ramas. Las pruebas cubren regeneración de derivaciones inválidas,
+agotamiento de intentos rechazados, configuración de reanudación y
+serialización del factor en checkpoint schema 10. El CLI ejecutó
+`configs/ge-smoke.json` y verificó los artefactos. Ruff, formato y Mypy pasan;
+el gate de ramas de 85% sigue pendiente.
 
 ### 2026-12-04 — `b934f13`
 

@@ -98,7 +98,7 @@ def _load_configuration(
 def latest_snapshot(
     source: Path, experiment_id: str, grammar: Grammar
 ) -> GEGenerationSnapshot:
-    identity = CheckpointIdentity(experiment_id, "ge-search-1")
+    identity = CheckpointIdentity(experiment_id, "ge-search-2")
     paths = (source / "checkpoints").glob("generation-*.json")
     candidates = sorted(paths, key=lambda path: _generation_number(path))
     for path in reversed(candidates):

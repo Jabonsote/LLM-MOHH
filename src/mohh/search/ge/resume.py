@@ -104,4 +104,5 @@ def _dynamics(config: GESearchConfig) -> tuple[int | float, ...]:
         float(config.crossover_probability),
         float(config.mutation_probability),
         config.codon_values,
+        config.rejection_attempt_factor,
     )

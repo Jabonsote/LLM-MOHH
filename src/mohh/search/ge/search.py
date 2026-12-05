@@ -7,14 +7,14 @@ import numpy as np
 
 from mohh.grammar import Grammar, fingerprint_grammar
 from mohh.search.ge.contracts import Evaluator, GenerationObserver
-from mohh.search.ge.core import Individual, initialize, replace, tournament_pair
+from mohh.search.ge.core import Individual, initialize, replace
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
     GESearchConfig,
     GESearchResult,
     GEVariationEvent,
 )
-from mohh.search.ge.variation import make_children
+from mohh.search.ge.offspring_generation import generate_offspring
 
 
 def run_ge(
@@ -34,6 +34,7 @@ def run_ge(
         genome_length=config.genome_length,
         rng=rng,
         codon_values=config.codon_values,
+        rejection_attempt_factor=config.rejection_attempt_factor,
     )
     population, evaluations = _evaluate(population, evaluate)
     return _continue_ge(
@@ -70,7 +71,7 @@ def _continue_ge(
     grammar_fingerprint = fingerprint_grammar(grammar)
     events = list(previous_events)
     for generation in range(start_generation, config.generations):
-        parents, children = _generate_offspring(
+        parents, children = generate_offspring(
             grammar, population, config, generation, rng
         )
         events.append(
@@ -111,33 +112,6 @@ def _continue_ge(
         tuple(events),
         _objective_evaluations(evaluate),
     )
-
-
-def _generate_offspring(
-    grammar: Grammar,
-    population: tuple[Individual, ...],
-    config: GESearchConfig,
-    generation: int,
-    rng: np.random.Generator,
-) -> tuple[tuple[Individual, ...], tuple[Individual, ...]]:
-    parents: list[Individual] = []
-    children: list[Individual] = []
-    for index in range(0, config.offspring_size, 2):
-        pair = tournament_pair(population, size=config.tournament_size, rng=rng)
-        parents.extend(pair)
-        siblings = make_children(
-            grammar,
-            pair,
-            mutation_probability=config.mutation_probability,
-            crossover_probability=config.crossover_probability,
-            codon_values=config.codon_values,
-            generation=generation + 1,
-            offspring_index=index,
-            child_count=min(2, config.offspring_size - index),
-            rng=rng,
-        )
-        children.extend(siblings)
-    return tuple(parents), tuple(children)
 
 
 def _evaluate(

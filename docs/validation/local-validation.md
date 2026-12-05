@@ -2095,3 +2095,32 @@ de MOEA/D, NSGA-II ni SMS-EMOA. La ejecución con instancias KC usa MOEA/D; aún
 falta la comparación real con varios MOEAs evaluadores y la equivalencia
 diferencial completa contra la implementación científica fijada. El smoke
 reducido valida integración y trazabilidad, no calidad experimental final.
+
+### Regeneración acotada de mappings inválidos en GE
+
+Se compararon las políticas de inicialización y variación con el checkout local
+fijado de Morales. GE ahora descarta resultados de `map_genome` marcados como
+inválidos y vuelve a muestrear en ambas etapas. `rejection_attempt_factor`
+queda serializado dentro de `GESearchConfig`, checkpoint schema 10 y forma
+parte de la identidad `ge-search-2` verificada al reanudar. La inicialización
+cuenta rechazos, no muestras válidas, como RVD: el original permite hasta
+`30 × población` candidatos inválidos o duplicados. El límite de descendencia
+es una salvaguarda de ingeniería: el original no limita sus reintentos.
+
+La política de fenotipos duplicados y la validación funcional original todavía
+no se aplican; tampoco se persiste el detalle de cada genotipo rechazado ni se
+comparó diferencialmente el ciclo completo GE. El cambio de dinámica se marca
+con una nueva versión de protocolo; checkpoints GE anteriores no se reanudan
+como si fueran equivalentes. Por ello este incremento es parcial y no demuestra
+equivalencia científica total.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-ge-rejection-final.json` | PASS: 1,061 aprobadas, 8 omitidas; 90.53% líneas (6,727/7,201), 81.81% ramas (1,947/2,380) |
+| `uv run mohh search ge run configs/ge-smoke.json --output-dir /tmp/llm-mohh-ge-rejection-smoke-v2` y `uv run mohh search ge verify /tmp/llm-mohh-ge-rejection-smoke-v2` | PASS: run configurado y artefactos verificados |
+| `uv run ruff check src scripts tests`; `uv run ruff format --check src scripts tests`; `uv run mypy`; `git diff --check` | PASS: formato (279 archivos), Mypy (185 módulos) |
+
+El gate de ramas de 85% permanece incumplido. Los módulos de generación,
+orquestación y población GE miden 62, 151 y 132 líneas. El smoke usa una
+configuración sintética reducida y no sustituye la comparación contra el ciclo
+de búsqueda original.
