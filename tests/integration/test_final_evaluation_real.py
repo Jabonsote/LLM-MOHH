@@ -18,7 +18,7 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
 
     assert result["dataset_split"] == "test"
     assert len(result["instances"]) == 2
-    assert result["candidate_runs"] == 16
+    assert result["candidate_runs"] == 32
     assert set(result["frame_ids"]) == {
         "ge_vs_classics",
         "llamea_vs_classics",
@@ -26,7 +26,7 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
         "all",
     }
     assert len(result["frame_snapshot_ids"]) == 12
-    assert result["budget_observations"] == 48
+    assert result["budget_observations"] == 96
     assert result["budget_ids"] == [
         "nominal-evaluations-16",
         "nominal-evaluations-24",
@@ -62,6 +62,18 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
     )
     assert all(row["adapter_setup_ns"] >= 0 for row in raw["observations"])
     assert all(row["pymoo_run_ns"] >= 0 for row in raw["observations"])
+    paired_populations = {}
+    for row in raw["observations"]:
+        pair_id = (row["instance_id"], row["repetition"])
+        paired_populations.setdefault(pair_id, set()).add(
+            json.dumps(row["initial_population"], separators=(",", ":"))
+        )
+    assert all(len(populations) == 1 for populations in paired_populations.values())
+    frame_paths = list((run_directory / "results").glob("final-frame-*.json"))
+    assert len(frame_paths) == 12
+    for path in frame_paths:
+        frame = json.loads(path.read_text())
+        assert frame["evaluator_moea_ids"] == ["moead", "nsga2"]
 
 
 def test_final_smoke_rejects_a_directory_outside_the_reserved_test_split(tmp_path):

@@ -1991,6 +1991,39 @@ comparación diferencial de todo el procedimiento con el código de referencia.
 La cobertura de ramas no alcanza el gate del 85%; no se declara equivalencia
 científica completa.
 
+### Pooling real MOEA/D + NSGA-II — 2026-12-04
+
+Se amplió el smoke con el modelo local `qwen2.5-coder:7b-instruct` para que
+cada operador se evalúe mediante MOEA/D y NSGA-II. Cada pareja de instancia y
+repetición muestrea una sola población permutacional y la inyecta en ambos
+algoritmos; el validador compara los arrays iniciales y sus objetivos. Los
+identificadores distinguen el MOEA evaluador, su configuración, el operador y
+la repetición. Los dos evaluadores se incluyen en cada consolidado y cada
+marco conserva su propia escala.
+
+La corrida utilizó las instancias reservadas `KC10-2fl-3rl.txt` y
+`KC10-2fl-4rl.txt`, cuatro candidatos (GE, LLaMEA, CX y PMX), dos repeticiones
+y presupuestos nominales 8, 16 y 24. Resultó en 32 ejecuciones, 96
+observaciones de presupuesto, 12 snapshots (cuatro marcos por presupuesto) y
+768 evaluaciones objetivo reales. El test local pasó y comprobó que cada
+snapshot contiene ambos evaluadores, que las poblaciones iniciales están
+emparejadas y que los artefactos se verifican.
+
+| Comando | Resultado |
+| --- | --- |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-multi-evaluator-coverage.json` | PASS: 1,052 aprobadas, 3 omitidas; 90.53% líneas, 81.78% ramas (1,935/2,366) |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run pytest -q tests/integration/test_final_evaluation_real.py` | PASS: 2 pruebas, incluida la llamada al modelo local y la evaluación KC con ambos MOEAs |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 273 archivos |
+| `uv run mypy` | PASS: 184 módulos fuente |
+
+Experimento: `5440cd291de0c7770c2f34facb80d56791ebb91a4e5b1200c24de31ee0c10b68`.
+Artefactos locales en `/tmp/pytest-of-jabonsote/pytest-806/`; no se versionan.
+Este smoke demuestra integración y pooling en la configuración reducida. No
+demuestra equivalencia científica completa con Morales ni sustituye la
+evaluación final definitiva. La cobertura de ramas permanece bajo el gate de
+85%.
+
 ## Checkpoints MOEA para varios presupuestos
 
 Se implementó captura pasiva de múltiples fronteras de presupuesto dentro de

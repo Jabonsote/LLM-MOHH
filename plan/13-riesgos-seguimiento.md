@@ -315,8 +315,25 @@ evaluaciones objetivo reales. Las pruebas comprueban persistencia, reintento
 idempotente, configuración GE serializada y no interferencia para los tres
 MOEAs registrados.
 
-Pendiente: comparación real de distintos MOEAs evaluadores dentro del mismo
-marco y caracterización diferencial completa. Los presupuestos nominales
-siguen la conversión histórica a generaciones; los artefactos guardan además
-el contador real, por lo que no se interpreta el nombre nominal como garantía
-de haber ejecutado exactamente ese número de evaluaciones.
+Pendiente: caracterización diferencial completa contra la implementación
+científica fijada. Los presupuestos nominales siguen la conversión histórica a
+generaciones; los artefactos guardan además el contador real, por lo que no se
+interpreta el nombre nominal como garantía de haber ejecutado exactamente ese
+número de evaluaciones.
+
+### Pooling real de evaluadores — 2026-12-04
+
+El smoke con modelo local ya evalúa GE, LLaMEA, CX y PMX mediante MOEA/D y
+NSGA-II sobre las dos instancias KC reservadas. Una población se muestrea una
+vez por instancia y repetición y se inyecta a ambos evaluadores; el validador
+comprueba igualdad de soluciones y objetivos iniciales. Los identificadores
+de ejecución incluyen explícitamente candidato, instancia, repetición,
+semilla y evaluador; la configuración de evaluación distingue el operador
+como artefacto sin etiquetarlo como CX.
+
+Evidencia de esta corrida: 32 ejecuciones, 96 checkpoints (tres presupuestos
+por ejecución), 12 snapshots y 768 evaluaciones objetivo. La suite completa
+pasó (1,052 aprobadas, 3 omitidas); cobertura 90.53% de líneas y 81.78% de
+ramas; Ruff, formato y Mypy pasaron. El pooling está verificado en perfil
+reducido con datos reales. La equivalencia diferencial completa sigue
+pendiente y la cobertura de ramas continúa por debajo del objetivo de 85%.

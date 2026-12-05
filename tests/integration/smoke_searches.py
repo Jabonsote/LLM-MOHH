@@ -14,6 +14,7 @@ from mohh.grammar.validation import validate_grammar
 from mohh.infrastructure.llm import OllamaProvider
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
+from mohh.moea.pymoo_adapter import PymooRunConfig
 from mohh.operators.permutation import cycle_pair, pmx_pair
 from mohh.operators.primitives import default_primitive_registry
 from mohh.problems.mqap import MQAP
@@ -35,6 +36,12 @@ FINAL_MOEA = MoeadConfig(
     evaluation_budgets=(8, 16, 24),
 )
 FINAL_MOEA_COMPONENT = ComponentConfig("moead", asdict(FINAL_MOEA))
+FINAL_NSGA2 = PymooRunConfig(
+    population_size=8,
+    generations=3,
+    evaluation_budgets=(8, 16, 24),
+)
+FINAL_NSGA2_COMPONENT = ComponentConfig("nsga2", asdict(FINAL_NSGA2))
 TRAIN_INSTANCE = "train-synthetic"
 TRAIN_CONTEXT_SEED = 42
 TRUSTED_OPERATORS = {"cx": cycle_pair, "pmx": pmx_pair}
