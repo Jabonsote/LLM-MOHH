@@ -145,7 +145,10 @@ def test_ge_morales_profile_resumes_with_the_same_trajectory():
         mutation_probability=0.3,
         variation_profile="morales-operator-distributions-v1",
     )
-    evaluate = lambda population: tuple(float(i) for i, _ in enumerate(population))
+
+    def evaluate(population: tuple[Individual, ...]) -> tuple[float, ...]:
+        return tuple(float(index) for index, _ in enumerate(population))
+
     snapshots = []
     continuous = run_ge(
         grammar,
