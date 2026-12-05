@@ -37,8 +37,8 @@ def test_moead_adapter_returns_typed_scientific_result():
     assert result.population_size == 4
     assert result.initial_population.shape == (4, 3)
     assert result.initial_objectives.shape == (4, 2)
-    assert result.setup_time_ns >= 0
-    assert result.solve_time_ns >= 0
+    assert result.adapter_setup_ns >= 0
+    assert result.pymoo_run_ns >= 0
     assert not result.initial_population.flags.writeable
     assert not result.initial_objectives.flags.writeable
     assert result.front.shape[1] == 2

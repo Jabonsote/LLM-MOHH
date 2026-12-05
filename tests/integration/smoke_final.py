@@ -88,12 +88,14 @@ def run_final_smoke(
 
 def _execute(files, grammar_source, llm_config):
     timings: dict[str, Any] = {
-        "dataset_load_ns": {},
-        "candidate_generation_ns": {},
+        "kc_parse_ns": {},
+        "training_stage_ns": {},
     }
     ge_started = perf_counter_ns()
     ge_operator, ge_details = generate_ge_candidate(grammar_source.decode("utf-8"))
-    timings["candidate_generation_ns"]["ge"] = perf_counter_ns() - ge_started
+    timings["training_stage_ns"]["ge_search_and_evaluation"] = (
+        perf_counter_ns() - ge_started
+    )
     provider = OllamaProvider(
         llm_config.model, llm_config.endpoint or "http://127.0.0.1:11434"
     )
@@ -101,14 +103,14 @@ def _execute(files, grammar_source, llm_config):
     llm_operator, llm_details = generate_llamea_candidate(
         provider, llm_config.model, LLM_CONFIG_PATH
     )
-    timings["candidate_generation_ns"]["llm_request_and_selection"] = (
+    timings["training_stage_ns"]["llamea_iteration_end_to_end"] = (
         perf_counter_ns() - llm_started
     )
     instances = {}
     for path in files:
         load_started = perf_counter_ns()
         instances[path.name] = load_kc(path)
-        timings["dataset_load_ns"][path.name] = perf_counter_ns() - load_started
+        timings["kc_parse_ns"][path.name] = perf_counter_ns() - load_started
     observations = evaluate_real_instances(files, instances, ge_operator, llm_operator)
     candidates = {
         "ge": ge_details,

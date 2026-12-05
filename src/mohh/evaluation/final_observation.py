@@ -31,8 +31,8 @@ class FinalObservation:
     initial_population: NDArray[np.float64] | None = None
     initial_objectives: NDArray[np.float64] | None = None
     moea_elapsed_ns: int | None = None
-    setup_time_ns: int | None = None
-    solve_time_ns: int | None = None
+    adapter_setup_ns: int | None = None
+    pymoo_run_ns: int | None = None
 
     def __post_init__(self) -> None:
         _validate_header(self)
@@ -47,7 +47,7 @@ class FinalObservation:
         objectives = _readonly_matrix(self.initial_objectives, "initial_objectives")
         _validate_initial_cohort(initial, objectives, points.shape[1])
         _validate_elapsed_time(
-            self.moea_elapsed_ns, self.setup_time_ns, self.solve_time_ns
+            self.moea_elapsed_ns, self.adapter_setup_ns, self.pymoo_run_ns
         )
         object.__setattr__(self, "front", points)
         object.__setattr__(self, "initial_population", initial)

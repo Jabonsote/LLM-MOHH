@@ -28,6 +28,10 @@ def _result() -> MoeaResult:
         population_size=2,
         seed=7,
         status="completed",
+        initial_population=np.array([[0, 1], [1, 0]]),
+        initial_objectives=np.array([[1.0, 2.0], [2.0, 1.0]]),
+        adapter_setup_ns=17,
+        pymoo_run_ns=23,
     )
 
 
@@ -39,6 +43,10 @@ def test_result_artifact_round_trip_and_checksum(tmp_path):
     assert np.array_equal(restored.solutions, _result().solutions)
     assert restored.evaluations == _result().evaluations
     assert restored.completed_generations == _result().completed_generations
+    assert restored.adapter_setup_ns == 17
+    assert restored.pymoo_run_ns == 23
+    assert np.array_equal(restored.initial_population, _result().initial_population)
+    assert np.array_equal(restored.initial_objectives, _result().initial_objectives)
     payload = json.loads(path.read_text())
     assert payload["metadata"] == {"experiment_id": "exp-1"}
     payload["front"][0][0] = 9.0
@@ -56,6 +64,63 @@ def test_load_result_rejects_tampered_artifact(tmp_path):
 def test_verify_result_rejects_duplicate_json_keys(tmp_path):
     path = tmp_path / "duplicate.result.json"
     path.write_text('{"status":"completed","status":"failed"}', encoding="utf-8")
+    assert not verify_result(path)
+
+
+def test_legacy_result_schema_remains_verifiable_and_loadable(tmp_path):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["schema_version"] = "moea-result-1"
+    payload.pop("adapter_setup_ns")
+    payload.pop("pymoo_run_ns")
+    payload.pop("initial_population")
+    payload.pop("initial_objectives")
+    payload["content_sha256"] = artifact_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    restored = load_result(path)
+
+    assert restored.adapter_setup_ns is None
+    assert restored.pymoo_run_ns is None
+
+
+@pytest.mark.parametrize("value", (True, -1, 1.5))
+def test_verify_result_rejects_invalid_persisted_timings(tmp_path, value):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["adapter_setup_ns"] = value
+    payload["content_sha256"] = artifact_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert not verify_result(path)
+
+
+@pytest.mark.parametrize(
+    ("population", "objectives"),
+    (
+        ([[0, 1]], None),
+        ([[0, 1]], [[1.0]]),
+        ([[0, 1, 2]], [[1.0, 2.0]]),
+        ([["x", "y"]], [[1.0, 2.0]]),
+    ),
+)
+def test_verify_result_rejects_invalid_initial_cohort(tmp_path, population, objectives):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["initial_population"] = population
+    payload["initial_objectives"] = objectives
+    payload["content_sha256"] = artifact_hash(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    assert not verify_result(path)
+
+
+def test_verify_result_rejects_nonfinite_initial_objectives(tmp_path):
+    path = save_result(tmp_path, _result())
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["initial_objectives"] = [[1.0, float("nan")]]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
     assert not verify_result(path)
 
 

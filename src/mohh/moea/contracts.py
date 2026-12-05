@@ -25,8 +25,8 @@ class MoeaResult:
     status: str
     initial_population: NDArray[Any] | None = None
     initial_objectives: NDArray[np.float64] | None = None
-    setup_time_ns: int | None = None
-    solve_time_ns: int | None = None
+    adapter_setup_ns: int | None = None
+    pymoo_run_ns: int | None = None
 
     def __post_init__(self) -> None:
         """Protect numerical results from mutation after publication."""
@@ -39,12 +39,15 @@ class MoeaResult:
             or not np.isfinite(front).all()
         ):
             raise ValueError("front must be a nonempty finite matrix")
-        if solutions.ndim == 0 or len(solutions) != len(front):
-            raise ValueError("solutions and front must have matching rows")
+        if solutions.ndim != 2 or len(solutions) != len(front):
+            raise ValueError("solutions must be a matrix with matching rows")
         _validate_solutions(solutions)
-        _validate_timings(self.setup_time_ns, self.solve_time_ns)
+        _validate_timings(self.adapter_setup_ns, self.pymoo_run_ns)
         initial, initial_objectives = _copy_initial_cohort(
-            self.initial_population, self.initial_objectives, front.shape[1]
+            self.initial_population,
+            self.initial_objectives,
+            front.shape[1],
+            solutions.shape[1],
         )
         counters = (
             self.evaluations,
@@ -94,6 +97,7 @@ def _copy_initial_cohort(
     solutions: NDArray[Any] | None,
     values: NDArray[np.float64] | None,
     objective_count: int,
+    solution_width: int | None,
 ) -> tuple[NDArray[Any] | None, NDArray[np.float64] | None]:
     if solutions is None and values is None:
         return None, None
@@ -104,6 +108,8 @@ def _copy_initial_cohort(
     if (
         initial.ndim != 2
         or not len(initial)
+        or solution_width is None
+        or initial.shape[1] != solution_width
         or objectives.ndim != 2
         or objectives.shape != (len(initial), objective_count)
         or not np.isfinite(objectives).all()

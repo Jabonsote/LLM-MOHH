@@ -53,21 +53,22 @@ class PymooMoeaAdapter:
         validate_seed(seed)
         self.capabilities.validate(problem)
         setup_started = perf_counter_ns()
+        pymoo_problem = PymooProblem(problem)
         algorithm = self._build_algorithm()
         record_initial_evaluation(algorithm)
-        setup_time_ns = perf_counter_ns() - setup_started
+        adapter_setup_ns = perf_counter_ns() - setup_started
         solve_started = perf_counter_ns()
         result = minimize(
-            PymooProblem(problem),
+            pymoo_problem,
             algorithm,
             ("n_gen", self.config.generations),
             seed=seed,
             verbose=False,
         )
-        solve_time_ns = perf_counter_ns() - solve_started
+        pymoo_run_ns = perf_counter_ns() - solve_started
         recorder = result.algorithm.evaluator.callback
         return _translate_result(
-            result, self.config, seed, recorder, setup_time_ns, solve_time_ns
+            result, self.config, seed, recorder, adapter_setup_ns, pymoo_run_ns
         )
 
     def _build_algorithm(self) -> Any:
@@ -80,8 +81,8 @@ def _translate_result(
     config: PymooRunConfig,
     seed: int,
     recorder: Any | None = None,
-    setup_time_ns: int | None = None,
-    solve_time_ns: int | None = None,
+    adapter_setup_ns: int | None = None,
+    pymoo_run_ns: int | None = None,
 ) -> MoeaResult:
     """Translate pymoo's final state into the domain result contract."""
     if result.F is None or result.X is None:
@@ -103,8 +104,8 @@ def _translate_result(
         status="completed",
         initial_population=(None if recorder is None else recorder.solutions),
         initial_objectives=(None if recorder is None else recorder.objectives),
-        setup_time_ns=setup_time_ns,
-        solve_time_ns=solve_time_ns,
+        adapter_setup_ns=adapter_setup_ns,
+        pymoo_run_ns=pymoo_run_ns,
     )
 
 
