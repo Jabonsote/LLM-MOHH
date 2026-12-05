@@ -14,6 +14,11 @@ from mohh.infrastructure.sandbox import (
     SandboxUnavailable,
     probe_sandbox,
 )
+from mohh.infrastructure.sandboxed_permutation import (
+    SandboxedOperatorError,
+    SandboxedPermutationCrossover,
+    sandboxed_permutation_crossover,
+)
 
 __all__ = [
     "CodeValidation",
@@ -23,7 +28,10 @@ __all__ = [
     "SandboxCapability",
     "SandboxUnavailable",
     "SandboxResult",
+    "SandboxedOperatorError",
+    "SandboxedPermutationCrossover",
     "extract_source",
     "validate_source",
     "probe_sandbox",
+    "sandboxed_permutation_crossover",
 ]
