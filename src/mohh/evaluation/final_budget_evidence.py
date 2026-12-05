@@ -13,6 +13,7 @@ def validate_final_budget_evidence(observations: Iterable[Any]) -> None:
     """Bind budget labels, evaluator schedules, and per-run counts in a batch."""
     requested_by_budget: dict[str, int | None] = {}
     generation_by_schedule: dict[tuple[str, str, str, str], int] = {}
+    population_by_schedule: dict[tuple[str, str, str, str], int] = {}
     runs: dict[str, list[Any]] = defaultdict(list)
     for item in observations:
         runs[item.run_id].append(item)
@@ -34,6 +35,14 @@ def validate_final_budget_evidence(observations: Iterable[Any]) -> None:
                 f"budget {item.budget_id!r} has conflicting checkpoint generations "
                 "for evaluator, configuration, and instance "
                 f"{schedule[1:]}"
+            )
+        if (
+            population_by_schedule.setdefault(schedule, item.population_size)
+            != item.population_size
+        ):
+            raise ValueError(
+                f"budget {item.budget_id!r} has conflicting population sizes "
+                f"for evaluator, configuration, and instance {schedule[1:]}"
             )
 
     for run in runs.values():

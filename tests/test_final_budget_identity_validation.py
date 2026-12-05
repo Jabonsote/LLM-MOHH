@@ -124,6 +124,23 @@ def test_same_budget_allows_instance_specific_population_schedules():
     validate_final_budget_evidence((first, second))
 
 
+def test_same_instance_schedule_rejects_different_population_sizes():
+    first = _observation()
+    second = replace(
+        first,
+        run_id="run-2",
+        population_size=3,
+        objective_evaluations=3,
+        initial_population=np.array([[0, 1], [1, 0], [0, 1]], dtype=np.int32),
+        initial_objectives=np.array(
+            [[2.0, 3.0], [3.0, 2.0], [2.0, 3.0]], dtype=np.float64
+        ),
+    )
+
+    with pytest.raises(ValueError, match="conflicting population sizes"):
+        validate_final_budget_evidence((first, second))
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
