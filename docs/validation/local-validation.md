@@ -1,5 +1,25 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `6f69646fa1f384ee8a18a0997307e064130a9edf`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Se cierra un caso incompleto de recuperación: el generador LLM ya no puede
+emitir un snapshot reanudable si falta `configuration_id`. Las ejecuciones
+directas sin checkpoint siguen permitidas; los flujos LLaMEA que capturan
+estado deben declarar la identidad de plantilla/configuración. Pruebas
+focalizadas: 79 pasaron.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term` | PASS: 961 passed, 1 skipped; líneas 91.15%; ramas 83.18% (1667/2004) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 232 archivos |
+| `uv run mypy` | PASS: 153 módulos fuente |
+| `git diff --check` | PASS |
+
 ## Validación del commit `a4830b7460f626356888f5a9437629fc381f27bd`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
