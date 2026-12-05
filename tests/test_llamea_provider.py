@@ -1,5 +1,7 @@
 """Tests for provider-backed, non-executing LLaMEA proposal generation."""
 
+import json
+
 import pytest
 
 from mohh.infrastructure.checkpoints import (
@@ -7,8 +9,9 @@ from mohh.infrastructure.checkpoints import (
     load_llamea_checkpoint,
     save_llamea_checkpoint,
 )
-from mohh.infrastructure.llm import MockProvider, ReplayProvider
+from mohh.infrastructure.llm import LlmError, MockProvider, ReplayProvider
 from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
+from mohh.ranking import rank_cohort
 from mohh.search.llamea import (
     LLaMEAConfig,
     LlmGenerationConfig,
@@ -136,6 +139,139 @@ def test_generator_checkpoint_resumes_matching_replay_position():
     )
     with pytest.raises(ValueError, match="provider state"):
         incompatible.restore_state(state)
+
+
+def test_provider_failure_is_checkpointed_and_replay_resumes_next_attempt(tmp_path):
+    first_request = LlmRequest("parent:4", "mock", request_id="recover-0")
+    next_request = LlmRequest("parent:4", "mock", request_id="recover-1")
+    failed_response = LlmResponse(
+        "",
+        "mock",
+        request_id=first_request.request_id,
+        prompt_sha256=first_request.prompt_sha256,
+        effective_sha256=first_request.effective_sha256,
+        parameters=first_request.parameters,
+        error=LlmError("TEMPORARY", "local provider unavailable", retryable=True),
+    )
+    successful_response = LlmResponse(
+        "3",
+        "mock",
+        request_id=next_request.request_id,
+        prompt_sha256=next_request.prompt_sha256,
+        effective_sha256=next_request.effective_sha256,
+        parameters=next_request.parameters,
+    )
+    responses = (failed_response, successful_response)
+    config = LLaMEAConfig(iterations=1, generation_retries=1)
+    captured = []
+
+    def make_generator():
+        return LlmProposalGenerator(
+            ReplayProvider(responses),
+            "mock",
+            lambda candidate: f"parent:{candidate}",
+            str,
+            request_id_prefix="recover",
+            configuration_id="provider-recovery-v1",
+        )
+
+    def evaluate(candidates):
+        return tuple(float(item.candidate) for item in candidates)
+
+    def interrupt_after_checkpoint(state):
+        captured.append(state)
+        if state.generation_failures:
+            raise RuntimeError("simulated interruption after checkpoint")
+
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        run_llamea(
+            "4",
+            config,
+            generate=make_generator(),
+            evaluate_cohort=evaluate,
+            candidate_fingerprint=str,
+            checkpoint_observer=interrupt_after_checkpoint,
+        )
+
+    checkpoint = captured[-1]
+    assert checkpoint.completed_iterations == 0
+    assert checkpoint.incumbent == "4"
+    assert checkpoint.incumbent_score == 4.0
+    assert checkpoint.generation_state["ordinal"] == 1
+    assert checkpoint.generation_failures[-1].request_id == "recover-0"
+    assert checkpoint.generation_failures[-1].response_received
+    assert checkpoint.generation_failures[-1].stage == "provider"
+
+    path = tmp_path / "provider-failure.json"
+    identity = CheckpointIdentity("provider-recovery", "llamea-v1")
+    save_llamea_checkpoint(
+        path, identity=identity, state=checkpoint, encode_candidate=str
+    )
+    _, restored = load_llamea_checkpoint(
+        path, expected_identity=identity, decode_candidate=str
+    )
+    result = run_llamea(
+        "4",
+        config,
+        generate=make_generator(),
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=str,
+        resume_state=restored,
+    )
+
+    assert result.proposals == ("3",)
+    assert result.scores == (4.0, 3.0)
+    assert result.accepted == (True,)
+    assert result.generation_failures == checkpoint.generation_failures
+
+
+def test_nonretryable_provider_failure_cannot_be_retried_after_resume():
+    request = LlmRequest("parent:4", "mock", request_id="permanent-0")
+    response = LlmResponse(
+        "",
+        "mock",
+        request_id=request.request_id,
+        prompt_sha256=request.prompt_sha256,
+        effective_sha256=request.effective_sha256,
+        parameters=request.parameters,
+        error=LlmError("BAD_REQUEST", "request rejected", retryable=False),
+    )
+    provider = ReplayProvider((response,))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        lambda candidate: f"parent:{candidate}",
+        str,
+        request_id_prefix="permanent",
+        configuration_id="nonretryable-provider-v1",
+    )
+
+    def evaluate(candidates):
+        return tuple(float(item.candidate) for item in candidates)
+
+    captured = []
+    with pytest.raises(InvalidProposalError):
+        run_llamea(
+            "4",
+            LLaMEAConfig(iterations=1, generation_retries=3),
+            generate=generator,
+            evaluate_cohort=evaluate,
+            candidate_fingerprint=str,
+            checkpoint_observer=captured.append,
+        )
+
+    failed = captured[-1]
+    assert failed.generation_failures[-1].retryable is False
+    with pytest.raises(RuntimeError, match="not retryable"):
+        run_llamea(
+            "4",
+            LLaMEAConfig(iterations=1, generation_retries=3),
+            generate=generator,
+            evaluate_cohort=evaluate,
+            candidate_fingerprint=str,
+            resume_state=failed,
+        )
+    assert len(provider.request_records) == 1
 
 
 def test_generator_checkpoint_rejects_changed_prompt_configuration_before_restore():
@@ -317,22 +453,47 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         str,
     )
 
+    class SnapshotEvaluator:
+        ranking_snapshot = None
+
+        def __call__(self, cohort):
+            fronts = {
+                item.candidate_id: [[float(index), float(len(cohort) - index)]]
+                for index, item in enumerate(cohort)
+            }
+            self.ranking_snapshot = rank_cohort(fronts)
+            return tuple(
+                self.ranking_snapshot.fitness[item.candidate_id] for item in cohort
+            )
+
+    evaluator = SnapshotEvaluator()
+    artifacts = []
+
+    def feedback_factory(*_):
+        snapshot = evaluator.ranking_snapshot
+        assert snapshot is not None
+        artifact = FeedbackArtifact(
+            "ranking", snapshot.snapshot_id, dict(snapshot.fitness)
+        )
+        artifacts.append(artifact)
+        return artifact
+
     run_llamea(
         "incumbent",
         LLaMEAConfig(iterations=2),
         generate=generator,
         generate_with_feedback=generator.generate_with_feedback,
-        feedback_factory=lambda *_: FeedbackArtifact(
-            "ranking", "snapshot-1", {"incumbent": 2.5}
-        ),
-        evaluate_cohort=lambda cohort: tuple(1.0 for _ in cohort),
+        feedback_factory=feedback_factory,
+        evaluate_cohort=evaluator,
         candidate_fingerprint=str,
     )
 
     disabled_prompt = "incumbent"
-    ranking_prompt = (
-        "incumbent\n\nRanking feedback (lower is better): "
-        '{"context_id":"snapshot-1","scores":{"incumbent":2.5}}'
+    artifact = artifacts[0]
+    ranking_prompt = "incumbent\n\nRanking feedback (lower is better): " + json.dumps(
+        {"context_id": artifact.context_id, "scores": dict(artifact.values)},
+        sort_keys=True,
+        separators=(",", ":"),
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,

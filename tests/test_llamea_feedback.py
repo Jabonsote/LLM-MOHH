@@ -48,6 +48,14 @@ def test_feedback_snapshot_validation_checks_context_candidate_and_values():
             snapshot,
             "a",
         )
+    with pytest.raises(ValueError, match="requires an active snapshot"):
+        validate_feedback_snapshot(feedback, None, "a")
+    with pytest.raises(ValueError, match="omits the incumbent"):
+        validate_feedback_snapshot(
+            FeedbackArtifact("ranking", snapshot.snapshot_id, {"b": 1.0}),
+            snapshot,
+            "a",
+        )
 
 
 def test_feedback_artifact_freezes_direct_inputs_and_validates_context():

@@ -48,7 +48,8 @@ class OllamaProvider(RecordingProvider):
             self._responses.append(failed)
             self.record_attempt(request, failed, "error")
             raise LlmProviderError(
-                failed.error or LlmError("OLLAMA", str(detail))
+                failed.error or LlmError("OLLAMA", str(detail)),
+                response_received=isinstance(error, HTTPError),
             ) from error
         self.record_attempt(request, response, "completed")
         self._responses.append(response)

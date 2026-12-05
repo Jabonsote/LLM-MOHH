@@ -92,6 +92,7 @@ def record_generation_failure(
     generate: Callable[..., object],
     request_id: str | None = None,
     response_received: bool = False,
+    retryable: bool | None = None,
 ) -> LLaMEASearchState[Candidate]:
     """Persist a failed proposal attempt without changing scientific scores."""
     retry = sum(
@@ -105,6 +106,7 @@ def record_generation_failure(
         cause_type,
         request_id,
         response_received,
+        retryable,
     )
     return LLaMEASearchState(
         state.target_iterations,

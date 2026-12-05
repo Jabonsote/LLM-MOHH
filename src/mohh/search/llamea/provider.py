@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 
 from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
 from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
+from mohh.infrastructure.llm_replay import LlmProviderError
 from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
 
@@ -54,7 +55,7 @@ class LlmProposalGenerator:
 
     @property
     def requests_used(self) -> int:
-        """Return the number of provider requests successfully attempted."""
+        """Return provider attempts started, including failed requests."""
         return self._ordinal
 
     def __call__(self, incumbent: object, iteration: int) -> object:
@@ -141,7 +142,16 @@ class LlmProposalGenerator:
             parameters=self._parameters,
         )
         self._ordinal += 1
-        response = self._provider.complete(request)
+        try:
+            response = self._provider.complete(request)
+        except LlmProviderError as error:
+            raise InvalidProposalError(
+                "provider",
+                error.error.code,
+                request.request_id,
+                response_received=error.response_received,
+                retryable=error.error.retryable,
+            ) from error
         if self._validate is not None:
             try:
                 self._validate(response.text)

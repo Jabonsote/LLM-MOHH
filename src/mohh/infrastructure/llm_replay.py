@@ -13,9 +13,10 @@ from mohh.infrastructure.llm_usage import LlmError
 class LlmProviderError(RuntimeError):
     """A provider response reported an execution error."""
 
-    def __init__(self, error: LlmError):
+    def __init__(self, error: LlmError, *, response_received: bool = False):
         super().__init__(f"{error.code}: {error.message}")
         self.error = error
+        self.response_received = response_received
 
 
 class ReplayProvider(RecordingProvider):
@@ -48,7 +49,7 @@ class ReplayProvider(RecordingProvider):
         )
         self._index += 1
         if response.error is not None:
-            raise LlmProviderError(response.error)
+            raise LlmProviderError(response.error, response_received=True)
         return response
 
     def snapshot_state(self) -> dict[str, object]:

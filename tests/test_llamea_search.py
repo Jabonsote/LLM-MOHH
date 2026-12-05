@@ -24,6 +24,7 @@ from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.operators.permutation import cycle_pair, ordered_pair
 from mohh.problems.mqap import MQAP
+from mohh.ranking import rank_cohort
 from mohh.search.llamea import (
     LLaMEAConfig,
     permutation_cohort_evaluator,
@@ -36,6 +37,33 @@ from mohh.search.llamea.provider import LlmProposalGenerator
 
 def _candidate_scores(cohort):
     return tuple(float(item.candidate) for item in cohort)
+
+
+class _SnapshotScorer:
+    def __init__(self):
+        self.ranking_snapshot = None
+
+    def __call__(self, cohort):
+        fronts = {
+            item.candidate_id: [
+                [
+                    float(item.candidate)
+                    if isinstance(item.candidate, (int, float))
+                    else float(index),
+                    float(item.candidate)
+                    if isinstance(item.candidate, (int, float))
+                    else float(index),
+                ]
+            ]
+            for index, item in enumerate(cohort)
+        }
+        self.ranking_snapshot = rank_cohort(fronts)
+        return tuple(
+            float(item.candidate)
+            if isinstance(item.candidate, (int, float))
+            else self.ranking_snapshot.fitness[item.candidate_id]
+            for item in cohort
+        )
 
 
 def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
@@ -993,14 +1021,19 @@ def test_failed_proposal_checkpoint_round_trips_and_resumes(tmp_path):
     def fail_generation(*_args):
         raise InvalidProposalError("parsing", "SyntaxError")
 
-    with pytest.raises(InvalidProposalError):
+    def interrupt_after_first_failure(state):
+        captured.append(state)
+        if state.generation_failures:
+            raise RuntimeError("simulated interruption after checkpoint")
+
+    with pytest.raises(RuntimeError, match="simulated interruption"):
         run_llamea(
             4.0,
             config,
             generate=fail_generation,
             evaluate_cohort=_candidate_scores,
             candidate_fingerprint=repr,
-            checkpoint_observer=captured.append,
+            checkpoint_observer=interrupt_after_first_failure,
         )
     failed = captured[-1]
     path = tmp_path / "failed-proposal.json"
@@ -1219,15 +1252,25 @@ def test_llamea_rejects_feedback_factory_without_feedback_aware_generator():
 
 def test_llamea_records_feedback_without_changing_evaluation():
     observed = []
+    evaluator = _SnapshotScorer()
+    feedback_sources = []
+
+    def feedback_factory(_candidate, _score, _iteration):
+        snapshot = evaluator.ranking_snapshot
+        assert snapshot is not None
+        artifact = FeedbackArtifact(
+            "ranking", snapshot.snapshot_id, dict(snapshot.fitness)
+        )
+        feedback_sources.append(artifact)
+        return artifact
+
     result = run_llamea(
         2,
         LLaMEAConfig(iterations=2),
         generate=lambda candidate, _iteration: candidate - 1,
-        evaluate_cohort=_candidate_scores,
+        evaluate_cohort=evaluator,
         candidate_fingerprint=lambda candidate: repr(candidate),
-        feedback_factory=lambda candidate, score, iteration: FeedbackArtifact(
-            "ranking", f"context-{iteration}", {str(candidate): score}
-        ),
+        feedback_factory=feedback_factory,
         generate_with_feedback=lambda candidate, _iteration, artifact: (
             observed.append(artifact) or candidate - 1
         ),
@@ -1235,7 +1278,7 @@ def test_llamea_records_feedback_without_changing_evaluation():
     assert result.incumbent == 0
     assert result.feedback[0].reason == "no_comparable_cohort"
     assert result.feedback[0].values == {}
-    assert result.feedback[1].context_id == "context-1"
+    assert result.feedback[1].context_id == feedback_sources[0].context_id
     assert observed == list(result.feedback)
 
 
@@ -1273,21 +1316,31 @@ def test_llamea_runs_with_provider_feedback_adapter():
         parse=int,
         configuration_id="provider-feedback-prompt-v1",
     )
+    evaluator = _SnapshotScorer()
+    feedback_sources = []
+
+    def feedback_factory(_candidate, _score, _iteration):
+        snapshot = evaluator.ranking_snapshot
+        assert snapshot is not None
+        artifact = FeedbackArtifact(
+            "ranking", snapshot.snapshot_id, dict(snapshot.fitness)
+        )
+        feedback_sources.append(artifact)
+        return artifact
+
     result = run_llamea(
         1,
         LLaMEAConfig(iterations=2),
         generate=generator,
         generate_with_feedback=generator.generate_with_feedback,
-        feedback_factory=lambda _candidate, _score, _iteration: FeedbackArtifact(
-            "ranking", "ctx-1", {"1": 1.0}
-        ),
-        evaluate_cohort=_candidate_scores,
+        feedback_factory=feedback_factory,
+        evaluate_cohort=evaluator,
         candidate_fingerprint=lambda candidate: repr(candidate),
     )
     assert result.incumbent == 1
     assert result.feedback[0].reason == "no_comparable_cohort"
-    assert result.feedback[1].context_id == "ctx-1"
-    assert prompts == ["1:ranking:ctx-1"]
+    assert result.feedback[1].context_id == feedback_sources[0].context_id
+    assert prompts == [f"1:ranking:{feedback_sources[0].context_id}"]
     assert all(record.prompt_sha256 for record in provider.request_records)
 
 

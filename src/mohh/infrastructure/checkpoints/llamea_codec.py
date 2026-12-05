@@ -20,7 +20,8 @@ from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailur
 Candidate = TypeVar("Candidate")
 CandidateEncoder = Callable[[Candidate], object]
 CandidateDecoder = Callable[[object], Candidate]
-_STATE_SCHEMA = "llamea-search-state-4"
+_STATE_SCHEMA = "llamea-search-state-5"
+_PREVIOUS_STATE_SCHEMA = "llamea-search-state-4"
 _LEGACY_STATE_SCHEMA = "llamea-search-state-3"
 
 
@@ -62,6 +63,7 @@ def encode_state_payload(
                 "cause_type": item.cause_type,
                 "request_id": item.request_id,
                 "response_received": item.response_received,
+                "retryable": item.retryable,
             }
             for item in state.generation_failures
         ],
@@ -91,11 +93,13 @@ def decode_state_payload(
         "generation_state",
     }
     current_keys = legacy_keys | {"generation_retries", "generation_failures"}
+    previous_keys = current_keys
     schema = payload.get("schema")
     if (
         (schema == _LEGACY_STATE_SCHEMA and set(payload) != legacy_keys)
+        or (schema == _PREVIOUS_STATE_SCHEMA and set(payload) != previous_keys)
         or (schema == _STATE_SCHEMA and set(payload) != current_keys)
-        or schema not in (_LEGACY_STATE_SCHEMA, _STATE_SCHEMA)
+        or schema not in (_LEGACY_STATE_SCHEMA, _PREVIOUS_STATE_SCHEMA, _STATE_SCHEMA)
     ):
         raise ValueError("LLaMEA checkpoint state has an invalid structure")
     try:
@@ -117,7 +121,7 @@ def decode_state_payload(
                 _read_failure(item)
                 for item in read_list(payload, "generation_failures")
             )
-            if schema == _STATE_SCHEMA
+            if schema in (_PREVIOUS_STATE_SCHEMA, _STATE_SCHEMA)
             else ()
         )
         return LLaMEASearchState(
@@ -165,25 +169,30 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
 
 
 def _read_failure(payload: object) -> ProposalGenerationFailure:
-    if not isinstance(payload, Mapping) or set(payload) != {
+    expected_keys = {
         "iteration",
         "retry",
         "stage",
         "cause_type",
         "request_id",
         "response_received",
-    }:
+    }
+    if not isinstance(payload, Mapping) or set(payload) not in (
+        expected_keys,
+        expected_keys | {"retryable"},
+    ):
         raise ValueError("LLaMEA checkpoint proposal failure is invalid")
     stage = payload.get("stage")
-    if stage not in ("validation", "parsing"):
+    if stage not in ("validation", "parsing", "provider"):
         raise ValueError("LLaMEA checkpoint proposal failure stage is invalid")
     return ProposalGenerationFailure(
         read_int(payload, "iteration"),
         read_int(payload, "retry"),
-        cast(Literal["validation", "parsing"], stage),
+        cast(Literal["validation", "parsing", "provider"], stage),
         read_string(payload, "cause_type"),
         _optional_string(payload.get("request_id")),
         read_bool(payload, "response_received"),
+        _optional_bool(payload.get("retryable")),
     )
 
 
@@ -191,6 +200,12 @@ def _optional_string(value: object) -> str | None:
     if value is None:
         return None
     return string(value)
+
+
+def _optional_bool(value: object) -> bool | None:
+    if value is None:
+        return None
+    return read_bool({"value": value}, "value")
 
 
 def _validate_candidate_codec(codec: object) -> Any:

@@ -44,12 +44,16 @@ def validate_feedback_snapshot(
     candidate_id: str,
 ) -> None:
     """Reject ranking feedback detached from the evaluator's active snapshot."""
-    if snapshot is None or feedback.policy != "ranking":
+    if feedback.policy != "ranking":
         return
+    if snapshot is None:
+        raise ValueError("ranking feedback requires an active snapshot")
     if feedback.context_id != snapshot.snapshot_id:
         raise ValueError("ranking feedback does not match the active snapshot")
     if candidate_id not in snapshot.candidate_ids:
         raise ValueError("feedback candidate is absent from the active snapshot")
+    if candidate_id not in feedback.values:
+        raise ValueError("ranking feedback omits the incumbent score")
     if any(
         candidate not in snapshot.fitness or score != snapshot.fitness[candidate]
         for candidate, score in feedback.values.items()

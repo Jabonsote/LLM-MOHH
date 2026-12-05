@@ -40,7 +40,7 @@ class MockProvider(RecordingProvider):
         status = "error" if response.error is not None else "completed"
         self.record_attempt(request, response, status)
         if response.error is not None:
-            raise LlmProviderError(response.error)
+            raise LlmProviderError(response.error, response_received=True)
         return response
 
 

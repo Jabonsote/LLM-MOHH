@@ -38,7 +38,16 @@ def run_iterations(
     observer: CheckpointObserver[Candidate] | None,
 ) -> LLaMEASearchState[Candidate]:
     for iteration in range(state.completed_iterations, stop_at):
-        retries_this_call = 0
+        retries_this_call = sum(
+            failure.iteration == iteration for failure in state.generation_failures
+        )
+        if any(
+            failure.iteration == iteration and failure.retryable is False
+            for failure in state.generation_failures
+        ):
+            raise RuntimeError("proposal generation failure is not retryable")
+        if retries_this_call > config.generation_retries:
+            raise RuntimeError("proposal generation retry budget is exhausted")
         artifact = create_feedback(
             feedback_factory,
             state.incumbent,
@@ -70,10 +79,14 @@ def run_iterations(
                     generate_with_feedback or generate,
                     error.request_id,
                     error.response_received,
+                    error.retryable,
                 )
                 _notify_checkpoint(observer, state)
                 retries_this_call += 1
-                if retries_this_call > config.generation_retries:
+                if (
+                    error.retryable is False
+                    or retries_this_call > config.generation_retries
+                ):
                     raise
         scores = score_incumbent_and_proposal(
             state.incumbent,
