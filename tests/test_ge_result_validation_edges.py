@@ -291,7 +291,19 @@ def test_verifier_reads_legacy_run_checkpoint_without_enabling_resume(
         )
 
 
-def test_verifier_migrates_ge_checkpoint_13_profile_to_modern(run_copy: Path) -> None:
+@pytest.mark.parametrize(
+    ("schema", "protocol"),
+    (
+        ("ge-checkpoint-9", "ge-search-1"),
+        ("ge-checkpoint-10", "ge-search-2"),
+        ("ge-checkpoint-11", "ge-search-4"),
+        ("ge-checkpoint-12", "ge-search-5"),
+        ("ge-checkpoint-13", "ge-search-6"),
+    ),
+)
+def test_verifier_migrates_supported_legacy_profile_to_modern(
+    run_copy: Path, schema: str, protocol: str
+) -> None:
     document = _read_run(run_copy)
     config_path = run_copy / "config.resolved.json"
     resolved = json.loads(config_path.read_text(encoding="utf-8"))
@@ -303,15 +315,67 @@ def test_verifier_migrates_ge_checkpoint_13_profile_to_modern(run_copy: Path) ->
     )
 
     def downgrade_profile(checkpoint: dict[str, Any]) -> None:
-        checkpoint["schema"] = "ge-checkpoint-13"
+        checkpoint["schema"] = schema
         checkpoint["identity"]["experiment_id"] = document["experiment_id"]
-        checkpoint["identity"]["protocol_version"] = "ge-search-6"
+        checkpoint["identity"]["protocol_version"] = protocol
         checkpoint["state"]["search_config"].pop("variation_profile")
 
     _rewrite_checkpoint(run_copy, document, downgrade_profile)
     _write_run(run_copy, document)
 
     assert verify_run(run_copy)
+
+
+def test_verifier_rejects_nonmodern_profile_in_legacy_run_config(
+    run_copy: Path,
+) -> None:
+    document = _read_run(run_copy)
+    config_path = run_copy / "config.resolved.json"
+    resolved = json.loads(config_path.read_text(encoding="utf-8"))
+    resolved["search"]["variation_profile"] = "morales-operator-distributions-v1"
+    config_path.write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
+    document["configuration"] = resolved
+    document["experiment_id"] = config_id(
+        {"configuration": resolved, "provenance": document["provenance"]}
+    )
+
+    def downgrade(checkpoint: dict[str, Any]) -> None:
+        checkpoint["schema"] = "ge-checkpoint-13"
+        checkpoint["identity"]["experiment_id"] = document["experiment_id"]
+        checkpoint["identity"]["protocol_version"] = "ge-search-6"
+        checkpoint["state"]["search_config"].pop("variation_profile")
+
+    _rewrite_checkpoint(run_copy, document, downgrade)
+    _write_run(run_copy, document)
+
+    assert not verify_run(run_copy)
+
+
+def test_verifier_rejects_nonmodern_profile_in_legacy_checkpoint(
+    run_copy: Path,
+) -> None:
+    document = _read_run(run_copy)
+    config_path = run_copy / "config.resolved.json"
+    resolved = json.loads(config_path.read_text(encoding="utf-8"))
+    resolved["search"].pop("variation_profile")
+    config_path.write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
+    document["configuration"] = resolved
+    document["experiment_id"] = config_id(
+        {"configuration": resolved, "provenance": document["provenance"]}
+    )
+
+    def declare_alternate_profile(checkpoint: dict[str, Any]) -> None:
+        checkpoint["schema"] = "ge-checkpoint-13"
+        checkpoint["identity"]["experiment_id"] = document["experiment_id"]
+        checkpoint["identity"]["protocol_version"] = "ge-search-6"
+        checkpoint["state"]["search_config"]["variation_profile"] = (
+            "morales-operator-distributions-v1"
+        )
+
+    _rewrite_checkpoint(run_copy, document, declare_alternate_profile)
+    _write_run(run_copy, document)
+
+    assert not verify_run(run_copy)
 
 
 def test_verifier_rejects_unsupported_checkpoint_schema_protocol_pair(

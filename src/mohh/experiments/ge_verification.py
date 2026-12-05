@@ -128,14 +128,40 @@ def _verify_legacy_run_documents(
     directory: Path, checkpoint_path: Path, document: dict[str, Any]
 ) -> dict[str, Any] | None:
     """Validate pre-profile configs and return their explicit modern migration."""
+    if not _verified_legacy_checkpoint(checkpoint_path, document):
+        return None
+    return _migrate_legacy_configuration(directory, document)
+
+
+def _verified_legacy_checkpoint(
+    checkpoint_path: Path, document: dict[str, Any]
+) -> bool:
     checkpoint = read_object(checkpoint_path)
     identity = checkpoint.get("identity")
+    schema_protocol = (
+        checkpoint.get("schema"),
+        identity.get("protocol_version") if isinstance(identity, dict) else None,
+    )
     if (
-        checkpoint.get("schema") != "ge-checkpoint-13"
-        or not isinstance(identity, dict)
-        or identity.get("protocol_version") != "ge-search-6"
+        schema_protocol not in _LEGACY_CHECKPOINTS
+        or not isinstance(schema_protocol[0], str)
+        or not isinstance(schema_protocol[1], str)
     ):
-        return None
+        return False
+    _, protocol = schema_protocol
+    try:
+        expected_identity = CheckpointIdentity(document["experiment_id"], protocol)
+        load_checkpoint_for_verification(
+            checkpoint_path, expected_identity=expected_identity
+        )
+    except (TypeError, ValueError):
+        return False
+    return True
+
+
+def _migrate_legacy_configuration(
+    directory: Path, document: dict[str, Any]
+) -> dict[str, Any] | None:
     names = ("grammar.bnf", "config.resolved.json", "provenance.json")
     if not all(contained_file(directory, name) for name in names):
         return None
@@ -155,7 +181,10 @@ def _verify_legacy_run_documents(
         effective = GEExperimentConfig.from_resolved(raw)
         normalized = effective.resolved(grammar_hash)
         search = raw.get("search")
-        if not isinstance(search, dict) or "variation_profile" in search:
+        if (
+            not isinstance(search, dict)
+            or search.get("variation_profile", "modern") != "modern"
+        ):
             return None
         if normalized["search"] != {**search, "variation_profile": "modern"}:
             return None
@@ -189,14 +218,7 @@ def _verify_checkpoint(
     schema = saved.get("schema")
     pair = (schema, protocol)
     current_pair = ("ge-checkpoint-14", "ge-search-7")
-    legacy_pairs = {
-        ("ge-checkpoint-9", "ge-search-1"),
-        ("ge-checkpoint-10", "ge-search-2"),
-        ("ge-checkpoint-11", "ge-search-4"),
-        ("ge-checkpoint-12", "ge-search-5"),
-        ("ge-checkpoint-13", "ge-search-6"),
-    }
-    legacy = pair in legacy_pairs
+    legacy = pair in _LEGACY_CHECKPOINTS
     if pair != current_pair and not legacy:
         return False
     identity = CheckpointIdentity(document["experiment_id"], protocol)
@@ -226,4 +248,12 @@ _RUN_FIELDS = {
     "result",
     "checkpoint",
     "content_sha256",
+}
+
+_LEGACY_CHECKPOINTS = {
+    ("ge-checkpoint-9", "ge-search-1"),
+    ("ge-checkpoint-10", "ge-search-2"),
+    ("ge-checkpoint-11", "ge-search-4"),
+    ("ge-checkpoint-12", "ge-search-5"),
+    ("ge-checkpoint-13", "ge-search-6"),
 }
