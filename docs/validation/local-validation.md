@@ -1,3 +1,37 @@
+# Validación actual — HEAD `2216cdb` (2026-12-05)
+
+Se añadió un caso de uso de producción configurable para una búsqueda LLaMEA
+local, expuesto mediante `mohh search llamea validate|run`. La configuración
+JSON estricta permite cambiar proveedor, modelo, endpoint, parámetros,
+instancias sintéticas, feedback, presupuestos y política de sandbox. Las
+solicitudes y respuestas se guardan en un ledger asociado al run; el operador
+inicial se persiste incluso si falla la composición del proveedor. El origen se
+ejecuta únicamente en Bubblewrap. Se rechazaron URLs con credenciales, query o
+fragmento y rutas de ledger que escapen del directorio del experimento. El
+runner y sus límites de composición, contexto y persistencia están separados en
+módulos distintos.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run --locked pytest -q` | PASS: 1,471 aprobadas, 7 omitidas |
+| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-20261205-current.json --cov-fail-under=0` | PASS pruebas; líneas 89.72% (9,757/10,522), ramas 80.78% (2,866/3,548) |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run --locked pytest -q tests/integration/test_llamea_local_model.py` | PASS: 1 prueba con modelo local real y sandbox |
+| `uv run --locked ruff check` sobre los módulos modificados | PASS |
+| `uv run --locked ruff format --check src tests configs/validation` | PASS: 345 archivos |
+| `uv run --locked mypy src/mohh` | PASS: 232 módulos fuente |
+| `mohh search llamea validate configs/validation/llamea-local-experiment.json` | PASS; no contacta al proveedor |
+| `git diff --check` | PASS |
+
+El gate de cobertura no está satisfecho: faltan 0.28 puntos de líneas y 4.22
+puntos de ramas. La ejecución LLaMEA probada es sintética, pequeña y de una
+iteración; no demuestra calidad científica ni evaluación final. Los snapshots
+persistidos todavía no ofrecen reanudación desde el caso de uso/CLI. La etiqueta
+`train` no se valida contra un manifiesto confiable. Sigue pendiente probar la
+trayectoria GE contra el oráculo Morales (RNG, inicialización, regeneración y
+duplicados), y la evaluación final requiere cerrar compatibilidad del muestreo
+inicial y la identidad de configuración a través de checkpoints. No se afirma
+que el sistema esté completo.
+
 # Evidencia de validación — commits `35fbe33`–`70cad3d`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
