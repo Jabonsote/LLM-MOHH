@@ -135,6 +135,37 @@ def test_ge_morales_profile_flows_through_odd_offspring_generation():
     assert not first[0].mapping.invalid
 
 
+def test_ge_morales_profile_resumes_with_the_same_trajectory():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = _search_config(
+        population_size=4,
+        genome_length=4,
+        generations=3,
+        crossover_probability=0.0,
+        mutation_probability=0.3,
+        variation_profile="morales-operator-distributions-v1",
+    )
+    evaluate = lambda population: tuple(float(i) for i, _ in enumerate(population))
+    snapshots = []
+    continuous = run_ge(
+        grammar,
+        config,
+        seed=19,
+        evaluate=evaluate,
+        on_generation=snapshots.append,
+    )
+
+    resumed = resume_ge(
+        grammar,
+        config,
+        snapshots[1],
+        seed=19,
+        evaluate=evaluate,
+    )
+
+    assert resumed == continuous
+
+
 def test_ge_generation_observer_receives_checkpointable_snapshots():
     grammar = parse_bnf("<start> ::= cx | pmx")
     snapshots = []
