@@ -28,21 +28,63 @@ def indirect_recursion(
 def cycle_components(
     references: dict[str, set[str]], symbols: set[str]
 ) -> list[set[str]]:
-    """Return strongly connected recursive components."""
-    remaining = set(symbols)
-    components: list[set[str]] = []
-    while remaining:
-        origin = remaining.pop()
-        component = {
-            item
-            for item in symbols
-            if reaches(origin, item, references, set())
-            and reaches(item, origin, references, set())
-        }
-        if origin in component:
+    """Return recursive strongly connected components in linear time."""
+    graph = {node: references.get(node, set()) & symbols for node in symbols}
+    reverse: dict[str, set[str]] = {node: set() for node in symbols}
+    for source, targets in graph.items():
+        for target in targets:
+            reverse[target].add(source)
+
+    visited: set[str] = set()
+    finished: list[str] = []
+    for origin in symbols:
+        if origin not in visited:
+            _finish_order(origin, graph, visited, finished)
+
+    visited.clear()
+    components = []
+    for origin in reversed(finished):
+        if origin in visited:
+            continue
+        component = _collect_component(origin, reverse, visited)
+        if len(component) > 1 or origin in graph[origin]:
             components.append(component)
-            remaining -= component
     return components
+
+
+def _finish_order(
+    origin: str,
+    graph: dict[str, set[str]],
+    visited: set[str],
+    finished: list[str],
+) -> None:
+    """Perform iterative depth-first traversal and record postorder."""
+    stack = [(origin, iter(graph[origin]))]
+    visited.add(origin)
+    while stack:
+        node, targets = stack[-1]
+        target = next(targets, None)
+        if target is None:
+            finished.append(node)
+            stack.pop()
+        elif target not in visited:
+            visited.add(target)
+            stack.append((target, iter(graph[target])))
+
+
+def _collect_component(
+    origin: str, reverse: dict[str, set[str]], visited: set[str]
+) -> set[str]:
+    component = {origin}
+    pending = [origin]
+    visited.add(origin)
+    while pending:
+        for target in reverse[pending.pop()]:
+            if target not in visited:
+                visited.add(target)
+                component.add(target)
+                pending.append(target)
+    return component
 
 
 def reaches(

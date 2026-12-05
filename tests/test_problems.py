@@ -36,6 +36,43 @@ def test_pymoo_adapter_delegates_to_domain_problem():
     assert adapter.evaluate(np.array([2, 0, 1])).tolist() == [3, 3]
 
 
+@pytest.mark.parametrize("field", ["distance", "flows"])
+def test_mqap_rejects_booleans_mixed_into_integer_matrices(field):
+    distance = [[0, 1], [1, 0]]
+    flows = [[[0, 1], [1, 0]], [[0, 2], [2, 0]]]
+    target = distance if field == "distance" else flows[0]
+    target[0][0] = True
+
+    with pytest.raises(ValueError, match=f"{field} must contain integers"):
+        MQAP(distance, flows)
+
+
+@pytest.mark.parametrize("field", ["distance", "flows"])
+def test_mqap_rejects_unsigned_values_outside_int64(field):
+    distance = np.eye(2, dtype=np.uint64)
+    flows = np.ones((2, 2, 2), dtype=np.uint64)
+    target = distance if field == "distance" else flows
+    target.flat[0] = 2**63
+
+    with pytest.raises(ValueError, match=f"{field} must contain integers"):
+        MQAP(distance, flows)
+
+
+def test_mqap_rejects_dimensions_whose_objectives_may_overflow_int64():
+    distance = np.full((2, 2), 2**31, dtype=np.int64)
+    flows = np.full((2, 2, 2), 2**31, dtype=np.int64)
+
+    with pytest.raises(ValueError, match="may overflow"):
+        MQAP(distance, flows)
+
+
+def test_mqap_rejects_unsigned_solution_before_int64_cast():
+    domain = MQAP(np.eye(2, dtype=int), np.ones((2, 2, 2), dtype=int))
+
+    with pytest.raises(ValueError, match="permutation"):
+        domain.evaluate(np.array([2**63, 1], dtype=np.uint64))
+
+
 class SyntheticPermutationProblem:
     n_var = 3
     n_obj = 2

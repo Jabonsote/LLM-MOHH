@@ -1,0 +1,40 @@
+{
+  "grammar": "grammars/ge-smoke.bnf",
+  "search": {
+    "population_size": 4,
+    "genome_length": 8,
+    "generations": 2,
+    "tournament_size": 2,
+    "offspring_size": 2,
+    "crossover_probability": 1.0,
+    "mutation_probability": 0.05,
+    "codon_values": 256
+  },
+  "instances": [
+    {
+      "id": "synthetic-mqap-3",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "distance": [[0, 1, 2], [1, 0, 1], [2, 1, 0]],
+          "flows": [
+            [[0, 1, 0], [1, 0, 1], [0, 1, 0]],
+            [[0, 2, 1], [2, 0, 1], [1, 1, 0]]
+          ]
+        }
+      }
+    }
+  ],
+  "moea": {
+    "name": "moead",
+    "parameters": {
+      "partitions": 1,
+      "neighbors": 2,
+      "generations": 2
+    }
+  },
+  "evaluation": {
+    "context_id": "synthetic-ge-smoke-v1"
+  },
+  "seed": 42
+}

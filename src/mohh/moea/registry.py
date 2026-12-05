@@ -108,10 +108,22 @@ class MoeaRegistry:
         mutation: Mutation,
         sampling: Sampling | None = None,
     ) -> Moea:
+        config = self.resolve_config(name, parameters)
+        registration = self._registration(name)
+        return registration.builder(config, crossover, mutation, sampling)
+
+    def resolve_config(
+        self, name: str, parameters: Mapping[str, object]
+    ) -> PymooRunConfig:
+        """Validate parameters once and return the effective typed configuration."""
         registration = self._registration(name)
         config_factory = cast(Callable[..., PymooRunConfig], registration.config_type)
-        config = config_factory(**dict(parameters))
-        return registration.builder(config, crossover, mutation, sampling)
+        try:
+            return config_factory(**dict(parameters))
+        except TypeError as error:
+            raise ValueError(
+                f"invalid parameters for MOEA {name!r}: {error}"
+            ) from error
 
     def _registration(self, name: str) -> MoeaRegistration:
         try:

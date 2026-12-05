@@ -1,6 +1,7 @@
 """Vertical tests for the injected-evaluator GE loop."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ from mohh.search.ge import (
     run_ge,
 )
 from mohh.search.ge.core import Individual
+from mohh.search.ge.core import replace as replace_population
 
 
 def test_ge_runs_generations_with_reproducible_evaluation_count():
@@ -228,6 +230,89 @@ def test_ge_resume_matches_continuous_run():
         evaluate=evaluate,
     )
     assert resumed == continuous
+
+
+@pytest.mark.parametrize("failure", ["rng", "restore", "fitness"])
+def test_ge_resume_failure_preserves_evaluator_state(failure):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    evaluator = _StatefulEvaluator()
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=31,
+        evaluate=evaluator,
+        on_generation=snapshots.append,
+    )
+    snapshot = snapshots[0]
+    evaluator.restore_state({"fitness": {"live-state": 7.0}})
+    original_state = evaluator.snapshot_state()
+    original_restore_calls = evaluator.restore_calls
+
+    if failure == "rng":
+        snapshot = replace(snapshot, rng_state={"invalid": True})
+        message = "RNG state"
+    elif failure == "restore":
+        snapshot = replace(
+            snapshot,
+            evaluation_state={
+                "fitness": {item.candidate_id: 999.0 for item in snapshot.population},
+                "raise_after_mutation": True,
+            },
+        )
+        message = "simulated evaluator restore failure"
+    else:
+        snapshot = replace(
+            snapshot,
+            evaluation_state={
+                "fitness": {item.candidate_id: 999.0 for item in snapshot.population}
+            },
+        )
+        message = "fitness does not match"
+
+    with pytest.raises(ValueError, match=message):
+        resume_ge(
+            grammar,
+            config,
+            snapshot,
+            seed=31,
+            evaluate=evaluator,
+        )
+
+    assert evaluator.snapshot_state() == original_state
+    expected_restores = 0 if failure == "rng" else 2
+    assert evaluator.restore_calls == original_restore_calls + expected_restores
+
+
+class _StatefulEvaluator:
+    def __init__(self):
+        self._fitness = {}
+        self.restore_calls = 0
+
+    def __call__(self, population):
+        values = tuple(float(index) for index, _ in enumerate(population))
+        self._fitness = {
+            item.candidate_id: value
+            for item, value in zip(population, values, strict=True)
+        }
+        return values
+
+    def refresh(self, population):
+        return tuple(self._fitness[item.candidate_id] for item in population)
+
+    @property
+    def ranking_snapshot(self):
+        return SimpleNamespace(fitness=self._fitness)
+
+    def snapshot_state(self):
+        return {"fitness": dict(self._fitness)}
+
+    def restore_state(self, state):
+        self.restore_calls += 1
+        self._fitness = dict(state["fitness"])
+        if state.get("raise_after_mutation"):
+            raise ValueError("simulated evaluator restore failure")
 
 
 @pytest.mark.parametrize(
@@ -611,3 +696,145 @@ def test_resume_rejects_a_different_snapshot_seed():
                 float(index) for index, _ in enumerate(population)
             ),
         )
+
+
+def test_replacement_keeps_best_parent_count_and_every_child():
+    grammar = parse_bnf("<start> ::= cx")
+    parents = tuple(
+        _evaluated_individual(grammar, f"parent-{index}", index, float(index))
+        for index in range(4)
+    )
+    children = tuple(
+        _evaluated_individual(grammar, f"child-{index}", index + 10, 100.0 + index)
+        for index in range(2)
+    )
+
+    result = replace_population(parents, children)
+
+    assert {item.candidate_id for item in result} == {
+        "parent-0",
+        "parent-1",
+        "child-0",
+        "child-1",
+    }
+    assert tuple(item.candidate_id for item in result) == (
+        "parent-0",
+        "parent-1",
+        "child-0",
+        "child-1",
+    )
+    assert all(item.fitness >= 100.0 for item in result[-2:])
+
+
+@pytest.mark.parametrize(("generations", "offspring_size"), [(1, 2), (2, 3)])
+def test_ge_budget_counts_initial_and_generation_cohorts(generations, offspring_size):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(
+        population_size=6,
+        genome_length=4,
+        generations=generations,
+        offspring_size=offspring_size,
+    )
+    evaluator_calls = []
+    snapshots = []
+
+    def evaluate(population):
+        evaluator_calls.append(tuple(item.candidate_id for item in population))
+        return tuple(float(index) for index in range(len(population)))
+
+    result = run_ge(
+        grammar,
+        config,
+        seed=32,
+        evaluate=evaluate,
+        on_generation=snapshots.append,
+    )
+
+    expected_evaluations = config.population_size + generations * (
+        config.population_size + offspring_size
+    )
+    assert result.generations == generations
+    assert result.evaluations == expected_evaluations
+    assert len(result.variation_events) == generations
+    assert len(snapshots) == generations
+    assert [len(cohort) for cohort in evaluator_calls] == [
+        config.population_size,
+        *[config.population_size + offspring_size] * generations,
+    ]
+    assert [snapshot.evaluations for snapshot in snapshots] == [
+        config.population_size + index * (config.population_size + offspring_size)
+        for index in range(1, generations + 1)
+    ]
+
+
+def test_ge_does_not_recalculate_fitness_after_replacement():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(
+        population_size=4,
+        genome_length=4,
+        generations=1,
+        offspring_size=2,
+        mutation_probability=0.0,
+    )
+    evaluated_cohorts = []
+
+    def evaluate(population):
+        evaluated_cohorts.append(tuple(item.candidate_id for item in population))
+        return tuple(
+            float(index) if item.candidate_id.startswith("initial:") else 100.0
+            for index, item in enumerate(population)
+        )
+
+    result = run_ge(grammar, config, seed=5, evaluate=evaluate)
+
+    assert len(evaluated_cohorts) == 2
+    assert len(evaluated_cohorts[0]) == 4
+    assert len(evaluated_cohorts[1]) == 6
+    assert result.evaluations == 10
+    assert {item.candidate_id for item in result.population} == {
+        "initial:0",
+        "initial:1",
+        "generation:1:offspring:0",
+        "generation:1:offspring:1",
+    }
+    assert tuple(item.fitness for item in result.population) == (0.0, 1.0, 100.0, 100.0)
+
+
+def test_ge_evaluation_failure_does_not_publish_partial_generation():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = GESearchConfig(
+        population_size=4, genome_length=4, generations=2, offspring_size=2
+    )
+    snapshots = []
+    call_count = 0
+
+    def fail_on_second_generation(population):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 3:
+            raise RuntimeError("controlled evaluation failure")
+        return tuple(float(index) for index in range(len(population)))
+
+    with pytest.raises(RuntimeError, match="controlled evaluation failure"):
+        run_ge(
+            grammar,
+            config,
+            seed=17,
+            evaluate=fail_on_second_generation,
+            on_generation=snapshots.append,
+        )
+
+    assert [snapshot.generation for snapshot in snapshots] == [1]
+    assert snapshots[0].evaluations == 10
+    assert len(snapshots[0].population) == config.population_size
+    assert len(snapshots[0].variation_events) == 1
+
+
+def _evaluated_individual(grammar, candidate_id, codon, fitness):
+    genome = (codon, codon)
+    return Individual(
+        genome,
+        map_genome(grammar, genome),
+        fitness,
+        candidate_id=candidate_id,
+    )

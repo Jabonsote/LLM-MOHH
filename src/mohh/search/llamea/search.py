@@ -15,11 +15,9 @@ from mohh.search.llamea.generation import (
 )
 from mohh.search.llamea.loop import run_iterations
 from mohh.search.llamea.models import LLaMEAConfig, LLaMEAResult
+from mohh.search.llamea.resume import restore_state
 from mohh.search.llamea.state import LLaMEASearchState
-from mohh.search.llamea.transitions import (
-    initial_state,
-    restore_state,
-)
+from mohh.search.llamea.transitions import initial_state
 
 CheckpointObserver = Callable[[LLaMEASearchState[Candidate]], None]
 

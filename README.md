@@ -49,9 +49,28 @@ autentica el archivo frente a modificaciones maliciosas.
 `schemas/demo-manifest.schema.json` documenta su estructura; la suite valida
 el esquema, mientras que `mohh verify` comprueba los hashes y su coherencia.
 Es una prueba funcional, no reproduce todavía el presupuesto, el protocolo ni
-los resultados de Morales. El identificador de configuración usa RFC 8785 y
-está versionado, pero todavía no resuelve defaults ni constituye una identidad
-experimental completa. No incluir credenciales en configuraciones.
+los resultados del protocolo histórico de referencia. El identificador de
+configuración del demo usa RFC 8785 y está versionado, pero todavía no resuelve
+defaults ni constituye una identidad experimental completa. No incluir
+credenciales en configuraciones.
+
+## Búsqueda GE configurable
+
+La CLI puede validar una configuración GE, ejecutar una búsqueda reducida y
+comprobar la consistencia de sus artefactos:
+
+```bash
+uv run mohh search ge validate configs/ge-smoke.json
+uv run mohh search ge run configs/ge-smoke.json --output-dir runs/ge-001
+uv run mohh search ge verify runs/ge-001
+```
+
+La configuración referencia un archivo BNF y componentes conocidos por los
+registros del framework. La ejecución conserva el BNF, la configuración
+resuelta, la procedencia, los checkpoints y el ranking final. `verify` comprueba
+la estructura y coherencia de esos artefactos mediante hashes; no autentica su
+origen ni demuestra equivalencia científica. Las pruebas de integración usan
+instancias sintéticas pequeñas.
 
 La captura futura del oráculo se documenta en
 `scripts/characterization/README.md`. No ejecutar la referencia hasta confirmar

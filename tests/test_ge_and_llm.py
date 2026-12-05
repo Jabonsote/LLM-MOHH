@@ -13,6 +13,7 @@ from mohh.infrastructure.llm import (
     ReplayProvider,
 )
 from mohh.infrastructure.llm_contracts import LlmAttemptRecord, LlmRequestRecord
+from mohh.infrastructure.llm_usage import CostUsage
 from mohh.search.ge import Individual, initialize, replace, tournament
 
 
@@ -149,6 +150,118 @@ def test_mock_records_optional_usage_latency_and_request():
     assert attempt.response_id == "response-0"
 
 
+def test_llm_usage_preserves_unknown_values_separately_from_reported_zero():
+    request = LlmRequest("prompt", "test", request_id="usage-0")
+    unknown = MockProvider(LlmResponse("unknown", "test"))
+    zero = MockProvider(
+        LlmResponse(
+            "zero",
+            "test",
+            input_tokens=0,
+            output_tokens=0,
+            latency_ms=0,
+            cost=CostUsage(0, " usd ", "provider_reported"),
+        )
+    )
+
+    unknown.complete(request)
+    zero.complete(request)
+
+    unknown_attempt = unknown.attempt_records[0]
+    zero_attempt = zero.attempt_records[0]
+    assert unknown_attempt.input_tokens is None
+    assert unknown_attempt.output_tokens is None
+    assert unknown_attempt.latency_ms is None
+    assert unknown_attempt.cost is None
+    assert zero_attempt.input_tokens == 0
+    assert zero_attempt.output_tokens == 0
+    assert zero_attempt.latency_ms == 0
+    assert zero_attempt.cost == CostUsage(0, "USD", "provider_reported")
+
+
+def test_replay_corpus_identity_includes_reported_cost():
+    free = ReplayProvider((LlmResponse("answer", "test"),))
+    billed = ReplayProvider(
+        (LlmResponse("answer", "test", cost=CostUsage(0.01, "USD", "estimated")),)
+    )
+
+    assert (
+        free.snapshot_state()["responses_sha256"]
+        != billed.snapshot_state()["responses_sha256"]
+    )
+
+
+def test_replay_checkpoint_binds_cost_basis_without_advancing_cursor():
+    response = LlmResponse("answer", "test", cost=CostUsage(0.01, "USD", "estimated"))
+    estimated = ReplayProvider((response,))
+    checkpoint = estimated.snapshot_state()
+    reported = ReplayProvider(
+        (
+            LlmResponse(
+                "answer",
+                "test",
+                cost=CostUsage(0.01, "USD", "provider_reported"),
+            ),
+        )
+    )
+
+    with pytest.raises(ValueError, match="does not match"):
+        reported.restore_state(checkpoint)
+
+    assert reported.snapshot_state()["index"] == 0
+    assert estimated.snapshot_state() == checkpoint
+
+
+def test_replay_checkpoint_binds_cost_currency():
+    usd = ReplayProvider(
+        (LlmResponse("answer", "test", cost=CostUsage(0.01, "USD", "estimated")),)
+    )
+    eur = ReplayProvider(
+        (LlmResponse("answer", "test", cost=CostUsage(0.01, "EUR", "estimated")),)
+    )
+
+    with pytest.raises(ValueError, match="does not match"):
+        eur.restore_state(usd.snapshot_state())
+
+    assert eur.snapshot_state()["index"] == 0
+
+
+def test_replay_order_mismatch_does_not_consume_response():
+    first = LlmRequest("first", "test", request_id="ordered-0")
+    second = LlmRequest("second", "test", request_id="ordered-1")
+    provider = ReplayProvider(
+        (
+            _replay_response(second, "second-response"),
+            _replay_response(first, "first-response"),
+        )
+    )
+
+    with pytest.raises(ValueError, match="identity"):
+        provider.complete(first)
+
+    assert provider.snapshot_state()["index"] == 0
+    assert provider.complete(second).text == "second-response"
+    assert provider.snapshot_state()["index"] == 1
+
+
+def test_replay_preserves_unknown_response_usage_as_unknown():
+    request = LlmRequest("prompt", "test", request_id="unknown-usage")
+    provider = ReplayProvider((_replay_response(request, "answer"),))
+
+    response = provider.complete(request)
+
+    assert response.tokens is None
+    assert response.input_tokens is None
+    assert response.output_tokens is None
+    assert response.latency_ms is None
+    assert response.cost is None
+    attempt = provider.attempt_records[0]
+    assert attempt.input_tokens is None
+    assert attempt.output_tokens is None
+    assert attempt.latency_ms is None
+    assert attempt.cost is None
+
+
 def test_llm_contracts_reject_invalid_usage_and_latency():
     with pytest.raises(ValueError, match="token"):
         LlmResponse("text", "test", input_tokens=-1)
@@ -156,6 +269,14 @@ def test_llm_contracts_reject_invalid_usage_and_latency():
         LlmResponse("text", "test", latency_ms=float("nan"))
     with pytest.raises(ValueError, match="token"):
         LlmResponse("text", "test", input_tokens=True)
+    with pytest.raises(ValueError, match="cost"):
+        CostUsage(float("nan"), "USD", "estimated")
+    with pytest.raises(ValueError, match="currency"):
+        CostUsage(0, " ", "estimated")
+    with pytest.raises(ValueError, match="currency"):
+        CostUsage(0, "US1", "estimated")
+    with pytest.raises(ValueError, match="basis"):
+        CostUsage(0, "USD", "unknown")
 
 
 @pytest.mark.parametrize(

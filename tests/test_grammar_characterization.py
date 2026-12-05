@@ -59,3 +59,15 @@ def test_symbol_metrics_report_expected_pending_growth():
     grammar = parse_bnf("<start> ::= <a><a> | x")
     metrics = analyze_symbols(grammar)["start"]
     assert metrics.expected_pending_delta == 0.0
+
+
+def test_cycle_components_handles_deep_graphs_without_python_recursion():
+    from mohh.characterization.grammar_graph import cycle_components
+
+    symbols = {f"n{index}" for index in range(1500)}
+    references = {f"n{index}": {f"n{index + 1}"} for index in range(1499)}
+    references["n1499"] = {"n1498"}
+
+    components = cycle_components(references, symbols)
+
+    assert components == [{"n1498", "n1499"}]

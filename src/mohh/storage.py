@@ -20,3 +20,16 @@ def write_new_text(path: Path, content: str) -> None:
         os.link(temporary, path)
     finally:
         os.unlink(temporary)
+
+
+def write_new_bytes(path: Path, content: bytes) -> None:
+    """Publish exact binary content without replacing an existing artifact."""
+    descriptor, temporary = tempfile.mkstemp(prefix=".mohh-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+    finally:
+        os.unlink(temporary)

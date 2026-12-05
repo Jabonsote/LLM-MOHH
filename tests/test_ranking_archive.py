@@ -102,6 +102,23 @@ def test_archive_payload_rejects_inconsistent_derived_values():
         type(archive).from_payload(payload)
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("consolidated", [[1.0, 3.0]], "consolidated front"),
+        ("consolidated", [[1.0, 2.0], [3.0, 4.0]], "consolidated front"),
+        ("nadir", [1.0], "nadir is inconsistent"),
+    ],
+)
+def test_archive_payload_rejects_manipulated_derived_values(field, value, message):
+    archive = add_front(empty_archive("ctx"), "candidate", np.array([[1.0, 2.0]]))
+    payload = archive.to_payload()
+    payload[field] = value
+
+    with pytest.raises(ValueError, match=message):
+        type(archive).from_payload(payload)
+
+
 def test_archive_payload_rejects_non_mapping_and_inconsistent_empty_values():
     with pytest.raises(ValueError, match="mapping"):
         type(empty_archive("ctx")).from_payload([])

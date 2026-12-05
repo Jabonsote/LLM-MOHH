@@ -19,6 +19,7 @@ from mohh.ranking import RankingSnapshot
 from mohh.search.llamea.evaluation_state import (
     restore_evaluator_state,
     snapshot_evaluator_state,
+    validate_search_checkpoint,
 )
 
 Candidate = TypeVar("Candidate")
@@ -117,6 +118,24 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._active_cohort = restored.active_cohort
         self._ranking_snapshot = restored.ranking_snapshot
         self._evaluations_by_candidate = restored.evaluations_by_candidate
+
+    def validate_search_checkpoint(
+        self,
+        state: Mapping[str, object],
+        candidate_fingerprints: Mapping[str, str],
+        active_cohort: tuple[str, ...],
+        incumbent_id: str,
+        incumbent_score: float,
+    ) -> None:
+        """Validate cross-component checkpoint invariants without mutation."""
+        restored = restore_evaluator_state(self._context, state)
+        validate_search_checkpoint(
+            restored,
+            candidate_fingerprints,
+            active_cohort,
+            incumbent_id,
+            incumbent_score,
+        )
 
 
 def permutation_cohort_evaluator(

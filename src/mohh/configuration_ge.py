@@ -1,0 +1,108 @@
+"""Validated JSON configuration for executable GE experiments."""
+
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING, Any
+
+from mohh.configuration_models import ComponentConfig
+from mohh.identity import config_id
+from mohh.search.ge import GESearchConfig
+
+if TYPE_CHECKING:
+    from mohh.moea.registry import MoeaRegistry
+
+
+@dataclass(frozen=True)
+class GEInstanceConfig:
+    instance_id: str
+    problem: ComponentConfig
+
+
+@dataclass(frozen=True)
+class GEExperimentConfig:
+    grammar: str
+    search: GESearchConfig
+    instances: tuple[GEInstanceConfig, ...]
+    moea: ComponentConfig
+    context_id: str
+    seed: int = 42
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> "GEExperimentConfig":
+        from mohh.configuration_ge_validation import parse_configuration
+
+        grammar, search, instances, moea, context_id, seed = parse_configuration(value)
+        return cls(
+            grammar,
+            search,
+            tuple(GEInstanceConfig(*instance) for instance in instances),
+            moea,
+            context_id,
+            seed,
+        )
+
+    @classmethod
+    def from_resolved(cls, value: Mapping[str, Any]) -> "GEExperimentConfig":
+        """Parse a persisted effective configuration with its schema enforced."""
+        if value.get("schema_version") != "ge-experiment-config-1":
+            raise ValueError("unsupported resolved GE configuration schema")
+        instances = value.get("instances")
+        if not isinstance(instances, list):
+            raise ValueError("resolved GE instances must be a list")
+        return cls.from_mapping(
+            {
+                "grammar": "grammar.bnf",
+                "search": value.get("search"),
+                "instances": [
+                    {"id": item.get("instance_id"), "problem": item.get("problem")}
+                    if isinstance(item, Mapping)
+                    else item
+                    for item in instances
+                ],
+                "moea": value.get("moea"),
+                "evaluation": value.get("evaluation"),
+                "seed": value.get("seed"),
+            }
+        )
+
+    def resolved(
+        self, grammar_sha256: str, registry: "MoeaRegistry | None" = None
+    ) -> dict[str, Any]:
+        from mohh.configuration_ge_validation import _component_dict
+
+        selected_registry = registry
+        if selected_registry is None:
+            from mohh.moea.composition import default_moea_registry
+
+            selected_registry = default_moea_registry()
+        effective = selected_registry.resolve_config(
+            self.moea.name, self.moea.parameters or {}
+        )
+        return {
+            "schema_version": "ge-experiment-config-1",
+            "grammar_sha256": grammar_sha256,
+            "search": asdict(self.search),
+            "instances": [
+                {
+                    "instance_id": item.instance_id,
+                    "problem": _component_dict(item.problem),
+                }
+                for item in self.instances
+            ],
+            "moea": {"name": self.moea.name, "parameters": asdict(effective)},
+            "evaluation": {"context_id": self.context_id},
+            "seed": self.seed,
+        }
+
+    def experiment_id(
+        self,
+        grammar_sha256: str,
+        provenance: Mapping[str, Any],
+        registry: "MoeaRegistry | None" = None,
+    ) -> str:
+        return config_id(
+            {
+                "configuration": self.resolved(grammar_sha256, registry),
+                "provenance": dict(provenance),
+            }
+        )

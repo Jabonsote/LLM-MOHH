@@ -17,7 +17,8 @@ que hay flujo ejecutable reducido, pero no equivalencia científica completa.
 | Indicadores | contratos de indicadores | `IndicatorRegistry` | `tests/test_indicators.py` | PARTIAL |
 | Ranking compartido | `EvaluationResult`/`RankingSnapshot` | pipeline histórico | `tests/test_ranking_*.py` | PARTIAL |
 | Gramática/primitivas GE | parser, mapper y registro | registros inyectables | `tests/test_grammar*.py` | PARTIAL |
-| GE/LLaMEA | evaluador y ranking compartidos | composición de búsqueda | pruebas de búsqueda | PARTIAL |
+| GE/LLaMEA | evaluador y ranking compartidos | composición de búsqueda | `tests/test_ge_search.py`, `tests/test_llamea_search.py` | PARTIAL |
+| CLI GE persistible | configuración tipada, checkpoints y manifiesto | `mohh search ge` | `tests/test_cli_ge.py` | PARTIAL |
 | Cooperación/agregación | snapshots y agregación | composición | `tests/test_cooperative_evaluation.py` | PARTIAL |
 | Proveedor LLM/replay | `LlmProvider` y registros | inyección | `tests/test_ge_and_llm.py` | PARTIAL |
 | Sandbox | política de validación | backend rechazador | `tests/test_sandbox.py` | PARTIAL |
@@ -33,6 +34,9 @@ que hay flujo ejecutable reducido, pero no equivalencia científica completa.
   el archivo y `dataset-verify` comprueba sus hashes.
 - El cálculo mQAP puede probarse sin importar pymoo; el adaptador es externo
   al problema de dominio.
+- `mohh search ge` carga el BNF desde la configuración, compone un problema y
+  un MOEA registrados, persiste el flujo y verifica referencias, hashes y
+  coherencia entre resultado y checkpoint.
 
 La equivalencia científica con el protocolo histórico de referencia, el
 sandbox real, los proveedores de pago, SLURM, la evaluación final y los

@@ -124,6 +124,50 @@ def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     assert "removed" not in snapshot.instance_ranks["i1"]
 
 
+def test_historical_multi_instance_ranks_only_active_cohort_before_aggregation():
+    context = EvaluationContext("ctx", ("i1", "i2"), "moead", 1, "b1")
+    fronts = {
+        "active-a": (np.array([[1.0, 8.0]]), np.array([[2.0, 5.0]])),
+        "active-b": (np.array([[4.0, 4.0]]), np.array([[4.0, 4.0]])),
+        "removed": (np.array([[10.0, 1.0]]), np.array([[1.0, 10.0]])),
+    }
+    archives = {
+        instance: empty_archive(context.archive_id(instance))
+        for instance in context.instance_ids
+    }
+    for candidate, candidate_fronts in fronts.items():
+        for instance, front in zip(context.instance_ids, candidate_fronts, strict=True):
+            archives[instance] = add_front(archives[instance], candidate, front)
+    snapshot = rank_historical(
+        (
+            EvaluationResult(
+                "active-c",
+                context,
+                {"i1": np.array([[2.0, 6.0]]), "i2": np.array([[6.0, 2.0]])},
+                1,
+            ),
+        ),
+        archives,
+        ("active-a", "active-b", "active-c"),
+    )
+
+    assert snapshot.candidate_ids == ("active-a", "active-b", "active-c")
+    assert snapshot.instance_nadirs["i1"].tolist() == [10.0, 8.0]
+    assert snapshot.instance_nadirs["i2"].tolist() == [6.0, 10.0]
+    assert snapshot.instance_ranks["i1"] == {
+        "active-a": 3.0,
+        "active-b": 1.0,
+        "active-c": 2.0,
+    }
+    assert snapshot.instance_ranks["i2"] == {
+        "active-a": 1.0,
+        "active-b": 2.0,
+        "active-c": 3.0,
+    }
+    assert snapshot.fitness == {"active-a": 2.0, "active-b": 1.5, "active-c": 2.5}
+    assert all("removed" not in ranks for ranks in snapshot.instance_ranks.values())
+
+
 @pytest.mark.parametrize(
     "different",
     (

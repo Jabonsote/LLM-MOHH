@@ -7,6 +7,7 @@ import numpy as np
 from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
+from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
@@ -37,9 +38,14 @@ class MoeadConfig:
 class MoeadAdapter:
     """Run MOEA/D for a pymoo-compatible problem and injected operators."""
 
-    def __init__(self, crossover: Crossover, mutation: Mutation):
+    def __init__(
+        self, crossover: Crossover, mutation: Mutation, sampling: Sampling | None = None
+    ):
         self.crossover = crossover
         self.mutation = mutation
+        self.sampling = (
+            sampling if sampling is not None else PermutationRandomSampling()
+        )
 
     def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
         validate_seed(seed)
@@ -54,7 +60,7 @@ class MoeadAdapter:
         algorithm = MOEAD(
             ref_dirs=directions,
             n_neighbors=config.neighbors,
-            sampling=PermutationRandomSampling(),
+            sampling=self.sampling,
             crossover=self.crossover,
             mutation=self.mutation,
         )
