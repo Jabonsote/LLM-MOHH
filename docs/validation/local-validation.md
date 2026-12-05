@@ -2309,6 +2309,20 @@ orquestación y población GE miden 62, 151 y 132 líneas. El smoke usa una
 configuración sintética reducida y no sustituye la comparación contra el ciclo
 de búsqueda original.
 
+### Diagnóstico de agotamiento de descendencia
+
+Cuando la regeneración acotada no completa una generación, `OffspringGenerationError`
+expone la generación, el número esperado y producido, los intentos y los
+rechazos por mapping inválido, validación funcional y duplicado respecto a los
+padres. La excepción sigue siendo un fallo explícito de la búsqueda; no asigna
+fitness artificial ni oculta que el presupuesto de reintentos fue insuficiente.
+Una prueba fuerza el agotamiento con mappings inválidos y verifica cada campo.
+
+Verificación de este cambio: 1,334 pruebas aprobadas y 7 omitidas; Ruff,
+formato de 328 archivos y Mypy de 220 módulos pasan. No se recalculó cobertura
+para este cambio puntual; la última medición integral disponible es 89.78% de
+líneas y 80.92% de ramas, por debajo de los objetivos de ramas del proyecto.
+
 ## Validación local — evaluación final y snapshots GE — 2026-12-04
 
 El checkpoint GE conserva una sola población MOEA inicial y sus objetivos por

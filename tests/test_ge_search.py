@@ -204,6 +204,45 @@ def test_ge_offspring_discards_invalid_mappings_and_retries(monkeypatch):
     assert children[0].candidate_id == "generation:1:offspring:0"
 
 
+def test_ge_offspring_exhaustion_reports_rejection_causes(monkeypatch):
+    grammar = parse_bnf("<start> ::= <start> | cx")
+    parents = tuple(
+        Individual(
+            genome,
+            map_genome(grammar, genome),
+            float(index),
+            candidate_id=f"parent-{index}",
+        )
+        for index, genome in enumerate(((1, 0), (1, 1)))
+    )
+    invalid = Individual((0, 0), map_genome(grammar, (0, 0)))
+    monkeypatch.setattr(
+        offspring_generation_module,
+        "make_children",
+        lambda *args, **kwargs: (invalid,),
+    )
+    config = _search_config(
+        population_size=2,
+        genome_length=2,
+        generations=1,
+        offspring_size=1,
+        rejection_attempt_factor=2,
+    )
+
+    with pytest.raises(offspring_generation_module.OffspringGenerationError) as error:
+        offspring_generation_module.generate_offspring(
+            grammar, parents, config, 3, np.random.default_rng(5)
+        )
+
+    assert error.value.generation == 3
+    assert error.value.expected == 1
+    assert error.value.produced == 0
+    assert error.value.attempts == 2
+    assert error.value.invalid_mappings == 2
+    assert error.value.invalid_candidates == 0
+    assert error.value.parent_duplicates == 0
+
+
 def test_ge_offspring_rejects_phenotypes_in_parent_population(monkeypatch):
     grammar = parse_bnf("<start> ::= cx | pmx")
     parents = tuple(
