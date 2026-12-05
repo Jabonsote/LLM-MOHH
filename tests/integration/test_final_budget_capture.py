@@ -12,7 +12,7 @@ from mohh.adapters.pymoo_problem import PymooMQAP
 from mohh.evaluation.final import FinalObservation, evaluate_final_frame
 from mohh.evaluation.final_fronts import reference_hv_frame
 from mohh.experiments.final_checkpoints import observations_from_checkpoints
-from mohh.moea import default_moea_registry
+from mohh.moea import MoeadAdapter, MoeadConfig, default_moea_registry
 from mohh.operators.permutation import permutation_pair
 from mohh.problems.mqap import MQAP
 
@@ -106,7 +106,60 @@ def test_one_moea_run_produces_paired_final_budget_observations(monkeypatch):
         observations_from_checkpoints(template, {100: "budget-100"}, result.checkpoints)
 
 
-def test_final_frame_pools_evaluators_and_keeps_budget_medians_per_configuration(
+def _three_item_problem():
+    distance = np.asarray([[0, 1, 3], [1, 0, 2], [3, 2, 0]])
+    first_flow = np.asarray([[0, 3, 1], [3, 0, 2], [1, 2, 0]])
+    second_flow = np.asarray([[0, 1, 4], [1, 0, 3], [4, 3, 0]])
+    return PymooMQAP(MQAP(distance, np.asarray([first_flow, second_flow])))
+
+
+def _capture_candidate_budgets(method, evaluator, repetition, problem, budgets):
+    evaluator_parameters = {
+        "moead": {"partitions": 5, "neighbors": 2},
+        "nsga2": {"population_size": 6},
+        "smsemoa": {"population_size": 6},
+    }
+    operator_name = method if method != "ge" else "ox"
+    adapter = default_moea_registry().build_from_parameters(
+        evaluator,
+        {
+            **evaluator_parameters[evaluator],
+            "generations": 2,
+            "evaluation_budgets": tuple(budgets),
+        },
+        PermutationCrossover(permutation_pair(operator_name)),
+        NoMutation(),
+        AllPermutationSampling(),
+    )
+    seed = 42 + repetition
+    result = adapter.run(problem, seed=seed)
+    candidate_id = f"{method}-candidate"
+    template = FinalObservation(
+        candidate_id=candidate_id,
+        method=method,
+        instance_id="synthetic-mqap",
+        instance_sha256="a" * 64,
+        dataset_split="synthetic",
+        repetition=repetition,
+        run_id=f"{candidate_id}-{evaluator}-rep-{repetition}",
+        seed=seed,
+        evaluator_moea_id=evaluator,
+        budget_id="template-budget",
+        requested_generations=result.requested_generations,
+        objective_evaluations=result.evaluations,
+        completed_generations=result.completed_generations,
+        population_size=result.population_size,
+        front=result.front,
+        initial_population=result.initial_population,
+        initial_objectives=result.initial_objectives,
+        evaluation_configuration_id=f"{evaluator}-small-config",
+        operator_artifact_id=f"{method}-operator",
+        representative="Best" if method == "ge" else None,
+    )
+    return observations_from_checkpoints(template, budgets, result.checkpoints)
+
+
+def test_final_frame_pools_three_evaluators_and_selects_observed_medians(
     monkeypatch,
 ):
     import mohh.moea.moead as moead_module
@@ -128,108 +181,67 @@ def test_final_frame_pools_evaluators_and_keeps_budget_medians_per_configuration
     monkeypatch.setattr(
         pymoo_adapter_module, "minimize", count_run(original_pymoo_minimize)
     )
-    flow = np.asarray([[0, 3, 1], [3, 0, 2], [1, 2, 0]])
-    distance = np.asarray([[0, 1, 3], [1, 0, 2], [3, 2, 0]])
-    second_flow = np.asarray([[0, 1, 4], [1, 0, 3], [4, 3, 0]])
-    problem = PymooMQAP(MQAP(distance, np.asarray([flow, second_flow])))
+    problem = _three_item_problem()
     budgets = {6: "budget-small", 12: "budget-large"}
     candidates = ("ge", "cx", "pmx")
-    evaluators = ("moead", "nsga2")
-    observations = []
+    evaluators = ("moead", "nsga2", "smsemoa")
+    observations = [
+        item
+        for method in candidates
+        for evaluator in evaluators
+        for repetition in range(2)
+        for item in _capture_candidate_budgets(
+            method, evaluator, repetition, problem, budgets
+        )
+    ]
 
+    assert run_count == len(candidates) * len(evaluators) * 2
+    assert len(observations) == run_count * len(budgets)
     for method in candidates:
         for evaluator in evaluators:
-            operator_name = method if method != "ge" else "ox"
-            crossover = PermutationCrossover(permutation_pair(operator_name))
-            sampling = AllPermutationSampling()
-            if evaluator == "moead":
-                result = MoeadAdapter(crossover, NoMutation(), sampling).run(
-                    problem,
-                    MoeadConfig(
-                        partitions=5,
-                        neighbors=2,
-                        generations=2,
-                        evaluation_budgets=tuple(budgets),
-                    ),
-                    seed=42,
-                )
-            else:
-                result = nsga2_adapter(
-                    NSGA2Config(
-                        population_size=6,
-                        generations=2,
-                        evaluation_budgets=tuple(budgets),
-                    ),
-                    crossover,
-                    NoMutation(),
-                    sampling,
-                ).run(problem, seed=42)
+            for repetition in range(2):
+                run_rows = [
+                    item
+                    for item in observations
+                    if item.method == method
+                    and item.evaluator_moea_id == evaluator
+                    and item.repetition == repetition
+                ]
+                assert len({item.run_id for item in run_rows}) == 1
+                assert {item.budget_id for item in run_rows} == set(budgets.values())
 
-            candidate_id = f"{method}-candidate"
-            template = FinalObservation(
-                candidate_id=candidate_id,
-                method=method,
-                instance_id="synthetic-mqap",
-                instance_sha256="a" * 64,
-                dataset_split="synthetic",
-                repetition=0,
-                run_id=f"{candidate_id}-{evaluator}-run",
-                seed=42,
-                evaluator_moea_id=evaluator,
-                budget_id="template-budget",
-                requested_generations=result.requested_generations,
-                objective_evaluations=result.evaluations,
-                completed_generations=result.completed_generations,
-                population_size=result.population_size,
-                front=result.front,
-                initial_population=result.initial_population,
-                initial_objectives=result.initial_objectives,
-                evaluation_configuration_id=f"{evaluator}-small-config",
-                operator_artifact_id=f"{method}-operator",
-                representative="Best" if method == "ge" else None,
-            )
-            observations.extend(
-                observations_from_checkpoints(template, budgets, result.checkpoints)
-            )
-
-    assert run_count == len(candidates) * len(evaluators)
-    assert len(observations) == len(candidates) * len(evaluators) * len(budgets)
-    for method in candidates:
-        for evaluator in evaluators:
-            configuration_rows = [
-                item
-                for item in observations
-                if item.method == method and item.evaluator_moea_id == evaluator
-            ]
-            assert len({item.run_id for item in configuration_rows}) == 1
-            assert {item.budget_id for item in configuration_rows} == set(
-                budgets.values()
-            )
-
-    by_budget = {}
     for budget_id in budgets.values():
-        frame_observations = tuple(
+        budget_rows = tuple(
             item for item in observations if item.budget_id == budget_id
         )
-        frame = evaluate_final_frame(frame_observations, "ge_vs_classics")
-        by_budget[budget_id] = frame
+        frame = evaluate_final_frame(budget_rows, "ge_vs_classics")
+        assert frame.evaluator_moea_ids == ("moead", "nsga2", "smsemoa")
+        assert len(frame.scores) == len(candidates) * len(evaluators) * 2
 
-        assert frame.evaluator_moea_ids == evaluators
-        assert len(frame.scores) == len(candidates) * len(evaluators)
-        assert {
-            (median.candidate_id, median.evaluator_moea_id)
-            for median in frame.median_fronts
-        } == {
-            (item.candidate_id, item.evaluator_moea_id)
-            for item in frame_observations
-        }
+        pooled_front = reference_hv_frame(
+            np.vstack([item.front for item in budget_rows])
+        )
+        assert frame.instance_bounds["synthetic-mqap"] == (
+            tuple(pooled_front.min(axis=0)),
+            tuple(pooled_front.max(axis=0)),
+        )
+        assert len(frame.median_fronts) == len(candidates) * len(evaluators)
         for median in frame.median_fronts:
+            group_scores = [
+                score
+                for score in frame.scores
+                if score.candidate_id == median.candidate_id
+                and score.evaluator_moea_id == median.evaluator_moea_id
+            ]
+            expected_repetition = sorted(
+                group_scores, key=lambda score: score.hypervolume
+            )[len(group_scores) // 2].repetition
+            assert median.repetition == expected_repetition
             selected = next(
                 item
-                for item in frame_observations
+                for item in budget_rows
                 if item.candidate_id == median.candidate_id
                 and item.evaluator_moea_id == median.evaluator_moea_id
+                and item.repetition == expected_repetition
             )
             assert np.array_equal(median.raw_front, selected.front)
-
-    assert by_budget["budget-small"].budget_id != by_budget["budget-large"].budget_id
