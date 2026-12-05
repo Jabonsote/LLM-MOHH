@@ -337,3 +337,26 @@ pasó (1,052 aprobadas, 3 omitidas); cobertura 90.53% de líneas y 81.78% de
 ramas; Ruff, formato y Mypy pasaron. El pooling está verificado en perfil
 reducido con datos reales. La equivalencia diferencial completa sigue
 pendiente y la cobertura de ramas continúa por debajo del objetivo de 85%.
+
+### Diferencial de evaluación final con la fuente fijada — 2026-12-04
+
+La prueba `tests/test_morales_final_differential.py` toma el checkout cuyo HEAD
+es `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` y ejecuta funciones originales
+extraídas de su árbol para comparar frentes después de `comprobate`, límites,
+normalización, HV por observación y mediana. Cuatro casos pasan para todos los
+marcos con MOEA/D y NSGA-II, incluyendo mediana con tres y cuatro repeticiones.
+La referencia `[1.1, 1.1]` de Morales se compara exactamente en dos objetivos;
+los casos de tres y cuatro objetivos verifican la extensión que replica 1.1
+por dimensión. El checkout y los archivos fuente deben coincidir con el
+commit; la prueba se activa con `MORALES_REFERENCE_ROOT`. La comparación
+diferencial del algoritmo de búsqueda GE, los solvers completos y sus métricas
+históricas sigue pendiente.
+
+Verificación combinada posterior: `MORALES_REFERENCE_ROOT` apuntó al checkout
+fijado y `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` ejecutó el smoke real.
+Pytest completo: 1,059 aprobadas y 1 omitida; cobertura 90.59% de líneas y
+81.83% de ramas (1,936/2,366). Ruff, formato (278 archivos) y Mypy (184
+módulos) pasaron. La corrida produjo 32 ejecuciones, 96 observaciones, 12
+snapshots y 768 evaluaciones objetivo. La prueba diferencial ejercita medianas
+impares, pares y empates. La rama de búsqueda GE aún no tiene prueba
+diferencial completa.

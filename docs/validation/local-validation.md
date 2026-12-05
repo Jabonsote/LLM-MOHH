@@ -2024,6 +2024,41 @@ demuestra equivalencia científica completa con Morales ni sustituye la
 evaluación final definitiva. La cobertura de ramas permanece bajo el gate de
 85%.
 
+### Diferencial del protocolo final contra Morales — 2026-12-04
+
+Se añadió una prueba diferencial opcional que valida el HEAD del checkout
+Morales (`e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1`) y compila directamente
+desde ese árbol las funciones de dominancia, `comprobate`, normalización y
+hipervolumen utilizadas por la evaluación final. No deriva los valores de
+referencia del resultado producido por LLM-MOHH.
+
+La prueba compara frentes tras `comprobate`, límites, frentes consolidados
+normalizados, HV de cada ejecución y la selección/normalización del mediano.
+Compara los cuatro marcos y dos MOEAs evaluadores. El protocolo original fija
+la referencia `[1.1, 1.1]`: la comparación de dos objetivos usa exactamente
+esa referencia; las pruebas de tres y cuatro objetivos verifican la extensión
+dimensional que repite el valor 1.1. Usa tres y cuatro repeticiones contiguas
+para verificar las medianas impar y par. El oráculo rechaza modificaciones
+locales en los archivos de referencia relevantes.
+
+| Comando | Resultado |
+| --- | --- |
+| `MORALES_REFERENCE_ROOT=/tmp/llm-mohh-morales-reference uv run pytest -q tests/test_morales_final_differential.py` | PASS: 5 casos, incluye medianas con cardinalidad impar/par y empates |
+| `MORALES_REFERENCE_ROOT=/tmp/llm-mohh-morales-reference MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-final-differential-coverage.json` | PASS: 1,059 aprobadas, 1 omitida; 90.59% líneas y 81.83% ramas (1,936/2,366) |
+| `uv run ruff check src scripts tests && uv run ruff format --check src scripts tests && uv run mypy` | PASS: Ruff, formato (278 archivos) y Mypy (184 módulos) |
+
+La prueba requiere un checkout local del commit fijado y se omite si no se
+define `MORALES_REFERENCE_ROOT`; no añade una dependencia de runtime. Cubre el
+procedimiento matemático final con observaciones sintéticas, no la ejecución
+completa de solvers del repositorio original ni una equivalencia integral de
+la búsqueda GE.
+
+La suite combinada produjo además el smoke local de 32 ejecuciones, 96
+observaciones, 12 snapshots y 768 evaluaciones objetivo. Artefactos de esa
+corrida: `/tmp/pytest-of-jabonsote/pytest-815/`; permanecen fuera del repositorio. El gate de
+cobertura de ramas continúa en 85% y todavía no se demuestra equivalencia de
+GE o de las ejecuciones completas de los solvers originales.
+
 ## Checkpoints MOEA para varios presupuestos
 
 Se implementó captura pasiva de múltiples fronteras de presupuesto dentro de
