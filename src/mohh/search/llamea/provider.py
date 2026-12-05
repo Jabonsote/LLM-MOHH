@@ -67,7 +67,11 @@ class LlmProposalGenerator:
         return self._complete(self._render_feedback(incumbent, feedback))
 
     def snapshot_state(self) -> dict[str, object]:
-        """Capture deterministic request numbering and replay state when supported."""
+        """Capture resumable state only for a named generation configuration."""
+        if self._configuration_id is None:
+            raise ValueError(
+                "LLM checkpoint requires an explicit configuration identity"
+            )
         snapshot = getattr(self._provider, "snapshot_state", None)
         provider_state = snapshot() if callable(snapshot) else None
         if provider_state is not None and not isinstance(provider_state, Mapping):

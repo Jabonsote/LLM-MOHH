@@ -257,6 +257,14 @@ def test_provider_generator_rejects_missing_identity_configuration():
         LlmProposalGenerator(provider, "", str, lambda text: text)
 
 
+def test_provider_generator_cannot_snapshot_without_configuration_identity():
+    generator = LlmProposalGenerator(
+        MockProvider(LlmResponse("candidate", "mock")), "mock", str, str
+    )
+    with pytest.raises(ValueError, match="configuration identity"):
+        generator.snapshot_state()
+
+
 def test_provider_generator_supports_explicit_feedback_in_llamea_contract():
     provider = MockProvider(LlmResponse("candidate-2", "mock"))
     generate = LlmProposalGenerator(
