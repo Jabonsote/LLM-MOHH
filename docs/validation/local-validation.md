@@ -1,5 +1,26 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `a4830b7460f626356888f5a9437629fc381f27bd`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+LLaMEA valida ahora que el feedback de ranking corresponda al snapshot activo
+del evaluador, que incluya al incumbent y que sus valores existan y coincidan
+con los del snapshot. Se cubrieron el flujo integrado con contexto obsoleto y
+las validaciones positivas y negativas del contrato. Esto verifica procedencia
+del feedback, no resuelve las políticas científicas pendientes de aceptación,
+empates o fallos.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term` | PASS: 960 passed, 1 skipped; líneas 91.14%; ramas 83.17% (1665/2002) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 232 archivos |
+| `uv run mypy` | PASS: 153 módulos fuente |
+| `git diff --check` | PASS |
+
 ## Validación del commit `822d894dd57874ee634a8ea95d01d9011a17f752`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2;
