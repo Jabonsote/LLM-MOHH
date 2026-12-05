@@ -31,6 +31,7 @@ __all__ = [
     "FinalScore",
     "evaluate_final_frame",
     "evaluate_final_frames",
+    "evaluate_final_budget_series",
 ]
 
 
@@ -42,6 +43,20 @@ def evaluate_final_frames(
         frame_id: evaluate_final_frame(observations, frame_id)
         for frame_id in FRAME_METHODS
     }
+    return MappingProxyType(results)
+
+
+def evaluate_final_budget_series(
+    observations: tuple[FinalObservation, ...],
+) -> Mapping[tuple[str, str], FinalFrameResult]:
+    """Evaluate every frame independently for each observed budget."""
+    if not observations:
+        raise ValueError("at least one final observation is required")
+    results = {}
+    for budget_id in sorted({item.budget_id for item in observations}):
+        cohort = tuple(item for item in observations if item.budget_id == budget_id)
+        for frame_id, frame in evaluate_final_frames(cohort).items():
+            results[(budget_id, frame_id)] = frame
     return MappingProxyType(results)
 
 

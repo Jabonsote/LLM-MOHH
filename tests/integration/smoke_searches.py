@@ -28,6 +28,13 @@ from mohh.search.llamea import (
 
 MOEA = MoeadConfig(partitions=7, neighbors=2, generations=3)
 MOEA_COMPONENT = ComponentConfig("moead", asdict(MOEA))
+FINAL_MOEA = MoeadConfig(
+    partitions=7,
+    neighbors=2,
+    generations=3,
+    evaluation_budgets=(8, 16, 24),
+)
+FINAL_MOEA_COMPONENT = ComponentConfig("moead", asdict(FINAL_MOEA))
 TRAIN_INSTANCE = "train-synthetic"
 TRAIN_CONTEXT_SEED = 42
 TRUSTED_OPERATORS = {"cx": cycle_pair, "pmx": pmx_pair}
@@ -106,12 +113,12 @@ def generate_llamea_candidate(
     return result.incumbent, details
 
 
-def run_moea(operator, problem, seed):
+def run_moea(operator, problem, seed, config=MOEA):
     from mohh.adapters.pymoo_crossover import PermutationCrossover
     from mohh.adapters.pymoo_problem import PymooProblem
 
     return MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(
-        PymooProblem(problem), MOEA, seed
+        PymooProblem(problem), config, seed
     )
 
 

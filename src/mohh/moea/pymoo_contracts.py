@@ -17,6 +17,7 @@ class PymooRunConfig:
     population_size: int = 100
     generations: int = 3
     eliminate_duplicates: bool = True
+    evaluation_budgets: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         if not _is_integer(self.population_size) or not _is_integer(self.generations):
@@ -27,6 +28,14 @@ class PymooRunConfig:
             raise ValueError("generations must be positive")
         if type(self.eliminate_duplicates) is not bool:
             raise ValueError("eliminate_duplicates must be a boolean")
+        if not isinstance(self.evaluation_budgets, (list, tuple)):
+            raise ValueError("evaluation budgets must be a sequence")
+        budgets = tuple(self.evaluation_budgets)
+        if any(type(value) is not int or value < 1 for value in budgets):
+            raise ValueError("evaluation budgets must be positive integers")
+        if tuple(sorted(set(budgets))) != budgets:
+            raise ValueError("evaluation budgets must be sorted and unique")
+        object.__setattr__(self, "evaluation_budgets", budgets)
 
 
 @dataclass(frozen=True)

@@ -37,7 +37,11 @@ class ArtifactStore:
         _validate_artifact_name(category, name, content)
         path = self.directory / category / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_new_bytes(path, content)
+        try:
+            write_new_bytes(path, content)
+        except FileExistsError:
+            if path.read_bytes() != content:
+                raise
         record = self._record(category, path, content)
         record_id = hashlib.sha256(_canonical_json(record)).hexdigest()
         index = self.directory / "artifact-index" / f"{record_id}.json"

@@ -289,9 +289,34 @@ dos instancias reales KC completa 16 corridas, 384 evaluaciones objetivo, los
 cuatro marcos y 13 artefactos verificados. La corrida local está registrada
 bajo `.artifacts/final-evaluation-multi-moea/`; no se versiona.
 
-Estado: corrección de pooling y validación de población compartida implementada
-y probada. Sigue pendiente validar con varios MOEAs en un mismo experimento
-real, capturar presupuestos múltiples de una ejecución, completar la
-caracterización diferencial y alcanzar el gate de ramas. No se declara
+Estado: pooling de evaluadores y validación de cohortes iniciales implementados.
+Los checkpoints multi-presupuesto y la publicación de series finales también
+están conectados: el smoke local ejecutó 16 corridas MOEA/D, capturó tres
+presupuestos por corrida y verificó 48 observaciones y 12 snapshots. Sigue
+pendiente validar el pooling con varios MOEAs en un mismo experimento real,
+completar la comparación diferencial y alcanzar el gate de ramas. No se declara
 equivalencia del protocolo completo ni se acepta por ello el incremento de
 evaluación final.
+
+### Checkpoints multi-presupuesto — completado en perfil reducido
+
+Los adaptadores pymoo de MOEA/D, NSGA-II y SMS-EMOA pueden capturar varios
+estados en una sola ejecución y conservarlos en el artefacto de resultado. El
+presupuesto nominal sigue la conversión histórica a generación; los
+checkpoints registran el contador real y distinguen snapshot capturado de
+presupuesto nominal alcanzado. Los snapshots pueden expandirse en
+observaciones finales, y los marcos se calculan y persisten por separado para
+cada presupuesto. Pruebas enfocadas pasan (127), Ruff y Mypy pasan.
+
+Validación: 1,052 pruebas aprobadas, 3 omitidas; cobertura 90.53% líneas y
+81.78% ramas. Ruff, formato y Mypy pasan. El smoke con Ollama local produjo 16
+corridas, 48 observaciones de tres presupuestos, 12 snapshots de marco y 384
+evaluaciones objetivo reales. Las pruebas comprueban persistencia, reintento
+idempotente, configuración GE serializada y no interferencia para los tres
+MOEAs registrados.
+
+Pendiente: comparación real de distintos MOEAs evaluadores dentro del mismo
+marco y caracterización diferencial completa. Los presupuestos nominales
+siguen la conversión histórica a generaciones; los artefactos guardan además
+el contador real, por lo que no se interpreta el nombre nominal como garantía
+de haber ejecutado exactamente ese número de evaluaciones.

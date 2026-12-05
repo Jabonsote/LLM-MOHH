@@ -12,7 +12,10 @@ from mohh.moea.sms import SMS_EMOA_CAPABILITIES, smsemoa_adapter
 from mohh.operators import OperatorRegistry, default_operator_registry
 
 MOEAD_CAPABILITIES = MoeaCapabilities(
-    name="moead", representations=("permutation",), min_objectives=2
+    name="moead",
+    representations=("permutation",),
+    min_objectives=2,
+    supports_checkpoints=True,
 )
 
 

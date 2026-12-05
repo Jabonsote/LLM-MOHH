@@ -32,6 +32,21 @@ def prepare_observation_arrays(
 def validate_observation_header(item: Any) -> None:
     _validate_identity(item)
     _validate_run_parameters(item)
+    _validate_checkpoint_metadata(item)
+
+
+def _validate_checkpoint_metadata(item: Any) -> None:
+    requested = item.requested_evaluations
+    generation = item.checkpoint_generation
+    if (requested is None) != (generation is None):
+        raise ValueError("checkpoint budget and generation must be provided together")
+    if requested is not None and (
+        type(requested) is not int
+        or requested < 1
+        or type(generation) is not int
+        or generation < 1
+    ):
+        raise ValueError("checkpoint budget and generation must be positive integers")
 
 
 def _readonly_matrix(values: Any, name: str) -> NDArray[np.float64] | None:

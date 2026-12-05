@@ -1,5 +1,6 @@
 """Typed adapters for multiobjective evolutionary algorithms."""
 
+from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.moea.composition import build_moea, default_moea_registry
 from mohh.moea.contracts import Moea, MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
@@ -18,6 +19,7 @@ MoeadResult = MoeaResult
 __all__ = [
     "Moea",
     "MoeaResult",
+    "MoeaCheckpoint",
     "MoeadAdapter",
     "MoeadConfig",
     "MoeadContractAdapter",

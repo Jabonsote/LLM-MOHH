@@ -18,6 +18,7 @@ from mohh.experiments.result_validation import (
     read_result_payload,
     verify_result_payload,
 )
+from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.moea.contracts import MoeaResult
 from mohh.storage import write_new_text
 
@@ -43,7 +44,7 @@ def result_payload(
 ) -> dict[str, Any]:
     """Convert a typed result into a JSON-compatible, schema-stable payload."""
     return {
-        "schema_version": "moea-result-2",
+        "schema_version": "moea-result-3",
         "metadata": dict(metadata or {}),
         "status": result.status,
         "seed": result.seed,
@@ -58,6 +59,7 @@ def result_payload(
         "pymoo_run_ns": result.pymoo_run_ns,
         "initial_population": _array_payload(result.initial_population),
         "initial_objectives": _array_payload(result.initial_objectives),
+        "checkpoints": [_checkpoint_payload(item) for item in result.checkpoints],
     }
 
 
@@ -73,11 +75,41 @@ def _array_payload(values: NDArray[Any] | None) -> list[Any] | None:
     return None if values is None else np.asarray(values).tolist()
 
 
+def _checkpoint_payload(checkpoint: MoeaCheckpoint) -> dict[str, Any]:
+    return {
+        "requested_evaluations": checkpoint.requested_evaluations,
+        "actual_evaluations": checkpoint.actual_evaluations,
+        "generation": checkpoint.generation,
+        "completed_generations": checkpoint.completed_generations,
+        "population_size": checkpoint.population_size,
+        "front": _array_payload(checkpoint.front),
+        "solutions": _array_payload(checkpoint.solutions),
+    }
+
+
 def load_result(path: Path) -> MoeaResult:
     """Verify and reconstruct one persisted result artifact."""
     if not verify_result(path):
         raise ValueError("result artifact is invalid")
     payload = read_result_payload(path)
+    checkpoints = tuple(
+        MoeaCheckpoint(
+            requested_evaluations=item["requested_evaluations"],
+            actual_evaluations=item["actual_evaluations"],
+            generation=item["generation"],
+            completed_generations=item["completed_generations"],
+            population_size=item["population_size"],
+            front=(
+                None
+                if item["front"] is None
+                else np.asarray(item["front"], dtype=np.float64)
+            ),
+            solutions=(
+                None if item["solutions"] is None else np.asarray(item["solutions"])
+            ),
+        )
+        for item in payload.get("checkpoints", [])
+    )
     return MoeaResult(
         front=np.asarray(payload["front"], dtype=np.float64),
         solutions=np.asarray(payload["solutions"]),
@@ -100,6 +132,7 @@ def load_result(path: Path) -> MoeaResult:
             if payload.get("initial_objectives") is None
             else np.asarray(payload["initial_objectives"], dtype=np.float64)
         ),
+        checkpoints=checkpoints,
     )
 
 

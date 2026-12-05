@@ -78,6 +78,11 @@ class GEExperimentConfig:
         effective = selected_registry.resolve_config(
             self.moea.name, self.moea.parameters or {}
         )
+        effective_parameters = asdict(effective)
+        if "evaluation_budgets" in effective_parameters:
+            effective_parameters["evaluation_budgets"] = list(
+                effective_parameters["evaluation_budgets"]
+            )
         return {
             "schema_version": "ge-experiment-config-1",
             "grammar_sha256": grammar_sha256,
@@ -89,7 +94,7 @@ class GEExperimentConfig:
                 }
                 for item in self.instances
             ],
-            "moea": {"name": self.moea.name, "parameters": asdict(effective)},
+            "moea": {"name": self.moea.name, "parameters": effective_parameters},
             "evaluation": {"context_id": self.context_id},
             "seed": self.seed,
         }

@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.arrays import immutable_copy
+from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.problems.contracts import Problem
 
 
@@ -27,6 +28,7 @@ class MoeaResult:
     initial_objectives: NDArray[np.float64] | None = None
     adapter_setup_ns: int | None = None
     pymoo_run_ns: int | None = None
+    checkpoints: tuple[MoeaCheckpoint, ...] = ()
 
     def __post_init__(self) -> None:
         """Protect numerical results from mutation after publication."""
@@ -43,6 +45,12 @@ class MoeaResult:
             raise ValueError("solutions must be a matrix with matching rows")
         _validate_solutions(solutions)
         _validate_timings(self.adapter_setup_ns, self.pymoo_run_ns)
+        _validate_checkpoints(
+            self.checkpoints,
+            front.shape[1],
+            solutions.shape[1],
+            self.evaluations,
+        )
         initial, initial_objectives = _copy_initial_cohort(
             self.initial_population,
             self.initial_objectives,
@@ -84,6 +92,36 @@ def _validate_solutions(solutions: NDArray[Any]) -> None:
         raise ValueError("solutions must contain numeric decision values")
     if not np.isfinite(solutions).all():
         raise ValueError("solutions must contain finite decision values")
+
+
+def _validate_checkpoints(
+    checkpoints: tuple[MoeaCheckpoint, ...],
+    objective_count: int,
+    decision_width: int,
+    final_evaluations: int,
+) -> None:
+    budgets = tuple(item.requested_evaluations for item in checkpoints)
+    if tuple(sorted(set(budgets))) != budgets:
+        raise ValueError("MOEA checkpoints must be ordered by unique budgets")
+    previous_evaluations = 0
+    for item in checkpoints:
+        if not item.captured:
+            continue
+        if (
+            item.front is None
+            or item.solutions is None
+            or item.actual_evaluations is None
+        ):
+            raise ValueError("captured checkpoints require result data")
+        if item.actual_evaluations < previous_evaluations:
+            raise ValueError("checkpoint evaluations must be non-decreasing")
+        previous_evaluations = item.actual_evaluations
+        if (
+            item.front.shape[1] != objective_count
+            or item.solutions.shape[1] != decision_width
+            or item.actual_evaluations > final_evaluations
+        ):
+            raise ValueError("checkpoint arrays or counters are incompatible")
 
 
 def _validate_timings(*values: int | None) -> None:

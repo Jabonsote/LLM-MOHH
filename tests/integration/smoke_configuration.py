@@ -45,7 +45,13 @@ def resolved_config(
             ],
         },
         "grammar_sha256": _hash_file(GRAMMAR_PATH),
-        "moea": {"name": "moead", "parameters": asdict(MOEA)},
+        "moea": {
+            "name": "moead",
+            "parameters": {
+                **asdict(MOEA),
+                "evaluation_budgets": list(MOEA.evaluation_budgets),
+            },
+        },
         "repetitions": 2,
         "seeds": "42 + instance_index + 100 * repetition",
         "llm": llm_config.to_mapping(),

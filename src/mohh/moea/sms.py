@@ -21,7 +21,10 @@ class SMSEMOAConfig(PymooRunConfig):
 
 
 SMS_EMOA_CAPABILITIES = MoeaCapabilities(
-    name="smsemoa", representations=("permutation",), min_objectives=2
+    name="smsemoa",
+    representations=("permutation",),
+    min_objectives=2,
+    supports_checkpoints=True,
 )
 
 

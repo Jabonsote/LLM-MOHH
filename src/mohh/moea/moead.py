@@ -13,6 +13,7 @@ from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: igno
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
+from mohh.moea.checkpoints import EvaluationBudgetRecorder
 from mohh.moea.contracts import MoeaResult, validate_seed
 from mohh.moea.initial_population import record_initial_evaluation
 
@@ -22,6 +23,7 @@ class MoeadConfig:
     partitions: int = 3
     neighbors: int = 2
     generations: int = 3
+    evaluation_budgets: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         values = (self.partitions, self.neighbors, self.generations)
@@ -35,6 +37,14 @@ class MoeadConfig:
             raise ValueError("neighbors must be at least 2")
         if self.generations < 1:
             raise ValueError("generations must be positive")
+        if not isinstance(self.evaluation_budgets, (list, tuple)):
+            raise ValueError("evaluation budgets must be a sequence")
+        budgets = tuple(self.evaluation_budgets)
+        if any(type(value) is not int or value < 1 for value in budgets):
+            raise ValueError("evaluation budgets must be positive integers")
+        if tuple(sorted(set(budgets))) != budgets:
+            raise ValueError("evaluation budgets must be sorted and unique")
+        object.__setattr__(self, "evaluation_budgets", budgets)
 
 
 class MoeadAdapter:
@@ -70,12 +80,18 @@ class MoeadAdapter:
         record_initial_evaluation(algorithm)
         adapter_setup_ns = perf_counter_ns() - setup_started
         solve_started = perf_counter_ns()
+        checkpoint_recorder = (
+            EvaluationBudgetRecorder(
+                config.evaluation_budgets, population_size=len(directions)
+            )
+            if config.evaluation_budgets
+            else None
+        )
+        run_options = {"seed": seed, "verbose": False}
+        if checkpoint_recorder is not None:
+            run_options["callback"] = checkpoint_recorder
         result = minimize(
-            problem,
-            algorithm,
-            ("n_gen", config.generations),
-            seed=seed,
-            verbose=False,
+            problem, algorithm, ("n_gen", config.generations), **run_options
         )
         pymoo_run_ns = perf_counter_ns() - solve_started
         internal_generations = int(result.algorithm.n_gen)
@@ -94,4 +110,7 @@ class MoeadAdapter:
             initial_objectives=recorder.objectives,
             adapter_setup_ns=adapter_setup_ns,
             pymoo_run_ns=pymoo_run_ns,
+            checkpoints=(
+                () if checkpoint_recorder is None else checkpoint_recorder.results()
+            ),
         )

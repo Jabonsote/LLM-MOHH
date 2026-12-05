@@ -31,7 +31,7 @@ NSGA2_CAPABILITIES = MoeaCapabilities(
     representations=("permutation",),
     min_objectives=2,
     supports_constraints=False,
-    supports_checkpoints=False,
+    supports_checkpoints=True,
 )
 
 

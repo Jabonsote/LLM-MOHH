@@ -17,6 +17,10 @@ def test_seed_and_list_order_are_significant():
     assert config_id({"instances": ["a", "b"]}) != config_id({"instances": ["b", "a"]})
 
 
+def test_immutable_tuple_configuration_values_use_json_array_identity():
+    assert config_id({"budgets": (100, 200)}) == config_id({"budgets": [100, 200]})
+
+
 def test_equivalent_json_numbers_have_same_identity():
     assert config_id({"temperature": 1.0}) == config_id({"temperature": 1})
 
@@ -60,7 +64,7 @@ def test_experiment_identity_rejects_short_hashes():
         )
 
 
-@pytest.mark.parametrize("value", [float("nan"), {1: "bad"}, {"bad": (1, 2)}])
+@pytest.mark.parametrize("value", [float("nan"), {1: "bad"}, {"bad": object()}])
 def test_unsupported_values_are_rejected(value):
     with pytest.raises(ValueError):
         config_id({"value": value})

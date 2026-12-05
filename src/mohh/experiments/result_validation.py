@@ -7,6 +7,8 @@ from typing import Any
 
 import numpy as np
 
+from mohh.experiments.checkpoint_validation import valid_checkpoints
+
 _FIELDS_V1 = {
     "schema_version",
     "metadata",
@@ -28,6 +30,7 @@ _FIELDS_V2 = _FIELDS_V1 | {
     "initial_population",
     "initial_objectives",
 }
+_FIELDS_V3 = _FIELDS_V2 | {"checkpoints"}
 
 
 def verify_result_payload(payload: object) -> bool:
@@ -42,6 +45,7 @@ def verify_result_payload(payload: object) -> bool:
             and _valid_arrays(payload)
             and _valid_timings(payload)
             and _valid_initial_cohort(payload)
+            and valid_checkpoints(payload)
         )
     except (ValueError, TypeError, KeyError):
         return False
@@ -76,6 +80,8 @@ def _has_supported_schema(payload: dict[str, Any]) -> bool:
         fields = _FIELDS_V1
     elif version == "moea-result-2":
         fields = _FIELDS_V2
+    elif version == "moea-result-3":
+        fields = _FIELDS_V3
     else:
         return False
     return fields is not None and set(payload) == fields

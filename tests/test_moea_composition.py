@@ -18,6 +18,15 @@ def test_default_registry_composes_independent_adapters():
     assert registry.capabilities("moead").name == "moead"
     assert registry.capabilities("nsga2").name == "nsga2"
     assert registry.capabilities("smsemoa").name == "smsemoa"
+    assert all(
+        registry.capabilities(name).supports_checkpoints for name in registry.names()
+    )
+
+
+def test_pymoo_config_normalizes_json_budget_lists():
+    config = PymooRunConfig(evaluation_budgets=[10, 20])
+
+    assert config.evaluation_budgets == (10, 20)
 
 
 def test_default_registry_builds_and_runs_moead():
@@ -49,6 +58,82 @@ def test_default_registry_runs_all_registered_permutation_moeas():
             NoMutation(),
         )
         assert adapter.run(problem, seed=4).status == "completed"
+
+
+@pytest.mark.parametrize("name", ("nsga2", "smsemoa", "moead"))
+def test_registered_moeas_capture_requested_budgets(name):
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    budgets = (2, 4, 100) if name == "moead" else (4, 8, 100)
+    parameters = (
+        {
+            "partitions": 1,
+            "neighbors": 2,
+            "generations": 2,
+            "evaluation_budgets": budgets,
+        }
+        if name == "moead"
+        else {
+            "population_size": 4,
+            "generations": 2,
+            "evaluation_budgets": budgets,
+        }
+    )
+    adapter = default_moea_registry().build_from_parameters(
+        name,
+        parameters,
+        PermutationCrossover(permutation_pair("ox")),
+        NoMutation(),
+    )
+
+    result = adapter.run(problem, seed=4)
+    baseline_parameters = dict(parameters)
+    baseline_parameters.pop("evaluation_budgets")
+    baseline = (
+        default_moea_registry()
+        .build_from_parameters(
+            name,
+            baseline_parameters,
+            PermutationCrossover(permutation_pair("ox")),
+            NoMutation(),
+        )
+        .run(problem, seed=4)
+    )
+
+    assert [item.requested_evaluations for item in result.checkpoints] == list(budgets)
+    assert result.checkpoints[0].captured
+    assert result.checkpoints[1].captured
+    assert not result.checkpoints[2].captured
+    assert result.checkpoints[0].front.shape[1] == problem.n_obj
+    if name == "moead":
+        assert [item.actual_evaluations for item in result.checkpoints[:2]] == [2, 4]
+    else:
+        assert all(
+            item.actual_evaluations < item.requested_evaluations
+            for item in result.checkpoints[:2]
+        )
+    assert np.array_equal(result.front, baseline.front)
+    assert np.array_equal(result.solutions, baseline.solutions)
+    assert result.evaluations == baseline.evaluations
+
+
+def test_registry_rejects_checkpoints_for_adapter_without_declared_support():
+    registry = MoeaRegistry().register_pymoo(
+        "external-nsga2",
+        MoeaCapabilities("external-nsga2", ("permutation",)),
+        lambda *_: None,
+    )
+
+    with pytest.raises(ValueError, match="does not support evaluation checkpoints"):
+        registry.build_from_parameters(
+            "external-nsga2",
+            {"evaluation_budgets": (10,)},
+            PermutationCrossover(permutation_pair("cx")),
+            NoMutation(),
+            sampling=object(),
+        )
 
 
 def test_registry_registers_external_pymoo_algorithm_without_core_changes():

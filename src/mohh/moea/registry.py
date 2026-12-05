@@ -98,6 +98,10 @@ class MoeaRegistry:
             raise TypeError(
                 f"MOEA {name!r} requires {registration.config_type.__name__}"
             )
+        if config.evaluation_budgets and not (
+            registration.capabilities.supports_checkpoints
+        ):
+            raise ValueError(f"MOEA {name!r} does not support evaluation checkpoints")
         return registration.builder(config, crossover, mutation, sampling)
 
     def build_from_parameters(
@@ -109,8 +113,7 @@ class MoeaRegistry:
         sampling: Sampling | None = None,
     ) -> Moea:
         config = self.resolve_config(name, parameters)
-        registration = self._registration(name)
-        return registration.builder(config, crossover, mutation, sampling)
+        return self.build(name, config, crossover, mutation, sampling)
 
     def resolve_config(
         self, name: str, parameters: Mapping[str, object]

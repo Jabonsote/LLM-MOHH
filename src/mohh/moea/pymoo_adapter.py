@@ -11,6 +11,7 @@ from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.moea.checkpoints import EvaluationBudgetRecorder, MoeaCheckpoint
 from mohh.moea.contracts import MoeaResult, validate_seed
 from mohh.moea.initial_population import record_initial_evaluation
 from mohh.moea.pymoo_contracts import (
@@ -58,17 +59,32 @@ class PymooMoeaAdapter:
         record_initial_evaluation(algorithm)
         adapter_setup_ns = perf_counter_ns() - setup_started
         solve_started = perf_counter_ns()
+        checkpoint_recorder = (
+            EvaluationBudgetRecorder(
+                self.config.evaluation_budgets, self.config.population_size
+            )
+            if self.config.evaluation_budgets
+            else None
+        )
+        run_options = {"seed": seed, "verbose": False}
+        if checkpoint_recorder is not None:
+            run_options["callback"] = checkpoint_recorder
         result = minimize(
             pymoo_problem,
             algorithm,
             ("n_gen", self.config.generations),
-            seed=seed,
-            verbose=False,
+            **run_options,
         )
         pymoo_run_ns = perf_counter_ns() - solve_started
         recorder = result.algorithm.evaluator.callback
         return _translate_result(
-            result, self.config, seed, recorder, adapter_setup_ns, pymoo_run_ns
+            result,
+            self.config,
+            seed,
+            recorder,
+            adapter_setup_ns,
+            pymoo_run_ns,
+            () if checkpoint_recorder is None else checkpoint_recorder.results(),
         )
 
     def _build_algorithm(self) -> Any:
@@ -83,6 +99,7 @@ def _translate_result(
     recorder: Any | None = None,
     adapter_setup_ns: int | None = None,
     pymoo_run_ns: int | None = None,
+    checkpoints: tuple[MoeaCheckpoint, ...] = (),
 ) -> MoeaResult:
     """Translate pymoo's final state into the domain result contract."""
     if result.F is None or result.X is None:
@@ -106,6 +123,7 @@ def _translate_result(
         initial_objectives=(None if recorder is None else recorder.objectives),
         adapter_setup_ns=adapter_setup_ns,
         pymoo_run_ns=pymoo_run_ns,
+        checkpoints=checkpoints,
     )
 
 

@@ -1990,3 +1990,40 @@ siguen pendientes la captura de varios presupuestos en una sola ejecución y la
 comparación diferencial de todo el procedimiento con el código de referencia.
 La cobertura de ramas no alcanza el gate del 85%; no se declara equivalencia
 científica completa.
+
+## Checkpoints MOEA para varios presupuestos
+
+Se implementó captura pasiva de múltiples fronteras de presupuesto dentro de
+una ejecución para MOEA/D, NSGA-II y SMS-EMOA. Por compatibilidad con la
+referencia, el presupuesto nominal se convierte a generación mediante
+`max(1, presupuesto // tamaño_población)`. No significa que el contador real de
+evaluaciones alcance ese nominal; por ello cada checkpoint conserva ambos
+valores y expone `captured`, no una afirmación de umbral alcanzado. Los
+presupuestos que caen en la misma generación comparten el snapshot, y los que
+quedan fuera de las generaciones ejecutadas permanecen explícitamente sin
+captura.
+
+Los resultados serializados conservan checkpoints, frentes, soluciones,
+generación, contador real y población. El puente de evaluación produce una
+observación por presupuesto capturado; los cuatro marcos y su persistencia se
+calculan de forma independiente por presupuesto. Un conjunto de observaciones
+crudas puede apuntar a todos sus snapshots mediante hash.
+
+Validación final: 1,052 pruebas aprobadas, 3 omitidas; 90.53% de cobertura de
+líneas y 81.78% de ramas. Ruff, formato (273 archivos) y Mypy (184 módulos)
+pasan. La cobertura de ramas permanece bajo el gate del 85%.
+
+El smoke con `qwen2.5-coder:7b-instruct` capturó tres presupuestos nominales
+(8, 16 y 24 evaluaciones) desde cada una de 16 corridas MOEA/D sobre dos
+instancias KC reales reservadas. Produjo 48 observaciones, 12 snapshots de los
+cuatro marcos y 384 evaluaciones objetivo reales en total. Se verificó que cada
+observación conserva el presupuesto nominal, la generación, el número real de
+evaluaciones y la identidad común de la corrida. La serie tolera reintentos de
+publicación con contenido idéntico y rechaza conflictos. Los artefactos de esta
+prueba se guardaron bajo el directorio temporal de pytest.
+
+Las pruebas de composición muestran que la captura no altera las trayectorias
+de MOEA/D, NSGA-II ni SMS-EMOA. La ejecución con instancias KC usa MOEA/D; aún
+falta la comparación real con varios MOEAs evaluadores y la equivalencia
+diferencial completa contra la implementación científica fijada. El smoke
+reducido valida integración y trazabilidad, no calidad experimental final.

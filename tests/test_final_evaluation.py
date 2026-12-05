@@ -10,10 +10,17 @@ import pytest
 from mohh.evaluation.final import (
     FRAME_METHODS,
     FinalObservation,
+    evaluate_final_budget_series,
     evaluate_final_frame,
     evaluate_final_frames,
 )
-from mohh.experiments import ExperimentStore, publish_final_evaluation
+from mohh.experiments import (
+    ExperimentStore,
+    observations_from_checkpoints,
+    publish_final_evaluation,
+    publish_final_evaluation_series,
+)
+from mohh.moea.checkpoints import MoeaCheckpoint
 
 
 def _observation(candidate, method, instance, repetition, front):
@@ -88,7 +95,7 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
             next(iter(frame.consolidated_fronts.values())).setflags(write=True)
         assert all(np.isfinite(score.hypervolume) for score in frame.scores)
         assert len(frame.median_fronts) == len(frame.candidate_ids) * 2
-        assert frame.protocol_version == "final-hv-v1"
+    assert frame.protocol_version == "final-hv-v2"
 
 
 def test_a_single_frame_can_be_evaluated_without_unrelated_methods():
@@ -425,7 +432,7 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     }
     raw = json.loads((run.directory / "raw/final-observations.json").read_text())
     assert len(raw["observations"]) == len(observations)
-    assert raw["schema"] == "final-observations-6"
+    assert raw["schema"] == "final-observations-7"
     assert raw["observations"][0]["initial_population"] == [
         [0, 1],
         [1, 0],
@@ -470,3 +477,111 @@ def test_persistence_rejects_frames_derived_from_different_observations(tmp_path
         publish_final_evaluation(run, tuple(changed), frames)
 
     assert not (run.directory / "raw/final-observations.json").exists()
+
+
+def test_moea_checkpoints_expand_and_persist_both_budget_counters(tmp_path):
+    template = _observations()[0]
+    checkpoints = (
+        MoeaCheckpoint(
+            100,
+            104,
+            2,
+            1,
+            4,
+            template.front,
+            np.asarray([[0, 1], [1, 0]]),
+        ),
+        MoeaCheckpoint(500, None, None, None, None, None, None),
+    )
+
+    observations = observations_from_checkpoints(
+        template,
+        {100: "budget-100"},
+        checkpoints,
+    )
+
+    assert len(observations) == 1
+    assert observations[0].run_id == template.run_id
+    assert observations[0].budget_id == "budget-100"
+    assert observations[0].objective_evaluations == 104
+    assert observations[0].completed_generations == 1
+    assert observations[0].requested_evaluations == 100
+    assert observations[0].checkpoint_generation == 2
+    with pytest.raises(ValueError, match="was not captured"):
+        observations_from_checkpoints(template, {500: "budget-500"}, checkpoints)
+
+    persisted_observations = tuple(
+        replace(
+            item,
+            requested_evaluations=100,
+            checkpoint_generation=2,
+            objective_evaluations=104,
+        )
+        if item.candidate_id == template.candidate_id
+        and item.instance_id == template.instance_id
+        else item
+        for item in _observations()
+    )
+    run = ExperimentStore(tmp_path).create_run(
+        {"protocol": "checkpoint-budget"}, {"dataset": "synthetic"}, seed=500
+    )
+    publish_final_evaluation(
+        run,
+        persisted_observations,
+        evaluate_final_frames(persisted_observations),
+    )
+    raw = json.loads((run.directory / "raw/final-observations.json").read_text())
+    saved = next(
+        item
+        for item in raw["observations"]
+        if item["candidate_id"] == template.candidate_id
+        and item["instance_id"] == template.instance_id
+    )
+    assert saved["requested_evaluations"] == 100
+    assert saved["objective_evaluations"] == 104
+    assert saved["checkpoint_generation"] == 2
+
+
+def test_final_evaluation_series_keeps_budget_scales_independent(tmp_path, monkeypatch):
+    small = _observations()
+    large = tuple(
+        replace(
+            item,
+            budget_id="budget-large",
+            objective_evaluations=8,
+            front=item.front + np.asarray([[0.25, 0.0], [0.25, 0.0]]),
+        )
+        for item in small
+    )
+    observations = small + large
+
+    frames = evaluate_final_budget_series(observations)
+    run = ExperimentStore(tmp_path).create_run(
+        {"protocol": "final-series"}, {"dataset": "synthetic"}, seed=500
+    )
+    original_write = type(run).write_artifact
+    calls = 0
+
+    def fail_after_first_frame(self, category, name, content):
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise OSError("simulated interruption")
+        return original_write(self, category, name, content)
+
+    monkeypatch.setattr(type(run), "write_artifact", fail_after_first_frame)
+    with pytest.raises(OSError, match="simulated interruption"):
+        publish_final_evaluation_series(run, observations, frames)
+
+    monkeypatch.setattr(type(run), "write_artifact", original_write)
+    artifacts = publish_final_evaluation_series(run, observations, frames)
+
+    assert len(frames) == len(FRAME_METHODS) * 2
+    assert len(artifacts) == len(frames)
+    assert len({item["path"] for item in artifacts}) == len(frames)
+    assert len(
+        json.loads((run.directory / "raw/final-observations.json").read_text())[
+            "observations"
+        ]
+    ) == len(observations)
+    assert len(run.verify_artifacts()) == len(artifacts) + 1

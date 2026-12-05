@@ -25,14 +25,35 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
         "llamea_vs_ge",
         "all",
     }
-    assert len(result["frame_snapshot_ids"]) == 4
+    assert len(result["frame_snapshot_ids"]) == 12
+    assert result["budget_observations"] == 48
+    assert result["budget_ids"] == [
+        "nominal-evaluations-16",
+        "nominal-evaluations-24",
+        "nominal-evaluations-8",
+    ]
     run_directory = Path(result["run_directory"])
     timings = json.loads((run_directory / "resources/phase-timings.json").read_text())
     assert set(timings["kc_parse_ns"]) == set(result["instances"])
     assert timings["training_stage_ns"]["ge_search_and_evaluation"] >= 0
     assert timings["training_stage_ns"]["llamea_iteration_end_to_end"] >= 0
     raw = json.loads((run_directory / "raw/final-observations.json").read_text())
-    assert raw["schema"] == "final-observations-6"
+    assert raw["schema"] == "final-observations-7"
+    assert {item["requested_evaluations"] for item in raw["observations"]} == {
+        8,
+        16,
+        24,
+    }
+    assert all(
+        item["checkpoint_generation"] in {1, 2, 3} for item in raw["observations"]
+    )
+    evaluations_by_run = {}
+    for item in raw["observations"]:
+        evaluations_by_run[item["run_id"]] = max(
+            item["objective_evaluations"],
+            evaluations_by_run.get(item["run_id"], 0),
+        )
+    assert result["objective_evaluations"] == sum(evaluations_by_run.values())
     assert all(
         isinstance(value, int)
         for row in raw["observations"]

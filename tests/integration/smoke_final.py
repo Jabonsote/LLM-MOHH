@@ -6,8 +6,8 @@ from pathlib import Path
 from time import perf_counter_ns
 from typing import Any
 
-from mohh.evaluation.final import evaluate_final_frames
-from mohh.experiments.final_evaluation import publish_final_evaluation
+from mohh.evaluation.final import evaluate_final_budget_series
+from mohh.experiments.final_evaluation import publish_final_evaluation_series
 from mohh.experiments.store import ExperimentStore
 from mohh.infrastructure.llm import OllamaProvider
 from mohh.problems.kc import load_kc
@@ -54,7 +54,7 @@ def run_final_smoke(
         observations, candidates, provider, timings = _execute(
             files, grammar_source, llm_config
         )
-        frames = evaluate_final_frames(observations)
+        frames = evaluate_final_budget_series(observations)
         timings["workflow_through_scoring_ns"] = perf_counter_ns() - workflow_started
         run.write_artifact("resources", "phase-timings.json", _json_bytes(timings))
         run.write_artifact("operators", "candidates.json", _json_bytes(candidates))
@@ -73,7 +73,7 @@ def run_final_smoke(
             "responses.json",
             _json_bytes([asdict(item) for item in provider.response_records]),
         )
-        publish_final_evaluation(run, observations, frames)
+        publish_final_evaluation_series(run, observations, frames)
         summary = _summary(run, files, observations, frames, model, timings)
         run.write_artifact("reports", "smoke-summary.json", _json_bytes(summary))
         summary["verified_artifact_count"] = len(run.verify())
@@ -123,6 +123,16 @@ def _execute(files, grammar_source, llm_config):
 
 
 def _summary(run, files, observations, frames, model, timings):
+    run_evaluations = {}
+    for item in observations:
+        run_evaluations[item.run_id] = max(
+            item.objective_evaluations,
+            run_evaluations.get(item.run_id, 0),
+        )
+    frame_snapshots = {
+        f"{budget_id}:{frame_id}": frame.snapshot_id
+        for (budget_id, frame_id), frame in frames.items()
+    }
     return {
         "experiment_id": run.experiment_id,
         "run_id": run.run_id,
@@ -130,15 +140,13 @@ def _summary(run, files, observations, frames, model, timings):
         "model": model,
         "dataset_split": "test",
         "instances": [path.name for path in files],
-        "candidate_runs": len(observations),
-        "objective_evaluations": sum(
-            item.objective_evaluations for item in observations
-        ),
+        "candidate_runs": len(run_evaluations),
+        "budget_observations": len(observations),
+        "objective_evaluations": sum(run_evaluations.values()),
         "timings": timings,
-        "frame_snapshot_ids": {
-            name: frame.snapshot_id for name, frame in frames.items()
-        },
-        "frame_ids": sorted(frames),
+        "frame_snapshot_ids": frame_snapshots,
+        "frame_ids": sorted({frame_id for _, frame_id in frames}),
+        "budget_ids": sorted({budget_id for budget_id, _ in frames}),
         "median_front_count": sum(
             len(frame.median_fronts) for frame in frames.values()
         ),

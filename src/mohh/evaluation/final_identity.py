@@ -15,7 +15,7 @@ def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...])
     records = [_observation_identity(item) for item in observations]
     payload = {
         "frame": frame_id,
-        "protocol": "final-hv-v1",
+        "protocol": "final-hv-v2",
         "dataset_split": context.dataset_split,
         "evaluators": sorted({item.evaluator_moea_id for item in observations}),
         "budget": context.budget_id,
@@ -46,6 +46,8 @@ def _observation_identity(item: FinalObservation) -> dict[str, object]:
         "run_id": item.run_id,
         "seed": item.seed,
         "requested_generations": item.requested_generations,
+        "requested_evaluations": item.requested_evaluations,
+        "checkpoint_generation": item.checkpoint_generation,
         "completed_generations": item.completed_generations,
         "objective_evaluations": item.objective_evaluations,
         "population_size": item.population_size,

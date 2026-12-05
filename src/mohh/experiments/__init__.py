@@ -4,7 +4,11 @@ from mohh.experiments.classical import (
     run_configured_experiment,
     run_configured_instance,
 )
-from mohh.experiments.final_evaluation import publish_final_evaluation
+from mohh.experiments.final_checkpoints import observations_from_checkpoints
+from mohh.experiments.final_evaluation import (
+    publish_final_evaluation,
+    publish_final_evaluation_series,
+)
 from mohh.experiments.ge import (
     GESearchExperimentResult,
     moea_budget_id,
@@ -31,4 +35,6 @@ __all__ = [
     "ExperimentRun",
     "ExperimentStore",
     "publish_final_evaluation",
+    "publish_final_evaluation_series",
+    "observations_from_checkpoints",
 ]

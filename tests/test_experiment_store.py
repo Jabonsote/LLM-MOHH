@@ -41,6 +41,16 @@ def test_store_detects_modified_artifacts(tmp_path):
         run.verify_artifacts()
 
 
+def test_identical_artifact_publication_is_idempotent(tmp_path):
+    run = ExperimentStore(tmp_path).create_run({"method": "ge"}, {}, seed=4)
+
+    first = run.write_artifact("raw", "front.json", b"same")
+    repeated = run.write_artifact("raw", "front.json", b"same")
+
+    assert repeated == first
+    assert run.verify_artifacts() == (first,)
+
+
 def test_store_detects_modified_index_contents(tmp_path):
     run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
     run.write_artifact("raw", "front.json", b"original")

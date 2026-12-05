@@ -74,7 +74,7 @@ class FinalFrameResult:
     observations: tuple[FinalObservation, ...]
     scores: tuple[FinalScore, ...]
     median_fronts: tuple[FinalMedianFront, ...]
-    protocol_version: str = "final-hv-v1"
+    protocol_version: str = "final-hv-v2"
 
     def __post_init__(self) -> None:
         object.__setattr__(

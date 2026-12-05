@@ -28,6 +28,28 @@ def test_moead_contract_adapter_returns_common_result():
     assert result.completed_generations == 1
 
 
+def test_moead_contract_passes_evaluation_budgets_to_adapter():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    adapter = MoeadContractAdapter(
+        MoeadRunConfig(
+            partitions=1,
+            neighbors=2,
+            generations=2,
+            evaluation_budgets=(2, 4, 100),
+        ),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+
+    result = adapter.run(problem, seed=5)
+
+    assert [item.requested_evaluations for item in result.checkpoints] == [2, 4, 100]
+    assert [item.captured for item in result.checkpoints] == [True, True, False]
+
+
 @pytest.mark.parametrize(("objectives", "population_size"), ((2, 4), (3, 10)))
 def test_moead_contract_population_is_derived_for_objective_count(
     objectives, population_size
@@ -69,6 +91,12 @@ def test_moead_run_config_defaults_to_reference_direction_population():
 
     assert config.population_size is None
     assert config.partitions == 3
+
+
+def test_moead_json_budget_lists_are_normalized_to_immutable_tuples():
+    config = MoeadRunConfig(evaluation_budgets=[10, 20])
+
+    assert config.evaluation_budgets == (10, 20)
 
 
 def test_moead_rejects_duplicate_policy_it_does_not_implement():

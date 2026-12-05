@@ -24,7 +24,7 @@ def _validate(value: Any) -> None:
         return
     if isinstance(value, float) and math.isfinite(value):
         return
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         for item in value:
             _validate(item)
         return

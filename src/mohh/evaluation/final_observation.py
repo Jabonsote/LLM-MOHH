@@ -47,6 +47,8 @@ class FinalObservation:
     mutation_id: str | None = None
     crossover_probability: float | None = None
     mutation_probability: float | None = None
+    requested_evaluations: int | None = None
+    checkpoint_generation: int | None = None
 
     def __post_init__(self) -> None:
         validate_observation_header(self)

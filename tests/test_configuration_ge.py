@@ -30,6 +30,15 @@ def test_ge_configuration_resolves_immutable_components():
     assert config.resolved("a" * 64)["grammar_sha256"] == "a" * 64
 
 
+def test_resolved_moea_budget_lists_remain_json_compatible():
+    values = _mapping()
+    values["moea"]["parameters"]["evaluation_budgets"] = [10, 20]
+
+    resolved = GEExperimentConfig.from_mapping(values).resolved("a" * 64)
+
+    assert resolved["moea"]["parameters"]["evaluation_budgets"] == [10, 20]
+
+
 def test_ge_experiment_identity_uses_effective_moea_defaults():
     implicit = _mapping()
     implicit["moea"]["parameters"] = {}

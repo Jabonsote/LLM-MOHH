@@ -22,6 +22,10 @@ class MoeadRunConfig(PymooRunConfig):
     neighbors: int = 2
 
     def __post_init__(self) -> None:
+        if not isinstance(self.evaluation_budgets, (list, tuple)):
+            raise ValueError("evaluation budgets must be a sequence")
+        budgets = tuple(self.evaluation_budgets)
+        object.__setattr__(self, "evaluation_budgets", budgets)
         if self.population_size is not None:
             raise ValueError(
                 "MOEA/D population_size is derived from reference directions; "
@@ -32,8 +36,14 @@ class MoeadRunConfig(PymooRunConfig):
         PymooRunConfig(
             population_size=2,
             generations=self.generations,
+            evaluation_budgets=budgets,
         )
-        MoeadConfig(self.partitions, self.neighbors, self.generations)
+        MoeadConfig(
+            self.partitions,
+            self.neighbors,
+            self.generations,
+            budgets,
+        )
 
     def validate_problem(self, problem: Problem) -> None:
         """Check neighbor count against Das-Dennis directions for this K."""
@@ -63,6 +73,7 @@ class MoeadContractAdapter:
             partitions=self.config.partitions,
             neighbors=self.config.neighbors,
             generations=self.config.generations,
+            evaluation_budgets=self.config.evaluation_budgets,
         )
         return self._adapter.run(PymooProblem(problem), config, seed)
 

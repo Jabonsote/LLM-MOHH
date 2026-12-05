@@ -45,6 +45,79 @@ def test_moead_adapter_returns_typed_scientific_result():
     assert all(sorted(solution.tolist()) == [0, 1, 2] for solution in result.solutions)
 
 
+def test_moead_captures_multiple_evaluation_budgets_in_one_run():
+    domain = MQAP(
+        np.array([[0, 2, 4], [2, 0, 3], [4, 3, 0]]),
+        np.array(
+            [
+                [[0, 1, 3], [1, 0, 2], [3, 2, 0]],
+                [[0, 3, 1], [3, 0, 2], [1, 2, 0]],
+            ]
+        ),
+    )
+    result = MoeadAdapter(
+        PermutationCrossover(permutation_pair("cx")), NoMutation()
+    ).run(
+        PymooMQAP(domain),
+        MoeadConfig(
+            partitions=1,
+            neighbors=2,
+            generations=3,
+            evaluation_budgets=(1, 2, 3, 4, 6, 20),
+        ),
+        seed=42,
+    )
+
+    assert [item.requested_evaluations for item in result.checkpoints] == [
+        1,
+        2,
+        3,
+        4,
+        6,
+        20,
+    ]
+    assert all(item.captured for item in result.checkpoints[:5])
+    assert not result.checkpoints[-1].captured
+    assert result.checkpoints[0].generation == result.checkpoints[1].generation
+    assert np.array_equal(result.checkpoints[0].front, result.checkpoints[1].front)
+    assert np.array_equal(result.checkpoints[1].front, result.checkpoints[2].front)
+    assert [item.actual_evaluations for item in result.checkpoints[:5]] == [
+        2,
+        2,
+        2,
+        4,
+        6,
+    ]
+    assert result.checkpoints[-1].front is None
+
+
+def test_checkpoint_observer_does_not_change_moea_trajectory():
+    domain = PymooMQAP(
+        MQAP(
+            np.array([[0, 1], [1, 0]]),
+            np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+        )
+    )
+    adapter = MoeadAdapter(PermutationCrossover(permutation_pair("cx")), NoMutation())
+    baseline = adapter.run(
+        domain, MoeadConfig(partitions=1, neighbors=2, generations=3), seed=91
+    )
+    observed = adapter.run(
+        domain,
+        MoeadConfig(
+            partitions=1,
+            neighbors=2,
+            generations=3,
+            evaluation_budgets=(2, 4, 6),
+        ),
+        seed=91,
+    )
+
+    assert np.array_equal(baseline.front, observed.front)
+    assert np.array_equal(baseline.solutions, observed.solutions)
+    assert baseline.evaluations == observed.evaluations
+
+
 def test_moead_accepts_three_objectives_with_general_reference_count():
     domain = MQAP(
         np.array([[0, 2, 4], [2, 0, 3], [4, 3, 0]]),
