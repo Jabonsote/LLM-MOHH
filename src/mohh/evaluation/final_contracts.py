@@ -32,6 +32,8 @@ class FinalScore:
     """Per-observation score under one frame-specific normalization."""
 
     candidate_id: str
+    evaluator_moea_id: str
+    evaluation_configuration_id: str
     instance_id: str
     repetition: int
     hypervolume: float
@@ -42,6 +44,8 @@ class FinalMedianFront:
     """Observed run selected as the median under a frame-specific scale."""
 
     candidate_id: str
+    evaluator_moea_id: str
+    evaluation_configuration_id: str
     instance_id: str
     repetition: int
     hypervolume: float
@@ -61,7 +65,7 @@ class FinalFrameResult:
     frame_id: str
     snapshot_id: str
     dataset_split: str
-    moea_id: str
+    evaluator_moea_ids: tuple[str, ...]
     budget_id: str
     candidate_ids: tuple[str, ...]
     instance_bounds: Mapping[str, tuple[tuple[float, ...], tuple[float, ...]]]

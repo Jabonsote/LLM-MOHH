@@ -16,25 +16,49 @@ def select_median_fronts(
 ) -> tuple[FinalMedianFront, ...]:
     """Select the upper median run per candidate and instance, as in reference."""
     by_run = {
-        (item.candidate_id, item.instance_id, item.repetition): item
+        (
+            item.candidate_id,
+            item.evaluator_moea_id,
+            item.evaluation_configuration_id,
+            item.instance_id,
+            item.repetition,
+        ): item
         for item in observations
     }
-    groups: dict[tuple[str, str], list[FinalScore]] = {}
+    groups: dict[tuple[str, str, str, str], list[FinalScore]] = {}
     for score in scores:
-        groups.setdefault((score.candidate_id, score.instance_id), []).append(score)
+        key = (
+            score.candidate_id,
+            score.evaluator_moea_id,
+            score.evaluation_configuration_id,
+            score.instance_id,
+        )
+        groups.setdefault(key, []).append(score)
     selected = []
-    for (candidate_id, instance_id), runs in sorted(groups.items()):
+    for (candidate_id, evaluator, configuration, instance_id), runs in sorted(
+        groups.items()
+    ):
         ordered = sorted(runs, key=lambda item: item.repetition)
         median_index = int(
             np.argsort([item.hypervolume for item in ordered])[len(ordered) // 2]
         )
         score = ordered[median_index]
-        observation = by_run[(candidate_id, instance_id, score.repetition)]
+        observation = by_run[
+            (
+                candidate_id,
+                evaluator,
+                configuration,
+                instance_id,
+                score.repetition,
+            )
+        ]
         low, high = (np.asarray(values) for values in bounds[instance_id])
         normalized = (observation.front - low) / (high - low)
         selected.append(
             FinalMedianFront(
                 candidate_id,
+                evaluator,
+                configuration,
                 instance_id,
                 score.repetition,
                 score.hypervolume,

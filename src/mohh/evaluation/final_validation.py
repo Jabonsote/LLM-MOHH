@@ -1,12 +1,10 @@
 """Identity and pairing checks for final-evaluation observations."""
 
-from hashlib import sha256
+from typing import Any
 
-import numpy as np
 from numpy.typing import NDArray
 
 from mohh.evaluation.final_contracts import FinalObservation
-from mohh.identity import config_id
 
 
 def validate_observations(observations: tuple[FinalObservation, ...]) -> None:
@@ -15,7 +13,15 @@ def validate_observations(observations: tuple[FinalObservation, ...]) -> None:
     if len({item.front.shape[1] for item in observations}) != 1:
         raise ValueError("all final fronts must have the same objective count")
     identities = [
-        (item.candidate_id, item.instance_id, item.repetition) for item in observations
+        (
+            item.candidate_id,
+            item.evaluator_moea_id,
+            item.evaluation_configuration_id,
+            item.instance_id,
+            item.repetition,
+            item.budget_id,
+        )
+        for item in observations
     ]
     if len(set(identities)) != len(identities):
         raise ValueError("duplicate candidate/instance/repetition observation")
@@ -32,76 +38,44 @@ def validate_frame_balance(
     candidates = sorted({item.candidate_id for item in observations})
     instances = sorted({item.instance_id for item in observations})
     for instance_id in instances:
-        schedules = [
-            {
-                item.repetition: (
-                    item.seed,
-                    item.requested_generations,
-                    item.population_size,
-                )
-                for item in observations
-                if item.candidate_id == candidate and item.instance_id == instance_id
-            }
-            for candidate in candidates
-        ]
+        configurations = {
+            (item.evaluator_moea_id, item.evaluation_configuration_id)
+            for item in observations
+            if item.instance_id == instance_id
+        }
+        schedules = []
+        for candidate in candidates:
+            for evaluator, configuration in sorted(configurations):
+                schedule = {
+                    item.repetition: (
+                        item.seed,
+                        item.requested_generations,
+                        item.population_size,
+                        item.sampling_configuration_id,
+                        item.sampling_seed,
+                    )
+                    for item in observations
+                    if item.candidate_id == candidate
+                    and item.instance_id == instance_id
+                    and item.evaluator_moea_id == evaluator
+                    and item.evaluation_configuration_id == configuration
+                }
+                schedules.append(schedule)
         if any(schedule != schedules[0] for schedule in schedules[1:]):
             raise ValueError(
                 f"frame {frame_id} has incomplete or unpaired repetitions for "
                 f"{instance_id}"
             )
-
-
-def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...]) -> str:
-    context = observations[0]
-    records = [
-        {
-            "candidate": item.candidate_id,
-            "method": item.method,
-            "instance": item.instance_id,
-            "instance_sha256": item.instance_sha256,
-            "repetition": item.repetition,
-            "run_id": item.run_id,
-            "seed": item.seed,
-            "requested_generations": item.requested_generations,
-            "completed_generations": item.completed_generations,
-            "objective_evaluations": item.objective_evaluations,
-            "population_size": item.population_size,
-            "front_sha256": sha256(item.front.tobytes()).hexdigest(),
-            "initial_population": _array_identity(item.initial_population),
-            "initial_objectives": _array_identity(item.initial_objectives),
-        }
-        for item in observations
-    ]
-    payload = {
-        "frame": frame_id,
-        "protocol": "final-hv-v1",
-        "dataset_split": context.dataset_split,
-        "moea": context.moea_id,
-        "budget": context.budget_id,
-        "observations": records,
-    }
-    return f"final-frame-v2:{config_id(payload)}"
-
-
-def _array_identity(values: NDArray[np.float64] | None) -> dict[str, object] | None:
-    if values is None:
-        return None
-    return {
-        "sha256": sha256(values.tobytes()).hexdigest(),
-        "shape": list(values.shape),
-        "dtype": values.dtype.str,
-    }
+        _validate_initial_population_groups(observations, instance_id, frame_id)
 
 
 def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None:
-    contexts = {
-        (item.dataset_split, item.moea_id, item.budget_id) for item in observations
-    }
+    contexts = {(item.dataset_split, item.budget_id) for item in observations}
     if len(contexts) != 1:
-        raise ValueError("final observations mix datasets, MOEAs, or budgets")
+        raise ValueError("final observations mix datasets or budgets")
     instances: dict[str, str] = {}
     seeds: dict[tuple[str, int], int] = {}
-    run_ids: set[str] = set()
+    run_ids: set[tuple[str, str]] = set()
     for item in observations:
         if (
             instances.setdefault(item.instance_id, item.instance_sha256)
@@ -111,6 +85,45 @@ def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None
         key = (item.instance_id, item.repetition)
         if seeds.setdefault(key, item.seed) != item.seed:
             raise ValueError("paired candidates must use the same seed")
-        if item.run_id in run_ids:
-            raise ValueError("run identities must be unique")
-        run_ids.add(item.run_id)
+        run_key = (item.run_id, item.budget_id)
+        if run_key in run_ids:
+            raise ValueError("run identities must be unique within a budget")
+        run_ids.add(run_key)
+
+
+def _validate_initial_population_groups(
+    observations: tuple[FinalObservation, ...], instance_id: str, frame_id: str
+) -> None:
+    groups: dict[str, list[FinalObservation]] = {}
+    for item in observations:
+        if item.instance_id == instance_id and item.initial_population_group_id:
+            groups.setdefault(item.initial_population_group_id, []).append(item)
+    for group_id, members in groups.items():
+        reference = members[0]
+        if reference.initial_population is None or reference.initial_objectives is None:
+            raise ValueError(
+                f"frame {frame_id} lacks initial cohort for group {group_id}"
+            )
+        for item in members[1:]:
+            if item.initial_population is None or item.initial_objectives is None:
+                raise ValueError(
+                    f"frame {frame_id} lacks initial cohort for group {group_id}"
+                )
+            if not _same_array(reference.initial_population, item.initial_population):
+                raise ValueError(
+                    f"frame {frame_id} has different initial populations in group "
+                    f"{group_id}"
+                )
+            if not _same_array(reference.initial_objectives, item.initial_objectives):
+                raise ValueError(
+                    f"frame {frame_id} has different initial objectives in group "
+                    f"{group_id}"
+                )
+
+
+def _same_array(left: NDArray[Any], right: NDArray[Any]) -> bool:
+    return (
+        left.dtype == right.dtype
+        and left.shape == right.shape
+        and left.tobytes() == right.tobytes()
+    )
