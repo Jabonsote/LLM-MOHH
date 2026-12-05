@@ -1,8 +1,13 @@
 """Validation for configurable and path-safe LLaMEA experiments."""
 
+import json
+
 import pytest
 
-from mohh.configuration_llamea import LLaMEAExperimentConfig
+from mohh.configuration_llamea import (
+    LLaMEAExperimentConfig,
+    load_llamea_experiment_config,
+)
 
 
 def _config():
@@ -141,3 +146,21 @@ def test_configuration_error_names_missing_and_unknown_fields():
 
     with pytest.raises(ValueError, match="missing: policy; unknown: unexpected"):
         LLaMEAExperimentConfig.from_mapping(values)
+
+
+def test_configuration_file_loader_returns_directory_for_relative_source(tmp_path):
+    path = tmp_path / "experiment.json"
+    path.write_text(json.dumps(_config()), encoding="utf-8")
+
+    config, directory = load_llamea_experiment_config(path)
+
+    assert directory == tmp_path
+    assert config.initial_source_path == "initial/cx.py"
+
+
+def test_configuration_file_loader_rejects_nonstandard_json_numbers(tmp_path):
+    path = tmp_path / "experiment.json"
+    path.write_text('{"value": NaN}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="non-standard JSON number"):
+        load_llamea_experiment_config(path)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from math import isfinite
@@ -143,6 +144,20 @@ class LLaMEAExperimentConfig:
         }
 
 
+def load_llamea_experiment_config(
+    path: Path,
+) -> tuple[LLaMEAExperimentConfig, Path]:
+    """Load a strict JSON configuration and return its source directory."""
+    try:
+        value = json.loads(
+            path.read_text(encoding="utf-8"),
+            parse_constant=_reject_nonstandard_json_constant,
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"cannot read LLaMEA configuration: {path}") from error
+    return LLaMEAExperimentConfig.from_mapping(value), path.resolve().parent
+
+
 def _build_search(value: object) -> LLaMEAConfig:
     settings = _mapping(value, "search")
     _require_keys(
@@ -277,6 +292,10 @@ def _required_text(value: object, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be nonempty text")
     return value
+
+
+def _reject_nonstandard_json_constant(value: str) -> None:
+    raise ValueError(f"non-standard JSON number is not allowed: {value}")
 
 
 def _freeze_json(value: Any, label: str) -> Any:
