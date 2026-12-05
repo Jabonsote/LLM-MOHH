@@ -1,9 +1,5 @@
 """Identity and pairing checks for final-evaluation observations."""
 
-from typing import Any
-
-from numpy.typing import NDArray
-
 from mohh.evaluation.final_contracts import FinalObservation
 
 
@@ -236,20 +232,12 @@ def _validate_paired_group(
             raise ValueError(
                 f"frame {frame_id} lacks initial cohort for group {group_id}"
             )
-        if not _same_array(reference.initial_population, item.initial_population):
+        if reference.initial_population_sha256 != item.initial_population_sha256:
             raise ValueError(
                 f"frame {frame_id} has different initial populations in group "
                 f"{group_id}"
             )
-        if not _same_array(reference.initial_objectives, item.initial_objectives):
+        if reference.initial_objectives_sha256 != item.initial_objectives_sha256:
             raise ValueError(
                 f"frame {frame_id} has different initial objectives in group {group_id}"
             )
-
-
-def _same_array(left: NDArray[Any], right: NDArray[Any]) -> bool:
-    return (
-        left.dtype == right.dtype
-        and left.shape == right.shape
-        and left.tobytes() == right.tobytes()
-    )

@@ -1,6 +1,8 @@
 """Validated raw result of one final-evaluation run."""
 
+import json
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Any
 
 import numpy as np
@@ -57,3 +59,24 @@ class FinalObservation:
         object.__setattr__(self, "front", front)
         object.__setattr__(self, "initial_population", population)
         object.__setattr__(self, "initial_objectives", objectives)
+
+    @property
+    def initial_population_sha256(self) -> str | None:
+        """Stable identity of the effective initial decision population."""
+        return _array_sha256(self.initial_population)
+
+    @property
+    def initial_objectives_sha256(self) -> str | None:
+        """Stable identity of objective values for the initial population."""
+        return _array_sha256(self.initial_objectives)
+
+
+def _array_sha256(values: NDArray[Any] | None) -> str | None:
+    if values is None:
+        return None
+    metadata = json.dumps(
+        [values.dtype.str, list(values.shape)], separators=(",", ":")
+    ).encode("ascii")
+    digest = sha256(metadata + b"\0")
+    digest.update(values.tobytes(order="C"))
+    return digest.hexdigest()

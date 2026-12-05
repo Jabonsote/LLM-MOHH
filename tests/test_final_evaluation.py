@@ -381,8 +381,44 @@ def test_paired_initial_population_mismatch_is_rejected_even_with_same_seed():
         initial_population=observations[index].initial_population + 1,
     )
 
+    assert observations[index].seed == observations[0].seed
+    assert observations[index].repetition == observations[0].repetition
+    assert (
+        observations[index].initial_population_sha256
+        != observations[0].initial_population_sha256
+    )
+
     with pytest.raises(ValueError, match="different initial populations"):
         evaluate_final_frames(tuple(observations))
+
+
+def test_initial_population_hash_is_stable_and_includes_dtype_and_shape():
+    observation = _multi_evaluator_observations()[0]
+    same_content = replace(
+        observation, initial_population=observation.initial_population.copy()
+    )
+    different_dtype = replace(
+        observation,
+        initial_population=observation.initial_population.astype(np.float64),
+    )
+    different_shape = replace(
+        observation,
+        population_size=2,
+        initial_population=observation.initial_population[:2].copy(),
+        initial_objectives=observation.initial_objectives[:2].copy(),
+    )
+
+    assert (
+        observation.initial_population_sha256 == same_content.initial_population_sha256
+    )
+    assert (
+        observation.initial_population_sha256
+        != different_dtype.initial_population_sha256
+    )
+    assert (
+        observation.initial_population_sha256
+        != different_shape.initial_population_sha256
+    )
 
 
 def test_paired_design_rejects_different_sampler_identity_across_evaluators():
