@@ -463,6 +463,36 @@ def test_llamea_candidate_uses_real_moead_through_shared_evaluator():
     )
 
 
+def test_mock_llm_proposal_runs_through_real_moead_and_shared_ranking():
+    evaluator = _real_llamea_evaluator()
+    provider = MockProvider(LlmResponse("ox", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        lambda _candidate: "propose a registered permutation operator",
+        str,
+        configuration_id="registered-operator-prompt-v1",
+    )
+
+    result = run_llamea(
+        "cx",
+        LLaMEAConfig(iterations=1),
+        generate=generator,
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.proposals == ("ox",)
+    assert result.feedback[0].policy == "disabled"
+    assert provider.request_records[0].request_id == "llamea-0"
+    assert evaluator.ranking_snapshot is not None
+    assert evaluator.ranking_snapshot.candidate_ids == (
+        "llamea:initial",
+        "llamea:proposal:1",
+    )
+    assert evaluator.objective_evaluations > 0
+
+
 def _replay_llamea_setup():
     request_prompt = "generate a permutation crossover"
     requests = tuple(
