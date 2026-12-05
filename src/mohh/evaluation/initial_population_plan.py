@@ -146,11 +146,15 @@ def _cohort_from_payload(instance_id: str, raw: object) -> InitialPopulationCoho
     if any(type(size) is not int or size < 1 for size in shape):
         raise ValueError("initial population cohort shape is invalid")
     try:
-        array = np.asarray(values, dtype=np.dtype(dtype))
+        requested_dtype = np.dtype(dtype)
+        source = np.asarray(values)
+        array = np.asarray(values, dtype=requested_dtype)
     except (TypeError, ValueError) as error:
         raise ValueError("initial population decisions are invalid") from error
     if array.shape != tuple(shape):
         raise ValueError("initial population decision shape does not match")
+    if source.dtype.kind not in {"i", "u", "f"} or not np.array_equal(source, array):
+        raise ValueError("initial population decisions lose information in decoding")
     return InitialPopulationCohort(
         instance_id=instance_id,
         instance_sha256=_payload_value(raw, "instance_sha256", str),
@@ -170,15 +174,17 @@ def _cohort_payload(cohort: InitialPopulationCohort) -> dict[str, object]:
 
 
 def _immutable_decisions(value: NDArray[np.generic]) -> NDArray[np.generic]:
-    decisions = np.array(value, copy=True)
+    decisions = np.ascontiguousarray(value)
     if decisions.ndim != 2 or min(decisions.shape, default=0) < 1:
         raise ValueError("initial decisions must be a nonempty matrix")
     if decisions.dtype.kind not in {"i", "u", "f"}:
         raise ValueError("initial decisions must have a numeric dtype")
     if not np.isfinite(decisions).all():
         raise ValueError("initial decisions must be finite")
-    decisions.setflags(write=False)
-    return decisions
+    frozen = np.frombuffer(decisions.tobytes(order="C"), dtype=decisions.dtype)
+    frozen = frozen.reshape(decisions.shape)
+    frozen.setflags(write=False)
+    return frozen
 
 
 def _cohort_hash(

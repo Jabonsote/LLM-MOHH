@@ -215,7 +215,7 @@ def test_initial_population_checkpoint_round_trip_preserves_identity_and_arrays(
     )
     evaluator((candidate,))
     state = json.loads(json.dumps(evaluator.snapshot_state()))
-    assert state["schema"] == "ge-historical-evaluator-7"
+    assert state["schema"] == "ge-historical-evaluator-8"
     assert list(state["initial_populations"]) == ["train-1"]
     resolved = resolve_initial_population(
         state,
@@ -568,7 +568,7 @@ def test_checkpoint_resolves_candidate_instance_solutions_without_rounding(dtype
         "train-1",
     )
 
-    assert state["schema"] == "ge-historical-evaluator-7"
+    assert state["schema"] == "ge-historical-evaluator-8"
     assert np.array_equal(resolved.solutions, solutions)
     assert resolved.solutions.dtype == solutions.dtype
     assert resolved.weak_non_dominated == 1

@@ -17,6 +17,10 @@ from mohh.experiments.ge import (
     moea_budget_id,
     run_configured_ge,
 )
+from mohh.experiments.moea_runner import (
+    ConfiguredMoeaRunner,
+    build_configured_moea_runner,
+)
 from mohh.experiments.persistence import (
     load_evaluation,
     load_result,
@@ -29,8 +33,10 @@ __all__ = [
     "run_configured_experiment",
     "run_configured_instance",
     "run_configured_ge",
-    "GESearchExperimentResult",
+    "ConfiguredMoeaRunner",
+    "build_configured_moea_runner",
     "moea_budget_id",
+    "GESearchExperimentResult",
     "save_result",
     "verify_result",
     "load_result",

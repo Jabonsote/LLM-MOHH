@@ -39,13 +39,22 @@ def evaluate_permutation_operator(
     """Run one operator on every declared instance under one context."""
     if not instances or set(instances) != set(context.instance_ids):
         raise ValueError("instances must match the evaluation context")
+    preflight = getattr(run_moea, "validate_instances", None)
+    if callable(preflight):
+        preflight(instances)
     fronts = {}
     instance_results = {}
     initial_populations = {}
     evaluations = 0
     for instance_id in context.instance_ids:
         seed = context.seed_for_instance(instance_id)
-        result = run_moea(operator, instances[instance_id], seed)
+        instance_runner = getattr(run_moea, "for_instance", None)
+        selected_runner = (
+            instance_runner(instance_id, instances[instance_id])
+            if callable(instance_runner)
+            else run_moea
+        )
+        result = selected_runner(operator, instances[instance_id], seed)
         if result.status != "completed":
             raise RuntimeError(
                 f"MOEA evaluation for instance {instance_id!r} "

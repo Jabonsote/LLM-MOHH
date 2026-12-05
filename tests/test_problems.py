@@ -28,6 +28,17 @@ def test_three_facility_objective_is_defined_for_all_permutations():
     assert values[0] == [24, 42]
 
 
+def test_mqap_content_identity_tracks_effective_instance_arrays():
+    distance = np.array([[0, 1], [1, 0]])
+    flows = np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]])
+    first = MQAP(distance, flows)
+    equivalent = MQAP(distance.copy(), flows.copy())
+    changed = MQAP(distance, flows * 2)
+
+    assert first.content_sha256 == equivalent.content_sha256
+    assert first.content_sha256 != changed.content_sha256
+
+
 def test_pymoo_adapter_delegates_to_domain_problem():
     domain = MQAP(np.eye(3, dtype=int), np.ones((2, 3, 3), dtype=int))
     adapter = PymooMQAP(domain)

@@ -18,7 +18,8 @@ from mohh.search.ge._evaluator_checkpoint_candidates import (
     _validate_instance_results,
 )
 
-_SCHEMA = "ge-historical-evaluator-7"
+_SCHEMA = "ge-historical-evaluator-8"
+_PREVIOUS_SCHEMA = "ge-historical-evaluator-7"
 
 
 def encode_state(
@@ -30,6 +31,7 @@ def encode_state(
     active_cohort: tuple[str, ...],
     instance_results_by_candidate: Mapping[str, Mapping[str, CandidateInstanceResult]],
     initial_populations: Mapping[str, InitialPopulationSnapshot],
+    population_plan_id: str | None,
 ) -> Mapping[str, object]:
     """Return a detached state document suitable for checkpoint serialization."""
     return {
@@ -47,6 +49,7 @@ def encode_state(
         "evaluation_count": evaluation_count,
         "active_cohort": list(active_cohort),
         "initial_populations": encode_initial_populations(initial_populations),
+        "population_plan_id": population_plan_id,
         "candidate_instance_results": _encode_instance_results(
             instance_results_by_candidate
         ),
@@ -73,8 +76,18 @@ def decode_state(
         allow_legacy_verification and schema == "ge-historical-evaluator-5"
     )
     legacy_v6 = allow_legacy_verification and schema == "ge-historical-evaluator-6"
-    if schema != _SCHEMA and not legacy_verification and not legacy_v6:
+    if (
+        schema not in {_SCHEMA, _PREVIOUS_SCHEMA}
+        and not legacy_verification
+        and not legacy_v6
+    ):
         raise ValueError("unsupported historical evaluator state")
+    if schema == _SCHEMA:
+        plan_id = state.get("population_plan_id")
+        if plan_id is not None and (
+            not isinstance(plan_id, str) or not plan_id.strip()
+        ):
+            raise ValueError("historical evaluator population plan identity is invalid")
     if not _matches_context(state.get("context"), context):
         raise ValueError("historical evaluator context does not match")
     raw_archives = state.get("archives")

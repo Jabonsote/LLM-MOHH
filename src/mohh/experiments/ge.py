@@ -1,24 +1,31 @@
 """Configured GE search composition over shared evaluation and ranking."""
 
+__all__ = [
+    "GESearchExperimentResult",
+    "moea_budget_id",
+    "run_configured_ge",
+    "resume_configured_ge",
+]
+
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
-from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration_models import ComponentConfig
 from mohh.evaluation.contracts import (
     CandidateInstanceResult,
     EvaluationContext,
     InitialPopulationSnapshot,
 )
+from mohh.evaluation.initial_population_plan import InitialPopulationPlan
+from mohh.experiments.moea_runner import (
+    build_configured_moea_runner,
+)
 from mohh.grammar import Grammar
 from mohh.identity import config_id
 from mohh.moea.composition import default_moea_registry
-from mohh.moea.contracts import MoeaResult
-from mohh.moea.mutation import NoMutation
 from mohh.moea.registry import MoeaRegistry
-from mohh.operators.permutation import PairOperator
 from mohh.operators.primitives import PrimitiveRegistry
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
@@ -41,6 +48,7 @@ class GESearchExperimentResult:
     selection_ranking: RankingSnapshot
     candidate_instance_results: Mapping[str, Mapping[str, CandidateInstanceResult]]
     initial_populations: Mapping[str, InitialPopulationSnapshot]
+    initial_population_plan_id: str | None = None
 
 
 def run_configured_ge(
@@ -54,12 +62,25 @@ def run_configured_ge(
     registry: MoeaRegistry | None = None,
     primitives: PrimitiveRegistry | None = None,
     sampling: Sampling | None = None,
+    population_plan: InitialPopulationPlan | None = None,
+    search_split: str | None = None,
+    repetition: int | None = None,
     on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
 ) -> GESearchExperimentResult:
     """Run GE using configured MOEA adapters and the historical rank ledger."""
     selected_registry = registry or default_moea_registry()
+    run_moea = build_configured_moea_runner(
+        moea,
+        registry=selected_registry,
+        sampling=sampling,
+        population_plan=population_plan,
+        search_split=search_split,
+        experiment_seed=seed,
+        repetition=repetition,
+    )
+    if population_plan is not None and set(population_plan.cohorts) != set(instances):
+        raise ValueError("population plan instances must match the GE context")
     _validate_composition(instances, context, moea, seed, selected_registry)
-    run_moea = _ConfiguredMoeaRunner(moea, selected_registry, sampling)
     evaluator = HistoricalPermutationEvaluator(instances, context, run_moea, primitives)
     result = run_ge(
         grammar,
@@ -79,6 +100,7 @@ def run_configured_ge(
         ranking,
         evaluator.candidate_instance_results,
         evaluator.initial_populations,
+        run_moea.population_plan_id,
     )
 
 
@@ -94,15 +116,29 @@ def resume_configured_ge(
     registry: MoeaRegistry | None = None,
     primitives: PrimitiveRegistry | None = None,
     sampling: Sampling | None = None,
+    population_plan: InitialPopulationPlan | None = None,
+    search_split: str | None = None,
+    repetition: int | None = None,
     on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
 ) -> GESearchExperimentResult:
     """Resume persisted GE state through the same configured evaluator."""
     selected_registry = registry or default_moea_registry()
+    run_moea = build_configured_moea_runner(
+        moea,
+        registry=selected_registry,
+        sampling=sampling,
+        population_plan=population_plan,
+        search_split=search_split,
+        experiment_seed=seed,
+        repetition=repetition,
+    )
+    if population_plan is not None and set(population_plan.cohorts) != set(instances):
+        raise ValueError("population plan instances must match the GE context")
     _validate_composition(instances, context, moea, seed, selected_registry)
     evaluator = HistoricalPermutationEvaluator(
         instances,
         context,
-        _ConfiguredMoeaRunner(moea, selected_registry, sampling),
+        run_moea,
         primitives,
     )
     result = resume_ge(
@@ -124,31 +160,8 @@ def resume_configured_ge(
         ranking,
         evaluator.candidate_instance_results,
         evaluator.initial_populations,
+        run_moea.population_plan_id,
     )
-
-
-class _ConfiguredMoeaRunner:
-    def __init__(
-        self,
-        config: ComponentConfig,
-        registry: MoeaRegistry,
-        sampling: Sampling | None,
-    ) -> None:
-        self._config = config
-        self._registry = registry
-        self._sampling = sampling
-
-    def __call__(
-        self, operator: PairOperator, problem: Problem, seed: int
-    ) -> MoeaResult:
-        adapter = self._registry.build_from_parameters(
-            self._config.name,
-            self._config.parameters or {},
-            PermutationCrossover(operator),
-            NoMutation(),
-            self._sampling,
-        )
-        return adapter.run(problem, seed)
 
 
 def _validate_composition(

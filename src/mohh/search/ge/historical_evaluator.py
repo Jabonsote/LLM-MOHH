@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
+import numpy as np
+
 from mohh.evaluation import EvaluationContext
 from mohh.evaluation.contracts import (
     CandidateInstanceResult,
@@ -34,6 +36,8 @@ class HistoricalPermutationEvaluator:
         self._instances = dict(instances)
         self._context = context
         self._run_moea = run_moea
+        self._population_plan_id = getattr(run_moea, "population_plan_id", None)
+        self._population_plan = getattr(run_moea, "population_plan", None)
         self._registry = registry
         self._ledger = HistoricalRankingLedger(context)
         self._genomes: dict[str, tuple[int, ...]] = {}
@@ -119,10 +123,19 @@ class HistoricalPermutationEvaluator:
             self._active_cohort,
             self._instance_results_by_candidate,
             self._initial_populations,
+            self._population_plan_id,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore and validate historical state before a resumed search."""
+        schema = state.get("schema")
+        recorded_plan_id = (
+            state.get("population_plan_id")
+            if schema == "ge-historical-evaluator-8"
+            else None
+        )
+        if recorded_plan_id != self._population_plan_id:
+            raise ValueError("historical evaluator population plan does not match")
         (
             archives,
             genomes,
@@ -132,6 +145,14 @@ class HistoricalPermutationEvaluator:
             active_cohort,
             ranking,
         ) = decode_state(state, self._context)
+        if self._population_plan is not None and genomes:
+            if set(initial_populations) != set(self._population_plan.cohorts):
+                raise ValueError("checkpoint initial populations do not match plan")
+            for instance_id, cohort in self._population_plan.cohorts.items():
+                if not np.array_equal(
+                    initial_populations[instance_id].population, cohort.decisions
+                ):
+                    raise ValueError("checkpoint initial population plan changed")
         self._ledger.restore(archives)
         self._genomes = genomes
         self._evaluations_by_candidate = evaluations

@@ -42,6 +42,8 @@ def test_plan_is_immutable_and_keeps_decisions_only():
     assert "objectives" not in json.dumps(plan.to_payload())
     with pytest.raises(TypeError):
         plan.cohorts["other"] = plan.cohorts["instance-1"]
+    with pytest.raises(ValueError):
+        plan.cohorts["instance-1"].decisions.setflags(write=True)
 
 
 def test_payload_round_trip_preserves_content_identity_and_dtype():
@@ -89,6 +91,15 @@ def test_payload_rejects_schema_or_content_changes(mutation):
     payload = copy.deepcopy(make_plan().to_payload())
     mutation(payload)
     with pytest.raises(ValueError):
+        InitialPopulationPlan.from_payload(payload)
+
+
+def test_payload_rejects_lossy_integer_decision_decoding():
+    payload = copy.deepcopy(make_plan().to_payload())
+    cohort = payload["cohorts"]["instance-1"]
+    cohort["decisions"] = [[0.5, 1], [1, 0]]
+
+    with pytest.raises(ValueError, match="lose information"):
         InitialPopulationPlan.from_payload(payload)
 
 

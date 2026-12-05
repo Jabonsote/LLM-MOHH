@@ -9,7 +9,14 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.evaluation import EvaluationContext, EvaluationSubject
+from mohh.configuration_models import ComponentConfig
+from mohh.evaluation import (
+    EvaluationContext,
+    EvaluationSubject,
+    InitialPopulationCohort,
+    InitialPopulationPlan,
+)
+from mohh.experiments import build_configured_moea_runner
 from mohh.infrastructure import validate_source
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
@@ -100,6 +107,80 @@ def test_llamea_permutation_factory_uses_injected_parser_and_cohort():
     )
     assert len(scores) == 2
     assert all(np.isfinite(scores))
+
+
+def test_llamea_uses_plan_and_rejects_resume_with_different_plan():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    decisions = np.array([[0, 1], [1, 0]], dtype=np.int64)
+    instance_hash = problem.content_sha256
+
+    def make_plan(population):
+        cohort = InitialPopulationCohort("instance", instance_hash, population)
+        return InitialPopulationPlan(
+            "train",
+            0,
+            "paired-design",
+            "fixed",
+            "fixed-v1",
+            42,
+            {"instance": cohort},
+        )
+
+    plan = make_plan(decisions)
+    context = EvaluationContext("planned", ("instance",), "moead", 42, "budget")
+    runner = build_configured_moea_runner(
+        ComponentConfig("moead", {"partitions": 1, "neighbors": 2, "generations": 1}),
+        population_plan=plan,
+        search_split="train",
+        experiment_seed=42,
+        repetition=0,
+    )
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        runner,
+    )
+    scores = evaluator(
+        (
+            EvaluationSubject("cx", cycle_pair, "cycle-v1"),
+            EvaluationSubject("ox", ordered_pair, "ordered-v1"),
+        )
+    )
+    state = evaluator.snapshot_state()
+    assert state["population_plan_id"] == plan.plan_id
+    np.testing.assert_array_equal(
+        evaluator.initial_populations["instance"].population,
+        plan.cohorts["instance"].decisions,
+    )
+
+    changed_plan = make_plan(np.array([[1, 0], [0, 1]], dtype=np.int64))
+    changed_runner = build_configured_moea_runner(
+        ComponentConfig("moead", {"partitions": 1, "neighbors": 2, "generations": 1}),
+        population_plan=changed_plan,
+        search_split="train",
+        experiment_seed=42,
+        repetition=0,
+    )
+    resumed = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        changed_runner,
+    )
+    with pytest.raises(ValueError, match="plan does not match"):
+        resumed.restore_state(state)
+    with pytest.raises(ValueError, match="plan does not match"):
+        resumed.validate_search_checkpoint(
+            state,
+            {"cx": "cycle-v1", "ox": "ordered-v1"},
+            ("cx", "ox"),
+            "cx",
+            scores[0],
+        )
 
 
 def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
@@ -361,7 +442,7 @@ def test_llamea_evaluator_restores_legacy_checkpoint_as_unavailable_evidence():
     )
     resumed.restore_state(legacy)
     migrated = resumed.snapshot_state()
-    assert migrated["schema"] == "historical-ranking-ledger-6"
+    assert migrated["schema"] == "historical-ranking-ledger-7"
     assert migrated["legacy_initial_population_evidence_unavailable"] is True
     assert migrated["initial_populations"] == {}
 

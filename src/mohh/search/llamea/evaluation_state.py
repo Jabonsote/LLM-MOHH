@@ -14,7 +14,8 @@ from mohh.evaluation.initial_population_codec import (
 )
 from mohh.ranking import ArchiveState, RankingSnapshot
 
-_SCHEMA = "historical-ranking-ledger-6"
+_SCHEMA = "historical-ranking-ledger-7"
+_PREVIOUS_SCHEMA = "historical-ranking-ledger-6"
 _LEGACY_SCHEMA = "historical-ranking-ledger-5"
 
 
@@ -27,6 +28,7 @@ class RestoredEvaluationState:
     evaluations_by_candidate: dict[str, int]
     initial_populations: dict[str, InitialPopulationSnapshot]
     legacy_initial_population_evidence_unavailable: bool
+    population_plan_id: str | None
 
 
 def snapshot_evaluator_state(
@@ -37,6 +39,7 @@ def snapshot_evaluator_state(
     evaluations_by_candidate: Mapping[str, int],
     initial_populations: Mapping[str, InitialPopulationSnapshot],
     legacy_initial_population_evidence_unavailable: bool,
+    population_plan_id: str | None,
 ) -> dict[str, object]:
     return {
         "schema": _SCHEMA,
@@ -49,6 +52,7 @@ def snapshot_evaluator_state(
         "active_cohort": list(active_cohort),
         "evaluations_by_candidate": dict(evaluations_by_candidate),
         "initial_populations": encode_initial_populations(initial_populations),
+        "population_plan_id": population_plan_id,
         "legacy_initial_population_evidence_unavailable": (
             legacy_initial_population_evidence_unavailable
         ),
@@ -59,8 +63,11 @@ def restore_evaluator_state(
     context: EvaluationContext, state: Mapping[str, object]
 ) -> RestoredEvaluationState:
     schema = state.get("schema")
-    if schema not in {_SCHEMA, _LEGACY_SCHEMA}:
+    if schema not in {_SCHEMA, _PREVIOUS_SCHEMA, _LEGACY_SCHEMA}:
         raise ValueError("unsupported historical ranking ledger state")
+    plan_id = state.get("population_plan_id") if schema == _SCHEMA else None
+    if plan_id is not None and (not isinstance(plan_id, str) or not plan_id.strip()):
+        raise ValueError("historical ranking ledger plan identity is invalid")
     if state.get("context") != _context_payload(context):
         raise ValueError("historical ranking ledger context does not match")
     archives = _read_archives(state.get("archives"), context)
@@ -100,6 +107,7 @@ def restore_evaluator_state(
         evaluations,
         initial_populations,
         legacy_unavailable,
+        plan_id,
     )
 
 

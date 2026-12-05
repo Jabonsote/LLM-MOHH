@@ -59,6 +59,40 @@ def test_injected_operators_produce_shared_evaluation_contract() -> None:
     assert set(snapshot.instance_ranks) == {"a", "b"}
 
 
+def test_runner_preflights_all_instances_before_first_moea_call() -> None:
+    context = EvaluationContext("smoke", ("a", "b"), "moead", 7, "g1")
+    calls = []
+
+    class PreflightRunner:
+        def validate_instances(self, instances):
+            calls.append(("preflight", tuple(instances)))
+
+        def __call__(self, _operator, _problem, seed):
+            calls.append(("run", seed))
+            return MoeaResult(
+                front=np.ones((1, 2)),
+                solutions=np.ones((1, 2)),
+                evaluations=1,
+                generations=1,
+                requested_generations=1,
+                completed_generations=1,
+                population_size=1,
+                seed=seed,
+                status="completed",
+            )
+
+    evaluate_permutation_operator(
+        "candidate",
+        cycle_pair,
+        {"a": _problem(1), "b": _problem(2)},
+        context,
+        PreflightRunner(),
+    )
+
+    assert calls[0] == ("preflight", ("a", "b"))
+    assert [call[0] for call in calls] == ["preflight", "run", "run"]
+
+
 def test_evaluation_retains_exact_decision_set_and_reference_counts():
     context = EvaluationContext("run", ("a",), "moead", 3, "budget")
     solutions = np.array(

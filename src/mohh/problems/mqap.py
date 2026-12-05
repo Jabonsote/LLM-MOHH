@@ -1,5 +1,7 @@
 """Mathematical multiobjective quadratic assignment problem."""
 
+import hashlib
+import json
 from typing import cast
 
 import numpy as np
@@ -34,6 +36,20 @@ class MQAP:
         permutation = raw.astype(np.int64, copy=False)
         assigned = self.distance[np.ix_(permutation, permutation)]
         return cast(NDArray[np.int64], np.sum(self.flows * assigned, axis=(1, 2)))
+
+    @property
+    def content_sha256(self) -> str:
+        """Hash the effective matrices used by this problem instance."""
+        digest = hashlib.sha256()
+        for name, values in (("distance", self.distance), ("flows", self.flows)):
+            array = np.ascontiguousarray(values)
+            digest.update(name.encode("ascii"))
+            digest.update(array.dtype.str.encode("ascii"))
+            digest.update(
+                json.dumps(array.shape, separators=(",", ":")).encode("ascii")
+            )
+            digest.update(array.tobytes(order="C"))
+        return digest.hexdigest()
 
 
 def _matrix(values: NDArray[np.int64], name: str) -> NDArray[np.int64]:
