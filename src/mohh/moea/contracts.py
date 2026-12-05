@@ -6,6 +6,7 @@ from typing import Any, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.arrays import immutable_copy
 from mohh.problems.contracts import Problem
 
 
@@ -27,12 +28,8 @@ class MoeaResult:
 
     def __post_init__(self) -> None:
         """Protect numerical results from mutation after publication."""
-        front = np.array(self.front, dtype=np.float64, copy=True)
-        solutions = np.array(self.solutions, copy=True)
-        initial = _copy_initial_population(self.initial_population)
-        initial_objectives = _copy_initial_objectives(
-            self.initial_objectives, initial, front.shape[1]
-        )
+        front = immutable_copy(self.front, dtype=np.float64)
+        solutions = immutable_copy(self.solutions)
         if (
             front.ndim != 2
             or front.shape[0] == 0
@@ -43,6 +40,9 @@ class MoeaResult:
         if solutions.ndim == 0 or len(solutions) != len(front):
             raise ValueError("solutions and front must have matching rows")
         _validate_solutions(solutions)
+        initial, initial_objectives = _copy_initial_cohort(
+            self.initial_population, self.initial_objectives, front.shape[1]
+        )
         counters = (
             self.evaluations,
             self.generations,
@@ -67,8 +67,6 @@ class MoeaResult:
             )
         if not isinstance(self.status, str) or not self.status.strip():
             raise ValueError("result status is required")
-        front.setflags(write=False)
-        solutions.setflags(write=False)
         object.__setattr__(self, "front", front)
         object.__setattr__(self, "solutions", solutions)
         object.__setattr__(self, "initial_population", initial)
@@ -82,27 +80,20 @@ def _validate_solutions(solutions: NDArray[Any]) -> None:
         raise ValueError("solutions must contain finite decision values")
 
 
-def _copy_initial_population(values: NDArray[Any] | None) -> NDArray[Any] | None:
-    if values is None:
-        return None
-    initial = np.array(values, copy=True)
-    if initial.ndim != 2 or not len(initial):
-        raise ValueError("initial population must be a nonempty matrix")
-    _validate_solutions(initial)
-    initial.setflags(write=False)
-    return initial
-
-
-def _copy_initial_objectives(
+def _copy_initial_cohort(
+    solutions: NDArray[Any] | None,
     values: NDArray[np.float64] | None,
-    initial: NDArray[Any] | None,
     objective_count: int,
-) -> NDArray[np.float64] | None:
-    if values is None:
-        return None
+) -> tuple[NDArray[Any] | None, NDArray[np.float64] | None]:
+    if solutions is None and values is None:
+        return None, None
+    if solutions is None or values is None:
+        raise ValueError("initial solutions and objectives must be provided together")
+    initial = np.array(solutions, copy=True)
     objectives = np.array(values, dtype=np.float64, copy=True)
     if (
-        initial is None
+        initial.ndim != 2
+        or not len(initial)
         or objectives.ndim != 2
         or objectives.shape != (len(initial), objective_count)
         or not np.isfinite(objectives).all()
@@ -110,8 +101,8 @@ def _copy_initial_objectives(
         raise ValueError(
             "initial objectives must match initial solutions and objectives"
         )
-    objectives.setflags(write=False)
-    return objectives
+    _validate_solutions(initial)
+    return immutable_copy(initial), immutable_copy(objectives)
 
 
 class Moea(Protocol):

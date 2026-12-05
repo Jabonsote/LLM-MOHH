@@ -4,7 +4,12 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from mohh.evaluation.final import FinalFrameResult, FinalObservation
+from mohh.evaluation.final import (
+    FRAME_METHODS,
+    FinalFrameResult,
+    FinalObservation,
+    evaluate_final_frame,
+)
 from mohh.experiments.store import ExperimentRun
 
 
@@ -14,12 +19,11 @@ def publish_final_evaluation(
     frames: Mapping[str, FinalFrameResult],
 ) -> tuple[dict[str, Any], ...]:
     """Persist raw fronts once and publish one traceable artifact per frame."""
+    _validate_frame_bindings(observations, frames)
     raw = _raw_payload(observations)
     raw_record = run.write_artifact("raw", "final-observations.json", _json_bytes(raw))
     published = []
     for frame_id, frame in sorted(frames.items()):
-        if frame_id != frame.frame_id:
-            raise ValueError("frame mapping key does not match snapshot identity")
         record = run.write_artifact(
             "results",
             f"final-frame-{frame_id}.json",
@@ -27,6 +31,18 @@ def publish_final_evaluation(
         )
         published.append(record)
     return tuple(published)
+
+
+def _validate_frame_bindings(
+    observations: tuple[FinalObservation, ...],
+    frames: Mapping[str, FinalFrameResult],
+) -> None:
+    for frame_id, frame in frames.items():
+        if frame_id not in FRAME_METHODS or frame_id != frame.frame_id:
+            raise ValueError("frame mapping key does not match snapshot identity")
+        expected = evaluate_final_frame(observations, frame_id)
+        if _frame_payload(frame, "") != _frame_payload(expected, ""):
+            raise ValueError("frame does not match the supplied raw observations")
 
 
 def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:

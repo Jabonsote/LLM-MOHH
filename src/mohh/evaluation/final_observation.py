@@ -6,6 +6,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.arrays import immutable_copy
+
 
 @dataclass(frozen=True)
 class FinalObservation:
@@ -54,8 +56,7 @@ def _readonly_matrix(values: Any, name: str) -> NDArray[np.float64] | None:
     matrix = np.array(values, dtype=np.float64, copy=True)
     if matrix.ndim != 2 or not matrix.shape[0] or not np.isfinite(matrix).all():
         raise ValueError(f"{name} must be a nonempty finite matrix")
-    matrix.setflags(write=False)
-    return matrix
+    return immutable_copy(matrix)
 
 
 def _validate_initial_cohort(

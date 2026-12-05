@@ -84,6 +84,8 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
             not front.flags.writeable
             for front in frame.normalized_consolidated_fronts.values()
         )
+        with pytest.raises(ValueError):
+            next(iter(frame.consolidated_fronts.values())).setflags(write=True)
         assert all(np.isfinite(score.hypervolume) for score in frame.scores)
         assert len(frame.median_fronts) == len(frame.candidate_ids) * 2
         assert frame.protocol_version == "final-hv-v1"
@@ -135,6 +137,8 @@ def test_observations_copy_and_freeze_raw_fronts(method):
 
     assert item.front[0, 0] == 1.0
     assert not item.front.flags.writeable
+    with pytest.raises(ValueError):
+        item.front.setflags(write=True)
 
 
 def test_test_observations_require_and_freeze_initial_evaluation_cohort():
@@ -169,6 +173,8 @@ def test_test_observations_require_and_freeze_initial_evaluation_cohort():
     assert item.initial_population[0, 0] == 0
     assert not item.initial_population.flags.writeable
     assert not item.initial_objectives.flags.writeable
+    with pytest.raises(ValueError):
+        item.initial_population.setflags(write=True)
 
 
 def test_frames_reject_degenerate_normalization_without_silent_nan():
@@ -236,6 +242,8 @@ def test_median_front_is_an_observed_run_selected_by_sorted_hypervolume():
         assert median.repetition == scores[1].repetition
         assert not median.raw_front.flags.writeable
         assert not median.normalized_front.flags.writeable
+        with pytest.raises(ValueError):
+            median.raw_front.setflags(write=True)
 
 
 def test_frame_snapshot_identity_tracks_context_and_raw_fronts():
@@ -310,3 +318,18 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
             "instance-0",
             "instance-1",
         }
+
+
+def test_persistence_rejects_frames_derived_from_different_observations(tmp_path):
+    observations = _observations()
+    frames = evaluate_final_frames(observations)
+    changed = list(observations)
+    changed[0] = replace(changed[0], front=changed[0].front + 0.1)
+    run = ExperimentStore(tmp_path).create_run(
+        {"protocol": "final-smoke"}, {"dataset": "synthetic"}, seed=500
+    )
+
+    with pytest.raises(ValueError, match="does not match"):
+        publish_final_evaluation(run, tuple(changed), frames)
+
+    assert not (run.directory / "raw/final-observations.json").exists()
