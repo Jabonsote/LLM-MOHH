@@ -31,7 +31,6 @@ class HistoricalPermutationEvaluator:
         self._run_moea = run_moea
         self._registry = registry
         self._ledger = HistoricalRankingLedger(context)
-        self._results: dict[str, EvaluationResult] = {}
         self._genomes: dict[str, tuple[int, ...]] = {}
         self._evaluations_by_candidate: dict[str, int] = {}
         self._ranking: RankingSnapshot | None = None
@@ -47,11 +46,15 @@ class HistoricalPermutationEvaluator:
             )
         else:
             self._rank_active(tuple(item.candidate_id for item in population))
-        return self.refresh(population)
+        return self._fitness_values(population)
 
     def refresh(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
         """Recompute ranks for a requested cohort without repeating evaluations."""
         self._rank_active(tuple(item.candidate_id for item in population))
+        return self._fitness_values(population)
+
+    def _fitness_values(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
+        """Return scores from the ranking already published for this cohort."""
         try:
             return tuple(self._fitness(item) for item in population)
         except KeyError as error:
@@ -99,7 +102,6 @@ class HistoricalPermutationEvaluator:
         self._genomes = genomes
         self._evaluations_by_candidate = evaluations
         self._active_cohort = active_cohort
-        self._results = {}
         self._ranking = ranking
 
     def _validate_population(self, population: tuple[Individual, ...]) -> None:
@@ -153,7 +155,6 @@ class HistoricalPermutationEvaluator:
         active_cohort: tuple[str, ...],
     ) -> None:
         ranking = self._ledger.publish(tuple(pending), active_cohort)
-        self._results.update({result.candidate_id: result for result in pending})
         self._genomes.update(identities)
         self._evaluations_by_candidate.update(
             {result.candidate_id: result.evaluations for result in pending}

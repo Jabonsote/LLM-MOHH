@@ -21,6 +21,7 @@ from mohh.moea.contracts import MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.mutation import NoMutation
 from mohh.problems.mqap import MQAP
+from mohh.ranking import historical as historical_ranking
 from mohh.search.ge import (
     GESearchConfig,
     HistoricalPermutationEvaluator,
@@ -110,6 +111,53 @@ def test_historical_snapshot_ranks_only_the_requested_active_cohort():
     assert snapshot.candidate_ids == ("parent", "child")
     assert "removed" not in snapshot.instance_ranks["train-1"]
     assert snapshot.instance_nadirs["train-1"].tolist() == [10.0, 8.0]
+
+
+def test_cached_call_ranks_the_cohort_once(monkeypatch):
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    population = tuple(
+        Individual((0, 0), mapping, candidate_id=name)
+        for name in ("candidate-a", "candidate-b")
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+
+    def run_moea(operator, instance, seed):
+        return MoeaResult(
+            np.array([[1.0, 3.0], [3.0, 1.0]]),
+            np.array([[0, 1], [1, 0]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+        )
+
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        run_moea,
+    )
+    calls = 0
+    original_rank = historical_ranking.rank_archives
+
+    def count_rank(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original_rank(*args, **kwargs)
+
+    monkeypatch.setattr(historical_ranking, "rank_archives", count_rank)
+    evaluator(population)
+    assert calls == 1
+    evaluator(population)
+
+    assert calls == 2
+    assert evaluator.evaluation_count == 2
 
 
 def _real_moead_ge_evaluator():
