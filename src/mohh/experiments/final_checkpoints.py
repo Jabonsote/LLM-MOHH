@@ -4,6 +4,7 @@ from dataclasses import replace
 from typing import Mapping
 
 from mohh.evaluation.final import FinalObservation
+from mohh.evaluation.final_observation_validation import validate_final_budget_evidence
 from mohh.moea.checkpoints import MoeaCheckpoint
 
 
@@ -48,4 +49,5 @@ def observations_from_checkpoints(
                 checkpoint_generation=checkpoint.generation,
             )
         )
+    validate_final_budget_evidence(observations)
     return tuple(observations)
