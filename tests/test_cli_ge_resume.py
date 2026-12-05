@@ -8,6 +8,8 @@ from test_cli_ge import _configuration, _latest_checkpoint
 
 from mohh.cli import main
 from mohh.experiments.ge_verification import verify_run
+from mohh.identity import config_id
+from mohh.infrastructure.checkpoints.codec import digest, encode
 
 
 def _interrupt_after_checkpoint(monkeypatch, checkpoint_generation=1):
@@ -110,6 +112,51 @@ def test_ge_cli_publishes_and_resumes_generation_zero_checkpoint(
     )
     capsys.readouterr()
     assert verify_run(output)
+
+
+def test_resume_migrates_pre_profile_checkpoint_to_modern(
+    tmp_path, monkeypatch, capsys
+):
+    source = _create_interrupted(tmp_path, monkeypatch, capsys)
+    config_path = source / "config.resolved.json"
+    resolved = json.loads(config_path.read_text(encoding="utf-8"))
+    resolved["search"].pop("variation_profile")
+    config_path.write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
+    provenance = json.loads((source / "provenance.json").read_text(encoding="utf-8"))
+    source_id = config_id({"configuration": resolved, "provenance": provenance})
+
+    for checkpoint_path in (source / "checkpoints").glob("generation-*.json"):
+        checkpoint = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        checkpoint["schema"] = "ge-checkpoint-13"
+        checkpoint["identity"]["experiment_id"] = source_id
+        checkpoint["identity"]["protocol_version"] = "ge-search-6"
+        checkpoint["state"]["search_config"].pop("variation_profile")
+        unsigned = {
+            key: value
+            for key, value in checkpoint.items()
+            if key != "checkpoint_sha256"
+        }
+        checkpoint["checkpoint_sha256"] = digest(encode(unsigned))
+        checkpoint_path.write_text(json.dumps(checkpoint), encoding="utf-8")
+
+    from mohh.experiments.ge_resume_state import load_interrupted_run
+
+    migrated = load_interrupted_run(source)
+    assert migrated.config.search.variation_profile == "modern"
+    assert migrated.snapshot.search_config is not None
+    assert migrated.snapshot.search_config.variation_profile == "modern"
+    assert migrated.source_experiment_id == source_id
+
+    output = tmp_path / "legacy-resumed"
+    main(["search", "ge", "resume", str(source), "--output-dir", str(output)])
+    capsys.readouterr()
+    assert verify_run(output)
+    assert (
+        json.loads((output / "config.resolved.json").read_text())["search"][
+            "variation_profile"
+        ]
+        == "modern"
+    )
 
 
 def test_resume_rejects_changed_checkpoint_without_consuming_source(
