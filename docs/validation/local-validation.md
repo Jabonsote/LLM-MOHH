@@ -40,6 +40,18 @@ activa del ranking. La autenticidad de los artefactos no se deduce de sus
 checksums. La cobertura de ramas y los módulos/clases/funciones sobre umbral
 siguen siendo deuda de ingeniería visible.
 
+Como verificación funcional reducida posterior al commit, los comandos
+`mohh search ge validate`, `mohh search ge run` y `mohh search ge verify`
+ejecutaron y verificaron `configs/ge-smoke.json`: mQAP sintético
+de 3 variables, 2 objetivos, MOEA/D, semilla 42, población GE 4, longitud de
+genoma 8 y 2 generaciones GE/MOEA. También se ejecutó una iteración LLaMEA por
+API con proveedor local mock, una propuesta `ox` de la lista de operadores
+confiables, evaluación de cohorte compartida y MOEA/D de 2 generaciones. El
+resultado tuvo un request mock, 8 evaluaciones objetivo y seleccionó `ox`.
+Este smoke prueba la integración API bajo datos sintéticos; LLaMEA todavía no
+tiene un caso de uso CLI persistido en este incremento y estos resultados no
+demuestran calidad ni equivalencia científica.
+
 ## Validación del commit `196194d`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Entorno: Python
