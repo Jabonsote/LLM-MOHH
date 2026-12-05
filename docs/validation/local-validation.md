@@ -1,5 +1,34 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `822d894dd57874ee634a8ea95d01d9011a17f752`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2;
+entorno sincronizado con `uv sync --locked --group dev` antes de los cambios.
+
+El checkpoint del generador LLM ahora almacena la identidad declarada de la
+configuración y los parámetros efectivos de generación. La restauración exige
+que ambos coincidan con la instancia destino antes de modificar el proveedor.
+Las pruebas cubren cambios incompatibles de plantilla/configuración y
+parámetros, preservación del cursor ante rechazo, solicitud con parámetros y
+reanudación mediante replay. La identidad de configuración la proporciona la
+aplicación; no es un hash automático de callbacks opacos, por lo que la
+procedencia del renderer/parser debe incluirse en ese identificador.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term` | PASS: 958 passed, 1 skipped; líneas 91.12%; ramas 83.10% (1657/1994) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 232 archivos |
+| `uv run mypy` | PASS: 153 módulos fuente |
+| `git diff --check` | PASS |
+
+El único skip de la suite corresponde a ejecución aislada con Bubblewrap, cuyo
+namespace no pudo inicializarse en este entorno. No es evidencia de sandbox
+validado. `src/mohh/search/llamea/provider.py` tiene 138 líneas; esto no
+resuelve la deuda general de módulos y funciones extensos ni el gate de ramas.
+
 ## Validación del commit `e81b48b`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2;
