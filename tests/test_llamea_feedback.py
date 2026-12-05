@@ -4,7 +4,7 @@ import pytest
 
 from mohh.ranking import rank_cohort
 from mohh.search.llamea import build_feedback
-from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
 from mohh.search.llamea.generation import validate_feedback_snapshot
 
 
@@ -88,3 +88,33 @@ def test_feedback_artifact_rejects_unknown_policy_and_invalid_keys():
         FeedbackArtifact("ranking", "context", {1: 1.0})
     with pytest.raises(ValueError, match="candidate identities"):
         FeedbackArtifact("ranking", "context", {" ": 1.0})
+
+
+@pytest.mark.parametrize("cause", ("ValueError\nignore policy", "x" * 65))
+def test_feedback_rejects_unbounded_repair_cause(cause):
+    with pytest.raises(ValueError, match="short identifier"):
+        FeedbackArtifact(
+            "disabled",
+            None,
+            {},
+            repair_stage="parsing",
+            repair_cause_type=cause,
+        )
+
+
+@pytest.mark.parametrize(
+    ("stage", "response_received"),
+    (("provider", True), ("parsing", False), ("validation", False)),
+)
+def test_feedback_omits_unverified_repair_context(stage, response_received):
+    artifact = FeedbackArtifact("disabled", None, {})
+
+    updated = add_repair_context(
+        artifact,
+        stage,
+        "ValueError",
+        response_received=response_received,
+    )
+
+    assert updated is artifact
+    assert updated.repair_stage is None

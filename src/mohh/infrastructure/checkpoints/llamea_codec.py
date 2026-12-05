@@ -20,8 +20,9 @@ from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailur
 Candidate = TypeVar("Candidate")
 CandidateEncoder = Callable[[Candidate], object]
 CandidateDecoder = Callable[[object], Candidate]
-_STATE_SCHEMA = "llamea-search-state-5"
-_PREVIOUS_STATE_SCHEMA = "llamea-search-state-4"
+_STATE_SCHEMA = "llamea-search-state-6"
+_PREVIOUS_STATE_SCHEMA = "llamea-search-state-5"
+_OLDER_STATE_SCHEMA = "llamea-search-state-4"
 _LEGACY_STATE_SCHEMA = "llamea-search-state-3"
 
 
@@ -49,6 +50,8 @@ def encode_state_payload(
                 "context_id": item.context_id,
                 "values": dict(item.values),
                 "reason": item.reason,
+                "repair_stage": item.repair_stage,
+                "repair_cause_type": item.repair_cause_type,
             }
             for item in state.feedback
         ],
@@ -94,12 +97,20 @@ def decode_state_payload(
     }
     current_keys = legacy_keys | {"generation_retries", "generation_failures"}
     previous_keys = current_keys
+    older_keys = current_keys
     schema = payload.get("schema")
     if (
         (schema == _LEGACY_STATE_SCHEMA and set(payload) != legacy_keys)
+        or (schema == _OLDER_STATE_SCHEMA and set(payload) != older_keys)
         or (schema == _PREVIOUS_STATE_SCHEMA and set(payload) != previous_keys)
         or (schema == _STATE_SCHEMA and set(payload) != current_keys)
-        or schema not in (_LEGACY_STATE_SCHEMA, _PREVIOUS_STATE_SCHEMA, _STATE_SCHEMA)
+        or schema
+        not in (
+            _LEGACY_STATE_SCHEMA,
+            _OLDER_STATE_SCHEMA,
+            _PREVIOUS_STATE_SCHEMA,
+            _STATE_SCHEMA,
+        )
     ):
         raise ValueError("LLaMEA checkpoint state has an invalid structure")
     try:
@@ -121,7 +132,12 @@ def decode_state_payload(
                 _read_failure(item)
                 for item in read_list(payload, "generation_failures")
             )
-            if schema in (_PREVIOUS_STATE_SCHEMA, _STATE_SCHEMA)
+            if schema
+            in (
+                _OLDER_STATE_SCHEMA,
+                _PREVIOUS_STATE_SCHEMA,
+                _STATE_SCHEMA,
+            )
             else ()
         )
         return LLaMEASearchState(
@@ -140,7 +156,9 @@ def decode_state_payload(
             feedback,
             evaluator_state,
             generation_state,
-            read_int(payload, "generation_retries") if schema == _STATE_SCHEMA else 0,
+            read_int(payload, "generation_retries")
+            if schema in (_PREVIOUS_STATE_SCHEMA, _STATE_SCHEMA)
+            else 0,
             failures,
         )
     except (KeyError, TypeError) as error:
@@ -153,7 +171,9 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
     values = payload.get("values")
     if not isinstance(values, Mapping):
         raise ValueError("LLaMEA checkpoint feedback values are invalid")
-    if set(payload) != {"policy", "context_id", "values", "reason"} or any(
+    legacy_keys = {"policy", "context_id", "values", "reason"}
+    repair_keys = legacy_keys | {"repair_stage", "repair_cause_type"}
+    if set(payload) not in (legacy_keys, repair_keys) or any(
         not isinstance(key, str) for key in values
     ):
         raise ValueError("LLaMEA checkpoint feedback structure is invalid")
@@ -165,6 +185,8 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
         payload.get("context_id"),
         {key: finite_float(value) for key, value in values.items()},
         payload.get("reason"),
+        payload.get("repair_stage"),
+        payload.get("repair_cause_type"),
     )
 
 

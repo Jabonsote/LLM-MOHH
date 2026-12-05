@@ -13,7 +13,7 @@ from mohh.search.llamea.contracts import (
     validated_score,
 )
 from mohh.search.llamea.errors import InvalidProposalError
-from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
 from mohh.search.llamea.generation import (
     create_feedback,
     create_proposal,
@@ -55,6 +55,7 @@ def run_iterations(
             iteration,
             comparison_available=state.completed_iterations > 0,
         )
+        artifact = _restore_repair_context(artifact, state, iteration)
         validate_feedback_snapshot(
             artifact,
             getattr(evaluate, "ranking_snapshot", None),
@@ -80,6 +81,12 @@ def run_iterations(
                     error.request_id,
                     error.response_received,
                     error.retryable,
+                )
+                artifact = add_repair_context(
+                    artifact,
+                    error.stage,
+                    error.cause_type,
+                    response_received=error.response_received,
                 )
                 _notify_checkpoint(observer, state)
                 failures_this_iteration += 1
@@ -109,6 +116,26 @@ def run_iterations(
         )
         _notify_checkpoint(observer, state)
     return state
+
+
+def _restore_repair_context(
+    artifact: FeedbackArtifact,
+    state: LLaMEASearchState[Candidate],
+    iteration: int,
+) -> FeedbackArtifact:
+    for failure in reversed(state.generation_failures):
+        if (
+            failure.iteration == iteration
+            and failure.response_received
+            and failure.stage in ("validation", "parsing")
+        ):
+            return add_repair_context(
+                artifact,
+                failure.stage,
+                failure.cause_type,
+                response_received=True,
+            )
+    return artifact
 
 
 def _notify_checkpoint(

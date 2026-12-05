@@ -54,6 +54,7 @@ def test_parser_failure_retains_safe_request_identity_without_candidate_score():
     assert captured.value.cause_type == "ValueError"
     assert captured.value.request_id == "llamea-0"
     assert captured.value.response_received
+    assert captured.value.stage == "parsing"
     assert len(provider.attempt_records) == 1
 
 
@@ -223,6 +224,96 @@ def test_provider_failure_is_checkpointed_and_replay_resumes_next_attempt(tmp_pa
     assert result.scores == (4.0, 3.0)
     assert result.accepted == (True,)
     assert result.generation_failures == checkpoint.generation_failures
+    assert result.feedback[0].repair_stage is None
+
+
+def test_response_backed_parsing_failure_informs_the_next_prompt(tmp_path):
+    class SequenceProvider:
+        def __init__(self):
+            self.prompts = []
+            self.index = 0
+
+        def complete(self, request):
+            self.prompts.append(request.prompt)
+            responses = ("not-an-integer", "3")
+            response = LlmResponse(responses[self.index], "mock")
+            self.index += 1
+            return response
+
+        def snapshot_state(self):
+            return {"index": self.index}
+
+        def restore_state(self, state):
+            self.index = state["index"]
+
+    def make_generator(provider):
+        return LlmProposalGenerator(
+            provider,
+            "mock",
+            render=lambda candidate: f"improve:{candidate}",
+            parse=int,
+            configuration_id="repair-feedback-v1",
+        )
+
+    provider = SequenceProvider()
+    generator = make_generator(provider)
+    captured = []
+
+    def interrupt_after_failure(state):
+        if state.generation_failures:
+            captured.append(state)
+            raise RuntimeError("interrupt after invalid response")
+
+    with pytest.raises(RuntimeError, match="interrupt after invalid response"):
+        run_llamea(
+            4,
+            LLaMEAConfig(iterations=1, generation_retries=1),
+            generate=generator,
+            generate_with_feedback=generator.generate_with_feedback,
+            evaluate_cohort=lambda cohort: tuple(
+                float(item.candidate) for item in cohort
+            ),
+            candidate_fingerprint=str,
+            checkpoint_observer=interrupt_after_failure,
+        )
+
+    resumed_provider = SequenceProvider()
+    resumed_generator = make_generator(resumed_provider)
+    result = run_llamea(
+        4,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=resumed_generator,
+        generate_with_feedback=resumed_generator.generate_with_feedback,
+        evaluate_cohort=lambda cohort: tuple(float(item.candidate) for item in cohort),
+        candidate_fingerprint=str,
+        resume_state=captured[0],
+    )
+
+    assert len(provider.prompts) == 1
+    assert "previous proposal failed" not in provider.prompts[0]
+    assert len(resumed_provider.prompts) == 1
+    assert (
+        "previous proposal failed parsing (ValueError)" in resumed_provider.prompts[0]
+    )
+    assert "Ranking feedback" not in resumed_provider.prompts[0]
+    assert result.feedback[0].policy == "disabled"
+    assert result.feedback[0].values == {}
+    assert result.feedback[0].repair_stage == "parsing"
+    assert result.feedback[0].repair_cause_type == "ValueError"
+    path = tmp_path / "repair-feedback.json"
+    identity = CheckpointIdentity("repair-feedback", "llamea-v1")
+    save_llamea_checkpoint(
+        path,
+        identity=identity,
+        state=result.checkpoint_state,
+        encode_candidate=lambda candidate: candidate,
+    )
+    _, restored = load_llamea_checkpoint(
+        path,
+        expected_identity=identity,
+        decode_candidate=int,
+    )
+    assert restored.feedback == result.feedback
 
 
 def test_nonretryable_provider_failure_cannot_be_retried_after_resume():

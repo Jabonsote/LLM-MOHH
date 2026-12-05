@@ -1,6 +1,6 @@
 """Explicit, auditable feedback artifacts for LLaMEA prompts."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from types import MappingProxyType
 from typing import Literal, Mapping
@@ -16,6 +16,8 @@ class FeedbackArtifact:
     context_id: str | None
     values: Mapping[str, float]
     reason: str | None = None
+    repair_stage: str | None = None
+    repair_cause_type: str | None = None
 
     def __post_init__(self) -> None:
         if self.policy not in ("disabled", "ranking"):
@@ -38,6 +40,7 @@ class FeedbackArtifact:
             or not self.reason.strip()
         ):
             raise ValueError("feedback reason requires a nonempty disabled artifact")
+        _validate_repair_context(self.repair_stage, self.repair_cause_type)
         if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
@@ -48,6 +51,20 @@ class FeedbackArtifact:
         ):
             raise ValueError("feedback values must be finite numbers")
         object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
+
+
+def _validate_repair_context(stage: str | None, cause_type: str | None) -> None:
+    if (stage is None) != (cause_type is None):
+        raise ValueError("repair feedback requires both stage and cause type")
+    if stage is not None and stage not in ("validation", "parsing"):
+        raise ValueError("repair feedback stage is unsupported")
+    if cause_type is not None and (
+        not isinstance(cause_type, str)
+        or len(cause_type) > 64
+        or not cause_type.isascii()
+        or not cause_type.isidentifier()
+    ):
+        raise ValueError("repair feedback cause type must be a short identifier")
 
 
 def build_feedback(
@@ -65,4 +82,21 @@ def build_feedback(
         policy,
         snapshot.snapshot_id,
         MappingProxyType(dict(snapshot.fitness)),
+    )
+
+
+def add_repair_context(
+    feedback: FeedbackArtifact,
+    stage: str,
+    cause_type: str,
+    *,
+    response_received: bool,
+) -> FeedbackArtifact:
+    """Add only response-backed parsing or validation failures to a retry."""
+    if not response_received or stage not in ("validation", "parsing"):
+        return feedback
+    return replace(
+        feedback,
+        repair_stage=stage,
+        repair_cause_type=cause_type,
     )

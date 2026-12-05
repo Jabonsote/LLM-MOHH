@@ -4,12 +4,17 @@ from dataclasses import replace
 
 import pytest
 
+from mohh.infrastructure.checkpoints.llamea_codec import (
+    decode_state_payload,
+    encode_state_payload,
+)
 from mohh.search.llamea import run_llamea
 from mohh.search.llamea.checkpoint_validation import (
     expected_evaluator_state,
     validate_resume_identity,
 )
 from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.state import ProposalGenerationFailure
 from mohh.search.llamea.transitions import initial_state
 
 
@@ -138,3 +143,47 @@ def test_prior_acceptances_select_latest_incumbent_and_current_proposal():
     }
     assert cohort == ("llamea:proposal:1", "llamea:proposal:3")
     _assert_unchanged(state, before)
+
+
+@pytest.mark.parametrize(
+    (
+        "schema",
+        "keep_retries",
+        "keep_failures",
+        "expected_retries",
+        "expected_failures",
+    ),
+    (
+        ("llamea-search-state-3", False, False, 0, False),
+        ("llamea-search-state-4", True, True, 0, True),
+        ("llamea-search-state-5", True, True, 2, True),
+    ),
+)
+def test_repair_schema_reads_previous_checkpoint_versions(
+    schema, keep_retries, keep_failures, expected_retries, expected_failures
+):
+    failure = ProposalGenerationFailure(
+        0, 0, "parsing", "ValueError", "request-0", True, True
+    )
+    state = replace(
+        _accepted_checkpoint(),
+        generation_retries=2,
+        generation_failures=(failure,),
+    )
+    payload = encode_state_payload(state, lambda candidate: candidate)
+    payload["schema"] = schema
+    for item in payload["feedback"]:
+        item.pop("repair_stage")
+        item.pop("repair_cause_type")
+    if not keep_retries:
+        payload.pop("generation_retries")
+    if not keep_failures:
+        payload.pop("generation_failures")
+
+    restored = decode_state_payload(payload, lambda candidate: str(candidate))
+
+    assert restored.generation_retries == expected_retries
+    assert restored.generation_failures == (
+        state.generation_failures if expected_failures else ()
+    )
+    assert restored.feedback == state.feedback
