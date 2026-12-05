@@ -1,0 +1,143 @@
+"""Validation for configurable and path-safe LLaMEA experiments."""
+
+import pytest
+
+from mohh.configuration_llamea import LLaMEAExperimentConfig
+
+
+def _config():
+    return {
+        "schema_version": "llamea-experiment-1",
+        "search": {"iterations": 2, "accept_equal": False, "generation_retries": 1},
+        "generation": {
+            "provider": "ollama",
+            "model": "qwen2.5-coder:7b-instruct",
+            "parameters": {"temperature": 0, "num_predict": 512},
+            "max_requests": 3,
+            "endpoint": "http://127.0.0.1:11434",
+        },
+        "instances": [
+            {"id": "train-1", "problem": {"name": "mqap", "parameters": {"size": 4}}}
+        ],
+        "moea": {"name": "moead", "parameters": {"generations": 2}},
+        "evaluation": {
+            "context_id": "llamea-small-local",
+            "dataset_split": "synthetic",
+        },
+        "initial_source": "initial/cx.py",
+        "seed": 42,
+        "feedback": {"policy": "ranking"},
+        "sandbox": {
+            "max_seconds": 2,
+            "max_output_bytes": 16384,
+            "max_memory_bytes": 256000000,
+        },
+    }
+
+
+def test_llamea_configuration_round_trips_effective_settings():
+    config = LLaMEAExperimentConfig.from_mapping(_config())
+
+    assert config.generation.model == "qwen2.5-coder:7b-instruct"
+    assert config.search.iterations == 2
+    assert config.instances[0].instance_id == "train-1"
+    assert config.feedback_policy == "ranking"
+    assert LLaMEAExperimentConfig.from_mapping(config.to_mapping()) == config
+
+
+def test_llamea_configuration_reads_initial_source_inside_config_root(tmp_path):
+    config = LLaMEAExperimentConfig.from_mapping(_config())
+    source = tmp_path / "initial" / "cx.py"
+    source.parent.mkdir()
+    source.write_text("def crossover(a, b, random_seed):\n    return a, b\n")
+
+    assert config.read_initial_source(tmp_path).startswith(b"def crossover")
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda value: value.update(extra=True), "schema is invalid"),
+        (lambda value: value.update(schema_version="future"), "schema is invalid"),
+        (lambda value: value.update(initial_source="../outside.py"), "safe relative"),
+        (lambda value: value["sandbox"].update(network=True), "network access"),
+        (lambda value: value["feedback"].update(policy="fitness"), "feedback policy"),
+    ],
+)
+def test_llamea_configuration_rejects_invalid_options(change, message):
+    values = _config()
+    change(values)
+
+    with pytest.raises(ValueError, match=message):
+        LLaMEAExperimentConfig.from_mapping(values)
+
+
+def test_llamea_configuration_rejects_duplicate_instances():
+    values = _config()
+    values["instances"].append(values["instances"][0])
+
+    with pytest.raises(ValueError, match="unique and nonempty"):
+        LLaMEAExperimentConfig.from_mapping(values)
+
+
+def test_llamea_configuration_rejects_resolved_source_path_escape(tmp_path):
+    config = LLaMEAExperimentConfig.from_mapping(_config())
+    source_root = tmp_path / "config"
+    initial_directory = source_root / "initial"
+    initial_directory.mkdir(parents=True)
+    outside_source = tmp_path / "outside.py"
+    outside_source.write_text("outside")
+    (initial_directory / "cx.py").symlink_to(outside_source)
+
+    with pytest.raises(ValueError, match="escapes"):
+        config.read_initial_source(source_root)
+
+
+def test_component_parameters_are_deeply_immutable_and_json_serializable():
+    values = _config()
+    nested = {"size": 4, "options": ["a", {"enabled": True}]}
+    values["instances"][0]["problem"]["parameters"] = nested
+    config = LLaMEAExperimentConfig.from_mapping(values)
+
+    nested["options"][1]["enabled"] = False
+    resolved = config.to_mapping()
+    parameters = resolved["instances"][0]["problem"]["parameters"]
+    assert parameters["options"][1]["enabled"] is True
+    assert parameters["options"] == ["a", {"enabled": True}]
+
+
+@pytest.mark.parametrize("bad_value", [object(), float("nan"), float("inf")])
+def test_component_parameters_reject_non_json_values(bad_value):
+    values = _config()
+    values["moea"]["parameters"]["unsupported"] = bad_value
+
+    with pytest.raises(ValueError, match="JSON-compatible|non-finite"):
+        LLaMEAExperimentConfig.from_mapping(values)
+
+
+def test_initial_source_must_be_a_regular_file(tmp_path):
+    config = LLaMEAExperimentConfig.from_mapping(_config())
+    (tmp_path / "initial").mkdir()
+    (tmp_path / "initial" / "cx.py").mkdir()
+
+    with pytest.raises(ValueError, match="regular file"):
+        config.read_initial_source(tmp_path)
+
+
+def test_initial_source_size_is_bounded(tmp_path):
+    config = LLaMEAExperimentConfig.from_mapping(_config())
+    source = tmp_path / "initial" / "cx.py"
+    source.parent.mkdir()
+    source.write_bytes(b"x" * (1_048_576 + 1))
+
+    with pytest.raises(ValueError, match="1 MiB"):
+        config.read_initial_source(tmp_path)
+
+
+def test_configuration_error_names_missing_and_unknown_fields():
+    values = _config()
+    values["feedback"].pop("policy")
+    values["feedback"]["unexpected"] = True
+
+    with pytest.raises(ValueError, match="missing: policy; unknown: unexpected"):
+        LLaMEAExperimentConfig.from_mapping(values)
