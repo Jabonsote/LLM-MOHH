@@ -90,6 +90,61 @@ histórico permanece pendiente.
 
 # Validación local y estado de ingeniería
 
+## Validación del commit `f86a922b6bc143fd23e015ac17b789c83c861207`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2,
+uv 0.13.1, pytest 9.2.0, Ruff 0.17.6 y mypy 1.20.2.
+
+Se implementó un flujo de smoke reducido y reproducible para GE, LLaMEA y
+los cuatro marcos finales. GE y LLaMEA generan/seleccionan candidatos con
+entrenamiento sintético; la evaluación usa dos instancias del split reservado
+`mqap_original/test`, fijadas en un manifiesto con SHA-256. La configuración
+declara el modelo Ollama, endpoint, parámetros, presupuesto, gramática, MOEA,
+semillas y repeticiones. La carpeta de experimento se identifica por hash de
+configuración y procedencia; los artefactos tienen índice verificable.
+
+La salida final conserva frentes crudos por ejecución, métricas y semillas,
+frentes consolidados crudos y normalizados, límites por perfil e instancia,
+HV por repetición, frentes medianos crudos/normalizados, prompts/solicitudes,
+intentos, respuestas, candidatos y estados. La evaluación permite ejecutar
+un perfil individual o los cuatro perfiles definidos: `ge_vs_classics`,
+`llamea_vs_classics`, `llamea_vs_ge` y `all`.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term --cov-report=json:coverage-current.json` | PASS: 1006 aprobadas, 3 omitidas; líneas 90.90% (6252/6676), ramas 82.47% (1793/2174) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 261 archivos |
+| `uv run mypy` | PASS: 173 módulos fuente |
+| `git diff --check` | PASS |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run pytest -q tests/integration/test_final_evaluation_real.py tests/integration/test_llamea_local_model.py` | PASS: 3 pruebas; modelo local, sin API de pago |
+| Ejecución E2E persistida sobre test real | PASS: 2 instancias, 16 corridas de candidatos, 384 evaluaciones objetivo, 4 perfiles, 24 frentes medianos y 12 artefactos verificados |
+
+La corrida persistida está localmente en `.artifacts/final-evaluation-current/`
+bajo el `experiment_id` `3f48eb1821cefeacc5ab386ce9993059435dc58a1c74efa2d9db6ee891d4734b`.
+El modelo propuso el operador inicial CX; la propuesta no fue aceptada y la
+salida LLaMEA evaluada en test fue su incumbente inicial. La ejecución prueba
+el ciclo de proveedor, evaluación y selección con Ollama; no demuestra que el
+modelo haya producido un operador nuevo ni que un operador novedoso haya sido
+seleccionado.
+
+El smoke no es la implementación completa del protocolo final de referencia:
+no conserva poblaciones MOEA iniciales ni desglosa tiempos de carga, setup y
+solución. La escala degenerada se rechaza explícitamente; esa política no se
+declara equivalente al comportamiento numérico de la referencia. No se afirma
+equivalencia científica, superioridad de candidatos, ni aceptación del
+incremento 19.
+
+Medición de tamaño con `scripts/check_code_size.py src/mohh`: los módulos
+nuevos/modificados de evaluación final, almacenamiento, proveedor local y
+configuración se mantienen por debajo de 150 líneas. En el paquete completo
+persisten 11 módulos sobre 150 líneas, 48 funciones sobre 30 líneas y 5 clases
+sobre 100 líneas; se registran para revisión por cohesión, sin fragmentación
+automática.
+
 ## Validación del commit `4a4cc04d8156eeb49ed6212abc96a6275408e497`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
