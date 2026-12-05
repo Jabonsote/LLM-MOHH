@@ -4,10 +4,11 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from math import isfinite
-from resource import RLIMIT_AS, RLIMIT_CPU, setrlimit
+from resource import RLIMIT_AS, RLIMIT_CPU, RLIMIT_FSIZE, setrlimit
 from typing import Protocol
 
 from mohh.infrastructure.code_validation import validate_source
+from mohh.infrastructure.sandbox_runtime import OutputLimitError, run_bounded
 
 
 @dataclass(frozen=True)
@@ -72,21 +73,21 @@ class BubblewrapSandbox:
         _validate_execution_inputs(source, policy)
         validate_source(source)
         try:
-            completed = subprocess.run(
+            completed, stdout, stderr = run_bounded(
                 self._command(source),
-                capture_output=True,
-                check=False,
-                env={"PATH": "/usr/bin:/bin", "PYTHONNOUSERSITE": "1"},
                 timeout=policy.max_seconds,
-                preexec_fn=lambda: _set_limits(policy),
+                max_output_bytes=policy.max_output_bytes,
+                preexec=lambda: _set_limits(policy),
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SandboxUnavailable("isolated execution failed") from error
-        if completed.returncode != 0 and completed.stderr.startswith(b"bwrap:"):
+        except OutputLimitError as error:
+            raise SandboxUnavailable("sandbox output limit exceeded") from error
+        if completed.returncode != 0 and stderr.startswith(b"bwrap:"):
             raise SandboxUnavailable("bubblewrap cannot initialize isolation")
-        if len(completed.stdout) + len(completed.stderr) > policy.max_output_bytes:
+        if len(stdout) + len(stderr) > policy.max_output_bytes:
             raise SandboxUnavailable("sandbox output limit exceeded")
-        return SandboxResult(completed.stdout, completed.stderr, completed.returncode)
+        return SandboxResult(stdout, stderr, completed.returncode)
 
     def _command(self, source: str) -> list[str]:
         return [
@@ -125,6 +126,7 @@ def _set_limits(policy: SandboxPolicy) -> None:
     cpu_seconds = max(1, int(policy.max_seconds))
     setrlimit(RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     setrlimit(RLIMIT_AS, (policy.max_memory_bytes, policy.max_memory_bytes))
+    setrlimit(RLIMIT_FSIZE, (policy.max_output_bytes, policy.max_output_bytes))
 
 
 def _validate_execution_inputs(source: str, policy: SandboxPolicy) -> None:
