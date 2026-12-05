@@ -129,7 +129,11 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     representatives = run["result"]["representatives"]
     assert phenotypes
     assert all(len(phenotype) > 1 for phenotype in phenotypes)
-    assert run["schema"] == "ge-run-2"
+    assert run["schema"] == "ge-run-3"
+    instance_result = run["result"]["instance_results"]["synthetic-mqap-3"]
+    assert instance_result["seed"] == 42
+    assert set(instance_result["ranks"]) == set(run["result"]["candidate_ids"])
+    assert all("mapping" in item for item in run["result"]["population"])
     assert representatives["elite_size"] == 2
     assert representatives["best"] == representatives["middle"]
     assert representatives["worst"] != representatives["best"]

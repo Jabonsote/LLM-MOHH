@@ -13,6 +13,10 @@ _HEADER = re.compile(
     r"(?:\s+[A-Za-z][A-Za-z0-9_]*(?:\s+[A-Za-z][A-Za-z0-9_]*)?"
     r"\s*[:=]\s*\S+)*$"
 )
+_OBJECTIVE_MARKER = re.compile(r"^k\s*=\s*(\d+)$")
+_TRAILING_METADATA = re.compile(
+    r"^(?:fd\d+|dd)\s*=\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$"
+)
 
 
 def load_kc(path: Path) -> MQAP:
@@ -33,20 +37,50 @@ def load_kc(path: Path) -> MQAP:
 
 
 def _matrix_values(lines: list[str], n: int, objectives: int) -> NDArray[np.int64]:
+    content = [line.strip() for line in lines if line.strip()]
     rows: list[list[int]] = []
-    for line in lines:
-        if not line.strip():
-            continue
-        tokens = line.split()
-        if len(tokens) != n or any(not _is_integer(token) for token in tokens):
-            raise ValueError("KC matrix row has an invalid width or value")
-        rows.append([int(token) for token in tokens])
+    cursor = _read_matrix(content, 0, n, "distance", rows)
+    marker_mode: bool | None = None
+    for objective in range(objectives):
+        cursor, marker_mode = _read_objective_marker(
+            content, cursor, objective, marker_mode
+        )
+        cursor = _read_matrix(content, cursor, n, f"flow objective {objective}", rows)
+    if any(not _TRAILING_METADATA.fullmatch(line) for line in content[cursor:]):
+        raise ValueError("KC instance contains unexpected data after its matrices")
     expected_rows = n * (objectives + 1)
     if len(rows) != expected_rows:
-        raise ValueError(
-            f"KC instance has {len(rows)} matrix rows; expected {expected_rows}"
-        )
+        raise ValueError("KC instance does not contain the expected matrix rows")
     return np.asarray(rows, dtype=np.int64).reshape(-1)
+
+
+def _read_objective_marker(
+    lines: list[str], cursor: int, objective: int, marker_mode: bool | None
+) -> tuple[int, bool]:
+    match = _OBJECTIVE_MARKER.fullmatch(lines[cursor]) if cursor < len(lines) else None
+    if match is None:
+        if marker_mode:
+            raise ValueError(f"KC flow objective {objective} is missing its marker")
+        return cursor, False if marker_mode is None else marker_mode
+    if marker_mode is False:
+        raise ValueError("KC instance mixes marked and unmarked objective matrices")
+    if int(match.group(1)) != objective:
+        raise ValueError(f"KC objective marker must be k={objective}")
+    return cursor + 1, True
+
+
+def _read_matrix(
+    lines: list[str], cursor: int, width: int, label: str, rows: list[list[int]]
+) -> int:
+    for _ in range(width):
+        if cursor >= len(lines):
+            raise ValueError(f"KC {label} matrix is truncated")
+        tokens = lines[cursor].split()
+        if len(tokens) != width or any(not _is_integer(token) for token in tokens):
+            raise ValueError(f"KC {label} matrix row has an invalid width or value")
+        rows.append([int(token) for token in tokens])
+        cursor += 1
+    return cursor
 
 
 def _first_nonempty_line(lines: list[str]) -> tuple[int, str]:

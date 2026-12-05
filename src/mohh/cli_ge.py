@@ -20,9 +20,9 @@ from mohh.experiments.ge_artifacts import (
     publish_checkpoint,
     publish_run,
     record_failure,
-    result_payload,
 )
 from mohh.experiments.ge_configuration import load_ge_configuration
+from mohh.experiments.ge_result_payload import result_payload
 from mohh.experiments.ge_resume import resume_ge_run
 from mohh.experiments.ge_verification import verify_run
 from mohh.grammar import Grammar
