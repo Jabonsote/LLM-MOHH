@@ -1,4 +1,4 @@
-# Validación actual del HEAD `c9357c330180e95e84fd36127e144dfb8f63a383`
+# Validación actual del HEAD `646f78a096c0aab4ce48fdc7c25eb6db352b9da4`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 
@@ -18,12 +18,12 @@ las reglas de regeneración/duplicados originales de GE.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run --locked pytest -q` | PASS: 1,322 aprobadas, 7 omitidas |
-| Ruff `check` y `format --check` sobre `src` y `tests` | PASS: 323 archivos |
+| `uv run --locked pytest -q` | PASS: 1,333 aprobadas, 7 omitidas |
+| Ruff `check` y `format --check` sobre `src`, `scripts` y `tests` | PASS: 328 archivos |
 | `uv run --locked mypy src/mohh` | PASS: 220 módulos fuente |
 | `git diff --check` | PASS |
 | Suite enfocada de población/GE/LLaMEA/permutation | PASS: 141 pruebas; repetida tras la refactorización: 90 pruebas |
-| `uv run --locked pytest --cov=mohh --cov-branch --cov-report=json:coverage-current.json -q` | FAIL gate 90%: 1,322 aprobadas, 7 omitidas; 89.76% combinado; 8,766/9,449 líneas (92.77%) y 2,589/3,202 ramas (80.85%) |
+| `uv run --locked pytest --cov=mohh --cov-branch --cov-report=json:coverage-current.json -q` | FAIL gate 90%: 1,333 aprobadas, 7 omitidas; 89.78% combinado; 8,808/9,493 líneas (92.78%) y 2,609/3,224 ramas (80.92%) |
 | Smoke local Ollama `qwen2.5-coder:7b-instruct` + evaluación en dos instancias KC reservadas y cuatro marcos | PASS: 2 pruebas |
 | Comparación diferencial del procesamiento final con Morales fijado `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` | PASS: 5 pruebas |
 
@@ -44,6 +44,18 @@ los operadores de variación, los parámetros predeterminados y el límite finit
 de regeneración de descendientes. La validación funcional también puede
 modificar los candidatos aceptados. GE no debe etiquetarse como reproducido
 hasta implementar y comprobar un perfil de compatibilidad explícito.
+
+El resumen persistido de GE usa `ge-run-6` e incorpora el identificador del
+plan de población inicial; el verificador lo contrasta con el checkpoint y
+conserva la lectura de esquemas anteriores. LLaMEA adjunta al siguiente prompt
+la etapa y el tipo de un fallo de parsing/validación solo cuando la respuesta
+fue recibida. El contexto se reconstruye después de interrupción y reanudación,
+se restringe a identificadores ASCII cortos y no incluye valores de fitness con
+feedback de ranking desactivado. Errores del proveedor no se presentan como
+errores del código generado. El codec incrementa su esquema a 6 y prueba
+lectura de schemas 3, 4 y 5, incluyendo presupuestos de reintento e historial de
+fallos. La integración local y las cinco pruebas diferenciales se ejecutaron
+otra vez después de estos cambios.
 
 # Validación actual del HEAD `020c1aa61d90bc0b728c4d34db9a4caa26d18862`
 
