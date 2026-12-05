@@ -1,5 +1,30 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `7e4ea588912d2da01fbfa31ce13aafd7181ab60f`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Los eventos de mapeo ahora pueden incluir `mapping_id`, `grammar_id`, una
+huella de la gramática parseada, identidad de genotipo y de fenotipo, además
+de la alternativa y producción seleccionadas. Se comparó el resultado con
+observador contra el resultado sin observador. El mapper se separó en módulos
+cohesivos: `mapper.py` 80 líneas, `mapping_engine.py` 148,
+`mapping_identity.py` 44 y `observability.py` 35. Esto instrumenta identidad y
+decisiones observables; no constituye equivalencia con el mapper de referencia.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term` | PASS: 962 passed, 1 skipped; líneas 91.20%; ramas 83.25% (1675/2012) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 234 archivos |
+| `uv run mypy` | PASS: 155 módulos fuente |
+| `git diff --check` | PASS |
+
+El skip de Bubblewrap persiste porque el namespace no puede inicializarse en
+este entorno.
+
 ## Validación del commit `6f69646fa1f384ee8a18a0997307e064130a9edf`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
