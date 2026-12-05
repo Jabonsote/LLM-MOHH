@@ -143,7 +143,7 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     checkpoint_path = output / run["checkpoint"]["path"]
     identity, checkpoint = load_checkpoint(
         checkpoint_path,
-        expected_identity=CheckpointIdentity(run["experiment_id"], "ge-search-6"),
+        expected_identity=CheckpointIdentity(run["experiment_id"], "ge-search-7"),
     )
     assert identity.experiment_id == run["experiment_id"]
     evaluator_context = checkpoint.evaluation_state["context"]

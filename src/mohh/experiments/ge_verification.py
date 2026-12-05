@@ -5,6 +5,7 @@ import json
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from mohh.configuration_ge import GEExperimentConfig
 from mohh.experiments.ge_result_validation import validate_result_summary
 from mohh.experiments.ge_run_documents import (
     contained_file,
@@ -12,8 +13,10 @@ from mohh.experiments.ge_run_documents import (
     verify_run_documents,
 )
 from mohh.grammar import fingerprint_grammar, parse_bnf
+from mohh.identity import config_id
 from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
 from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
+from mohh.problems import default_problem_registry
 
 
 def verify_run(directory: Path) -> bool:
@@ -74,6 +77,8 @@ def _verify_references(directory: Path, document: dict[str, Any]) -> bool:
     if not checkpoint_path.resolve().is_relative_to(directory.resolve()):
         return False
     config = verify_run_documents(directory, document)
+    if config is None:
+        config = _verify_legacy_run_documents(directory, checkpoint_path, document)
     return config is not None and _verify_checkpoint(
         directory, checkpoint_path, checkpoint, document, config
     )
@@ -119,6 +124,52 @@ def _is_sha256(value: Any) -> bool:
     )
 
 
+def _verify_legacy_run_documents(
+    directory: Path, checkpoint_path: Path, document: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Validate pre-profile configs and return their explicit modern migration."""
+    checkpoint = read_object(checkpoint_path)
+    identity = checkpoint.get("identity")
+    if (
+        checkpoint.get("schema") != "ge-checkpoint-13"
+        or not isinstance(identity, dict)
+        or identity.get("protocol_version") != "ge-search-6"
+    ):
+        return None
+    names = ("grammar.bnf", "config.resolved.json", "provenance.json")
+    if not all(contained_file(directory, name) for name in names):
+        return None
+    raw = read_object(directory / "config.resolved.json")
+    provenance = read_object(directory / "provenance.json")
+    if raw != document["configuration"] or provenance != document["provenance"]:
+        return None
+    if (
+        config_id({"configuration": raw, "provenance": provenance})
+        != document["experiment_id"]
+    ):
+        return None
+    grammar_hash = hashlib.sha256((directory / "grammar.bnf").read_bytes()).hexdigest()
+    if raw.get("grammar_sha256") != grammar_hash:
+        return None
+    try:
+        effective = GEExperimentConfig.from_resolved(raw)
+        normalized = effective.resolved(grammar_hash)
+        search = raw.get("search")
+        if not isinstance(search, dict) or "variation_profile" in search:
+            return None
+        if normalized["search"] != {**search, "variation_profile": "modern"}:
+            return None
+        registry = default_problem_registry()
+        for instance in effective.instances:
+            registry.build(
+                instance.problem.name,
+                **dict(instance.problem.parameters or {}),
+            )
+    except (TypeError, ValueError):
+        return None
+    return normalized
+
+
 def _verify_checkpoint(
     directory: Path,
     checkpoint_path: Path,
@@ -137,12 +188,13 @@ def _verify_checkpoint(
         return False
     schema = saved.get("schema")
     pair = (schema, protocol)
-    current_pair = ("ge-checkpoint-13", "ge-search-6")
+    current_pair = ("ge-checkpoint-14", "ge-search-7")
     legacy_pairs = {
         ("ge-checkpoint-9", "ge-search-1"),
         ("ge-checkpoint-10", "ge-search-2"),
         ("ge-checkpoint-11", "ge-search-4"),
         ("ge-checkpoint-12", "ge-search-5"),
+        ("ge-checkpoint-13", "ge-search-6"),
     }
     legacy = pair in legacy_pairs
     if pair != current_pair and not legacy:

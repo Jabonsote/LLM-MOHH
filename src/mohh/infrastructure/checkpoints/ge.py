@@ -11,7 +11,8 @@ from .codec import digest, encode, json_value, publish_once, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-13"
+_SCHEMA = "ge-checkpoint-14"
+_PROTOCOL = "ge-search-7"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -87,6 +88,7 @@ def load_checkpoint_for_verification(
         ("ge-checkpoint-11", "ge-search-4"),
         ("ge-checkpoint-12", "ge-search-5"),
         ("ge-checkpoint-13", "ge-search-6"),
+        (_SCHEMA, _PROTOCOL),
     }
     if version not in supported:
         raise ValueError("unsupported checkpoint schema for verification")
@@ -97,12 +99,7 @@ def load_checkpoint_for_verification(
     ):
         raise ValueError("checkpoint identity does not match its schema")
     state = document.get("state")
-    if version[0] in {
-        "ge-checkpoint-9",
-        "ge-checkpoint-10",
-        "ge-checkpoint-11",
-        "ge-checkpoint-12",
-    }:
+    if version[0] != _SCHEMA:
         state = _upgrade_legacy_state(state, version[0])
     return identity, read_state(state)
 
@@ -120,6 +117,9 @@ def _upgrade_legacy_state(value: Any, schema: str) -> dict[str, Any]:
     search_config = state.get("search_config")
     if isinstance(search_config, dict):
         normalized = dict(search_config)
+        if "variation_profile" in normalized:
+            raise ValueError("legacy checkpoint cannot declare a variation profile")
+        normalized["variation_profile"] = "modern"
         if schema == "ge-checkpoint-9":
             normalized["rejection_attempt_factor"] = 30
         if schema in {"ge-checkpoint-9", "ge-checkpoint-10"}:
@@ -175,6 +175,7 @@ def _serialize_search_config(config: GESearchConfig | None) -> dict[str, Any] | 
         "codon_values": config.codon_values,
         "rejection_attempt_factor": config.rejection_attempt_factor,
         "reject_duplicate_phenotypes": config.reject_duplicate_phenotypes,
+        "variation_profile": config.variation_profile,
     }
 
 

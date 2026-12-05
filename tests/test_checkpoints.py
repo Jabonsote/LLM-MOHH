@@ -21,6 +21,7 @@ from mohh.infrastructure.checkpoints.codec import (
     json_value,
     read_object,
 )
+from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
 from mohh.infrastructure.checkpoints.validation import read_identity, read_state
 from mohh.search.ge import (
     GEGenerationSnapshot,
@@ -82,22 +83,55 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
     assert restored.variation_events == _state().variation_events
 
 
-def test_checkpoint_round_trip_preserves_rejection_policy(tmp_path):
+@pytest.mark.parametrize(
+    "variation_profile", ["modern", "morales-operator-distributions-v1"]
+)
+def test_checkpoint_round_trip_preserves_variation_profile(tmp_path, variation_profile):
     config = _search_config(
         population_size=2,
         genome_length=3,
         generations=4,
         rejection_attempt_factor=7,
         reject_duplicate_phenotypes=True,
+        variation_profile=variation_profile,
     )
     state = replace(_state(), search_config=config)
-    identity = CheckpointIdentity("retry-policy", "ge-search-6")
-    path = tmp_path / "retry-policy.checkpoint.json"
+    identity = CheckpointIdentity("variation-profile", "ge-search-7")
+    path = tmp_path / "variation-profile.checkpoint.json"
 
     save_checkpoint(path, identity=identity, state=state)
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["schema"] == "ge-checkpoint-14"
+    assert saved["identity"]["protocol_version"] == "ge-search-7"
+    assert saved["state"]["search_config"]["variation_profile"] == variation_profile
     _, restored = load_checkpoint(path, expected_identity=identity)
 
     assert restored.search_config == config
+
+
+def test_legacy_checkpoint_verification_migrates_profile_to_modern(tmp_path):
+    config = _search_config(population_size=2, genome_length=3, generations=4)
+    state = replace(_state(), search_config=config)
+    identity = CheckpointIdentity("legacy-profile", "ge-search-6")
+    path = tmp_path / "legacy-profile.checkpoint.json"
+    save_checkpoint(path, identity=identity, state=state)
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["schema"] = "ge-checkpoint-13"
+    document["identity"]["protocol_version"] = "ge-search-6"
+    del document["state"]["search_config"]["variation_profile"]
+    unsigned = {
+        key: value for key, value in document.items() if key != "checkpoint_sha256"
+    }
+    document["checkpoint_sha256"] = digest(encode(unsigned))
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+    restored_identity, restored = load_checkpoint_for_verification(
+        path, expected_identity=identity
+    )
+
+    assert restored_identity == identity
+    assert restored.search_config is not None
+    assert restored.search_config.variation_profile == "modern"
 
 
 def test_checkpoint_round_trip_preserves_large_codon_domain(tmp_path):

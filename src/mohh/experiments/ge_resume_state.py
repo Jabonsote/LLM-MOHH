@@ -16,6 +16,7 @@ from mohh.infrastructure.checkpoints import (
     generation_snapshot,
     load_checkpoint,
 )
+from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
 from mohh.problems import default_problem_registry
 from mohh.problems.contracts import Problem
 from mohh.search.ge.models import GEGenerationSnapshot
@@ -32,6 +33,7 @@ class InterruptedRun:
     instances: dict[str, Problem]
     provenance: dict[str, Any]
     experiment_id: str
+    source_experiment_id: str
     snapshot: GEGenerationSnapshot
 
 
@@ -40,14 +42,23 @@ def load_interrupted_run(source: Path) -> InterruptedRun:
     _validate_source(source)
     grammar_bytes = (source / "grammar.bnf").read_bytes()
     grammar = _parse_grammar(grammar_bytes)
-    config, provenance, experiment_id = _load_configuration(source, grammar_bytes)
+    config, provenance, experiment_id, source_experiment_id = _load_configuration(
+        source, grammar_bytes
+    )
     instances = build_instances(config)
     config = resolve_moea_configuration(config, instances)
-    snapshot = latest_snapshot(source, experiment_id, grammar)
+    snapshot = latest_snapshot(source, source_experiment_id, grammar)
     if snapshot.generation >= config.search.generations:
         raise ValueError("checkpoint already reached the configured budget")
     return InterruptedRun(
-        config, grammar, grammar_bytes, instances, provenance, experiment_id, snapshot
+        config,
+        grammar,
+        grammar_bytes,
+        instances,
+        provenance,
+        experiment_id,
+        source_experiment_id,
+        snapshot,
     )
 
 
@@ -84,27 +95,53 @@ def _parse_grammar(source: bytes) -> Grammar:
 
 def _load_configuration(
     source: Path, grammar_bytes: bytes
-) -> tuple[GEExperimentConfig, dict[str, Any], str]:
+) -> tuple[GEExperimentConfig, dict[str, Any], str, str]:
     resolved = read_object(source / "config.resolved.json")
     provenance = read_object(source / "provenance.json")
     grammar_hash = hashlib.sha256(grammar_bytes).hexdigest()
     config = GEExperimentConfig.from_resolved(resolved)
-    if config.resolved(grammar_hash) != resolved:
+    effective = config.resolved(grammar_hash)
+    if effective != _migrate_legacy_search_profile(resolved):
         raise ValueError("persisted effective configuration is inconsistent")
-    experiment_id = config_id({"configuration": resolved, "provenance": provenance})
-    return config, provenance, experiment_id
+    source_id = config_id({"configuration": resolved, "provenance": provenance})
+    current_id = config_id({"configuration": effective, "provenance": provenance})
+    return config, provenance, current_id, source_id
+
+
+def _migrate_legacy_search_profile(value: dict[str, Any]) -> dict[str, Any]:
+    """Migrate a resolved search config without a profile to the modern default."""
+    migrated = dict(value)
+    search = migrated.get("search")
+    if isinstance(search, dict) and "variation_profile" not in search:
+        migrated["search"] = {**search, "variation_profile": "modern"}
+    return migrated
 
 
 def latest_snapshot(
-    source: Path, experiment_id: str, grammar: Grammar
+    source: Path, source_experiment_id: str, grammar: Grammar
 ) -> GEGenerationSnapshot:
-    identity = CheckpointIdentity(experiment_id, "ge-search-6")
     paths = (source / "checkpoints").glob("generation-*.json")
     candidates = sorted(paths, key=lambda path: _generation_number(path))
     for path in reversed(candidates):
         if path.is_symlink() or not path.is_file():
             continue
-        _, state = load_checkpoint(path, expected_identity=identity)
+        checkpoint = read_object(path)
+        identity_document = checkpoint.get("identity")
+        protocol = (
+            identity_document.get("protocol_version")
+            if isinstance(identity_document, dict)
+            else None
+        )
+        if not isinstance(protocol, str) or not protocol:
+            protocol = "ge-search-7"
+        schema = checkpoint.get("schema")
+        identity = CheckpointIdentity(source_experiment_id, protocol)
+        if (schema, protocol) == ("ge-checkpoint-14", "ge-search-7"):
+            _, state = load_checkpoint(path, expected_identity=identity)
+        else:
+            _, state = load_checkpoint_for_verification(
+                path, expected_identity=identity
+            )
         if path.name != f"generation-{state.generation:04}.json":
             raise ValueError("checkpoint filename and generation disagree")
         snapshot = generation_snapshot(state)
