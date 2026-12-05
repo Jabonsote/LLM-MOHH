@@ -27,6 +27,21 @@ def test_provider_generator_renders_parses_and_records_request():
     assert provider.request_records[0].request_id == "llamea-0"
 
 
+def test_provider_generator_sends_effective_generation_parameters():
+    provider = MockProvider(LlmResponse("candidate-2", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        str,
+        str,
+        parameters=(("temperature", 0.2),),
+    )
+
+    generator("candidate-1", 0)
+
+    assert provider.request_records[0].parameters == (("temperature", 0.2),)
+
+
 def test_provider_generator_supports_verified_replay():
     request = LlmRequest("candidate-1", "mock", request_id="replay-0")
     response = LlmResponse(
@@ -62,13 +77,23 @@ def test_generator_checkpoint_resumes_matching_replay_position():
         for index, request in enumerate(requests)
     )
     generator = LlmProposalGenerator(
-        ReplayProvider(responses), "mock", str, str, request_id_prefix="resume"
+        ReplayProvider(responses),
+        "mock",
+        str,
+        str,
+        request_id_prefix="resume",
+        configuration_id="prompt-template-v1",
     )
     assert generator("candidate-1", 0) == "proposal-0"
     state = generator.snapshot_state()
 
     resumed = LlmProposalGenerator(
-        ReplayProvider(responses), "mock", str, str, request_id_prefix="resume"
+        ReplayProvider(responses),
+        "mock",
+        str,
+        str,
+        request_id_prefix="resume",
+        configuration_id="prompt-template-v1",
     )
     resumed.restore_state(state)
     assert resumed("candidate-2", 1) == "proposal-1"
@@ -80,9 +105,74 @@ def test_generator_checkpoint_resumes_matching_replay_position():
         str,
         str,
         request_id_prefix="resume",
+        configuration_id="prompt-template-v1",
     )
     with pytest.raises(ValueError, match="provider state"):
         incompatible.restore_state(state)
+
+
+def test_generator_checkpoint_rejects_changed_prompt_configuration_before_restore():
+    request = LlmRequest("candidate", "mock", request_id="identity-0")
+    response = LlmResponse(
+        "proposal",
+        "mock",
+        request_id=request.request_id,
+        prompt_sha256=request.prompt_sha256,
+        effective_sha256=request.effective_sha256,
+        parameters=request.parameters,
+    )
+    responses = (response,)
+    source_provider = ReplayProvider(responses)
+    source = LlmProposalGenerator(
+        source_provider,
+        "mock",
+        str,
+        str,
+        request_id_prefix="identity",
+        configuration_id="prompt-v1",
+    )
+    source("candidate", 0)
+    checkpoint = source.snapshot_state()
+
+    target_provider = ReplayProvider(responses)
+    target = LlmProposalGenerator(
+        target_provider,
+        "mock",
+        lambda candidate: f"changed:{candidate}",
+        str,
+        request_id_prefix="identity",
+        configuration_id="prompt-v2",
+    )
+    before = target.snapshot_state()
+    with pytest.raises(ValueError, match="does not match"):
+        target.restore_state(checkpoint)
+
+    assert target.snapshot_state() == before
+    assert target_provider.snapshot_state()["index"] == 0
+
+
+def test_generator_checkpoint_rejects_changed_parameters_before_restore():
+    source = LlmProposalGenerator(
+        MockProvider(LlmResponse("unused", "mock")),
+        "mock",
+        str,
+        str,
+        configuration_id="sampling-v1",
+        parameters=(("temperature", 0.2),),
+    )
+    checkpoint = source.snapshot_state()
+    target = LlmProposalGenerator(
+        MockProvider(LlmResponse("unused", "mock")),
+        "mock",
+        str,
+        str,
+        configuration_id="sampling-v1",
+        parameters=(("temperature", 0.7),),
+    )
+
+    with pytest.raises(ValueError, match="does not match"):
+        target.restore_state(checkpoint)
+    assert target.requests_used == 0
 
 
 def test_replay_checkpoint_rejects_invalid_cursor_without_mutation():
@@ -126,6 +216,7 @@ def test_llamea_json_checkpoint_resumes_replay_provider(tmp_path):
             str,
             int,
             request_id_prefix="search",
+            configuration_id="prompt-template-v1",
         )
 
     kwargs = {
