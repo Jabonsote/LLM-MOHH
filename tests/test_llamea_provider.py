@@ -9,7 +9,13 @@ from mohh.infrastructure.checkpoints import (
 )
 from mohh.infrastructure.llm import MockProvider, ReplayProvider
 from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
-from mohh.search.llamea import LLaMEAConfig, LlmProposalGenerator, run_llamea
+from mohh.search.llamea import (
+    LLaMEAConfig,
+    LlmGenerationConfig,
+    LlmProposalGenerator,
+    build_proposal_generator,
+    run_llamea,
+)
 from mohh.search.llamea.feedback import FeedbackArtifact
 
 
@@ -279,6 +285,62 @@ def test_provider_generator_supports_explicit_feedback_in_llamea_contract():
     feedback = FeedbackArtifact("ranking", "ctx-1", {"candidate-1": 1.0})
     assert generate.generate_with_feedback("candidate-1", 0, feedback) == "candidate-2"
     assert provider.request_records[0].prompt_sha256
+
+
+def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores():
+    provider = MockProvider(LlmResponse("proposal", "mock"))
+    generator = build_proposal_generator(
+        LlmGenerationConfig("mock", "mock", max_requests=2),
+        {"mock": lambda _config: provider},
+        lambda candidate: str(candidate),
+        str,
+    )
+
+    run_llamea(
+        "incumbent",
+        LLaMEAConfig(iterations=2),
+        generate=generator,
+        generate_with_feedback=generator.generate_with_feedback,
+        feedback_factory=lambda *_: FeedbackArtifact(
+            "ranking", "snapshot-1", {"incumbent": 2.5}
+        ),
+        evaluate_cohort=lambda cohort: tuple(1.0 for _ in cohort),
+        candidate_fingerprint=str,
+    )
+
+    disabled_prompt = "incumbent"
+    ranking_prompt = (
+        "incumbent\n\nRanking feedback (lower is better): "
+        '{"context_id":"snapshot-1","scores":{"incumbent":2.5}}'
+    )
+    assert [record.prompt_sha256 for record in provider.request_records] == [
+        LlmRequest(disabled_prompt, "mock").prompt_sha256,
+        LlmRequest(ranking_prompt, "mock").prompt_sha256,
+    ]
+
+
+def test_disabled_feedback_bypasses_custom_feedback_renderer():
+    provider = MockProvider(LlmResponse("proposal", "mock"))
+    rendered = []
+    generator = build_proposal_generator(
+        LlmGenerationConfig("mock", "mock"),
+        {"mock": lambda _config: provider},
+        str,
+        str,
+        render_feedback=lambda candidate, feedback: (
+            rendered.append(feedback) or f"{candidate}:{dict(feedback.values)}"
+        ),
+    )
+
+    generator.generate_with_feedback(
+        "incumbent", 0, FeedbackArtifact("disabled", None, {}, "no cohort")
+    )
+
+    assert rendered == []
+    assert (
+        provider.request_records[0].prompt_sha256
+        == LlmRequest("incumbent", "mock").prompt_sha256
+    )
 
 
 def test_provider_generator_enforces_request_budget():

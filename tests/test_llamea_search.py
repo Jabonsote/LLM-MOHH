@@ -908,9 +908,22 @@ def test_llamea_rejects_invalid_feedback_artifact():
             1,
             LLaMEAConfig(iterations=2),
             generate=lambda *_: 2,
+            generate_with_feedback=lambda *_: 2,
             evaluate_cohort=_candidate_scores,
             candidate_fingerprint=lambda candidate: repr(candidate),
             feedback_factory=lambda *_: None,
+        )
+
+
+def test_llamea_rejects_feedback_factory_without_feedback_aware_generator():
+    with pytest.raises(ValueError, match="feedback-aware generator"):
+        run_llamea(
+            1,
+            LLaMEAConfig(iterations=2),
+            generate=lambda *_: 2,
+            evaluate_cohort=_candidate_scores,
+            candidate_fingerprint=lambda candidate: repr(candidate),
+            feedback_factory=lambda *_: FeedbackArtifact("disabled", None, {}),
         )
 
 
@@ -949,6 +962,7 @@ def test_llamea_rejects_feedback_from_a_different_ranking_snapshot():
             "cx",
             LLaMEAConfig(iterations=2),
             generate=lambda _candidate, _iteration: "ox",
+            generate_with_feedback=lambda _candidate, _iteration, _feedback: "ox",
             evaluate_cohort=evaluator,
             candidate_fingerprint=repr,
             feedback_factory=stale_feedback,
@@ -983,7 +997,7 @@ def test_llamea_runs_with_provider_feedback_adapter():
     assert result.incumbent == 1
     assert result.feedback[0].reason == "no_comparable_cohort"
     assert result.feedback[1].context_id == "ctx-1"
-    assert prompts == ["1:disabled:None", "1:ranking:ctx-1"]
+    assert prompts == ["1:ranking:ctx-1"]
     assert all(record.prompt_sha256 for record in provider.request_records)
 
 

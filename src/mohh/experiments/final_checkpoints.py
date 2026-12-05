@@ -41,6 +41,15 @@ class FinalCheckpointBatch:
             state.status is FinalCheckpointStatus.CAPTURED for state in self.states
         )
 
+    @property
+    def missing(self) -> tuple[FinalCheckpointState, ...]:
+        """Requested budgets that did not produce a usable checkpoint."""
+        return tuple(
+            state
+            for state in self.states
+            if state.status is FinalCheckpointStatus.NOT_CAPTURED
+        )
+
 
 def checkpoint_batch_from_results(
     template: FinalObservation,

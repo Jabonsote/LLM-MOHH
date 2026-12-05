@@ -38,17 +38,23 @@ Se añadieron el parser estricto de configuración, la resolución del diseño
 experimental, el preflight del manifiesto/split/evaluadores/presupuestos, la
 verificación de emparejamiento de cohortes y un serializer de ejecuciones que
 conserva evidencia de checkpoints capturados y no capturados. Se separaron
-orquestación y ejecución de celdas; el orquestador pasó de 257 a 95 líneas. La
-API de checkpoints también puede devolver observaciones parciales y estado por
-presupuesto, aunque el runner aún usa el modo estricto y aborta si falta uno.
+orquestación, ejecución de celdas, construcción de observaciones y persistencia;
+el orquestador pasó de 257 a 95 líneas. Los checkpoints parciales se conservan,
+se persisten las observaciones disponibles y el run termina con estado `partial`
+sin publicar marcos incompletos.
 
-Verificación de árbol sucio: 1,257 pruebas aprobadas y 8 omitidas; cobertura de
-líneas 90.08% y ramas 81.47%; Ruff, formato y Mypy (213 módulos) pasan. La suite
+El manifiesto captura automáticamente commit, estado del árbol, hash de código,
+lock y versiones instaladas. El feedback activo se agrega al prompt efectivo;
+la política inactiva usa el prompt base y rechaza una fábrica de feedback sin
+generador compatible. Verificación de árbol sucio: 1,266 pruebas aprobadas y 7
+omitidas; cobertura de líneas 90.16% y ramas 81.51%; Ruff, formato y Mypy (215
+módulos) pasan. La suite
 no ejecuta búsquedas GE/LLaMEA de producción. El runner permite inyectar un
 resolver confiable, pero la CLI aún no resuelve artefactos generados de forma
 segura. El muestreo de población es una política reproducible nueva sin
-equivalencia demostrada con Morales. Por ello, este trabajo es parcial y no
-acepta el incremento ni cambia el contador formal 0/26.
+equivalencia demostrada con Morales. Strong priors siguen sin implementar y la
+cooperación no tiene ledger histórico persistente. Por ello, este trabajo es
+parcial y no acepta el incremento ni cambia el contador formal 0/26.
 
 ### 2026-12-04 — `f86a922b6bc143fd23e015ac17b789c83c861207`
 

@@ -1,5 +1,6 @@
 """LLM-backed proposal generation without code execution or fitness logic."""
 
+import json
 from collections.abc import Callable, Mapping
 
 from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
@@ -42,9 +43,7 @@ class LlmProposalGenerator:
         self._model = model
         self._render = render
         self._parse = parse
-        self._render_feedback = render_feedback or (
-            lambda candidate, _feedback: self._render(candidate)
-        )
+        self._render_feedback = render_feedback or self._render_with_feedback
         self._validate = validate
         self._request_id_prefix = request_id_prefix
         self._ordinal = 0
@@ -64,7 +63,12 @@ class LlmProposalGenerator:
         self, incumbent: object, iteration: int, feedback: FeedbackArtifact
     ) -> object:
         """Generate through the provider using an explicit feedback artifact."""
-        return self._complete(self._render_feedback(incumbent, feedback))
+        prompt = (
+            self._render(incumbent)
+            if feedback.policy == "disabled"
+            else self._render_feedback(incumbent, feedback)
+        )
+        return self._complete(prompt)
 
     def snapshot_state(self) -> dict[str, object]:
         """Capture resumable state only for a named generation configuration."""
@@ -140,3 +144,16 @@ class LlmProposalGenerator:
         if self._validate is not None:
             self._validate(response.text)
         return self._parse(response.text)
+
+    def _render_with_feedback(
+        self, candidate: object, feedback: FeedbackArtifact
+    ) -> str:
+        prompt = self._render(candidate)
+        if feedback.policy == "disabled":
+            return prompt
+        payload = json.dumps(
+            {"context_id": feedback.context_id, "scores": dict(feedback.values)},
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return f"{prompt}\n\nRanking feedback (lower is better): {payload}"

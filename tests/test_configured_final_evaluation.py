@@ -13,7 +13,9 @@ from mohh.experiments.final_run_config import parse_final_run_config
 from mohh.operators.permutation import cycle_pair, ordered_pair, pmx_pair
 
 
-def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_path):
+def test_configured_final_run_executes_declared_matrix_and_persists_replay(
+    tmp_path, monkeypatch
+):
     dataset = tmp_path / "dataset"
     dataset.mkdir()
     instance_path = dataset / "KC-small.txt"
@@ -101,6 +103,14 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
         "captured",
     ]
     assert execution["checkpoints"][0]["front"]["shape"][1] == 2
+    provenance = json.loads(
+        (result.run.directory.parent.parent / "provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert provenance["software"]["source_commit"]
+    assert provenance["software"]["dirty_tree"] is True
+    assert provenance["software"]["dependencies"]["pymoo"]
     raw = result.run.directory / "raw" / "final-observations.json"
     plan_path = result.run.directory / "raw" / "final-evaluation-plan.json"
     observations = read_final_observations(raw)
@@ -109,6 +119,29 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
     frame_name = str(result.frame_artifacts[0]["path"]).split("/")[-1]
     frame = result.run.directory / "results" / frame_name
     assert verify_final_frame_artifact(frame, raw)
+
+    from mohh.experiments.final_run_execution import FinalCellBatch
+
+    missing = ({"candidate_id": "candidate-ge", "budget_id": "late"},)
+    monkeypatch.setattr(
+        "mohh.experiments.configured_final_evaluation.evaluate_final_cells",
+        lambda *_args: FinalCellBatch((), missing),
+    )
+    partial = run_configured_final_evaluation(
+        config,
+        tmp_path / "partial-results",
+        operator_resolver=operators.__getitem__,
+    )
+
+    assert partial.status == "partial"
+    assert partial.missing_checkpoints == missing
+    statuses = [
+        json.loads(path.read_text())
+        for path in sorted(partial.run.directory.glob("status-*.json"))
+    ]
+    assert statuses[-1]["status"] == "partial"
+    assert (partial.run.directory / "raw/final-observations.json").is_file()
+    assert not tuple((partial.run.directory / "results").glob("final-frame-*.json"))
 
 
 def _candidate(method, operator_id):

@@ -1,0 +1,234 @@
+# Ampliación de la meta — LLaMEA, marco común y fidelidad científica
+
+## Propósito
+
+Ampliar el checkpoint de continuidad con la auditoría entregada el 2026-12-05.
+El resultado esperado es un framework funcional de inicio a fin, compatible,
+adaptable y estable, que preserve las reglas científicas de Morales. La
+generación GE y LLaMEA puede diferir; la evaluación de su desempeño debe usar el
+mismo servicio y contexto científico.
+
+## Referencias fijadas
+
+| Fuente | Commit | Uso |
+|---|---|---|
+| `AdrianMP1/MOHH-Specialized-Operators` | `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` | Búsqueda, fitness, ranking, MOEA y evaluación final |
+| `Jabonsote/mohh` (cluster) | `bc3bed22279f13928561e85d4b56b3396e79866a` | Funcionalidad de LLaMEA, proveedores, prompts, priors y costes |
+| `Jabonsote/LLM-MOHH` | HEAD efectivo en cada incremento | Implementación que se audita y modifica |
+
+Cluster no es oráculo del fitness: su normalización/clipping durante búsqueda,
+ranking de panel y desempate por HV no sustituyen el ranking de Morales.
+
+## Contratos científicos que no deben cambiar accidentalmente
+
+1. Los candidatos pendientes se evalúan mediante el evaluador compartido.
+2. Los frentes válidos de entrenamiento actualizan el archivo histórico por
+   instancia; los candidatos rechazados no pierden su contribución histórica.
+3. El HV de búsqueda usa el nadir histórico crudo común a la cohorte.
+4. El ranking de cada instancia ordena HV descendente y promedia posiciones en
+   empates; el fitness es la media de ranks y se minimiza.
+5. Búsqueda y evaluación final son protocolos separados. La normalización,
+   `comprobate`, referencia 1.1 y medianas pertenecen a evaluación final.
+6. Métricas auxiliares, duplicación, coste y diversidad no alteran el fitness.
+7. LLaMEA compara incumbente y propuesta en el mismo snapshot; nunca compara
+   scores de cohortes incompatibles.
+8. Empate y aceptación de LLaMEA son política de reemplazo explícita, no una
+   extensión silenciosa del fitness de Morales.
+
+## Trabajo añadido a la meta
+
+Los estados describen la evidencia actual, no una promesa. Revalidar contra el
+HEAD al iniciar cada actividad.
+
+| Área | Estado inicial | Cierre requerido |
+|---|---|---|
+| Fitness común Morales | PARTIAL | Diferencial por instancia, archivo, nadir, HV, ranks, empates y media de ranks contra el código fijado |
+| Contexto compartido | PARTIAL | Incluir todas las condiciones que cambian resultados y demostrar poblaciones iniciales efectivamente emparejadas |
+| LLaMEA end-to-end | PARTIAL | Priors opcionales, generación, extracción, evaluación común, ranking conjunto, aceptación, persistencia y reanudación |
+| Strong priors | NOT_IMPLEMENTED | `run_llamea()` recibe un candidato inicial; no existe catálogo, evaluación conjunta ni selección del incumbente entre priors |
+| Estrategias generativas | UNVERIFIED | Recuperar/refactorizar `create` y `refine`; registrar por separado la fuente del prompt y el incumbente con el que compite la propuesta |
+| Feedback habilitado | PARTIAL | El renderer predeterminado ahora agrega snapshot y scores al prompt; faltan escalado de contexto y validación experimental con proveedores/replay |
+| Feedback deshabilitado | PARTIAL | Se usa el prompt base y se omite el renderer de feedback; falta probar filtración indirecta por historial, nombres, instrucciones y resultados |
+| Fallos LLM | PARTIAL | Truncado, error proveedor, parseo, contrato, política de seguridad, ejecución y fallo MOEA tienen estados distintos; preservar incumbente y continuar si procede |
+| Selección LLaMEA | PARTIAL | Comparar padre e hijo en un único snapshot; persistir decisión ante aceptación y rechazo; aplicar política explícita de empate |
+| Priors y fitness | UNVERIFIED | Prohibir atribuir al prior el score del incumbente o reutilizar rank de cohorte previa |
+| Costos y presupuestos | PARTIAL | Contabilizar solicitud lógica, intentos, respuestas, tokens, coste, candidatos y evaluaciones objetivo; terminar controladamente |
+| Proveedores | PARTIAL | Verificar Ollama, vLLM y proveedores soportados, parámetros/endpoint, retries, timeout, respuesta, uso, replay y reanudación |
+| Cooperación | PARTIAL | La evaluación por lotes calcula snapshots separados y agrega fitness, pero no hay ledger persistente cooperativo por MOEA/instancia |
+| Persistencia de búsqueda | PARTIAL | Reconstruir incumbente/propuesta, frentes, archivo, nadir, HV/ranks, snapshot, decisión, genealogía y costes sin repetir MOEA/LLM |
+| Artefactos de operador | BLOCKED | Identidad content-addressed ligada al contenido real; exportación GE/LLaMEA común; resolver y ejecución con aislamiento |
+| Evaluación final | PARTIAL | Cuatro marcos, pooling de evaluadores, dimensiones completas, población común, presupuestos, mediana superior y diferencial con Morales |
+
+## Auditoría paralela del HEAD `9ec7df0`
+
+La revisión de priors y cooperación confirmó lo siguiente:
+
+- **Strong priors: NOT_IMPLEMENTED.** `run_llamea()` acepta un solo candidato
+  inicial. Los archivos de referencia en `plan/ref-cluster/` no constituyen
+  funcionalidad de producción. El loop (1+1) existente sí puede reutilizarse.
+- **Cooperación por lote: PARTIAL.** Hay evaluación/snapshots independientes
+  por MOEA, media de fitness configurable y equivalencia estática de un MOEA.
+  No hay ledger histórico cooperativo persistente ni reproducción de decisiones
+  multi-iteración. El agregador inyectable debe validar también cohortes iguales;
+  la etiqueta del snapshot debe coincidir con su MOEA efectivo.
+- **Reanudación de priors y cooperación: NOT_IMPLEMENTED.** Faltan catálogo,
+  cursor/orden y resultados vinculados a snapshots, así como restauración sin
+  volver a ejecutar MOEAs.
+- Estas conclusiones son inspección estática; no equivalen a una prueba de
+  fidelidad científica ni cambian los criterios de aceptación.
+
+### Revisión supervisora de riesgos científicos
+
+- **Semillas por instancia: UNVERIFIED / FAIL como equivalencia demostrada.**
+  La semilla actual se deriva de la posición de la instancia en el manifiesto;
+  reordenarlo puede cambiar resultados. Falta contrastar el flujo real de
+  semillas contra Morales y persistir la población efectiva.
+- **Política GE para mappings inválidos: PARTIAL.** Los productores reintentan
+  y filtran candidatos antes de evaluar; agotado el límite, la búsqueda falla.
+  Falta decidir/replicar el tratamiento del protocolo y guardar cada intento y
+  causa sin confundirlo con fallo de MOEA.
+- **Fallos de propuesta LLaMEA: FAIL en continuidad.** Excepciones de proveedor,
+  parseo o validación pueden propagarse sin transición que conserve y registre
+  el incumbente. Falta distinguir fallo de candidato de fallo de infraestructura
+  y continuar cuando sea recuperable.
+- **Feedback: PARTIAL.** El proveedor puede incluir contexto/scores y acepta un
+  renderer; falta una prueba directa del renderer predeterminado y una prueba
+  negativa de filtración indirecta cuando feedback está desactivado.
+- **Contabilidad GE: PARTIAL.** El contador llamado `evaluations` cuenta
+  miembros de cohorte, incluidos padres evaluados; separar candidatos nuevos,
+  evaluaciones MOEA, intentos rechazados y participaciones de ranking.
+- **Población inicial GE/LLaMEA: PARTIAL.** La semilla compartida no demuestra
+  población efectiva común. El evaluador LLaMEA no conserva actualmente la
+  población inicial efectiva para comprobar igualdad.
+- El supervisor prioriza semillas y transiciones de fallos antes de ampliar
+  métricas. Las referencias de código y los casos pendientes quedan listados
+  aquí; verificar que aún corresponden al HEAD antes de editarlos.
+
+### Corrección de composición de feedback
+
+El renderer predeterminado ahora incluye contexto y scores del snapshot cuando
+la política está activa. La composición acepta renderer inyectado; si existe
+`feedback_factory` sin generador que soporte feedback, la búsqueda lo rechaza
+al inicio. Cuando la política es `disabled`, se manda exactamente el prompt
+base y se omite el renderer personalizado. Pruebas mock comparan hashes del
+prompt efectivo. Este cierre es parcial: no valida aún los datos indirectos de
+historial ni el comportamiento en todos los proveedores reales.
+
+## Diseño de generación y comparación LLaMEA
+
+Cada iteración debe persistir, como mínimo:
+
+- `incumbent_id`, `proposal_id` y `operator_artifact_id` distintos.
+- Estrategia: `create`, `refine` u otra registrada; `prompt_parent_id` no se
+  confunde con `incumbent_id`.
+- Cohorte y snapshot utilizados para el fitness de ambos.
+- Resultados por instancia, archivo/nadir versionado, HV, rank y fitness.
+- Política y resultado de aceptación, motivo y nuevo incumbente.
+- Feedback solicitado, aplicado y enviado; identidad de los datos fuente.
+- Consulta, intentos, respuesta original, tokens, latencia, costo y estado.
+- Artefactos y errores necesarios para repetir el análisis sin otra consulta.
+
+El presupuesto inicial consumido por priors se reporta aparte de consultas LLM,
+pero cuenta como trabajo de evaluación. Si el incumbente ya dispone de una
+evaluación compatible, solo se evalúa la propuesta pendiente; si cambia el
+contexto, ambos se vuelven a comparar en un contexto común o la comparación se
+rechaza.
+
+## Fallos y política de continuidad
+
+- Una respuesta truncada o inválida no recibe HV, rank ni fitness sintético.
+- Un error del proveedor no se registra como operador de bajo desempeño.
+- Una propuesta no evaluable no reemplaza al incumbente.
+- La búsqueda continúa mientras exista presupuesto y el error sea recuperable;
+  cualquier parada se registra con causa, etapa y contadores.
+- No publicar ranking parcial si faltan instancias necesarias.
+- Los reintentos pertenecen al mismo request lógico, pero tienen identidad y
+  coste propios.
+- Una corrida con presupuestos MOEA no alcanzados se marca `partial`, conserva
+  evidencia capturada y no publica marcos incompletos como completos.
+
+## Feedback: controles experimentales
+
+Los perfiles con y sin feedback son tratamientos distintos.
+
+| Control | Feedback activo | Feedback inactivo |
+|---|---|---|
+| Métricas incluidas | Campos y snapshot explícitos | Ningún dato de desempeño |
+| Prompt persistido | Mensajes exactos enviados | Mensajes exactos enviados |
+| Historial | Referencias y procedencia verificables | Excluir resúmenes/ranks que filtren calidad |
+| Validación | Rechazar score desactualizado, ajeno o sin snapshot | Rechazar cualquier campo derivado de desempeño |
+| Selección evolutiva | Fitness común de Morales | El mismo fitness común de Morales |
+
+El test debe inspeccionar el prompt efectivo, no solo la configuración declarada.
+
+## Cooperación y extensibilidad
+
+- Mantener archivos de búsqueda independientes por MOEA e instancia.
+- Calcular primero el fitness de Morales dentro de cada MOEA.
+- Definir y versionar la agregación entre MOEAs sin fusionar archivos ni cambiar
+  el fitness base.
+- El caso de un MOEA debe reproducir el modo no cooperativo con las mismas
+  semillas, cohortes y decisiones.
+- GE, LLaMEA, CX y PMX comparten validación semántica y evaluación final;
+  adaptadores específicos no duplican ranking, persistencia ni protocolo MOEA.
+- Proveedores, estrategias generativas, métricas y formatos deben poder
+  añadirse detrás de contratos pequeños sin cambiar el núcleo científico.
+
+## Pruebas nuevas exigidas por esta ampliación
+
+| ID | Verificación |
+|---|---|
+| LLMEA-PRIOR-01 | Varios priors evaluados en un mismo contexto y sus frentes entran al histórico |
+| LLMEA-PRIOR-02 | Coste de prior contado y score no atribuido a otro operador |
+| LLMEA-GEN-01 | `create` y `refine` registran prompt-parent e incumbente por separado |
+| LLMEA-FEEDBACK-01 | Feedback habilitado llega al prompt efectivo con IDs fuente |
+| LLMEA-FEEDBACK-02 | Feedback obsoleto, ajeno o sin snapshot se rechaza |
+| LLMEA-FEEDBACK-03 | Perfil sin feedback no expone métrica ni resumen derivado |
+| LLMEA-FAIL-01 | Truncado, fallo proveedor, extracción, contrato, sandbox y MOEA no reciben fitness ficticio |
+| LLMEA-FAIL-02 | Propuesta fallida conserva incumbente y la búsqueda consume presupuesto de forma controlada |
+| LLMEA-SELECT-01 | Padre/hijo se rankean juntos en el mismo snapshot |
+| LLMEA-SELECT-02 | Rechazo conserva historial y persiste fitness actualizado del incumbente |
+| LLMEA-SELECT-03 | Empate sigue la política declarada, sin desempate de HV implícito |
+| LLMEA-REPLAY-01 | Replay reproduce prompts, respuestas, decisiones y contadores |
+| COOP-01 | Ledger aislado por MOEA e instancia |
+| COOP-02 | Un MOEA cooperativo equivale a su ejecución individual |
+| COOP-03 | Tres MOEAs agregan fitness sin fusionar sus archivos |
+| COMMON-01 | Un operador común por GE y LLaMEA produce el mismo resultado bajo contexto idéntico |
+| PERSIST-01 | Reanálisis reconstruye decisión sin consultar LLM ni repetir MOEA |
+
+Las pruebas deben usar mocks/replay o modelos locales pequeños. No realizar
+llamadas pagadas ni usar test para diseñar feedback, prompts o políticas.
+
+## Criterio de ingeniería
+
+- Revisar el estado y el tamaño antes de añadir una abstracción.
+- Mantener funciones, variables y módulos con una responsabilidad identificable;
+  respetar los límites documentados de tamaño sin dividir artificialmente.
+- Evitar duplicar el fitness o los procedimientos de Morales.
+- Versionar contratos, configuración y artefactos; las opciones experimentales
+  deben ser explícitas y reproducibles.
+- Ejecutar prueba dirigida, regresión completa, Ruff, formato, Mypy, arquitectura
+  y validación científica pertinente después de cada cambio de núcleo.
+- Mantener evidencia por HEAD/commit y registrar skips y gates fallidos.
+- No afirmar fidelidad, compatibilidad o estabilidad solo porque el flujo termina:
+  exigir pruebas diferenciales, replay, checkpoint/reanudación y artefactos
+  verificables.
+
+## Próxima secuencia consolidada
+
+1. Verificar el árbol, ejecutar la suite y preservar evidencia del checkpoint.
+2. Auditar y demostrar diferencialmente semillas, poblaciones iniciales,
+   inicialización, mapping inválido, regeneración, duplicados y reemplazo GE.
+3. Añadir transiciones explícitas a fallos recuperables de LLaMEA: conservar
+   incumbente, contabilizar intento y continuar sin fitness ficticio.
+4. Terminar evaluación final parcial, checkpoints y artefactos verificables.
+5. Integrar strong priors, estrategias create/refine y persistencia del feedback
+   en perfiles activos e inactivos; validar la ausencia de filtraciones.
+6. Ligar artefactos GE/LLaMEA al contenido ejecutable y verificar el IPC del
+   sandbox sin ejecutar código generado en el coordinador.
+7. Cerrar cooperación histórica por MOEA/instancia y validar modo single-MOEA.
+8. Ejecutar una integración reducida completa con instancias reales autorizadas,
+   modelo local pequeño y presupuestos/repeticiones reducidos.
+9. Completar diferencial de búsqueda/evaluación con Morales y recuperar métricas
+   originales/persistencia que falten.
+10. Solo entonces aceptar incrementos y ampliar experimentos.

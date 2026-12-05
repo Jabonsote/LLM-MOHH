@@ -53,7 +53,14 @@ class ExperimentRun:
         self, status: str, details: dict[str, Any] | None = None
     ) -> Path:
         """Append a numbered status snapshot without rewriting prior evidence."""
-        if status not in {"created", "running", "completed", "failed", "interrupted"}:
+        if status not in {
+            "created",
+            "running",
+            "completed",
+            "partial",
+            "failed",
+            "interrupted",
+        }:
             raise ValueError("unsupported experiment status")
         snapshots = sorted(self.directory.glob("status-*.json"))
         sequence = len(snapshots)

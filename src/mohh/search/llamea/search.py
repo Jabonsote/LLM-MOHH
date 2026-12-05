@@ -37,6 +37,8 @@ def run_llamea(
 ) -> LLaMEAResult[Candidate]:
     """Run or resume search only at complete iteration boundaries."""
     validate_run_limit(max_new_iterations)
+    if feedback_factory is not None and generate_with_feedback is None:
+        raise ValueError("feedback factory requires a feedback-aware generator")
     generator_callback = generate_with_feedback or generate
     state = _start_state(
         initial,

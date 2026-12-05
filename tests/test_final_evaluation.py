@@ -18,6 +18,8 @@ from mohh.evaluation.final import (
     evaluate_final_frame,
     evaluate_final_frames,
 )
+from mohh.evaluation.final_plan import FinalEvaluationPlan
+from mohh.evaluation.final_plan_contracts import FinalEvaluationCell, PlannedEvaluator
 from mohh.experiments import (
     ExperimentStore,
     observations_from_checkpoints,
@@ -28,6 +30,7 @@ from mohh.experiments.final_artifact_payloads import (
     json_bytes,
     raw_observations_payload,
 )
+from mohh.experiments.final_evaluation import publish_partial_final_evaluation
 from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.operators.permutation import permutation_pair
@@ -107,6 +110,47 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
         assert all(np.isfinite(score.hypervolume) for score in frame.scores)
         assert len(frame.median_fronts) == len(frame.candidate_ids) * 2
     assert frame.protocol_version == "final-hv-v3"
+
+
+def test_partial_evaluation_persists_raw_evidence_without_publishing_frames(tmp_path):
+    evaluator_settings = {"population_size": 4}
+    evaluator = PlannedEvaluator("moead-v1", evaluator_settings)
+    cells = tuple(
+        FinalEvaluationCell(
+            candidate_id=f"candidate-{method}",
+            method=method,
+            evaluator_moea_id=evaluator.evaluator_moea_id,
+            evaluation_configuration_id=evaluator.evaluation_configuration_id,
+            instance_id="instance-1",
+            repetition_id=0,
+            budget_id="budget-8",
+        )
+        for method in ("ge", "llamea", "cx", "pmx")
+    )
+    plan = FinalEvaluationPlan(
+        cells,
+        (evaluator,),
+        "synthetic",
+        {"instance-1": "a" * 64},
+    )
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=3)
+    missing = (
+        {
+            "candidate_id": "candidate-ge",
+            "budget_id": "budget-8",
+            "requested_evaluations": 8,
+            "status": "not_captured",
+        },
+    )
+
+    artifacts = publish_partial_final_evaluation(run, (), missing, plan=plan)
+
+    assert len(artifacts) == 3
+    assert (run.directory / "raw/final-observations.json").is_file()
+    assert (run.directory / "raw/final-evaluation-plan.json").is_file()
+    assert (run.directory / "events/unreached-final-checkpoints.json").is_file()
+    assert not tuple((run.directory / "results").glob("final-frame-*.json"))
+    assert run.verify()
 
 
 def test_a_single_frame_can_be_evaluated_without_unrelated_methods():

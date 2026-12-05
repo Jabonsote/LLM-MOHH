@@ -86,6 +86,37 @@ def publish_final_evaluation_series(
     return tuple(published)
 
 
+def publish_partial_final_evaluation(
+    run: ExperimentRun,
+    observations: tuple[FinalObservation, ...],
+    missing_checkpoints: tuple[Mapping[str, Any], ...],
+    *,
+    plan: FinalEvaluationPlan,
+) -> tuple[dict[str, Any], ...]:
+    """Persist available raw outcomes without publishing incomplete frames."""
+    if not missing_checkpoints:
+        raise ValueError("partial evaluation requires missing checkpoint evidence")
+    raw_record = run.write_artifact(
+        "raw",
+        "final-observations.json",
+        json_bytes(raw_observations_payload(observations)),
+    )
+    plan_record = run.write_artifact(
+        "raw", "final-evaluation-plan.json", json_bytes(final_plan_payload(plan))
+    )
+    checkpoint_record = run.write_artifact(
+        "events",
+        "unreached-final-checkpoints.json",
+        json_bytes(
+            {
+                "schema": "final-checkpoint-status-1",
+                "missing": list(missing_checkpoints),
+            }
+        ),
+    )
+    return raw_record, plan_record, checkpoint_record
+
+
 def _validate_frame_bindings(
     observations: tuple[FinalObservation, ...],
     frames: Mapping[str, FinalFrameResult],

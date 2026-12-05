@@ -94,6 +94,19 @@ def test_store_keeps_status_history_append_only(tmp_path):
     assert [item["sequence"] for item in statuses] == [0, 1, 2]
 
 
+def test_store_records_partial_run_as_distinct_terminal_status(tmp_path):
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
+
+    run.publish_status("running")
+    run.publish_status("partial", {"missing_checkpoint_count": 1})
+
+    statuses = [
+        json.loads(path.read_text()) for path in sorted(run.directory.glob("status-*"))
+    ]
+    assert statuses[-1]["status"] == "partial"
+    assert statuses[-1]["details"]["missing_checkpoint_count"] == 1
+
+
 def test_store_rejects_metadata_changes_and_path_traversal(tmp_path):
     store = ExperimentStore(tmp_path)
     run = store.create_run({"method": "ge"}, {}, seed=1)

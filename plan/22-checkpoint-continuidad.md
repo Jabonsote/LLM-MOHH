@@ -3,17 +3,17 @@
 ## Estado del repositorio
 
 - Rama: `desarrollo/caracterizacion-01`.
-- HEAD base: `3acbc7c51ac552edf9662e1aa60412cd1b32954a`.
-- Cambios de esta etapa: árbol de trabajo sin commit.
+- Último commit local: evaluación parcial, procedencia y auditoría LLaMEA.
+- Cambios posteriores sin commit: ninguno intencional; artefactos de cobertura
+  locales no versionados permanecen en el árbol.
 - No incluir `.artifacts/`, `coverage-current.json`, `coverage.json` ni
   `coverage.xml` en commits.
-- Última suite completa antes de extraer la persistencia del ejecutor:
-  1,257 aprobadas y 8 omitidas; líneas 90.08%, ramas 81.47%.
-- Después de esa extracción: 43 pruebas enfocadas aprobadas, Ruff y Mypy sobre
-  213 módulos aprobados. Repetir la suite completa al reanudar.
-- Los reportes completos de validación están en
-  `docs/validation/local-validation.md`; el progreso formal permanece en
-  0/26 incrementos aceptados.
+- Última suite completa: 1,266 aprobadas y 7 omitidas; líneas 90.16%, ramas
+  81.51%; Ruff, formato y Mypy sobre 215 módulos pasan.
+- Reporte: `docs/validation/local-validation.md`; progreso formal: 0/26
+  incrementos aceptados.
+- Auditoría ampliada de LLaMEA y marco común:
+  `plan/23-auditoria-llamea-y-marco-comun.md`.
 
 ## Trabajo realizado en la etapa
 
@@ -31,8 +31,11 @@
   configuración.
 - Evidencia serializada por ejecución y presupuesto, incluidos estados de
   checkpoint `captured` y `not_captured`.
-- API de checkpoints parciales añadida; el runner aún invoca la API estricta y
-  aborta la ejecución si falta un presupuesto.
+- Checkpoints parciales integrados de punta a punta: observaciones disponibles
+  persisten, el run queda `partial` y no se emiten snapshots incompletos.
+- Procedencia de software capturada automáticamente en nuevas corridas.
+- Feedback activo se agrega al prompt efectivo; configuración de feedback que
+  no puede llegar al proveedor se rechaza. Falta verificar el test de no fuga.
 - El uso de operadores GE/LLaMEA por medio de la CLI sigue bloqueado hasta tener
   artefactos fiables y un resolvedor que verifique su contenido.
 
@@ -46,9 +49,8 @@
   configuración de evaluación, ejecución, observación y snapshot.
 - Ligar `operator_artifact_id` al hash del código/artefacto que se ejecuta;
   impedir que un resolver asocie el mismo ID a contenido diferente.
-- Integrar el lote parcial: persistir observaciones y presupuestos faltantes,
-  continuar celdas independientes, publicar estado `partial` y producir
-  análisis solo cuando la matriz requerida esté completa.
+- Añadir interrupción/reanudación al caso `partial` y comprobar que continúa
+  procesando celdas independientes tras un checkpoint faltante.
 - Registrar resultados inválidos por marco/instancia/presupuesto degenerado sin
   omitirlos silenciosamente ni perder resultados válidos de otras instancias.
 - Asegurar que una ejecución capture varios presupuestos sin repetir búsquedas;
@@ -60,8 +62,8 @@
   consolidado, `comprobate`, límites, normalización, referencia HV, mediana
   superior, casos degenerados y persistencia. La prueba existente de funciones
   finales no prueba el algoritmo de búsqueda completo.
-- Capturar automáticamente commit/código dirty, Python, versiones de librerías,
-  lock de dependencias, backend y configuración efectiva de cada solver.
+- Completar procedencia con backend/versión/configuración efectiva de cada
+  solver y comprobar reanálisis en el entorno registrado.
 - Verificar exportación `.pof` o formato interoperable y reconstrucción offline
   de resultados individuales y agregados.
 
@@ -130,28 +132,31 @@
 
 ## Siguiente secuencia al reanudar
 
-1. Ejecutar suite completa, cobertura, Ruff, formato, Mypy y `git diff --check`
-   sobre el árbol actual; corregir primero cualquier regresión.
-2. Integrar checkpoints parciales de punta a punta y añadir estado `partial` con
-   persistencia de observaciones incompletas, sin fabricar frentes.
-3. Diseñar e implementar el contrato mínimo de artefacto de operador inmutable,
-   con hash verificado y resolver seguro; luego conectar GE exportado y probarlo.
-4. Añadir el mismo contrato a exportación LLaMEA y sandbox; mantener el
-   coordinador aislado del código generado.
-5. Probar preflight y evaluación final reducida con instancias reales reservadas
-   y menos repeticiones/presupuestos, separada del entrenamiento.
-6. Ejecutar la comparación diferencial completa autorizada contra Morales y
-   actualizar la evidencia con los comandos/artefactos reproducibles.
-7. Solo después ampliar la caracterización semántica/evolutiva y los métodos
-   evaluadores faltantes.
+1. Revalidar estado, suite, cobertura, Ruff, formato, Mypy, arquitectura y
+   `git diff --check` sobre el árbol al reanudar.
+2. Verificar diferencialmente semillas y poblaciones iniciales; cerrar política,
+   reintentos y contabilidad de mappings GE inválidos.
+3. Añadir transiciones de fallo LLaMEA: preservar incumbente, registrar errores
+   de candidato/infraestructura y continuar sin asignar fitness ficticio.
+4. Añadir interrupción/reanudación y continuidad de celdas al caso `partial`.
+5. Completar strong priors, create/refine, feedback activo/inactivo y
+   persistencia de cada comparación en el mismo snapshot.
+6. Diseñar artefactos de operador content-addressed y resolver seguro; conectar
+   GE/LLaMEA exportados con sandbox IPC, sin ejecutar código en el coordinador.
+7. Probar evaluación final reducida con instancias reales reservadas y menos
+   repeticiones/presupuestos, separada del entrenamiento.
+8. Ejecutar comparación diferencial autorizada de búsqueda y evaluación final
+   contra Morales; actualizar evidencia reproducible.
+9. Cerrar cooperación histórica por MOEA/instancia y equivalencia single-MOEA.
+10. Solo después ampliar caracterización y métodos evaluadores restantes.
 
 ## Porcentaje y criterio de avance
 
 - Estado formal del roadmap: **0/26 incrementos aceptados (0%)**. No cambiar
   este valor hasta satisfacer sus criterios de aceptación y registrar evidencia.
-- Estimación orientativa de la línea de trabajo de evaluación final: **~70%** en
+- Estimación orientativa de la línea de trabajo de evaluación final: **~75%** en
   la composición, normalización y persistencia básica; falta resolver artefactos
-  generados reales, ejecución parcial, protocolo completo y diferencial.
+  generados reales, protocolo completo y diferencial.
 - Meta global del sistema: **no se declara un porcentaje de terminación**. Los
   incrementos tienen tamaño y dependencia distintos y falta cerrar los flujos
   GE/LLaMEA end-to-end; promediar tareas daría una precisión ficticia.

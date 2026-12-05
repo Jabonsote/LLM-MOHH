@@ -1,21 +1,24 @@
-# Validación local — caso de uso configurable de evaluación final (2026-12-05)
+# Validación local — evaluación final parcial y procedencia (2026-12-05)
 
 Árbol de trabajo sucio en `desarrollo/caracterizacion-01`, basado en
-`3acbc7c51ac552edf9662e1aa60412cd1b32954a`; sin commit. Se añadió una
-configuración estricta, preflight de manifiesto/split/solvers/matriz, muestreo
-reproducible emparejado o no emparejado, composición de candidatos y MOEAs, y
-persistencia de frentes y soluciones por checkpoint antes de convertirlos a
-observaciones. Se separaron contratos, parsing, setup, ejecución de celdas y
-publicación; el orquestador se redujo de 257 a 95 líneas.
+`02238e7`; la evidencia se ejecutó sobre el contenido que quedó en ese commit.
+Se añadió configuración estricta y preflight de manifiesto/split/solvers/matriz,
+muestreo reproducible emparejado o no emparejado, composición de candidatos y
+MOEAs, y persistencia de frentes y soluciones por checkpoint antes de convertirlas
+a observaciones. Las ejecuciones MOEA incompletas conservan sus observaciones y
+estados faltantes, y se publican como `partial` sin producir marcos incompletos.
+El manifiesto captura commit, árbol dirty, hash del código/lock y dependencias.
+Se separaron contratos, parsing, setup, ejecución de celdas y publicación; el
+orquestador se redujo de 257 a 95 líneas.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-checkpoint-final-20261205.json` | PASS: 1,257 aprobadas, 8 omitidas; líneas 90.08% (8,223/8,844), ramas 81.47% (2,423/2,974) |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-audit-expanded-20261205.json` | PASS: 1,266 aprobadas, 7 omitidas; líneas 90.16% (8,308/8,929), ramas 81.51% (2,434/2,986) |
 | Gate de líneas >=90% | PASS |
 | Gate de ramas >=85% | FAIL; continúa pendiente |
 | `uv run ruff check src tests` | PASS |
-| `uv run ruff format --check src scripts tests` | PASS: 319 archivos |
-| `uv run mypy src/mohh` | PASS: 213 módulos fuente |
+| `uv run ruff format --check src scripts tests` | PASS: 322 archivos |
+| `uv run mypy src/mohh` | PASS: 215 módulos fuente |
 | `git diff --check` | PASS |
 
 Las pruebas de integración usan una instancia KC pequeña sintética, dos MOEAs,
@@ -25,9 +28,13 @@ los artefactos generados GE/LLaMEA para ejecutar los cuatro marcos. El API
 Python permite un resolver confiable inyectado. La política de muestreo de
 población no ha demostrado equivalencia con Morales y queda identificada como
 variante. El parser retiene observaciones de checkpoints disponibles y señala
-presupuestos no capturados, pero el runner todavía usa la API estricta y aborta
-el run si falta uno. Esta evidencia no acepta el incremento completo ni
-demuestra equivalencia científica de búsqueda.
+presupuestos no capturados; el runner persiste resultados disponibles, publica
+estado `partial` y no genera snapshots incompletos. El renderer predeterminado
+entrega scores al prompt con feedback activo y omite el renderer con política
+inactiva; falta verificar filtración indirecta y proveedores reales. Strong
+priors no están implementados y la cooperación aún no tiene ledger histórico.
+Esta evidencia no acepta el incremento completo ni demuestra equivalencia
+científica de búsqueda.
 
 # Validación del commit `33b273d5f6661926830e958b650f2545748e6dc3`
 

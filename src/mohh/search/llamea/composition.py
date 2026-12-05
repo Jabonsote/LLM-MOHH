@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from typing import TypeVar
 
 from mohh.infrastructure.llm_contracts import LlmProvider
+from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.provider import LlmProposalGenerator
 
@@ -16,6 +17,7 @@ def build_proposal_generator(
     providers: Mapping[str, ProviderFactory],
     render: Callable[[object], str],
     parse: Callable[[str], Candidate],
+    render_feedback: Callable[[object, FeedbackArtifact], str] | None = None,
 ) -> LlmProposalGenerator:
     """Resolve one injected provider factory and build its configured adapter."""
     factory = providers.get(config.provider)
@@ -33,4 +35,5 @@ def build_proposal_generator(
         max_requests=config.max_requests,
         configuration_id=config.identity,
         parameters=config.parameters,
+        render_feedback=render_feedback,
     )

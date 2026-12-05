@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from time import perf_counter_ns
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.evaluation.final import FinalObservation
-from mohh.experiments.final_checkpoints import observations_from_checkpoints
+from mohh.experiments.final_checkpoints import (
+    FinalCheckpointStatus,
+    checkpoint_batch_from_results,
+)
 from mohh.experiments.final_run_config import (
     FinalRunCandidate,
     FinalRunConfig,
     FinalRunRepetition,
 )
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
+from mohh.experiments.final_run_observation import observation_template
 from mohh.experiments.final_run_sampling import (
     InitialPopulationCache,
     fixed_population_sampling,
@@ -22,12 +27,18 @@ from mohh.experiments.final_run_sampling import (
 from mohh.experiments.final_run_setup import (
     ResolvedFinalDesign,
     ResolvedFinalEvaluator,
-    execution_id,
 )
 from mohh.experiments.store import ExperimentRun
-from mohh.moea.contracts import MoeaResult
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
+
+
+@dataclass(frozen=True)
+class FinalCellBatch:
+    """Available observations and explicit missing-budget evidence."""
+
+    observations: tuple[FinalObservation, ...]
+    missing_checkpoints: tuple[dict[str, object], ...]
 
 
 def evaluate_final_cells(
@@ -36,10 +47,11 @@ def evaluate_final_cells(
     candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
     registry: MoeaRegistry,
     run: ExperimentRun,
-) -> tuple[FinalObservation, ...]:
-    """Execute each candidate/evaluator/instance/repetition cell once."""
+) -> FinalCellBatch:
+    """Execute each cell once and preserve every requested checkpoint status."""
     cache: InitialPopulationCache = {}
     observations: list[FinalObservation] = []
+    missing_checkpoints: list[dict[str, object]] = []
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
     for candidate, operator in candidates:
         for evaluator in design.evaluators:
@@ -69,7 +81,7 @@ def evaluate_final_cells(
                     started = perf_counter_ns()
                     result = adapter.run(problem, repetition.seed)
                     elapsed = perf_counter_ns() - started
-                    template = _observation_template(
+                    template = observation_template(
                         candidate,
                         evaluator,
                         instance_id,
@@ -82,63 +94,41 @@ def evaluate_final_cells(
                         sampling_seed,
                     )
                     record_moea_execution(run, template, elapsed, result.checkpoints)
-                    observations.extend(
-                        observations_from_checkpoints(
-                            template, budget_ids, result.checkpoints
-                        )
+                    batch = checkpoint_batch_from_results(
+                        template, budget_ids, result.checkpoints
                     )
-    return tuple(observations)
+                    observations.extend(batch.observations)
+                    missing_checkpoints.extend(
+                        _missing_checkpoint_record(
+                            candidate,
+                            evaluator,
+                            instance_id,
+                            repetition,
+                            item.budget_id,
+                            item.requested_evaluations,
+                        )
+                        for item in batch.missing
+                    )
+    return FinalCellBatch(tuple(observations), tuple(missing_checkpoints))
 
 
-def _observation_template(
+def _missing_checkpoint_record(
     candidate: FinalRunCandidate,
     evaluator: ResolvedFinalEvaluator,
     instance_id: str,
-    digest: str,
-    config: FinalRunConfig,
     repetition: FinalRunRepetition,
-    result: MoeaResult,
-    elapsed: int,
-    group_id: str,
-    sampling_seed: int,
-) -> FinalObservation:
-    return FinalObservation(
-        candidate_id=candidate.candidate_id,
-        method=candidate.method,
-        instance_id=instance_id,
-        instance_sha256=digest,
-        dataset_split=config.dataset_split,
-        repetition=repetition.repetition,
-        run_id=execution_id(
-            candidate.candidate_id,
-            evaluator.configuration_id,
-            instance_id,
-            repetition.repetition,
-            repetition.seed,
-        ),
-        seed=repetition.seed,
-        evaluator_moea_id=evaluator.definition.evaluator_moea_id,
-        budget_id=config.budgets[0].budget_id,
-        requested_generations=result.requested_generations,
-        objective_evaluations=result.evaluations,
-        completed_generations=result.completed_generations,
-        population_size=result.population_size,
-        front=result.front,
-        initial_population=result.initial_population,
-        initial_objectives=result.initial_objectives,
-        moea_elapsed_ns=elapsed,
-        adapter_setup_ns=result.adapter_setup_ns,
-        pymoo_run_ns=result.pymoo_run_ns,
-        evaluation_configuration_id=evaluator.configuration_id,
-        initial_population_group_id=group_id,
-        sampling_configuration_id=config.sampling_configuration_id,
-        sampling_seed=sampling_seed,
-        paired_initial_population=config.paired_initial_population,
-        generator_moea_id=candidate.generator_moea_id,
-        generator_model_id=candidate.generator_model_id,
-        operator_artifact_id=candidate.operator_artifact_id,
-        representative=candidate.representative,
-        mutation_id=evaluator.definition.mutation_id,
-        crossover_probability=evaluator.definition.crossover_probability,
-        mutation_probability=evaluator.definition.mutation_probability,
-    )
+    budget_id: str,
+    requested_evaluations: int,
+) -> dict[str, object]:
+    return {
+        "candidate_id": candidate.candidate_id,
+        "operator_artifact_id": candidate.operator_artifact_id,
+        "evaluator_moea_id": evaluator.definition.evaluator_moea_id,
+        "evaluation_configuration_id": evaluator.configuration_id,
+        "instance_id": instance_id,
+        "repetition": repetition.repetition,
+        "seed": repetition.seed,
+        "budget_id": budget_id,
+        "requested_evaluations": requested_evaluations,
+        "status": FinalCheckpointStatus.NOT_CAPTURED.value,
+    }
