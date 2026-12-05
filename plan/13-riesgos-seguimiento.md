@@ -32,6 +32,31 @@ Cada entrada futura debe incluir: incremento y fecha UTC; requisito, decisión y
 
 ## Evidencia incremental posterior
 
+### 2026-12-04 — `f86a922b6bc143fd23e015ac17b789c83c861207`
+
+Se añadió una evaluación final reducida con cuatro marcos aislados, selección
+de medianas por HV, frentes consolidados normalizados y persistencia hash-
+verificada. El smoke utiliza dos instancias reales, declaradas por un
+manifiesto de hashes dentro del split reservado `mqap_original/test`; GE y
+LLaMEA se generan sobre entrenamiento sintético. Se probó además un modelo
+local Ollama (`qwen2.5-coder:7b-instruct`) sin consultas de pago. En esta
+corrida la propuesta coincidió con CX y fue rechazada; el resultado LLaMEA
+final fue el incumbente inicial. Por tanto, no se afirma novedad ni aceptación
+de un operador LLM.
+
+Validación: suite completa 1006 aprobadas y 3 omitidas; 90.90% de líneas y
+82.47% de ramas. Ruff, formato y Mypy pasan. La puerta de ramas de 85% sigue
+pendiente. E2E local: 2 instancias, 16 corridas, 384 evaluaciones objetivo,
+4 perfiles y 12 artefactos verificados. Evidencia detallada en
+`docs/validation/local-validation.md`; los artefactos permanecen localmente en
+`.artifacts/final-evaluation-current/`.
+
+Estado: cálculo y persistencia de los cuatro perfiles PARTIAL respecto al
+protocolo integral. No se conservan todavía las poblaciones MOEA iniciales ni
+tiempos desglosados; la política de escalas degeneradas difiere explícitamente
+y aún requiere caracterización. No se declara equivalencia científica ni se
+acepta el incremento 19.
+
 ### 2026-12-04 — `66e14d86b445c28a807bc80833270b2871bb9fdb`
 
 Se conectaron pruebas de búsqueda GE y LLaMEA con evaluación histórica,
