@@ -3,7 +3,7 @@
 import json
 import shutil
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, cast
 
 import pytest
 
@@ -74,7 +74,8 @@ def run_copy(valid_run: Path, tmp_path: Path) -> Path:
 
 
 def _read_run(directory: Path) -> dict[str, Any]:
-    return json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    value = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    return cast(dict[str, Any], value)
 
 
 def _write_run(directory: Path, document: dict[str, Any]) -> None:
