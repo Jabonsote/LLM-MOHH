@@ -1,5 +1,45 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `095366c`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2;
+uv 0.13.1; Ruff 0.17.6; mypy 1.20.2; pytest 9.2.0. Entorno preparado con
+`uv sync --locked --group dev`.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest -q` | PASS: 953 passed, 1 skipped |
+| `uv run pytest --cov=mohh --cov-branch --cov-report=term --cov-report=json:/tmp/llm-mohh-coverage-final-20261204.json` | PASS: 953 passed, 1 skipped; líneas 91.06%, ramas 83.10% |
+| Gate de líneas, mínimo 90% | PASS: 91.06% |
+| Gate de ramas, mínimo 85% | FAIL: 83.10% (1652/1988) |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 231 archivos |
+| `uv run mypy` | PASS: 152 archivos fuente |
+| `git diff --check` | PASS |
+| `scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos >150 líneas, 43 funciones >30 líneas y 5 clases >100 líneas |
+| Lizard 1.22.1 | 10,158 NLOC; CCN promedio 4.5; 18 advertencias de funciones con CCN alta |
+
+Se agregó ejecución GE configurable desde CLI, verificación de artefactos y
+reanudación desde el último checkpoint válido hacia el presupuesto persistido.
+La reanudación publica una corrida nueva y conserva intacta la corrida fuente.
+Las pruebas cubren la interfaz CLI/API, continuidad de generaciones, contenido
+alterado y rutas simbólicas. El smoke usa una instancia sintética propia; no
+verifica el split KC 80/20 ni demuestra equivalencia con un protocolo externo.
+
+El proveedor replay ahora valida la identidad efectiva y el orden de las
+solicitudes, y liga el checkpoint a la identidad del corpus, incluidos los
+metadatos de costos. Los costos desconocidos se distinguen de costos cero. El
+análisis de componentes gramaticales cíclicas usa recorridos iterativos y una
+prueba con 1,500 símbolos; esta mejora es una prueba de robustez computacional,
+no una validación de equivalencia científica.
+
+Se amplió la validación estructural de checkpoints, corridas y configuraciones,
+se rechazaron matrices MQAP que pudieran desbordar la representación entera y
+se agregaron pruebas para mantener separados el archivo histórico y la cohorte
+activa del ranking. La autenticidad de los artefactos no se deduce de sus
+checksums. La cobertura de ramas y los módulos/clases/funciones sobre umbral
+siguen siendo deuda de ingeniería visible.
+
 ## Validación del commit `196194d`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Entorno: Python
