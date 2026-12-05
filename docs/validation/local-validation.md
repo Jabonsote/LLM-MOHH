@@ -1,4 +1,4 @@
-# Evidencia de validación — commits `35fbe33`, `9e74bf2`, `0d5c30c`
+# Evidencia de validación — commits `35fbe33`–`70cad3d`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 
@@ -7,16 +7,18 @@ El smoke local ahora solicita código real a Ollama, lo valida y evalúa mediant
 Bubblewrap; el código nunca se ejecuta en el proceso del MOEA. El adaptador
 serializa lotes de cruces para evitar un arranque del sandbox por pareja y
 deriva una semilla por cruce desde el RNG del MOEA. El protocolo y el adaptador
-quedaron separados en módulos de 139 y 109 líneas.
+quedaron separados en módulos de 139 y 109 líneas. Las propuestas se conservan
+como artefactos de fuente inertes, con hash de contenido, y se recuperan desde
+checkpoints mediante un codec JSON explícito.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run --locked pytest -q` | PASS: 1,406 aprobadas, 7 omitidas |
-| Suite con cobertura de líneas y ramas | PASS pruebas: 1,406 aprobadas, 7 omitidas; cobertura combinada 89.60%; líneas cubiertas 9,266/10,004; ramas 80.71% (2,741/3,396) |
-| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run --locked pytest -q tests/integration/test_llamea_local_model.py` | PASS: una iteración con generación de código, sandbox, MOEA/D y ledger durable |
-| Pruebas enfocadas de sandbox, cruce y ledger | PASS: 83 pruebas antes de extraer el protocolo; 38 pruebas después de la refactorización |
+| `uv run --locked pytest -q` | PASS: 1,420 aprobadas, 7 omitidas |
+| Suite con cobertura de líneas y ramas | PASS pruebas: 1,420 aprobadas, 7 omitidas; cobertura combinada 89.62%; líneas cubiertas 9,329/10,071; ramas 80.74% (2,763/3,422) |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run --locked pytest -q tests/integration/test_llamea_local_model.py` | PASS: generación local, ejecución aislada, MOEA/D, ledger durable y round-trip de checkpoint del candidato |
+| Pruebas enfocadas de artefacto fuente y sandbox | PASS: 44 pruebas |
 | `uv run --locked ruff check src/mohh tests` | PASS |
-| `uv run --locked mypy src/mohh` | PASS: 225 módulos fuente |
+| `uv run --locked mypy src/mohh` | PASS: 226 módulos fuente |
 | `git diff --check` | PASS |
 
 La cobertura combinada y de ramas continúa bajo los objetivos de 90% y 85%.
