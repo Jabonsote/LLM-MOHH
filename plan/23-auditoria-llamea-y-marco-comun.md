@@ -87,10 +87,13 @@ La revisión de priors y cooperación confirmó lo siguiente:
   y filtran candidatos antes de evaluar; agotado el límite, la búsqueda falla.
   Falta decidir/replicar el tratamiento del protocolo y guardar cada intento y
   causa sin confundirlo con fallo de MOEA.
-- **Fallos de propuesta LLaMEA: FAIL en continuidad.** Excepciones de proveedor,
-  parseo o validación pueden propagarse sin transición que conserve y registre
-  el incumbente. Falta distinguir fallo de candidato de fallo de infraestructura
-  y continuar cuando sea recuperable.
+- **Fallos de propuesta LLaMEA: PARTIAL.** Errores normalizados como
+  `LlmProviderError`, parseo y validación se checkpointan sin cambiar incumbente
+  ni score. La etapa, solicitud, recepción de respuesta y política de reintento
+  quedan registradas; el presupuesto de reintentos persiste al reanudar y los
+  errores marcados como no reintentables no se vuelven a solicitar. Falta un
+  ledger append-only de solicitudes/intentos/respuestas que sobreviva a la
+  terminación del proceso, además de política y recuperación para fallos MOEA.
 - **Feedback: PARTIAL.** El proveedor puede incluir contexto/scores y acepta un
   renderer; falta una prueba directa del renderer predeterminado y una prueba
   negativa de filtración indirecta cuando feedback está desactivado.
@@ -162,22 +165,23 @@ rechaza.
 
 ### Estado implementado en el núcleo LLaMEA
 
-- `LLaMEAConfig.generation_retries` limita reintentos de propuestas cuyo texto
-  falla validación o parsing. El valor predeterminado es cero para mantener el
-  comportamiento de parada actual.
-- El límite de reintentos se aplica a cada invocación de búsqueda/reanudación;
-  cada intento consume el presupuesto y recibe un nuevo `request_id`. El
-  historial acumulado no se trunca al reanudar.
+- `LLaMEAConfig.generation_retries` limita fallos de propuesta de proveedor,
+  validación o parsing. El valor predeterminado es cero.
+- El contador usa los fallos persistidos de la iteración; reanudar no reinicia
+  el límite. Cada solicitud iniciada consume el ordinal y recibe un nuevo
+  `request_id`. Un fallo declarado no reintentable impide una repetición tras
+  reanudar.
 - Estos fallos se guardan en el estado/checkpoint con iteración, índice de
   reintento, etapa y tipo de excepción. No incluyen candidato ni score ficticio.
 - El incumbente, score, ranking y número de iteraciones completadas permanecen
-  intactos. Si se agota el presupuesto de reintentos, se persiste el estado y
-  se propaga el error; el llamador puede reanudar desde ese checkpoint.
-- Errores de proveedor, feedback y evaluación MOEA siguen abortando y no se
-  convierten en fallos de candidato. Su registro y recuperación transaccional
-  siguen pendientes.
-- El checkpoint `llamea-search-state-4` conserva el registro nuevo y mantiene
-  lectura compatible con estados `llamea-search-state-3`.
+  intactos durante un fallo de generación. El error se propaga después de
+  persistir el checkpoint si el reintento no procede o el presupuesto se agota.
+- Los errores de proveedor normalizados se registran como fallos de generación,
+  con código de error y estado de retryabilidad; no se capturan excepciones
+  genéricas ni fallos de identidad de replay.
+- El checkpoint `llamea-search-state-5` persiste retryabilidad y mantiene
+  lectura compatible con esquemas 3 y 4; los checkpoints antiguos no inventan
+  esa información.
 - La restauración de checkpoints de esquema 3 requiere usar la política
   predeterminada de cero reintentos, pues el checkpoint histórico no guardaba
   esa configuración.

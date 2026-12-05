@@ -1,34 +1,39 @@
-# Validación actual del HEAD `9b83b062af192143ece0bb1095cdc957a9b54c61`
+# Validación actual del HEAD `81da6c69f8b142d548399d02b30decdc305cd91d`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 Árbol de código limpio; permanecen artefactos de cobertura y `.artifacts/` sin
 seguimiento que no forman parte del repositorio.
 
 La validación se ejecutó después de los commits de snapshots iniciales LLaMEA,
-sampler fijo compartido y preflight del sandbox. La suite completa no incluye el
-smoke con Ollama por defecto; ese caso se ejecutó separadamente con el modelo
-local `qwen2.5-coder:7b-instruct`. Bubblewrap ejecutó la sonda fija
+sampler fijo compartido, preflight del sandbox y recuperación checkpointable de
+fallos del proveedor LLM. Estos fallos ahora registran etapa, identidad de
+solicitud, recepción de respuesta y política de reintento; el contador de
+reintentos sobrevive a reanudación y los checkpoints previos siguen siendo
+legibles. La suite completa no incluye los smokes locales por defecto; estos se
+ejecutaron separadamente con `qwen2.5-coder:7b-instruct`. Bubblewrap ejecutó la sonda fija
 `sandbox-ready-v1`; esto prueba disponibilidad en este host, no certifica todas
 las propiedades de seguridad ni conecta operadores generados al evaluador.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run --locked pytest -q` | PASS: 1,285 aprobadas, 7 omitidas |
-| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-9b83b06.json` | PASS: 1,285 aprobadas, 7 omitidas; líneas 90.00% (8,457/9,099), ramas 81.25% (2,483/3,056) |
-| Gate de cobertura de líneas >=90% | PASS, por margen mínimo |
-| Gate de cobertura de ramas >=85% | FAIL; faltan 3.75 puntos porcentuales |
+| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-provider-recovery.json` | PASS: 1,287 aprobadas, 7 omitidas; líneas 90.00% (8,481/9,125), ramas 81.27% (2,495/3,070) |
+| Gate de cobertura de líneas >=90% | PASS, por margen mínimo (0.004 puntos sobre el umbral) |
+| Gate de cobertura de ramas >=85% | FAIL; faltan 3.73 puntos porcentuales |
 | `uv run --locked ruff check src scripts tests` | PASS |
 | `uv run --locked ruff format --check src scripts tests` | PASS: 323 archivos |
 | `uv run --locked mypy src/mohh` | PASS: 216 módulos fuente |
-| Smoke local `test_local_model_runs_one_llamea_iteration_through_shared_moea` con `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` | PASS: 1 iteración, 1 consulta local, 6.38 s |
-| `test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances` con el mismo modelo local | PASS: 1 prueba; dos instancias KC reservadas, 32 candidate-runs, cuatro marcos y 96 observaciones de presupuesto |
+| Smokes locales LLaMEA y evaluación final con `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` | PASS: 2 pruebas en 4.44 s; 1 iteración LLaMEA y evaluación reducida sobre dos instancias KC reservadas, 32 candidate-runs, cuatro marcos y 96 observaciones de presupuesto |
 | Preflight Bubblewrap con `SandboxPolicy()` | PASS: `available=True`; se ejecutó únicamente la carga inocua fija |
 
-Esto actualiza la evidencia del HEAD. No demuestra equivalencia diferencial con
-Morales, igualdad de una población planificada entre GE y LLaMEA, recuperación
-de todos los checkpoints históricos, ni ejecución de operadores generados en
-el sandbox. La suite completa también reporta skips condicionales; el smoke
-local se informa por separado y no se cuenta dentro de las 1,285 pruebas.
+Esto actualiza la evidencia del HEAD. La cobertura de ramas continúa bajo el
+objetivo y la de líneas apenas lo supera. No demuestra equivalencia diferencial
+con Morales, igualdad de una población planificada entre GE y LLaMEA, ejecución
+de operadores generados en el sandbox ni persistencia append-only del ledger
+completo de intentos LLM. Los fallos del proveedor solo se normalizan cuando el
+adaptador los expone como `LlmProviderError`; errores de programación y fallos
+de identidad de replay continúan propagándose. La suite completa reporta skips
+condicionales; los smokes locales se informan aparte y no se suman al conteo de
+1,287 pruebas.
 
 # Validación local — evaluación final parcial y procedencia (2026-12-05)
 
