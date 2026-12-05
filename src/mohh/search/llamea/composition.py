@@ -4,6 +4,8 @@ from collections.abc import Callable, Mapping
 from typing import TypeVar
 
 from mohh.infrastructure.llm_contracts import LlmProvider
+from mohh.infrastructure.llm_ledger import JsonlLlmLedger
+from mohh.infrastructure.llm_recording import DurableRecordingProvider
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.provider import LlmProposalGenerator
@@ -27,6 +29,10 @@ def build_proposal_generator(
             f"unknown LLM provider {config.provider!r}; available: {available}"
         )
     provider = factory(config)
+    if config.ledger_path is not None:
+        provider = DurableRecordingProvider(
+            provider, JsonlLlmLedger(config.ledger_path)
+        )
     return LlmProposalGenerator(
         provider,
         config.model,

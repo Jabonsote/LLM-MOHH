@@ -16,6 +16,7 @@ class LlmGenerationConfig:
     parameters: tuple[Parameter, ...] = ()
     max_requests: int = 1
     endpoint: str | None = None
+    ledger_path: str | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -32,10 +33,21 @@ class LlmGenerationConfig:
             not isinstance(self.endpoint, str) or not self.endpoint.strip()
         ):
             raise ValueError("LLM endpoint must be nonempty when provided")
+        if self.ledger_path is not None and (
+            not isinstance(self.ledger_path, str) or not self.ledger_path.strip()
+        ):
+            raise ValueError("LLM ledger path must be nonempty when provided")
 
     @classmethod
     def from_mapping(cls, value: dict[str, Any]) -> "LlmGenerationConfig":
-        allowed = {"provider", "model", "parameters", "max_requests", "endpoint"}
+        allowed = {
+            "provider",
+            "model",
+            "parameters",
+            "max_requests",
+            "endpoint",
+            "ledger_path",
+        }
         if set(value) - allowed:
             raise ValueError("unknown LLM generation configuration fields")
         raw_parameters = value.get("parameters", {})
@@ -48,6 +60,7 @@ class LlmGenerationConfig:
             parameters=parameters,
             max_requests=value.get("max_requests", 1),
             endpoint=value.get("endpoint"),
+            ledger_path=value.get("ledger_path"),
         )
 
     @property
@@ -55,10 +68,13 @@ class LlmGenerationConfig:
         return config_id(self.to_mapping())
 
     def to_mapping(self) -> dict[str, Any]:
-        return {
+        value = {
             "provider": self.provider,
             "model": self.model,
             "parameters": dict(self.parameters),
             "max_requests": self.max_requests,
             "endpoint": self.endpoint,
         }
+        if self.ledger_path is not None:
+            value["ledger_path"] = self.ledger_path
+        return value

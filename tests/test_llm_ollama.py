@@ -78,6 +78,27 @@ def test_llm_generation_identity_includes_configurable_model_and_parameters():
     assert LlmGenerationConfig.from_mapping(config.to_mapping()) == config
 
 
+def test_llm_generation_config_enables_optional_durable_ledger(tmp_path):
+    legacy = LlmGenerationConfig("ollama", "small-a")
+    enabled = LlmGenerationConfig.from_mapping(
+        {
+            "provider": "ollama",
+            "model": "small-a",
+            "ledger_path": str(tmp_path / "llm.jsonl"),
+        }
+    )
+
+    assert "ledger_path" not in legacy.to_mapping()
+    assert enabled.ledger_path == str(tmp_path / "llm.jsonl")
+    assert LlmGenerationConfig.from_mapping(enabled.to_mapping()) == enabled
+    assert enabled.identity != legacy.identity
+
+
+def test_llm_generation_config_rejects_empty_ledger_path():
+    with pytest.raises(ValueError, match="ledger path"):
+        LlmGenerationConfig("ollama", "small-a", ledger_path=" ")
+
+
 def test_ollama_adapter_records_server_failures(monkeypatch):
     def fail_urlopen(*_args, **_kwargs):
         raise TimeoutError("local server timeout")

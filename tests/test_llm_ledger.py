@@ -4,10 +4,12 @@ import json
 
 import pytest
 
+from mohh.infrastructure.llm import MockProvider
 from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.infrastructure.llm_ledger import JsonlLlmLedger, LlmLedgerError
 from mohh.infrastructure.llm_recording import RecordingProvider
 from mohh.infrastructure.llm_usage import CostUsage, LlmError
+from mohh.search.llamea import LlmGenerationConfig, build_proposal_generator
 
 
 class _ProviderDouble(RecordingProvider):
@@ -157,3 +159,80 @@ def test_sensitive_payload_keys_are_rejected(tmp_path) -> None:
     with pytest.raises(ValueError, match="sensitive field"):
         ledger.append("unsafe", {"headers": {"Authorization": "secret"}})
     assert ledger.read_events() == ()
+
+
+def test_configured_composition_persists_exchange_with_request_identity(tmp_path):
+    path = tmp_path / "experiment" / "llm.jsonl"
+    response = LlmResponse("proposal", "local-model", response_id="response-7")
+    provider = MockProvider(response)
+    config = LlmGenerationConfig(
+        "mock",
+        "local-model",
+        parameters=(("temperature", 0.1),),
+        ledger_path=str(path),
+    )
+    generator = build_proposal_generator(
+        config,
+        {"mock": lambda _settings: provider},
+        lambda candidate: f"improve {candidate}",
+        str,
+    )
+
+    assert generator("parent", 0) == "proposal"
+
+    events = JsonlLlmLedger(path).read_events()
+    payloads = [event["payload"] for event in events]
+    assert [event["event_type"] for event in events] == [
+        "llm.request",
+        "llm.attempt",
+        "llm.response",
+    ]
+    assert payloads[0]["request_id"] == "llamea-0"
+    assert payloads[1]["request_id"] == payloads[0]["request_id"]
+    assert payloads[2]["request_id"] == payloads[0]["request_id"]
+    assert payloads[2]["response_id"] == "response-7"
+    assert payloads[2]["text"] == "proposal"
+    assert "authorization" not in path.read_text(encoding="utf-8").lower()
+
+
+def test_configured_composition_does_not_persist_exception_credentials(tmp_path):
+    path = tmp_path / "failed.jsonl"
+
+    class FailingProvider(RecordingProvider):
+        def complete(self, request: LlmRequest) -> LlmResponse:
+            raise RuntimeError("Authorization: Bearer do-not-persist")
+
+    generator = build_proposal_generator(
+        LlmGenerationConfig("mock", "local-model", ledger_path=str(path)),
+        {"mock": lambda _settings: FailingProvider()},
+        str,
+        str,
+    )
+
+    with pytest.raises(RuntimeError, match="Authorization"):
+        generator("parent", 0)
+
+    content = path.read_text(encoding="utf-8")
+    events = JsonlLlmLedger(path).read_events()
+    assert "do-not-persist" not in content
+    assert [event["event_type"] for event in events] == [
+        "llm.request",
+        "llm.attempt",
+        "llm.response",
+    ]
+    assert events[-1]["payload"]["error"]["message"] == "RuntimeError"
+
+
+def test_configured_composition_keeps_ledger_disabled_by_default(tmp_path):
+    path = tmp_path / "disabled.jsonl"
+    provider = MockProvider(LlmResponse("proposal", "local-model"))
+    generator = build_proposal_generator(
+        LlmGenerationConfig("mock", "local-model"),
+        {"mock": lambda _settings: provider},
+        str,
+        str,
+    )
+
+    assert generator("parent", 0) == "proposal"
+    assert provider.request_records
+    assert not path.exists()

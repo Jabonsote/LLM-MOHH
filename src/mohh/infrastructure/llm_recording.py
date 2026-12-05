@@ -1,7 +1,10 @@
-"""Shared request and attempt recording for deterministic LLM doubles."""
+"""Shared request and attempt recording for LLM providers."""
+
+from dataclasses import replace
 
 from mohh.infrastructure.llm_contracts import (
     LlmAttemptRecord,
+    LlmProvider,
     LlmRequest,
     LlmRequestRecord,
     LlmResponse,
@@ -115,6 +118,56 @@ class RecordingProvider:
                 "error": _error_payload(response.error),
             },
         )
+
+
+class DurableRecordingProvider(RecordingProvider):
+    """Record a provider's exchanges durably when configured."""
+
+    def __init__(self, provider: LlmProvider, ledger: JsonlLlmLedger) -> None:
+        super().__init__(ledger)
+        self._provider = provider
+
+    def complete(self, request: LlmRequest) -> LlmResponse:
+        try:
+            response = self._provider.complete(request)
+        except Exception as error:
+            provider_error = getattr(error, "error", None)
+            if isinstance(provider_error, LlmError):
+                safe_error = LlmError(
+                    provider_error.code, "provider error", provider_error.retryable
+                )
+            else:
+                error_name = type(error).__name__
+                safe_error = LlmError("PROVIDER_EXCEPTION", error_name)
+            self.record_attempt(request, _failed_response(request, safe_error), "error")
+            raise
+        recorded_response = _sanitize_response_error(response)
+        status = "error" if response.error is not None else "completed"
+        self.record_attempt(request, recorded_response, status)
+        return response
+
+
+def _failed_response(request: LlmRequest, error: LlmError) -> LlmResponse:
+    return LlmResponse(
+        text="",
+        model=request.model,
+        request_id=request.request_id or None,
+        prompt_sha256=request.prompt_sha256,
+        effective_sha256=request.effective_sha256,
+        parameters=request.parameters,
+        error=error,
+    )
+
+
+def _sanitize_response_error(response: LlmResponse) -> LlmResponse:
+    if response.error is None:
+        return response
+    safe_error = LlmError(
+        response.error.code,
+        "provider error",
+        response.error.retryable,
+    )
+    return replace(response, error=safe_error)
 
 
 def _cost_payload(cost: CostUsage | None) -> dict[str, object] | None:
