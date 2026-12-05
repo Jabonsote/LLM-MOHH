@@ -79,6 +79,8 @@ def validate_replay_response(request: LlmRequest, response: LlmResponse) -> None
     """Require a replay response bound to all effective request fields."""
     if not request.request_id:
         raise ValueError("replay requests require an explicit request identity")
+    if response.model != request.model:
+        raise ValueError("replay model does not match request")
     if response.request_id is None:
         raise ValueError("replay response is not bound to a request identity")
     if response.prompt_sha256 is None or response.effective_sha256 is None:
