@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 
 from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
 from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
+from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
 
 
@@ -142,8 +143,24 @@ class LlmProposalGenerator:
         self._ordinal += 1
         response = self._provider.complete(request)
         if self._validate is not None:
-            self._validate(response.text)
-        return self._parse(response.text)
+            try:
+                self._validate(response.text)
+            except (ValueError, SyntaxError) as error:
+                raise InvalidProposalError(
+                    "validation",
+                    type(error).__name__,
+                    request.request_id,
+                    response_received=True,
+                ) from error
+        try:
+            return self._parse(response.text)
+        except (ValueError, SyntaxError) as error:
+            raise InvalidProposalError(
+                "parsing",
+                type(error).__name__,
+                request.request_id,
+                response_received=True,
+            ) from error
 
     def _render_with_feedback(
         self, candidate: object, feedback: FeedbackArtifact

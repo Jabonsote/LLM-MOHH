@@ -12,6 +12,36 @@ Candidate = TypeVar("Candidate")
 
 
 @dataclass(frozen=True)
+class ProposalGenerationFailure:
+    """A failed candidate parse/validation attempt; it has no score."""
+
+    iteration: int
+    retry: int
+    stage: str
+    cause_type: str
+    request_id: str | None = None
+    response_received: bool = False
+
+    def __post_init__(self) -> None:
+        if type(self.iteration) is not int or self.iteration < 0:
+            raise ValueError("proposal failure iteration must be non-negative")
+        if type(self.retry) is not int or self.retry < 0:
+            raise ValueError("proposal failure retry must be non-negative")
+        if self.stage not in ("validation", "parsing"):
+            raise ValueError("proposal failure stage is invalid")
+        if not isinstance(self.cause_type, str) or not self.cause_type:
+            raise ValueError("proposal failure cause type is required")
+        if self.request_id is not None and (
+            not isinstance(self.request_id, str) or not self.request_id.strip()
+        ):
+            raise ValueError("proposal failure request identity is invalid")
+        if type(self.response_received) is not bool:
+            raise ValueError("proposal failure response status must be boolean")
+        if self.response_received and self.request_id is None:
+            raise ValueError("received response requires a request identity")
+
+
+@dataclass(frozen=True)
 class LLaMEASearchState(Generic[Candidate]):
     """State after the initial evaluation or a complete search iteration."""
 
@@ -30,12 +60,15 @@ class LLaMEASearchState(Generic[Candidate]):
     feedback: tuple[FeedbackArtifact, ...]
     evaluator_state: Mapping[str, object] | None = None
     generation_state: Mapping[str, object] | None = None
+    generation_retries: int = 0
+    generation_failures: tuple[ProposalGenerationFailure, ...] = ()
 
     def __post_init__(self) -> None:
         self._validate_counts()
         self._validate_identity()
         self._validate_scores()
         self._validate_trace()
+        self._validate_failures()
         if self.evaluator_state is not None:
             if not isinstance(self.evaluator_state, Mapping):
                 raise ValueError("LLaMEA evaluator checkpoint must be a mapping")
@@ -120,6 +153,30 @@ class LLaMEASearchState(Generic[Candidate]):
             raise ValueError("LLaMEA checkpoint feedback trace is incomplete")
         if any(not isinstance(item, FeedbackArtifact) for item in self.feedback):
             raise ValueError("LLaMEA checkpoint feedback artifacts are invalid")
+
+    def _validate_failures(self) -> None:
+        if type(self.generation_retries) is not int or self.generation_retries < 0:
+            raise ValueError("LLaMEA generation retry policy is invalid")
+        if not isinstance(self.generation_failures, tuple) or any(
+            not isinstance(item, ProposalGenerationFailure)
+            for item in self.generation_failures
+        ):
+            raise ValueError("LLaMEA generation failures are invalid")
+        retries_by_iteration: dict[int, int] = {}
+        previous_iteration = -1
+        for failure in self.generation_failures:
+            if (
+                failure.iteration > self.completed_iterations
+                or failure.iteration >= self.target_iterations
+            ):
+                raise ValueError("proposal failure refers to an unattempted iteration")
+            if failure.iteration < previous_iteration:
+                raise ValueError("proposal failure history is out of order")
+            expected_retry = retries_by_iteration.get(failure.iteration, 0)
+            if failure.retry != expected_retry:
+                raise ValueError("proposal failure retry sequence is inconsistent")
+            retries_by_iteration[failure.iteration] = expected_retry + 1
+            previous_iteration = failure.iteration
 
 
 def _incumbent_id(accepted: tuple[bool, ...]) -> str:

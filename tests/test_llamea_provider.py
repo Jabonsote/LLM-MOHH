@@ -16,6 +16,7 @@ from mohh.search.llamea import (
     build_proposal_generator,
     run_llamea,
 )
+from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
 
 
@@ -31,6 +32,26 @@ def test_provider_generator_renders_parses_and_records_request():
     assert generate("candidate-1", 0) == "CANDIDATE-2"
     assert provider.request_records[0].prompt_sha256
     assert provider.request_records[0].request_id == "llamea-0"
+
+
+def test_parser_failure_retains_safe_request_identity_without_candidate_score():
+    provider = MockProvider(LlmResponse("not-an-integer", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        render=str,
+        parse=int,
+        configuration_id="parser-failure-v1",
+    )
+
+    with pytest.raises(InvalidProposalError) as captured:
+        generator("parent", 0)
+
+    assert captured.value.stage == "parsing"
+    assert captured.value.cause_type == "ValueError"
+    assert captured.value.request_id == "llamea-0"
+    assert captured.value.response_received
+    assert len(provider.attempt_records) == 1
 
 
 def test_provider_generator_sends_effective_generation_parameters():

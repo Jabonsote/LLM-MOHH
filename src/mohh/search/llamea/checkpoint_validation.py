@@ -39,6 +39,7 @@ def validate_resume_identity(
     if (
         state.target_iterations != config.iterations
         or state.accept_equal != config.accept_equal
+        or state.generation_retries != config.generation_retries
     ):
         raise ValueError("LLaMEA checkpoint configuration does not match")
     candidates = (initial, *state.proposals)

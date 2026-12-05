@@ -29,6 +29,7 @@ from mohh.search.llamea import (
     permutation_cohort_evaluator,
     run_llamea,
 )
+from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.provider import LlmProposalGenerator
 
@@ -760,6 +761,109 @@ def test_llamea_can_accept_equal_scores_when_configured():
     assert result.accepted == (True,)
 
 
+def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):
+    proposals = iter(("bad", 1.0))
+    captured = []
+
+    def generate(_candidate, _iteration):
+        proposal = next(proposals)
+        if proposal == "bad":
+            raise InvalidProposalError("parsing", "SyntaxError")
+        return proposal
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=generate,
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+        checkpoint_observer=captured.append,
+    )
+
+    assert result.proposals == (1.0,)
+    assert result.scores == (4.0, 1.0)
+    assert result.accepted == (True,)
+    assert result.iterations == 1
+    assert result.generation_failures == (
+        result.checkpoint_state.generation_failures[0],
+    )
+    failure_state = captured[1]
+    assert failure_state.completed_iterations == 0
+    assert failure_state.incumbent == 4.0
+    assert failure_state.incumbent_score == 4.0
+    assert failure_state.accepted == ()
+    assert failure_state.proposals == ()
+    assert failure_state.scores == (4.0,)
+    assert failure_state.generation_failures[0].stage == "parsing"
+    assert failure_state.generation_failures[0].cause_type == "SyntaxError"
+    assert failure_state.generation_failures[0].request_id is None
+    assert not failure_state.generation_failures[0].response_received
+
+
+def test_failed_proposal_checkpoint_round_trips_and_resumes(tmp_path):
+    captured = []
+    config = LLaMEAConfig(iterations=1, generation_retries=1)
+
+    def fail_generation(*_args):
+        raise InvalidProposalError("parsing", "SyntaxError")
+
+    with pytest.raises(InvalidProposalError):
+        run_llamea(
+            4.0,
+            config,
+            generate=fail_generation,
+            evaluate_cohort=_candidate_scores,
+            candidate_fingerprint=repr,
+            checkpoint_observer=captured.append,
+        )
+    failed = captured[-1]
+    path = tmp_path / "failed-proposal.json"
+    identity = CheckpointIdentity("failed-proposal", "llamea-v1")
+    save_llamea_checkpoint(
+        path, identity=identity, state=failed, encode_candidate=float
+    )
+    _, restored = load_llamea_checkpoint(
+        path, expected_identity=identity, decode_candidate=float
+    )
+    result = run_llamea(
+        4.0,
+        config,
+        generate=lambda *_: 1.0,
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+        resume_state=restored,
+    )
+
+    assert result.generation_failures == failed.generation_failures
+    assert result.proposals == (1.0,)
+    assert result.accepted == (True,)
+
+
+def test_invalid_generated_proposal_is_persisted_before_retry_budget_error():
+    captured = []
+
+    def generate(_candidate, _iteration):
+        raise InvalidProposalError("validation", "ValueError")
+
+    with pytest.raises(InvalidProposalError):
+        run_llamea(
+            4.0,
+            LLaMEAConfig(iterations=1),
+            generate=generate,
+            evaluate_cohort=_candidate_scores,
+            candidate_fingerprint=repr,
+            checkpoint_observer=captured.append,
+        )
+
+    failed_state = captured[-1]
+    assert failed_state.completed_iterations == 0
+    assert failed_state.incumbent == 4.0
+    assert failed_state.scores == (4.0,)
+    assert failed_state.accepted == ()
+    assert failed_state.proposals == ()
+    assert failed_state.generation_failures[0].retry == 0
+
+
 def test_llamea_uses_disabled_feedback_when_no_feedback_generator_is_given():
     result = run_llamea(
         1,
@@ -1010,5 +1114,5 @@ def test_provider_validates_generated_source_before_parsing():
         parse=lambda text: text,
         validate=validate_source,
     )
-    with pytest.raises(ValueError, match="import"):
+    with pytest.raises(ValueError, match="proposal validation failed"):
         generator("candidate", 0)

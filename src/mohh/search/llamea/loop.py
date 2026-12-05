@@ -12,6 +12,7 @@ from mohh.search.llamea.contracts import (
     score_incumbent_and_proposal,
     validated_score,
 )
+from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generation import (
     create_feedback,
@@ -20,7 +21,7 @@ from mohh.search.llamea.generation import (
 )
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import LLaMEASearchState
-from mohh.search.llamea.transitions import advance_state
+from mohh.search.llamea.transitions import advance_state, record_generation_failure
 
 CheckpointObserver = Callable[[LLaMEASearchState[Candidate]], None]
 
@@ -37,6 +38,7 @@ def run_iterations(
     observer: CheckpointObserver[Candidate] | None,
 ) -> LLaMEASearchState[Candidate]:
     for iteration in range(state.completed_iterations, stop_at):
+        retries_this_call = 0
         artifact = create_feedback(
             feedback_factory,
             state.incumbent,
@@ -49,9 +51,30 @@ def run_iterations(
             getattr(evaluate, "ranking_snapshot", None),
             state.incumbent_id,
         )
-        proposal = create_proposal(
-            generate, generate_with_feedback, state.incumbent, iteration, artifact
-        )
+        while True:
+            try:
+                proposal = create_proposal(
+                    generate,
+                    generate_with_feedback,
+                    state.incumbent,
+                    iteration,
+                    artifact,
+                )
+                break
+            except InvalidProposalError as error:
+                state = record_generation_failure(
+                    state,
+                    evaluate,
+                    error.stage,
+                    error.cause_type,
+                    generate_with_feedback or generate,
+                    error.request_id,
+                    error.response_received,
+                )
+                _notify_checkpoint(observer, state)
+                retries_this_call += 1
+                if retries_this_call > config.generation_retries:
+                    raise
         scores = score_incumbent_and_proposal(
             state.incumbent,
             state.incumbent_id,

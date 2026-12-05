@@ -147,6 +147,28 @@ rechaza.
 - Una corrida con presupuestos MOEA no alcanzados se marca `partial`, conserva
   evidencia capturada y no publica marcos incompletos como completos.
 
+### Estado implementado en el núcleo LLaMEA
+
+- `LLaMEAConfig.generation_retries` limita reintentos de propuestas cuyo texto
+  falla validación o parsing. El valor predeterminado es cero para mantener el
+  comportamiento de parada actual.
+- El límite de reintentos se aplica a cada invocación de búsqueda/reanudación;
+  cada intento consume el presupuesto y recibe un nuevo `request_id`. El
+  historial acumulado no se trunca al reanudar.
+- Estos fallos se guardan en el estado/checkpoint con iteración, índice de
+  reintento, etapa y tipo de excepción. No incluyen candidato ni score ficticio.
+- El incumbente, score, ranking y número de iteraciones completadas permanecen
+  intactos. Si se agota el presupuesto de reintentos, se persiste el estado y
+  se propaga el error; el llamador puede reanudar desde ese checkpoint.
+- Errores de proveedor, feedback y evaluación MOEA siguen abortando y no se
+  convierten en fallos de candidato. Su registro y recuperación transaccional
+  siguen pendientes.
+- El checkpoint `llamea-search-state-4` conserva el registro nuevo y mantiene
+  lectura compatible con estados `llamea-search-state-3`.
+- La restauración de checkpoints de esquema 3 requiere usar la política
+  predeterminada de cero reintentos, pues el checkpoint histórico no guardaba
+  esa configuración.
+
 ## Feedback: controles experimentales
 
 Los perfiles con y sin feedback son tratamientos distintos.

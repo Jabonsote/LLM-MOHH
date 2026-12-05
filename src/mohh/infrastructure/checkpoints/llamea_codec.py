@@ -15,12 +15,13 @@ from mohh.infrastructure.checkpoints.values import (
     string,
 )
 from mohh.search.llamea.feedback import FeedbackArtifact
-from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
 
 Candidate = TypeVar("Candidate")
 CandidateEncoder = Callable[[Candidate], object]
 CandidateDecoder = Callable[[object], Candidate]
-_STATE_SCHEMA = "llamea-search-state-3"
+_STATE_SCHEMA = "llamea-search-state-4"
+_LEGACY_STATE_SCHEMA = "llamea-search-state-3"
 
 
 def encode_state_payload(
@@ -52,6 +53,18 @@ def encode_state_payload(
         ],
         "evaluator_state": json_value(state.evaluator_state),
         "generation_state": json_value(state.generation_state),
+        "generation_retries": state.generation_retries,
+        "generation_failures": [
+            {
+                "iteration": item.iteration,
+                "retry": item.retry,
+                "stage": item.stage,
+                "cause_type": item.cause_type,
+                "request_id": item.request_id,
+                "response_received": item.response_received,
+            }
+            for item in state.generation_failures
+        ],
     }
 
 
@@ -59,7 +72,7 @@ def decode_state_payload(
     payload: Mapping[str, object], decode_candidate: CandidateDecoder[Candidate]
 ) -> LLaMEASearchState[Candidate]:
     decode_candidate = _validate_candidate_codec(decode_candidate)
-    if set(payload) != {
+    legacy_keys = {
         "schema",
         "target_iterations",
         "accept_equal",
@@ -76,10 +89,15 @@ def decode_state_payload(
         "feedback",
         "evaluator_state",
         "generation_state",
-    }:
+    }
+    current_keys = legacy_keys | {"generation_retries", "generation_failures"}
+    schema = payload.get("schema")
+    if (
+        (schema == _LEGACY_STATE_SCHEMA and set(payload) != legacy_keys)
+        or (schema == _STATE_SCHEMA and set(payload) != current_keys)
+        or schema not in (_LEGACY_STATE_SCHEMA, _STATE_SCHEMA)
+    ):
         raise ValueError("LLaMEA checkpoint state has an invalid structure")
-    if payload.get("schema") != _STATE_SCHEMA:
-        raise ValueError("unsupported LLaMEA search state schema")
     try:
         feedback = tuple(
             _read_feedback(item) for item in read_list(payload, "feedback")
@@ -94,6 +112,14 @@ def decode_state_payload(
         scores = read_list(payload, "scores")
         accepted = read_list(payload, "accepted")
         proposals = read_list(payload, "proposals")
+        failures = (
+            tuple(
+                _read_failure(item)
+                for item in read_list(payload, "generation_failures")
+            )
+            if schema == _STATE_SCHEMA
+            else ()
+        )
         return LLaMEASearchState(
             read_int(payload, "target_iterations"),
             read_bool(payload, "accept_equal"),
@@ -110,6 +136,8 @@ def decode_state_payload(
             feedback,
             evaluator_state,
             generation_state,
+            read_int(payload, "generation_retries") if schema == _STATE_SCHEMA else 0,
+            failures,
         )
     except (KeyError, TypeError) as error:
         raise ValueError("LLaMEA checkpoint state is incomplete") from error
@@ -134,6 +162,35 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
         {key: finite_float(value) for key, value in values.items()},
         payload.get("reason"),
     )
+
+
+def _read_failure(payload: object) -> ProposalGenerationFailure:
+    if not isinstance(payload, Mapping) or set(payload) != {
+        "iteration",
+        "retry",
+        "stage",
+        "cause_type",
+        "request_id",
+        "response_received",
+    }:
+        raise ValueError("LLaMEA checkpoint proposal failure is invalid")
+    stage = payload.get("stage")
+    if stage not in ("validation", "parsing"):
+        raise ValueError("LLaMEA checkpoint proposal failure stage is invalid")
+    return ProposalGenerationFailure(
+        read_int(payload, "iteration"),
+        read_int(payload, "retry"),
+        cast(Literal["validation", "parsing"], stage),
+        read_string(payload, "cause_type"),
+        _optional_string(payload.get("request_id")),
+        read_bool(payload, "response_received"),
+    )
+
+
+def _optional_string(value: object) -> str | None:
+    if value is None:
+        return None
+    return string(value)
 
 
 def _validate_candidate_codec(codec: object) -> Any:

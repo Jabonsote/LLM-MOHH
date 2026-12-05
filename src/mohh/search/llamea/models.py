@@ -5,13 +5,14 @@ from typing import Generic
 
 from mohh.search.llamea.contracts import Candidate, validated_score
 from mohh.search.llamea.feedback import FeedbackArtifact
-from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
 
 
 @dataclass(frozen=True)
 class LLaMEAConfig:
     iterations: int = 1
     accept_equal: bool = False
+    generation_retries: int = 0
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -20,6 +21,8 @@ class LLaMEAConfig:
             raise ValueError("iterations must be positive")
         if type(self.accept_equal) is not bool:
             raise ValueError("accept_equal must be a boolean")
+        if type(self.generation_retries) is not int or self.generation_retries < 0:
+            raise ValueError("generation retries must be a non-negative integer")
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,7 @@ class LLaMEAResult(Generic[Candidate]):
     incumbent_id: str = "llamea:initial"
     target_iterations: int | None = None
     checkpoint_state: LLaMEASearchState[Candidate] | None = None
+    generation_failures: tuple[ProposalGenerationFailure, ...] = ()
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -80,6 +84,7 @@ class LLaMEAResult(Generic[Candidate]):
             state.incumbent_id,
             target_iterations,
             state,
+            state.generation_failures,
         )
 
 
