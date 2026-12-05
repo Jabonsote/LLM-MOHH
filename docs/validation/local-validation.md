@@ -1,5 +1,31 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `e81b48b`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2;
+uv 0.13.1; Ruff 0.17.6; mypy 1.20.2; pytest 9.2.0. Entorno preparado con
+`uv sync --locked --group dev`.
+
+| Comprobación | Resultado |
+|---|---|
+| Suite con cobertura de ramas | PASS: 955 passed, 1 skipped; líneas 91.13%, ramas 83.12% (1654/1990) |
+| Gate de líneas, mínimo 90% | PASS: 91.13% |
+| Gate de ramas, mínimo 85% | FAIL: 83.12% |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 232 archivos |
+| `uv run mypy` | PASS: 153 archivos fuente |
+| `git diff --check` | PASS |
+| `scripts/check_code_size.py src/mohh` | REVIEW: 13 módulos >150 líneas, 43 funciones >30 líneas y 5 clases >100 líneas |
+| Lizard 1.22.1 | 10,194 NLOC; CCN promedio 4.5; 18 advertencias de funciones con CCN alta |
+
+La captura de stdout/stderr del sandbox ahora usa archivos temporales y el
+proceso hijo tiene un límite `RLIMIT_FSIZE`; la salida se inspecciona con un
+límite antes de leerla en memoria. Las pruebas unitarias confirman el rechazo
+de exceso de salida y la aplicación del límite. La prueba de ejecución real
+con Bubblewrap se omitió porque este entorno no permite inicializar sus
+namespaces. Por ello, no se declara validado el aislamiento efectivo de este
+backend en el entorno objetivo.
+
 ## Validación del commit `095366c`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2;
