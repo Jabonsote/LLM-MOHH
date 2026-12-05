@@ -1912,3 +1912,38 @@ descendencia; falta caracterizar límites, uso de RNG y diferencias de mapper
 antes de habilitar ese perfil en el flujo actual. La asignación de semillas por
 orden de instancia también permanece como comportamiento actual, no como
 equivalencia científica verificada.
+
+## Evidencia del commit `0c3dd8d57be090a39bf0d63ff717d553a3bb5982`
+
+Fecha: 2026-12-04. Entorno: Python 3.12.2, dependencias fijadas por `uv.lock`.
+La cohorte inicial del MOEA y sus objetivos, así como los tiempos de preparación
+del adaptador y ejecución de pymoo, se conservan en el esquema `moea-result-2`;
+el lector mantiene compatibilidad con `moea-result-1`. La validación comprueba
+dimensiones de cohortes y rechaza arrays incompatibles. Los identificadores de
+snapshot final ya no dependen de tiempos de pared. La preparación medida es
+específica de cada adaptador; `pymoo_run_ns` incluye la captura pasiva de la
+cohorte inicial y no representa tiempo de ejecución sin instrumentación.
+
+| Comando | Resultado |
+| --- | --- |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 267 archivos |
+| `uv run mypy` | PASS: 178 módulos fuente |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-final.json` | PASS: 1,031 aprobadas, 3 omitidas; líneas 90.99%, ramas 82.57% (1,833/2,220) |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run pytest -q tests/integration/test_final_evaluation_real.py` | PASS: 2 pruebas; incluye una llamada al modelo local y evaluación sobre dos instancias reales KC del split test |
+
+La ejecución real produjo 16 corridas de candidatos, 384 evaluaciones objetivo,
+los cuatro marcos comparativos y 13 artefactos verificados. Experimento:
+`868022221671810474e99cb016006b266013f5b29bf71964ed58f63fcbbf26be`; ejecución:
+`.artifacts/final-evaluation-v5/868022221671810474e99cb016006b266013f5b29bf71964ed58f63fcbbf26be/runs/seed-0000000042-5cc0c4109b62`.
+Los artefactos son locales y están excluidos de Git. El tiempo de etapa LLaMEA
+incluye solicitud y selección; no es latencia pura del proveedor. El gate de
+ramas de 85% continúa incumplido. No se afirma equivalencia científica con los
+repositorios de referencia ni validez de resultados de investigación.
+
+Medición de tamaño después del cambio: `experiments/persistence.py` 125 líneas;
+`experiments/result_validation.py` 166 líneas; diez módulos superan 150 líneas
+en el reporte de `check_code_size.py`. El módulo de validación de resultados
+queda 16 líneas sobre el umbral de revisión; conserva en una responsabilidad
+cohesiva lectura estricta, hash y validación de esquema. No se dividió más para
+evitar fragmentación artificial.
