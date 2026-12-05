@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 
+from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
 from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
 from mohh.search.llamea.feedback import FeedbackArtifact
 
@@ -19,6 +20,8 @@ class LlmProposalGenerator:
         render_feedback: Callable[[object, FeedbackArtifact], str] | None = None,
         validate: Callable[[str], object] | None = None,
         max_requests: int | None = None,
+        configuration_id: str | None = None,
+        parameters: tuple[Parameter, ...] = (),
     ) -> None:
         if not model:
             raise ValueError("model is required")
@@ -28,6 +31,13 @@ class LlmProposalGenerator:
             type(max_requests) is not int or max_requests < 1
         ):
             raise ValueError("max requests must be a positive integer")
+        if configuration_id is not None and (
+            not isinstance(configuration_id, str) or not configuration_id.strip()
+        ):
+            raise ValueError("configuration identity must be a nonempty string")
+        if not isinstance(parameters, tuple):
+            raise ValueError("LLM generation parameters must be a tuple")
+        validate_parameters(parameters)
         self._provider = provider
         self._model = model
         self._render = render
@@ -39,6 +49,8 @@ class LlmProposalGenerator:
         self._request_id_prefix = request_id_prefix
         self._ordinal = 0
         self._max_requests = max_requests
+        self._configuration_id = configuration_id
+        self._parameters = parameters
 
     @property
     def requests_used(self) -> int:
@@ -61,10 +73,12 @@ class LlmProposalGenerator:
         if provider_state is not None and not isinstance(provider_state, Mapping):
             raise ValueError("LLM provider checkpoint must be an object")
         return {
-            "schema": "llm-proposal-generator-1",
+            "schema": "llm-proposal-generator-2",
+            "configuration_id": self._configuration_id,
             "model": self._model,
             "request_id_prefix": self._request_id_prefix,
             "max_requests": self._max_requests,
+            "parameters": self._parameters,
             "ordinal": self._ordinal,
             "provider_state": provider_state,
         }
@@ -73,9 +87,11 @@ class LlmProposalGenerator:
         """Restore request sequencing only for an identical generator setup."""
         if set(state) != {
             "schema",
+            "configuration_id",
             "model",
             "request_id_prefix",
             "max_requests",
+            "parameters",
             "ordinal",
             "provider_state",
         }:
@@ -83,10 +99,13 @@ class LlmProposalGenerator:
         ordinal = state.get("ordinal")
         provider_state = state.get("provider_state")
         if (
-            state.get("schema") != "llm-proposal-generator-1"
+            state.get("schema") != "llm-proposal-generator-2"
+            or self._configuration_id is None
+            or state.get("configuration_id") != self._configuration_id
             or state.get("model") != self._model
             or state.get("request_id_prefix") != self._request_id_prefix
             or state.get("max_requests") != self._max_requests
+            or state.get("parameters") != self._parameters
             or type(ordinal) is not int
             or ordinal < 0
             or (self._max_requests is not None and ordinal > self._max_requests)
@@ -110,6 +129,7 @@ class LlmProposalGenerator:
             prompt=prompt,
             model=self._model,
             request_id=f"{self._request_id_prefix}-{self._ordinal}",
+            parameters=self._parameters,
         )
         self._ordinal += 1
         response = self._provider.complete(request)

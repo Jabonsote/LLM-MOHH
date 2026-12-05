@@ -511,6 +511,7 @@ def _replay_generator(responses):
         lambda _candidate: prompt,
         str,
         request_id_prefix="search",
+        configuration_id="llamea-test-prompt-v1",
     )
 
 
