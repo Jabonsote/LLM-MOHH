@@ -7,6 +7,7 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.arrays import immutable_copy
 from mohh.evaluation.final_observation import FinalObservation
 
 FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -49,8 +50,7 @@ class FinalMedianFront:
 
     def __post_init__(self) -> None:
         for name in ("raw_front", "normalized_front"):
-            points = np.array(getattr(self, name), dtype=np.float64, copy=True)
-            points.setflags(write=False)
+            points = immutable_copy(getattr(self, name), dtype=np.float64)
             object.__setattr__(self, name, points)
 
 
@@ -71,3 +71,17 @@ class FinalFrameResult:
     scores: tuple[FinalScore, ...]
     median_fronts: tuple[FinalMedianFront, ...]
     protocol_version: str = "final-hv-v1"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "instance_bounds",
+            MappingProxyType(dict(self.instance_bounds)),
+        )
+        for name in ("consolidated_fronts", "normalized_consolidated_fronts"):
+            values = getattr(self, name)
+            frozen = {
+                key: immutable_copy(front, dtype=np.float64)
+                for key, front in values.items()
+            }
+            object.__setattr__(self, name, MappingProxyType(frozen))

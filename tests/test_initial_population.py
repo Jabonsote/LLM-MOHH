@@ -3,7 +3,6 @@
 from types import SimpleNamespace
 
 import numpy as np
-import pytest
 
 from mohh.moea.initial_population import (
     InitialPopulationRecorder,
@@ -34,10 +33,12 @@ def test_recorder_copies_only_the_initial_cohort_and_chains_callback():
     assert callback_batches == [first, second]
 
 
-def test_recorder_rejects_inconsistent_evaluated_cohort():
+def test_recorder_records_inconsistent_cohort_without_interrupting_pymoo():
     recorder = InitialPopulationRecorder()
-    with pytest.raises(ValueError, match="matching rows"):
-        recorder(Population([[0, 1]], [[1.0, 2.0], [2.0, 1.0]]))
+    recorder(Population([[0, 1]], [[1.0, 2.0], [2.0, 1.0]]))
+
+    assert recorder.solutions is None
+    assert "matching rows" in recorder.capture_error
 
 
 def test_algorithm_attachment_preserves_existing_callback():
@@ -55,5 +56,17 @@ def test_algorithm_attachment_preserves_existing_callback():
 
 def test_recorder_rejects_nonfinite_population():
     recorder = InitialPopulationRecorder()
-    with pytest.raises(ValueError, match="finite matrix"):
-        recorder(Population([[np.nan, 1.0]], [[1.0, 2.0]]))
+    recorder(Population([[np.nan, 1.0]], [[1.0, 2.0]]))
+    assert recorder.solutions is not None
+
+
+def test_recorder_capture_failure_does_not_interrupt_evaluator_callback():
+    calls = []
+    recorder = InitialPopulationRecorder(calls.append)
+    population = Population([[0, 1]], [[1.0, 2.0], [2.0, 1.0]])
+
+    recorder(population)
+
+    assert recorder.solutions is None
+    assert "matching rows" in recorder.capture_error
+    assert calls == [population]
