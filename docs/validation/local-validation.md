@@ -1,5 +1,28 @@
 # Validación local y estado de ingeniería
 
+## Validación del commit `4a4cc04d8156eeb49ed6212abc96a6275408e497`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Se añadió una prueba vertical del proveedor mock de LLaMEA: el proveedor
+propone `ox` desde el registro confiable, el evaluador ejecuta MOEA/D sobre un
+mQAP sintético y el evaluador compartido publica/rankea la cohorte padre-hijo.
+Se verifican la solicitud, el candidato, el snapshot y las evaluaciones
+objetivo. No se realizó consulta a un servicio LLM ni se ejecutó código
+generado.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-llamea-e2e-20261204.json -q` | PASS: 963 passed, 1 skipped; líneas 91.20%; ramas 83.25% (1675/2012) |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 234 archivos |
+| `uv run mypy` | PASS: 155 módulos fuente |
+| `git diff --check` | PASS |
+
+El gate de cobertura de ramas de 85% continúa pendiente. El único skip es la
+prueba de Bubblewrap cuya inicialización de namespaces no está disponible en
+este entorno.
+
 ## Validación del commit `7e4ea588912d2da01fbfa31ce13aafd7181ab60f`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
