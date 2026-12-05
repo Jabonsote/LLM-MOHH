@@ -171,6 +171,25 @@ def test_result_rejects_fitness_that_differs_from_checkpoint(run_copy: Path) -> 
     assert not verify_run(run_copy)
 
 
+def test_result_rejects_representatives_that_do_not_match_elite_indices(
+    run_copy: Path,
+) -> None:
+    document = _read_run(run_copy)
+    document["result"]["representatives"]["middle"] = "not-the-elite-middle"
+    _write_run(run_copy, document)
+
+    assert not verify_run(run_copy)
+
+
+def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
+    document = _read_run(run_copy)
+    document["schema"] = "ge-run-1"
+    document["result"].pop("representatives")
+    _write_run(run_copy, document)
+
+    assert verify_run(run_copy)
+
+
 def test_result_rejects_checkpoint_generation_divergence(run_copy: Path) -> None:
     document = _read_run(run_copy)
 

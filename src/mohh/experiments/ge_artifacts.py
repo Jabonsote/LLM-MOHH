@@ -48,7 +48,7 @@ def publish_checkpoint(
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
-    document = {**payload, "schema": "ge-run-1"}
+    document = {**payload, "schema": "ge-run-2"}
     document["content_sha256"] = artifact_hash(document)
     path = directory / "run.json"
     write_new_text(path, json.dumps(document, indent=2, allow_nan=False) + "\n")
@@ -87,6 +87,9 @@ def result_payload(
     """Serialize the population and ranking cohort without losing their distinction."""
     search = experiment.search
     ranking = experiment.selection_ranking
+    search_config = config["search"]
+    elite_size = search_config["population_size"] - search_config["offspring_size"]
+    best, middle, worst = search.elite_representatives(elite_size)
     return {
         "experiment_id": experiment_id,
         "configuration": config,
@@ -105,6 +108,12 @@ def result_payload(
             "ranks": dict(ranking.ranks),
             "fitness": dict(ranking.fitness),
             "population": [_individual_payload(item) for item in search.population],
+            "representatives": {
+                "elite_size": elite_size,
+                "best": best.candidate_id,
+                "middle": middle.candidate_id,
+                "worst": worst.candidate_id,
+            },
         },
     }
 

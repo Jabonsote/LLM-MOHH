@@ -40,6 +40,15 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
     assert first.variation_events == second.variation_events
     assert all(item.fitness is not None for item in first.population)
     assert first.best.fitness <= first.middle.fitness <= first.worst.fitness
+    representatives = first.elite_representatives(
+        config.population_size - config.offspring_size
+    )
+    assert representatives == (
+        first.population[0],
+        first.population[1],
+        first.population[3],
+    )
+    assert first.middle == first.population[3]
 
 
 def test_ge_generation_observer_receives_checkpointable_snapshots():

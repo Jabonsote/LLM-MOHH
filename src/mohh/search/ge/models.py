@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from mohh.search.ge.configuration import GESearchConfig
 from mohh.search.ge.core import Individual
+from mohh.search.ge.representatives import elite_representative_indices
 from mohh.search.ge.snapshot_validation import freeze, validate_snapshot
 
 __all__ = [
@@ -107,8 +108,20 @@ class GESearchResult:
 
     @property
     def middle(self) -> Individual:
+        """Return the median-ranked member of the full population."""
         return self.population[len(self.population) // 2]
 
     @property
     def worst(self) -> Individual:
         return self.population[-1]
+
+    def elite_representatives(
+        self, elite_size: int
+    ) -> tuple[Individual, Individual, Individual]:
+        """Select Best/Middle/Worst using the reference elite index rule."""
+        indices = elite_representative_indices(len(self.population), elite_size)
+        return (
+            self.population[indices[0]],
+            self.population[indices[1]],
+            self.population[indices[2]],
+        )

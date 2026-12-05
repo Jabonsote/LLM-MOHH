@@ -4,16 +4,24 @@ import math
 from typing import Any
 
 from mohh.evaluation import EvaluationContext
+from mohh.experiments.ge_representative_validation import representatives_match
 from mohh.identity import config_id
 from mohh.search.ge.evaluator_checkpoint import decode_state
 from mohh.search.ge.models import GESearchConfig
 
 
 def validate_result_summary(
-    state: Any, checkpoint: dict[str, Any], result: Any, config: dict[str, Any]
+    state: Any,
+    checkpoint: dict[str, Any],
+    result: Any,
+    config: dict[str, Any],
+    *,
+    require_representatives: bool = False,
 ) -> bool:
     ranking = _ranking_from_state(state.evaluation_state, config)
-    return ranking is not None and _matches(state, checkpoint, result, config, ranking)
+    return ranking is not None and _matches(
+        state, checkpoint, result, config, ranking, require_representatives
+    )
 
 
 def _ranking_from_state(state: Any, config: dict[str, Any]) -> Any:
@@ -38,10 +46,15 @@ def _matches(
     result: Any,
     config: dict[str, Any],
     ranking: Any,
+    require_representatives: bool,
 ) -> bool:
     if not _matches_budget(state, checkpoint, result, config):
         return False
-    return _matches_ranking(result, ranking) and _matches_population(state, result)
+    return (
+        _matches_ranking(result, ranking)
+        and _matches_population(state, result)
+        and representatives_match(result, config, require_representatives)
+    )
 
 
 def _matches_budget(
