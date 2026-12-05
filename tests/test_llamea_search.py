@@ -937,6 +937,7 @@ def test_llamea_runs_with_provider_feedback_adapter():
             or prompts[-1]
         ),
         parse=int,
+        configuration_id="provider-feedback-prompt-v1",
     )
     result = run_llamea(
         1,
