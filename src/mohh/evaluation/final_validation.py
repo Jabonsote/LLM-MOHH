@@ -116,7 +116,9 @@ def _validate_configuration_coverage(
 
 def _has_paired_schedule(members: list[FinalObservation]) -> bool:
     schedules: dict[tuple[int, str, str], tuple[object, ...]] = {}
-    paired_groups: dict[int, tuple[str, int]] = {}
+    # Different MOEAs may use different population sizes; pair within each
+    # repetition, sampler, and size stratum.
+    paired_groups: dict[tuple[int, str | None, int], tuple[str, int]] = {}
     for item in members:
         schedule = (
             item.seed,
@@ -140,7 +142,12 @@ def _has_paired_schedule(members: list[FinalObservation]) -> bool:
                 item.initial_population_group_id,
                 item.sampling_seed,
             )
-            if paired_groups.setdefault(item.repetition, identity) != identity:
+            stratum = (
+                item.repetition,
+                item.sampling_configuration_id,
+                item.population_size,
+            )
+            if paired_groups.setdefault(stratum, identity) != identity:
                 return False
     return True
 

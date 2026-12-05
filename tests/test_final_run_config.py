@@ -2,11 +2,16 @@
 
 from collections.abc import Callable, Mapping
 from copy import deepcopy
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from mohh.evaluation.final_plan_contracts import PlannedEvaluator
 from mohh.experiments.final_run_config import parse_final_run_config
+from mohh.experiments.final_run_setup_contracts import ResolvedFinalEvaluator
+from mohh.experiments.final_run_setup_validation import validate_paired_populations
+from mohh.moea.pymoo_contracts import PymooRunConfig
 
 
 def _mapping() -> dict[str, Any]:
@@ -80,6 +85,25 @@ def test_from_mapping_builds_typed_immutable_contracts() -> None:
     nested = config.evaluators[0].parameters["nested"]
     assert isinstance(nested, Mapping)
     assert nested["flag"] is True
+
+
+def test_paired_setup_accepts_evaluators_with_different_population_sizes():
+    config = parse_final_run_config(_mapping())
+    evaluators = tuple(
+        ResolvedFinalEvaluator(
+            definition,
+            PymooRunConfig(population_size=8 + index, generations=2),
+            f"configuration-{index}",
+            PlannedEvaluator(definition.evaluator_moea_id, {}),
+        )
+        for index, definition in enumerate(config.evaluators)
+    )
+
+    validate_paired_populations(
+        config,
+        evaluators,
+        {"kc-1": (SimpleNamespace(n_obj=2), "instance-sha256")},
+    )
 
 
 @pytest.mark.parametrize(

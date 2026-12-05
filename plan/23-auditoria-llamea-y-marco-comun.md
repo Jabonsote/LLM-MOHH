@@ -169,6 +169,19 @@ rechaza.
   predeterminada de cero reintentos, pues el checkpoint histórico no guardaba
   esa configuración.
 
+### Poblaciones iniciales en evaluación final
+
+- Las observaciones finales conservan la población y objetivos iniciales; el
+  validador compara su contenido exacto entre tratamientos emparejados.
+- El emparejamiento se hace dentro de estratos de repetición, configuración de
+  muestreo y tamaño de población. Por tanto, MOEAs con tamaños efectivos
+  distintos pueden participar en el mismo marco sin declarar iguales cohortes
+  de diferente tamaño. Las comparaciones entre candidatos del mismo estrato
+  siguen exigiendo la misma población y objetivos iniciales.
+- Esto verifica el contenido del protocolo configurado; no demuestra que el
+  muestreador final reproduzca la inicialización de Morales. Esa comparación
+  requiere el checkout original fijado y casos diferenciales.
+
 ## Feedback: controles experimentales
 
 Los perfiles con y sin feedback son tratamientos distintos.

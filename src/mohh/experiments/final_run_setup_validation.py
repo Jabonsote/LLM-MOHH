@@ -37,18 +37,19 @@ def validate_paired_populations(
     evaluators: tuple[ResolvedFinalEvaluator, ...],
     instances: dict[str, tuple[Problem, str]],
 ) -> None:
-    """Ensure paired comparisons can share one same-sized initial cohort."""
+    """Validate pairing policy while permitting distinct MOEA population sizes."""
     if config.dataset_split == "test" and not config.paired_initial_population:
         raise ValueError("test evaluation requires paired initial populations")
     if not config.paired_initial_population:
         return
     for problem, _ in instances.values():
-        sizes = {
+        sizes = tuple(
             evaluator_population_size(item.algorithm, problem.n_obj)
             for item in evaluators
-        }
-        if len(sizes) > 1:
-            raise ValueError("paired initial populations require equal evaluator sizes")
+        )
+        # Cohort identity is enforced separately for each compatible size.
+        if any(size < 1 for size in sizes):
+            raise ValueError("paired population sizes must be positive")
 
 
 def evaluator_population_size(config: PymooRunConfig, objective_count: int) -> int:

@@ -385,6 +385,38 @@ def test_paired_initial_population_mismatch_is_rejected_even_with_same_seed():
         evaluate_final_frames(tuple(observations))
 
 
+def test_paired_comparisons_allow_distinct_population_sizes_by_evaluator():
+    observations = _multi_evaluator_observations()
+    reduced_population = np.asarray([[0, 1], [1, 0], [0, 0]], dtype=np.int64)
+    reduced_objectives = np.asarray([[0.0, 1.0], [1.0, 0.0], [0.5, 0.5]])
+    observations = tuple(
+        replace(
+            item,
+            population_size=3,
+            initial_population_group_id=(
+                f"{item.instance_id}-repetition-{item.repetition}-size-3"
+            ),
+            initial_population=(
+                reduced_population
+                if item.evaluator_moea_id == "nsga2"
+                else item.initial_population
+            ),
+            initial_objectives=(
+                reduced_objectives
+                if item.evaluator_moea_id == "nsga2"
+                else item.initial_objectives
+            ),
+        )
+        if item.evaluator_moea_id == "nsga2"
+        else item
+        for item in observations
+    )
+
+    results = evaluate_final_frames(observations)
+
+    assert set(results["all"].evaluator_moea_ids) == {"moead", "nsga2"}
+
+
 def test_explicitly_unpaired_sampling_streams_allow_distinct_initial_populations():
     observations = tuple(
         replace(
