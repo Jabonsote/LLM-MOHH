@@ -1,5 +1,6 @@
 """Typed data exchanged between candidate generation and scientific evaluation."""
 
+import hashlib
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Generic, Mapping, TypeVar
@@ -7,9 +8,53 @@ from typing import Generic, Mapping, TypeVar
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.arrays import immutable_copy
 from mohh.identity import config_id
 
 Candidate = TypeVar("Candidate")
+
+
+@dataclass(frozen=True)
+class InitialPopulationSnapshot:
+    """Immutable initial MOEA decisions and objectives for one instance."""
+
+    population: NDArray[np.generic]
+    objectives: NDArray[np.float64]
+    content_sha256: str = ""
+
+    def __post_init__(self) -> None:
+        population = immutable_copy(self.population)
+        objectives = immutable_copy(self.objectives, dtype=np.float64)
+        if (
+            population.ndim != 2
+            or not len(population)
+            or objectives.ndim != 2
+            or objectives.shape[0] != population.shape[0]
+            or not objectives.shape[1]
+            or not np.issubdtype(population.dtype, np.number)
+            or not np.isfinite(population).all()
+            or not np.isfinite(objectives).all()
+        ):
+            raise ValueError(
+                "initial population and objectives must be finite matrices"
+            )
+        digest = _initial_population_digest(population, objectives)
+        if self.content_sha256 and self.content_sha256 != digest:
+            raise ValueError("initial population content identity does not match")
+        object.__setattr__(self, "population", population)
+        object.__setattr__(self, "objectives", objectives)
+        object.__setattr__(self, "content_sha256", digest)
+
+
+def _initial_population_digest(
+    population: NDArray[np.generic], objectives: NDArray[np.float64]
+) -> str:
+    digest = hashlib.sha256()
+    for array in (population, objectives):
+        digest.update(array.dtype.str.encode("ascii"))
+        digest.update(repr(array.shape).encode("ascii"))
+        digest.update(array.tobytes(order="C"))
+    return digest.hexdigest()
 
 
 @dataclass(frozen=True)
@@ -126,6 +171,7 @@ class EvaluationResult:
     evaluations: int
     status: str = "completed"
     instance_results: Mapping[str, CandidateInstanceResult] | None = None
+    initial_populations: Mapping[str, InitialPopulationSnapshot] | None = None
 
     @property
     def instance_seeds(self) -> Mapping[str, int]:
@@ -151,6 +197,8 @@ class EvaluationResult:
         object.__setattr__(self, "fronts", fronts)
         details = _freeze_instance_results(self.instance_results, fronts)
         object.__setattr__(self, "instance_results", details)
+        initial = _freeze_initial_populations(self.initial_populations, fronts)
+        object.__setattr__(self, "initial_populations", initial)
 
 
 def _freeze_fronts(
@@ -183,6 +231,21 @@ def _readonly_front(front: NDArray[np.float64]) -> NDArray[np.float64]:
     array = np.array(front, dtype=np.float64, copy=True)
     array.setflags(write=False)
     return array
+
+
+def _freeze_initial_populations(
+    values: Mapping[str, InitialPopulationSnapshot] | None,
+    fronts: Mapping[str, NDArray[np.float64]],
+) -> Mapping[str, InitialPopulationSnapshot] | None:
+    if values is None:
+        return None
+    if not isinstance(values, Mapping) or not set(values).issubset(fronts):
+        raise ValueError("initial populations must belong to evaluated instances")
+    if any(
+        not isinstance(value, InitialPopulationSnapshot) for value in values.values()
+    ):
+        raise ValueError("initial population snapshot has an invalid type")
+    return MappingProxyType(dict(values))
 
 
 def validate_result(result: EvaluationResult) -> None:

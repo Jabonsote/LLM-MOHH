@@ -91,7 +91,7 @@ def test_checkpoint_round_trip_preserves_rejection_policy(tmp_path):
         reject_duplicate_phenotypes=True,
     )
     state = replace(_state(), search_config=config)
-    identity = CheckpointIdentity("retry-policy", "ge-search-5")
+    identity = CheckpointIdentity("retry-policy", "ge-search-6")
     path = tmp_path / "retry-policy.checkpoint.json"
 
     save_checkpoint(path, identity=identity, state=state)

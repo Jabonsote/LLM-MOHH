@@ -11,7 +11,7 @@ from mohh.experiments.ge_verification import artifact_hash, verify_run
 from mohh.identity import config_id
 from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
 from mohh.infrastructure.checkpoints.codec import digest, encode
-from mohh.search.ge import resolve_candidate_instance_result
+from mohh.search.ge import resolve_candidate_instance_result, resolve_initial_population
 
 
 def _latest_checkpoint(directory: Path) -> Path:
@@ -138,11 +138,11 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     representatives = run["result"]["representatives"]
     assert phenotypes
     assert all(len(phenotype) > 1 for phenotype in phenotypes)
-    assert run["schema"] == "ge-run-4"
+    assert run["schema"] == "ge-run-5"
     checkpoint_path = output / run["checkpoint"]["path"]
     identity, checkpoint = load_checkpoint(
         checkpoint_path,
-        expected_identity=CheckpointIdentity(run["experiment_id"], "ge-search-5"),
+        expected_identity=CheckpointIdentity(run["experiment_id"], "ge-search-6"),
     )
     assert identity.experiment_id == run["experiment_id"]
     evaluator_context = checkpoint.evaluation_state["context"]
@@ -160,6 +160,12 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
         "synthetic-mqap-3",
     )
     assert resolved.solutions.ndim == 2
+    initial = resolve_initial_population(
+        checkpoint.evaluation_state, context, "synthetic-mqap-3"
+    )
+    assert initial.population.ndim == 2
+    assert initial.objectives.ndim == 2
+    assert len(checkpoint.evaluation_state["initial_populations"]) == 1
     assert resolved.weak_non_dominated == len(resolved.solutions)
     assert resolved.unique_solutions <= resolved.weak_non_dominated
     instance_result = run["result"]["instance_results"]["synthetic-mqap-3"]
@@ -169,6 +175,20 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     assert representatives["elite_size"] == 2
     assert representatives["best"] == representatives["middle"]
     assert representatives["worst"] != representatives["best"]
+    checkpoint_document = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+    checkpoint_document.pop("checkpoint_sha256")
+    saved_initial = checkpoint_document["state"]["evaluation_state"][
+        "initial_populations"
+    ]["synthetic-mqap-3"]
+    saved_initial["population"][0][0] += 1
+    checkpoint_document["checkpoint_sha256"] = digest(encode(checkpoint_document))
+    checkpoint_path.write_text(json.dumps(checkpoint_document), encoding="utf-8")
+    run["checkpoint"]["sha256"] = checkpoint_document["checkpoint_sha256"]
+    run.pop("content_sha256")
+    run["content_sha256"] = artifact_hash(run)
+    (output / "run.json").write_text(json.dumps(run), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        main(["search", "ge", "verify", str(output)])
     capsys.readouterr()
 
 

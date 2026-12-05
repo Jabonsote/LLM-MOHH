@@ -9,7 +9,10 @@ from mohh.search.ge.core import (
     tournament_pair,
 )
 from mohh.search.ge.evaluation import evaluate_population
-from mohh.search.ge.evaluator_checkpoint import resolve_candidate_instance_result
+from mohh.search.ge.evaluator_checkpoint import (
+    resolve_candidate_instance_result,
+    resolve_initial_population,
+)
 from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
@@ -35,6 +38,7 @@ __all__ = [
     "evaluate_population",
     "HistoricalPermutationEvaluator",
     "resolve_candidate_instance_result",
+    "resolve_initial_population",
     "RefreshableEvaluator",
     "CheckpointableEvaluator",
 ]

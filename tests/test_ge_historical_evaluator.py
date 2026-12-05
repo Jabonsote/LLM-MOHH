@@ -9,7 +9,11 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.evaluation import EvaluationContext, EvaluationResult
+from mohh.evaluation import (
+    EvaluationContext,
+    EvaluationResult,
+    InitialPopulationSnapshot,
+)
 from mohh.grammar import map_genome, parse_bnf
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
@@ -30,7 +34,11 @@ from mohh.search.ge import (
     resume_ge,
     run_ge,
 )
-from mohh.search.ge.evaluator_checkpoint import resolve_candidate_instance_result
+from mohh.search.ge.evaluator_checkpoint import (
+    decode_state,
+    resolve_candidate_instance_result,
+    resolve_initial_population,
+)
 
 
 def _search_config(**values):
@@ -65,6 +73,8 @@ def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
             1,
             seed,
             "completed",
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
         )
 
     evaluator = HistoricalPermutationEvaluator(
@@ -86,6 +96,7 @@ def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
     }
     assert evaluator.evaluation_count == 3
     assert len(calls) == 3
+    assert set(evaluator.initial_populations) == {"train-1"}
 
 
 def test_historical_snapshot_ranks_only_the_requested_active_cohort():
@@ -103,7 +114,19 @@ def test_historical_snapshot_ranks_only_the_requested_active_cohort():
 
     def run_moea(operator, instance, seed):
         front = np.asarray(next(fronts), dtype=np.float64)
-        return MoeaResult(front, np.array([[0, 1]]), 1, 1, 1, 1, 1, seed, "completed")
+        return MoeaResult(
+            front,
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
+        )
 
     evaluator = HistoricalPermutationEvaluator(
         {"train-1": problem},
@@ -118,6 +141,174 @@ def test_historical_snapshot_ranks_only_the_requested_active_cohort():
     assert snapshot.candidate_ids == ("parent", "child")
     assert "removed" not in snapshot.instance_ranks["train-1"]
     assert snapshot.instance_nadirs["train-1"].tolist() == [10.0, 8.0]
+
+
+def test_repeated_candidate_context_rejects_changed_initial_population_atomically():
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    candidates = tuple(
+        Individual((0, 0), mapping, candidate_id=name)
+        for name in ("candidate-a", "candidate-b")
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    calls = 0
+
+    def run_moea(operator, instance, seed):
+        nonlocal calls
+        calls += 1
+        initial = np.array([[0, 1]]) if calls == 1 else np.array([[1, 0]])
+        return MoeaResult(
+            np.array([[float(calls), 3.0]]),
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+            initial_population=initial,
+            initial_objectives=np.array([[1.0, 2.0]]),
+        )
+
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        run_moea,
+    )
+    evaluator((candidates[0],))
+    before = json.loads(json.dumps(evaluator.snapshot_state()))
+    with pytest.raises(ValueError, match="initial population changed"):
+        evaluator((candidates[1],))
+    assert evaluator.snapshot_state() == before
+    assert set(evaluator.candidate_instance_results) == {"candidate-a"}
+
+
+def test_initial_population_checkpoint_round_trip_preserves_identity_and_arrays():
+    grammar = parse_bnf("<start> ::= cx")
+    candidate = Individual((0, 0), map_genome(grammar, (0, 0)), candidate_id="one")
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    initial = np.array([[0, 1], [1, 0]], dtype=np.uint32)
+    objectives = np.array([[1.0, 2.0], [2.0, 1.0]])
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        lambda *_: MoeaResult(
+            np.array([[1.0, 2.0]]),
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            2,
+            7,
+            "completed",
+            initial_population=initial,
+            initial_objectives=objectives,
+        ),
+    )
+    evaluator((candidate,))
+    state = json.loads(json.dumps(evaluator.snapshot_state()))
+    assert state["schema"] == "ge-historical-evaluator-7"
+    assert list(state["initial_populations"]) == ["train-1"]
+    resolved = resolve_initial_population(
+        state,
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        "train-1",
+    )
+    assert resolved.population.dtype == initial.dtype
+    assert resolved.population.shape == initial.shape
+    assert resolved.objectives.shape == objectives.shape
+    assert np.array_equal(resolved.population, initial)
+    assert np.array_equal(resolved.objectives, objectives)
+    assert (
+        resolved.content_sha256
+        == state["initial_populations"]["train-1"]["content_sha256"]
+    )
+    assert not resolved.population.flags.writeable
+    assert not resolved.objectives.flags.writeable
+    with pytest.raises(ValueError):
+        resolved.population.setflags(write=True)
+    state["initial_populations"]["train-1"]["objectives_dtype"] = "<f4"
+    with pytest.raises(ValueError, match="objectives dtype"):
+        decode_state(
+            state, EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
+        )
+    restored_evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        lambda *_: pytest.fail("restored candidates must not be reevaluated"),
+    )
+    restored_evaluator.restore_state(json.loads(json.dumps(evaluator.snapshot_state())))
+    assert (
+        restored_evaluator.initial_populations["train-1"].content_sha256
+        == resolved.content_sha256
+    )
+    assert (
+        restored_evaluator.initial_populations["train-1"].population.dtype == np.uint32
+    )
+
+
+def test_initial_population_identity_includes_dtype_and_shape():
+    int_values = np.array([[0, 1]], dtype=np.int32)
+    float_values = np.array([[0, 1]], dtype=np.uint32)
+    same_dtype_different_shape = np.array([[0], [1]], dtype=np.int32)
+    one_row = InitialPopulationSnapshot(int_values, np.zeros((1, 1)))
+    different_dtype = InitialPopulationSnapshot(float_values, np.zeros((1, 1)))
+    different_shape = InitialPopulationSnapshot(
+        same_dtype_different_shape, np.zeros((2, 1))
+    )
+    assert one_row.population.tobytes() == different_dtype.population.tobytes()
+    assert one_row.content_sha256 != different_dtype.content_sha256
+    assert one_row.content_sha256 != different_shape.content_sha256
+
+
+def test_ge_rejects_incomplete_initial_population_snapshots_before_publish():
+    grammar = parse_bnf("<start> ::= cx")
+    candidate = Individual((0, 0), map_genome(grammar, (0, 0)), candidate_id="one")
+    problems = {
+        name: MQAP(
+            np.array([[0, 1], [1, 0]]),
+            np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+        )
+        for name in ("a", "b")
+    }
+
+    def run_moea(operator, instance, seed):
+        return MoeaResult(
+            np.array([[1.0, 2.0]]),
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+            initial_population=np.array([[0, 1]])
+            if instance is problems["a"]
+            else None,
+            initial_objectives=np.array([[1.0, 2.0]])
+            if instance is problems["a"]
+            else None,
+        )
+
+    evaluator = HistoricalPermutationEvaluator(
+        problems,
+        EvaluationContext("run", ("a", "b"), "moead", 7, "budget-v1"),
+        run_moea,
+    )
+    with pytest.raises(ValueError, match="initial populations are incomplete"):
+        evaluator((candidate,))
+    assert evaluator.evaluation_count == 0
+    assert evaluator.ranking_snapshot is None
+    assert evaluator.initial_populations == {}
 
 
 def test_cached_call_ranks_the_cohort_once(monkeypatch):
@@ -143,6 +334,8 @@ def test_cached_call_ranks_the_cohort_once(monkeypatch):
             1,
             seed,
             "completed",
+            initial_population=np.array([[0, 1], [1, 0]]),
+            initial_objectives=np.array([[1.0, 2.0], [2.0, 1.0]]),
         )
 
     evaluator = HistoricalPermutationEvaluator(
@@ -316,6 +509,8 @@ def test_historical_evaluator_restores_archives_without_re_evaluation():
             1,
             seed,
             "completed",
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
         )
 
     context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
@@ -346,7 +541,19 @@ def test_checkpoint_resolves_candidate_instance_solutions_without_rounding(dtype
     evaluator = HistoricalPermutationEvaluator(
         {"train-1": problem},
         EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
-        lambda *_: MoeaResult(front, solutions, 1, 1, 1, 1, 1, 7, "completed"),
+        lambda *_: MoeaResult(
+            front,
+            solutions,
+            1,
+            1,
+            1,
+            1,
+            1,
+            7,
+            "completed",
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
+        ),
     )
     evaluator((candidate,))
     state = json.loads(json.dumps(evaluator.snapshot_state()))
@@ -361,7 +568,7 @@ def test_checkpoint_resolves_candidate_instance_solutions_without_rounding(dtype
         "train-1",
     )
 
-    assert state["schema"] == "ge-historical-evaluator-6"
+    assert state["schema"] == "ge-historical-evaluator-7"
     assert np.array_equal(resolved.solutions, solutions)
     assert resolved.solutions.dtype == solutions.dtype
     assert resolved.weak_non_dominated == 1
@@ -414,6 +621,8 @@ def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix(
                 1,
                 seed,
                 "completed",
+                initial_population=np.array([[0, 1]]),
+                initial_objectives=np.array([[1.0, 2.0]]),
             )
 
         return run_moea
@@ -506,6 +715,8 @@ def _populated_evaluator():
             1,
             seed,
             "completed",
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
         )
 
     evaluator = HistoricalPermutationEvaluator(

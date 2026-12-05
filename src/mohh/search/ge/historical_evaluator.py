@@ -4,7 +4,11 @@ from collections.abc import Mapping
 from types import MappingProxyType
 
 from mohh.evaluation import EvaluationContext
-from mohh.evaluation.contracts import CandidateInstanceResult, EvaluationResult
+from mohh.evaluation.contracts import (
+    CandidateInstanceResult,
+    EvaluationResult,
+    InitialPopulationSnapshot,
+)
 from mohh.evaluation.history import HistoricalRankingLedger
 from mohh.evaluation.permutation import MoeaRunner, evaluate_permutation_operator
 from mohh.grammar import interpret_permutation
@@ -37,6 +41,7 @@ class HistoricalPermutationEvaluator:
         self._instance_results_by_candidate: dict[
             str, dict[str, CandidateInstanceResult]
         ] = {}
+        self._initial_populations: dict[str, InitialPopulationSnapshot] = {}
         self._ranking: RankingSnapshot | None = None
         self._active_cohort: tuple[str, ...] = ()
 
@@ -98,6 +103,11 @@ class HistoricalPermutationEvaluator:
             }
         )
 
+    @property
+    def initial_populations(self) -> Mapping[str, InitialPopulationSnapshot]:
+        """One immutable initial MOEA cohort per context instance."""
+        return MappingProxyType(dict(self._initial_populations))
+
     def snapshot_state(self) -> Mapping[str, object]:
         """Serialize ranking history without provider or executable objects."""
         return encode_state(
@@ -108,17 +118,25 @@ class HistoricalPermutationEvaluator:
             self.evaluation_count,
             self._active_cohort,
             self._instance_results_by_candidate,
+            self._initial_populations,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore and validate historical state before a resumed search."""
-        archives, genomes, evaluations, instance_results, active_cohort, ranking = (
-            decode_state(state, self._context)
-        )
+        (
+            archives,
+            genomes,
+            evaluations,
+            instance_results,
+            initial_populations,
+            active_cohort,
+            ranking,
+        ) = decode_state(state, self._context)
         self._ledger.restore(archives)
         self._genomes = genomes
         self._evaluations_by_candidate = evaluations
         self._instance_results_by_candidate = instance_results
+        self._initial_populations = initial_populations
         self._active_cohort = active_cohort
         self._ranking = ranking
 
@@ -173,18 +191,40 @@ class HistoricalPermutationEvaluator:
         active_cohort: tuple[str, ...],
     ) -> None:
         prepared_results = {}
+        prepared_initial: dict[str, InitialPopulationSnapshot] = {}
         for result in pending:
             if result.instance_results is None:
                 raise ValueError("GE evaluations must retain per-instance results")
             if set(result.instance_results) != set(self._context.instance_ids):
                 raise ValueError("GE evaluation instance results are incomplete")
+            if result.initial_populations is None or set(
+                result.initial_populations
+            ) != set(self._context.instance_ids):
+                raise ValueError("GE initial populations are incomplete")
             prepared_results[result.candidate_id] = dict(result.instance_results)
+            for instance, snapshot in result.initial_populations.items():
+                existing = self._initial_populations.get(instance)
+                pending_snapshot = prepared_initial.setdefault(instance, snapshot)
+                if (
+                    existing is not None
+                    and existing.content_sha256 != snapshot.content_sha256
+                ):
+                    raise ValueError(
+                        f"initial population changed for instance {instance!r}"
+                    )
+                if pending_snapshot.content_sha256 != snapshot.content_sha256:
+                    raise ValueError(
+                        f"candidates disagree on initial population for {instance!r}"
+                    )
+        if set(prepared_initial) != set(self._context.instance_ids):
+            raise ValueError("GE initial populations are incomplete")
         ranking = self._ledger.publish(tuple(pending), active_cohort)
         self._genomes.update(identities)
         self._evaluations_by_candidate.update(
             {result.candidate_id: result.evaluations for result in pending}
         )
         self._instance_results_by_candidate.update(prepared_results)
+        self._initial_populations.update(prepared_initial)
         self._active_cohort = active_cohort
         self._ranking = ranking
 

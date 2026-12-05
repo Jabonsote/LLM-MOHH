@@ -63,7 +63,7 @@ def _execute(
     stage = "prepare_artifacts"
     try:
         resolved, provenance, experiment_id = prepare_run(output, config, source)
-        identity = CheckpointIdentity(experiment_id, "ge-search-5")
+        identity = CheckpointIdentity(experiment_id, "ge-search-6")
         stage = "search"
         result, checkpoint = _run_search(output, config, grammar, instances, identity)
         stage = "publish_result"

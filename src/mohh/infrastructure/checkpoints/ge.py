@@ -11,7 +11,7 @@ from .codec import digest, encode, json_value, publish_once, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-12"
+_SCHEMA = "ge-checkpoint-13"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -86,6 +86,7 @@ def load_checkpoint_for_verification(
         ("ge-checkpoint-10", "ge-search-2"),
         ("ge-checkpoint-11", "ge-search-4"),
         ("ge-checkpoint-12", "ge-search-5"),
+        ("ge-checkpoint-13", "ge-search-6"),
     }
     if version not in supported:
         raise ValueError("unsupported checkpoint schema for verification")
@@ -100,6 +101,7 @@ def load_checkpoint_for_verification(
         "ge-checkpoint-9",
         "ge-checkpoint-10",
         "ge-checkpoint-11",
+        "ge-checkpoint-12",
     }:
         state = _upgrade_legacy_state(state, version[0])
     return identity, read_state(state)

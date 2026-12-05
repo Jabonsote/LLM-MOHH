@@ -11,6 +11,7 @@ from mohh.evaluation.contracts import (
     CandidateInstanceResult,
     EvaluationContext,
     EvaluationResult,
+    InitialPopulationSnapshot,
 )
 from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import PairOperator
@@ -40,6 +41,7 @@ def evaluate_permutation_operator(
         raise ValueError("instances must match the evaluation context")
     fronts = {}
     instance_results = {}
+    initial_populations = {}
     evaluations = 0
     for instance_id in context.instance_ids:
         seed = context.seed_for_instance(instance_id)
@@ -58,9 +60,21 @@ def evaluate_permutation_operator(
             unique_solutions=len(np.unique(result.solutions, axis=0)),
             strong_non_dominated=len(np.unique(result.front, axis=0)),
         )
+        if (
+            result.initial_population is not None
+            and result.initial_objectives is not None
+        ):
+            initial_populations[instance_id] = InitialPopulationSnapshot(
+                result.initial_population, result.initial_objectives
+            )
         evaluations += result.evaluations
     return EvaluationResult(
-        candidate_id, context, fronts, evaluations, instance_results=instance_results
+        candidate_id,
+        context,
+        fronts,
+        evaluations,
+        instance_results=instance_results,
+        initial_populations=initial_populations,
     )
 
 
