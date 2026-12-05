@@ -2323,6 +2323,20 @@ formato de 328 archivos y Mypy de 220 módulos pasan. No se recalculó cobertura
 para este cambio puntual; la última medición integral disponible es 89.78% de
 líneas y 80.92% de ramas, por debajo de los objetivos de ramas del proyecto.
 
+## Adaptador OpenAI compatible para vLLM
+
+Se añadió `OpenAICompatibleProvider` para endpoints de chat completions usados
+por vLLM. Resuelve rutas base con o sin `/v1`, envía el modelo y los parámetros
+configurados y conserva modelo reportado, identidad de respuesta, tokens,
+latencia, solicitud e intento mediante los contratos compartidos. No introduce
+una dependencia de cliente ni acopla el proveedor a LLaMEA o al ranking. Los
+campos de protocolo no pueden sobrescribirse desde parámetros de inferencia.
+
+La prueba usa un transporte HTTP simulado; valida request/response, fallos,
+timeouts y URLs malformadas. No demuestra conexión a un servidor vLLM real ni
+autenticación de endpoints protegidos. Verificación: 40 pruebas de proveedor y
+replay aprobadas, Ruff y Mypy (221 módulos) pasan.
+
 ## Validación local — evaluación final y snapshots GE — 2026-12-04
 
 El checkpoint GE conserva una sola población MOEA inicial y sus objetivos por
