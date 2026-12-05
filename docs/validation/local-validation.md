@@ -1,3 +1,34 @@
+# Validación actual del HEAD `9b83b062af192143ece0bb1095cdc957a9b54c61`
+
+Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+Árbol de código limpio; permanecen artefactos de cobertura y `.artifacts/` sin
+seguimiento que no forman parte del repositorio.
+
+La validación se ejecutó después de los commits de snapshots iniciales LLaMEA,
+sampler fijo compartido y preflight del sandbox. La suite completa no incluye el
+smoke con Ollama por defecto; ese caso se ejecutó separadamente con el modelo
+local `qwen2.5-coder:7b-instruct`. Bubblewrap ejecutó la sonda fija
+`sandbox-ready-v1`; esto prueba disponibilidad en este host, no certifica todas
+las propiedades de seguridad ni conecta operadores generados al evaluador.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run --locked pytest -q` | PASS: 1,285 aprobadas, 7 omitidas |
+| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-9b83b06.json` | PASS: 1,285 aprobadas, 7 omitidas; líneas 90.00% (8,457/9,099), ramas 81.25% (2,483/3,056) |
+| Gate de cobertura de líneas >=90% | PASS, por margen mínimo |
+| Gate de cobertura de ramas >=85% | FAIL; faltan 3.75 puntos porcentuales |
+| `uv run --locked ruff check src scripts tests` | PASS |
+| `uv run --locked ruff format --check src scripts tests` | PASS: 323 archivos |
+| `uv run --locked mypy src/mohh` | PASS: 216 módulos fuente |
+| Smoke local `test_local_model_runs_one_llamea_iteration_through_shared_moea` con `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` | PASS: 1 iteración, 1 consulta local, 6.38 s |
+| Preflight Bubblewrap con `SandboxPolicy()` | PASS: `available=True`; se ejecutó únicamente la carga inocua fija |
+
+Esto actualiza la evidencia del HEAD. No demuestra equivalencia diferencial con
+Morales, igualdad de una población planificada entre GE y LLaMEA, recuperación
+de todos los checkpoints históricos, ni ejecución de operadores generados en
+el sandbox. La suite completa también reporta skips condicionales; el smoke
+local se informa por separado y no se cuenta dentro de las 1,285 pruebas.
+
 # Validación local — evaluación final parcial y procedencia (2026-12-05)
 
 Árbol de trabajo sucio en `desarrollo/caracterizacion-01`, basado en
