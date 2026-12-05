@@ -12,7 +12,7 @@ from typing import Any
 def validate_final_budget_evidence(observations: Iterable[Any]) -> None:
     """Bind budget labels, evaluator schedules, and per-run counts in a batch."""
     requested_by_budget: dict[str, int | None] = {}
-    generation_by_schedule: dict[tuple[str, str, str], int] = {}
+    generation_by_schedule: dict[tuple[str, str, str, str], int] = {}
     runs: dict[str, list[Any]] = defaultdict(list)
     for item in observations:
         runs[item.run_id].append(item)
@@ -27,11 +27,13 @@ def validate_final_budget_evidence(observations: Iterable[Any]) -> None:
             item.budget_id,
             item.evaluator_moea_id,
             item.evaluation_configuration_id,
+            item.instance_id,
         )
         if generation_by_schedule.setdefault(schedule, generation) != generation:
             raise ValueError(
                 f"budget {item.budget_id!r} has conflicting checkpoint generations "
-                f"for evaluator and configuration {schedule[1:]}"
+                "for evaluator, configuration, and instance "
+                f"{schedule[1:]}"
             )
 
     for run in runs.values():

@@ -97,6 +97,33 @@ def test_observed_counts_can_vary_by_execution_and_schedule():
     validate_final_budget_evidence((first, other, different_schedule))
 
 
+def test_same_budget_allows_instance_specific_population_schedules():
+    first = replace(
+        _observation(),
+        budget_id="shared-budget",
+        requested_evaluations=7,
+        checkpoint_generation=3,
+        completed_generations=2,
+        objective_evaluations=5,
+    )
+    second = replace(
+        first,
+        run_id="run-2",
+        instance_id="instance-2",
+        instance_sha256="1" * 64,
+        population_size=3,
+        initial_population=np.array([[0, 1], [1, 0], [0, 1]], dtype=np.int32),
+        initial_objectives=np.array(
+            [[2.0, 3.0], [3.0, 2.0], [2.0, 3.0]], dtype=np.float64
+        ),
+        checkpoint_generation=2,
+        completed_generations=1,
+        objective_evaluations=6,
+    )
+
+    validate_final_budget_evidence((first, second))
+
+
 @pytest.mark.parametrize(
     ("changes", "message"),
     [

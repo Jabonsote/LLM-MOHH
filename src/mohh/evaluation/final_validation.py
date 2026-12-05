@@ -118,7 +118,7 @@ def _has_paired_schedule(members: list[FinalObservation]) -> bool:
     schedules: dict[tuple[int, str, str], tuple[object, ...]] = {}
     # Different MOEAs may use different population sizes; pair within each
     # repetition, sampler, and size stratum.
-    paired_groups: dict[tuple[int, str | None, int], tuple[str, int]] = {}
+    paired_groups: dict[tuple[int, int], tuple[str, str | None, int]] = {}
     for item in members:
         schedule = (
             item.seed,
@@ -140,11 +140,11 @@ def _has_paired_schedule(members: list[FinalObservation]) -> bool:
         ):
             identity = (
                 item.initial_population_group_id,
+                item.sampling_configuration_id,
                 item.sampling_seed,
             )
             stratum = (
                 item.repetition,
-                item.sampling_configuration_id,
                 item.population_size,
             )
             if paired_groups.setdefault(stratum, identity) != identity:
@@ -194,18 +194,19 @@ def _validate_initial_population_groups(
         if paired_design
         else [item for item in members if item.initial_population_group_id]
     )
-    groups: dict[
-        tuple[int, str | None, str | None, int | None, int],
-        list[FinalObservation],
-    ] = {}
+    groups: dict[tuple[object, ...], list[FinalObservation]] = {}
     for item in paired_members:
-        key = (
-            item.repetition,
-            item.sampling_configuration_id,
-            item.initial_population_group_id,
-            item.sampling_seed,
-            item.population_size,
-        )
+        key: tuple[object, ...]
+        if paired_design:
+            key = (item.repetition, item.population_size)
+        else:
+            key = (
+                item.repetition,
+                item.sampling_configuration_id,
+                item.initial_population_group_id,
+                item.sampling_seed,
+                item.population_size,
+            )
         groups.setdefault(key, []).append(item)
     for group_key, group_members in groups.items():
         _validate_paired_group(group_members, frame_id, repr(group_key))

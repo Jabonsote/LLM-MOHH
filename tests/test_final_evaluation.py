@@ -385,6 +385,18 @@ def test_paired_initial_population_mismatch_is_rejected_even_with_same_seed():
         evaluate_final_frames(tuple(observations))
 
 
+def test_paired_design_rejects_different_sampler_identity_across_evaluators():
+    observations = tuple(
+        replace(item, sampling_configuration_id="other-sampler-v1")
+        if item.evaluator_moea_id == "nsga2"
+        else item
+        for item in _multi_evaluator_observations()
+    )
+
+    with pytest.raises(ValueError, match="incomplete or unpaired"):
+        evaluate_final_frames(observations)
+
+
 def test_paired_comparisons_allow_distinct_population_sizes_by_evaluator():
     observations = _multi_evaluator_observations()
     reduced_population = np.asarray([[0, 1], [1, 0], [0, 0]], dtype=np.int64)
