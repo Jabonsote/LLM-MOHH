@@ -1,3 +1,35 @@
+# Validación del commit `5fbe54334bdb0918cd1136b1bcfc2fbb62e72d24`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+Entorno sincronizado con `uv sync --locked --group dev`.
+
+Se separó la configuración GE y la validación/inmutabilización de snapshots
+para reducir `search/ge/models.py` de 216 a 114 líneas, sin cambiar su API
+pública. La caracterización estática ahora cuenta alternativas recursivas
+directas e indirectas por separado y cuenta referencias repetidas en la matriz
+de reproducción. Los análisis de ramificación y terminación rechazan referencias
+indefinidas de forma consistente y declaran que su modelo teórico no representa
+wrapping ni reutilización de codones del mapper. Esto no demuestra equivalencia
+con el protocolo GE de referencia.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-final-20261204.json` | PASS: 967 passed, 1 skipped; líneas 91.33% (5710/6078), ramas 83.45% (1684/2018) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 237 archivos |
+| `uv run mypy` | PASS: 158 módulos fuente |
+| `git diff --check` | PASS |
+| `uv run python scripts/check_code_size.py src/mohh` | REVIEW: 11 módulos >150 líneas; se mantienen funciones y clases sobre el umbral de revisión |
+
+El único skip continúa siendo la prueba de ejecución aislada con Bubblewrap:
+el entorno no permite inicializar sus namespaces. El gate de ramas no se
+alcanza. No se afirma validez empírica del modelo de ramificación ni equivalencia
+científica del mapper. La inspección posterior del ranking activo/archivo
+histórico permanece pendiente.
+
 # Validación local y estado de ingeniería
 
 ## Validación del commit `4a4cc04d8156eeb49ed6212abc96a6275408e497`
