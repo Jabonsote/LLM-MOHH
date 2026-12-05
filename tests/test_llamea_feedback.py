@@ -5,6 +5,7 @@ import pytest
 from mohh.ranking import rank_cohort
 from mohh.search.llamea import build_feedback
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.generation import validate_feedback_snapshot
 
 
 def test_disabled_feedback_contains_no_performance_values():
@@ -28,6 +29,25 @@ def test_ranking_feedback_uses_content_identity_for_the_snapshot():
     second_feedback = build_feedback("ranking", second)
     assert first_feedback.context_id == first.snapshot_id
     assert first_feedback.context_id != second_feedback.context_id
+
+
+def test_feedback_snapshot_validation_checks_context_candidate_and_values():
+    snapshot = rank_cohort({"a": [[1.0, 3.0]], "b": [[2.0, 2.0]]})
+    feedback = build_feedback("ranking", snapshot)
+    validate_feedback_snapshot(feedback, snapshot, "a")
+
+    with pytest.raises(ValueError, match="active snapshot"):
+        validate_feedback_snapshot(
+            FeedbackArtifact("ranking", "stale", feedback.values), snapshot, "a"
+        )
+    with pytest.raises(ValueError, match="absent"):
+        validate_feedback_snapshot(feedback, snapshot, "missing")
+    with pytest.raises(ValueError, match="values differ"):
+        validate_feedback_snapshot(
+            FeedbackArtifact("ranking", snapshot.snapshot_id, {"a": 999.0}),
+            snapshot,
+            "a",
+        )
 
 
 def test_feedback_artifact_freezes_direct_inputs_and_validates_context():
