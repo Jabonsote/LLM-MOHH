@@ -1773,3 +1773,41 @@ Pendiente inmediato: checkpoint/resume de la búsqueda LLaMEA completa, más all
 del estado del evaluador; revisar los módulos que superan el umbral de tamaño y
 elevar cobertura de ramas con pruebas de rutas relevantes. Los artefactos locales
 `coverage.json`, `coverage.xml` y `.artifacts/` no forman parte de este commit.
+
+## Evidencia del commit `a099c8a7bcd0f60566c82251819b8c90dce9dda4`
+
+Fecha de ejecución: 2026-12-04. Entorno: Python 3.12.2; dependencias verificadas
+con `uv sync --locked --group dev`. Estado evaluado: rama
+`desarrollo/caracterizacion-01`; árbol de código limpio al crear el commit.
+
+El evaluador GE ya no vuelve a calcular el ranking para extraer los fitness
+después de publicar una cohorte. Se eliminó `_results`, que no tenía lectores y
+duplicaba los frentes mantenidos por el ledger. Una prueba cuenta las llamadas
+al cálculo del ranking tanto al publicar candidatos como al consultar una
+cohorte ya evaluada.
+
+| Comando | Resultado |
+| --- | --- |
+| `uv sync --locked --group dev` | PASS |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=term-missing --cov-report=json:coverage-current.json` | PASS: 970 passed, 1 skipped; líneas 91.26%, ramas 83.35% |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 239 archivos |
+| `uv run mypy` | PASS: 160 módulos fuente |
+| `uv run python scripts/check_code_size.py src/mohh` | PASS como reporte; revisión pendiente de módulos por encima de 150 líneas |
+| `git diff --check` | PASS |
+
+El objetivo de cobertura de ramas (85%) no se alcanza. El análisis encontró 11
+módulos de más de 150 líneas; `search/ge/historical_evaluator.py` mide 171 líneas
+y su clase 155. Se mantiene como responsabilidad cohesiva y requiere una revisión
+de diseño, sin división mecánica por líneas. La herramienta de tamaño también
+reporta funciones por encima de 30 líneas; complejidad cognitiva, duplicación y
+fan-in/fan-out no se midieron en esta ejecución.
+
+Esta validación no ejecutó una búsqueda nueva ni establece equivalencia con el
+código de referencia. La inspección del código de referencia local sí muestra
+que la inicialización rechaza mappings inválidos y fenotipos duplicados, y que
+la evolución descarta inválidos/duplicados y reintenta hijos hasta completar la
+descendencia; falta caracterizar límites, uso de RNG y diferencias de mapper
+antes de habilitar ese perfil en el flujo actual. La asignación de semillas por
+orden de instancia también permanece como comportamiento actual, no como
+equivalencia científica verificada.
