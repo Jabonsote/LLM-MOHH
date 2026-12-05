@@ -238,6 +238,40 @@ def test_ge_offspring_rejects_phenotypes_in_parent_population(monkeypatch):
     assert children[0].mapping.phenotype == ("pmx",)
 
 
+def test_ge_preserves_reference_policy_for_duplicate_siblings(monkeypatch):
+    grammar = parse_bnf("<start> ::= cx | pmx | ox")
+    parents = tuple(
+        Individual(
+            genome,
+            map_genome(grammar, genome),
+            float(index),
+            candidate_id=f"parent-{index}",
+        )
+        for index, genome in enumerate(((0, 0), (1, 0)))
+    )
+    sibling = Individual((2, 0), map_genome(grammar, (2, 0)))
+    monkeypatch.setattr(
+        offspring_generation_module,
+        "make_children",
+        lambda *args, **kwargs: (sibling, sibling),
+    )
+    config = GESearchConfig(
+        population_size=2,
+        genome_length=2,
+        generations=1,
+        offspring_size=2,
+        reject_duplicate_phenotypes=True,
+    )
+
+    _, children = offspring_generation_module.generate_offspring(
+        grammar, parents, config, 0, np.random.default_rng(2)
+    )
+
+    assert len(children) == 2
+    assert children[0].mapping.phenotype == children[1].mapping.phenotype
+    assert children[0].candidate_id != children[1].candidate_id
+
+
 def test_ge_generates_configured_odd_offspring_count_with_unique_ids():
     grammar = parse_bnf("<start> ::= cx | pmx")
     snapshots = []

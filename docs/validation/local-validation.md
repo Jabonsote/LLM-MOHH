@@ -35,6 +35,16 @@ procesamiento de evaluación final, no genera solvers crudos equivalentes entre
 repositorios. No se afirma equivalencia integral con Morales ni que el sistema
 esté completo.
 
+La auditoría de fidelidad GE contra el código original confirmó que RVD
+rechaza mappings inválidos y fenotipos ya presentes, y que la generación
+actual conserva la aceptación de hermanos duplicados de Morales. Se añadió
+una regresión para fijar ese comportamiento. Siguen distintas las secuencias
+RNG (un `numpy.random.Generator` compartido frente a streams Python/NumPy),
+los operadores de variación, los parámetros predeterminados y el límite finito
+de regeneración de descendientes. La validación funcional también puede
+modificar los candidatos aceptados. GE no debe etiquetarse como reproducido
+hasta implementar y comprobar un perfil de compatibilidad explícito.
+
 # Validación actual del HEAD `020c1aa61d90bc0b728c4d34db9a4caa26d18862`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
