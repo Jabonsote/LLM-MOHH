@@ -46,7 +46,7 @@ def publish_checkpoint(
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
-    document = {**payload, "schema": "ge-run-5"}
+    document = {**payload, "schema": "ge-run-6"}
     document["content_sha256"] = artifact_hash(document)
     path = directory / "run.json"
     write_new_text(path, json.dumps(document, indent=2, allow_nan=False) + "\n")

@@ -28,6 +28,7 @@ def verify_run(directory: Path) -> bool:
             "ge-run-3",
             "ge-run-4",
             "ge-run-5",
+            "ge-run-6",
         }:
             return False
         if document.get("content_sha256") != artifact_hash(document):
@@ -101,7 +102,11 @@ def _valid_result_record(value: Any, schema: str) -> bool:
     }
     if schema != "ge-run-1":
         fields.add("representatives")
+    if schema == "ge-run-6":
+        fields.add("initial_population_plan_id")
     if schema in {"ge-run-3", "ge-run-4", "ge-run-5"}:
+        fields.add("instance_results")
+    if schema == "ge-run-6":
         fields.add("instance_results")
     return isinstance(value, dict) and set(value) == fields
 
@@ -155,7 +160,7 @@ def _verify_checkpoint(
         config,
         require_representatives=document["schema"] != "ge-run-1",
         require_extended_results=document["schema"]
-        in {"ge-run-3", "ge-run-4", "ge-run-5"},
+        in {"ge-run-3", "ge-run-4", "ge-run-5", "ge-run-6"},
         allow_legacy_verification=legacy,
     )
 

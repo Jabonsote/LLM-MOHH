@@ -1,6 +1,7 @@
 """Cross-check final GE result summaries against checkpoint scientific state."""
 
 import math
+from collections.abc import Mapping
 from typing import Any
 
 from mohh.evaluation import EvaluationContext
@@ -70,10 +71,23 @@ def _matches(
     if not _matches_budget(state, checkpoint, result, config):
         return False
     return (
-        _matches_ranking(result, ranking)
+        _matches_population_plan(state, result)
+        and _matches_ranking(result, ranking)
         and matches_population(state, result, require_extended_results)
         and (not require_extended_results or matches_instance_results(result, ranking))
         and representatives_match(result, config, require_representatives)
+    )
+
+
+def _matches_population_plan(state: Any, result: Any) -> bool:
+    """Keep the published plan identity aligned with its checkpoint state."""
+    if not isinstance(result, dict):
+        return False
+    if "initial_population_plan_id" not in result:
+        return True
+    evaluation = state.evaluation_state
+    return isinstance(evaluation, Mapping) and (
+        result["initial_population_plan_id"] == evaluation.get("population_plan_id")
     )
 
 

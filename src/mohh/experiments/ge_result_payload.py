@@ -38,6 +38,7 @@ def result_payload(
         "result": {
             "generations": search.generations,
             "objective_evaluations": search.objective_evaluations,
+            "initial_population_plan_id": experiment.initial_population_plan_id,
             "ranking_snapshot_id": ranking.snapshot_id,
             "instance_results": _instance_results(ranking, context),
             "candidate_ids": list(ranking.candidate_ids),

@@ -138,7 +138,8 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     representatives = run["result"]["representatives"]
     assert phenotypes
     assert all(len(phenotype) > 1 for phenotype in phenotypes)
-    assert run["schema"] == "ge-run-5"
+    assert run["schema"] == "ge-run-6"
+    assert run["result"]["initial_population_plan_id"] is None
     checkpoint_path = output / run["checkpoint"]["path"]
     identity, checkpoint = load_checkpoint(
         checkpoint_path,
