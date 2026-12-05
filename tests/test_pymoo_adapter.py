@@ -65,6 +65,32 @@ def test_run_passes_configuration_and_translates_pymoo_result():
     assert result.population_size == 3
 
 
+def test_run_captures_evaluated_initial_cohort_without_replacing_callback():
+    callback_batches = []
+    algorithm = SimpleNamespace(
+        n_gen=2,
+        evaluator=SimpleNamespace(n_eval=4, callback=callback_batches.append),
+        pop=[1, 2],
+    )
+    initial_x = np.asarray([[0, 1], [1, 0]])
+    initial_f = np.asarray([[1.0, 2.0], [2.0, 1.0]])
+    population = SimpleNamespace(get=lambda key: {"X": initial_x, "F": initial_f}[key])
+    result = SimpleNamespace(F=[[1.0, 2.0]], X=[[0, 1]], algorithm=algorithm)
+
+    def minimize(*args, **kwargs):
+        algorithm.evaluator.callback(population)
+        algorithm.evaluator.callback(population)
+        return result
+
+    with patch("mohh.moea.pymoo_adapter.minimize", side_effect=minimize):
+        translated = make_adapter(lambda *_: algorithm).run(BinaryProblem(), seed=4)
+
+    initial_x[0, 0] = 99
+    assert translated.initial_population.tolist() == [[0, 1], [1, 0]]
+    assert translated.initial_objectives.tolist() == [[1.0, 2.0], [2.0, 1.0]]
+    assert callback_batches == [population, population]
+
+
 def test_run_preserves_false_duplicate_configuration():
     config = PymooRunConfig(
         population_size=2, generations=1, eliminate_duplicates=False

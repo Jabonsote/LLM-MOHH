@@ -31,7 +31,7 @@ def publish_final_evaluation(
 
 def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
     return {
-        "schema": "final-observations-1",
+        "schema": "final-observations-2",
         "observations": [
             {
                 "candidate_id": item.candidate_id,
@@ -49,6 +49,17 @@ def _raw_payload(observations: tuple[FinalObservation, ...]) -> dict[str, Any]:
                 "objective_evaluations": item.objective_evaluations,
                 "population_size": item.population_size,
                 "front": item.front.tolist(),
+                "initial_population": (
+                    None
+                    if item.initial_population is None
+                    else item.initial_population.tolist()
+                ),
+                "initial_objectives": (
+                    None
+                    if item.initial_objectives is None
+                    else item.initial_objectives.tolist()
+                ),
+                "moea_elapsed_ns": item.moea_elapsed_ns,
             }
             for item in observations
         ],

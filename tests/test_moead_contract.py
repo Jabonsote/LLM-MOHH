@@ -127,6 +127,45 @@ def test_common_moea_result_rejects_inconsistent_scientific_shapes():
         MoeaResult(**values)
 
 
+def test_common_moea_result_copies_and_freezes_initial_population():
+    initial = np.asarray([[0, 1], [1, 0]])
+    objectives = np.asarray([[1.0, 2.0], [2.0, 1.0]])
+    result = MoeaResult(
+        front=np.asarray([[1.0, 2.0]]),
+        solutions=np.asarray([[0, 1]]),
+        evaluations=2,
+        generations=1,
+        requested_generations=1,
+        completed_generations=1,
+        population_size=2,
+        seed=1,
+        status="completed",
+        initial_population=initial,
+        initial_objectives=objectives,
+    )
+    initial[0, 0] = 99
+    assert result.initial_population.tolist() == [[0, 1], [1, 0]]
+    assert not result.initial_population.flags.writeable
+    assert not result.initial_objectives.flags.writeable
+
+
+def test_common_moea_result_rejects_mismatched_initial_objectives():
+    with pytest.raises(ValueError, match="initial objectives"):
+        MoeaResult(
+            front=np.ones((1, 2)),
+            solutions=np.ones((1, 2)),
+            evaluations=2,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=2,
+            seed=1,
+            status="completed",
+            initial_population=np.ones((2, 2)),
+            initial_objectives=np.ones((1, 2)),
+        )
+
+
 def test_common_moea_result_rejects_boolean_counters_and_seed():
     values = dict(
         front=np.ones((1, 2)),
