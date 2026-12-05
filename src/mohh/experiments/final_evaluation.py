@@ -6,6 +6,7 @@ from typing import Any
 
 from mohh.evaluation.final import (
     FRAME_METHODS,
+    FinalEvaluationPlan,
     FinalFrameResult,
     FinalObservation,
     evaluate_final_budget_series,
@@ -13,6 +14,7 @@ from mohh.evaluation.final import (
 )
 from mohh.experiments.final_artifact_payloads import (
     final_frame_payload,
+    final_plan_payload,
     json_bytes,
     raw_observations_payload,
 )
@@ -23,9 +25,15 @@ def publish_final_evaluation(
     run: ExperimentRun,
     observations: tuple[FinalObservation, ...],
     frames: Mapping[str, FinalFrameResult],
+    *,
+    plan: FinalEvaluationPlan | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Persist raw fronts once and publish one traceable artifact per frame."""
-    _validate_frame_bindings(observations, frames)
+    _validate_frame_bindings(observations, frames, plan)
+    if plan is not None:
+        run.write_artifact(
+            "raw", "final-evaluation-plan.json", json_bytes(final_plan_payload(plan))
+        )
     raw_record = run.write_artifact(
         "raw",
         "final-observations.json",
@@ -45,9 +53,11 @@ def publish_final_evaluation_series(
     run: ExperimentRun,
     observations: tuple[FinalObservation, ...],
     frames: Mapping[tuple[str, str], FinalFrameResult],
+    *,
+    plan: FinalEvaluationPlan | None = None,
 ) -> tuple[dict[str, Any], ...]:
     """Persist budget-specific frames while retaining one raw observation set."""
-    expected = evaluate_final_budget_series(observations)
+    expected = evaluate_final_budget_series(observations, plan=plan)
     if set(frames) != set(expected):
         raise ValueError("frame series does not match raw budget cohorts")
     for key, frame in frames.items():
@@ -59,6 +69,10 @@ def publish_final_evaluation_series(
         "final-observations.json",
         json_bytes(raw_observations_payload(observations)),
     )
+    if plan is not None:
+        run.write_artifact(
+            "raw", "final-evaluation-plan.json", json_bytes(final_plan_payload(plan))
+        )
     published = []
     for (budget_id, frame_id), frame in sorted(frames.items()):
         budget_hash = sha256(budget_id.encode()).hexdigest()[:12]
@@ -75,10 +89,11 @@ def publish_final_evaluation_series(
 def _validate_frame_bindings(
     observations: tuple[FinalObservation, ...],
     frames: Mapping[str, FinalFrameResult],
+    plan: FinalEvaluationPlan | None = None,
 ) -> None:
     for frame_id, frame in frames.items():
         if frame_id not in FRAME_METHODS or frame_id != frame.frame_id:
             raise ValueError("frame mapping key does not match snapshot identity")
-        expected = evaluate_final_frame(observations, frame_id)
+        expected = evaluate_final_frame(observations, frame_id, plan=plan)
         if final_frame_payload(frame, "") != final_frame_payload(expected, ""):
             raise ValueError("frame does not match the supplied raw observations")

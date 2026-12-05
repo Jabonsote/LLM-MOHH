@@ -2,12 +2,14 @@
 
 import json
 from base64 import b64encode
+from dataclasses import asdict
 from hashlib import sha256
 from typing import Any
 
 from numpy.typing import NDArray
 
 from mohh.evaluation.final import FinalFrameResult, FinalObservation
+from mohh.evaluation.final_plan import FinalEvaluationPlan
 
 
 def raw_observations_payload(
@@ -65,10 +67,11 @@ def raw_observations_payload(
 
 def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
     """Serialize one budget- and frame-specific result snapshot."""
-    objectives = next(iter(frame.consolidated_fronts.values())).shape[1]
+    objectives = frame.observations[0].front.shape[1]
     return {
-        "schema": "final-frame-result-2",
+        "schema": "final-frame-result-3",
         "snapshot_id": frame.snapshot_id,
+        **({"plan_id": frame.plan_id} if frame.plan_id is not None else {}),
         "frame_id": frame.frame_id,
         "protocol_version": frame.protocol_version,
         "dataset_split": frame.dataset_split,
@@ -80,6 +83,7 @@ def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, A
             key: {"minimum": low, "maximum": high}
             for key, (low, high) in frame.instance_bounds.items()
         },
+        "instance_diagnostics": dict(frame.instance_diagnostics),
         "consolidated_fronts": {
             key: value.tolist() for key, value in frame.consolidated_fronts.items()
         },
@@ -111,6 +115,33 @@ def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, A
                 "normalized_front": item.normalized_front.tolist(),
             }
             for item in frame.median_fronts
+        ],
+    }
+
+
+def final_plan_payload(plan: FinalEvaluationPlan) -> dict[str, Any]:
+    """Serialize the declared strict matrix and resolved evaluator settings."""
+    return {
+        "schema": "final-evaluation-plan-1",
+        "plan_id": plan.plan_id,
+        "dataset_split": plan.dataset_split,
+        "instance_sha256": dict(plan.instance_sha256),
+        "expected_cells": sorted(
+            (asdict(cell) for cell in plan.expected_cells), key=json.dumps
+        ),
+        "evaluators": [
+            {
+                "evaluator_moea_id": evaluator.evaluator_moea_id,
+                "evaluation_configuration_id": evaluator.evaluation_configuration_id,
+                "resolved_settings": evaluator.resolved_settings,
+            }
+            for evaluator in sorted(
+                plan.evaluators,
+                key=lambda item: (
+                    item.evaluator_moea_id,
+                    item.evaluation_configuration_id,
+                ),
+            )
         ],
     }
 

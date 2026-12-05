@@ -9,6 +9,9 @@ from mohh.experiments.final_evaluation import (
     publish_final_evaluation,
     publish_final_evaluation_series,
 )
+from mohh.experiments.final_frame_reader import verify_final_frame_artifact
+from mohh.experiments.final_observation_reader import read_final_observations
+from mohh.experiments.final_plan_reader import read_final_evaluation_plan
 from mohh.experiments.ge import (
     GESearchExperimentResult,
     moea_budget_id,
@@ -37,4 +40,7 @@ __all__ = [
     "publish_final_evaluation",
     "publish_final_evaluation_series",
     "observations_from_checkpoints",
+    "read_final_observations",
+    "read_final_evaluation_plan",
+    "verify_final_frame_artifact",
 ]

@@ -5,23 +5,33 @@ from typing import Any
 
 from numpy.typing import NDArray
 
-from mohh.evaluation.final_contracts import FinalObservation
+from mohh.evaluation.final_contracts import FINAL_PROTOCOL_VERSION, FinalObservation
 from mohh.identity import config_id
 
 
-def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...]) -> str:
+def frame_snapshot_id(
+    frame_id: str,
+    observations: tuple[FinalObservation, ...],
+    *,
+    plan_id: str | None = None,
+) -> str:
     """Hash scientific inputs while excluding nondeterministic timings."""
     context = observations[0]
-    records = [_observation_identity(item) for item in observations]
+    records = sorted(
+        (_observation_identity(item) for item in observations),
+        key=lambda item: config_id(item),
+    )
     payload = {
         "frame": frame_id,
-        "protocol": "final-hv-v2",
+        "protocol": FINAL_PROTOCOL_VERSION,
         "dataset_split": context.dataset_split,
         "evaluators": sorted({item.evaluator_moea_id for item in observations}),
         "budget": context.budget_id,
         "observations": records,
     }
-    return f"final-frame-v4:{config_id(payload)}"
+    if plan_id is not None:
+        payload["plan_id"] = plan_id
+    return f"final-frame-v5:{config_id(payload)}"
 
 
 def _observation_identity(item: FinalObservation) -> dict[str, object]:

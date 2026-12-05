@@ -4,7 +4,7 @@ from dataclasses import replace
 from typing import Mapping
 
 from mohh.evaluation.final import FinalObservation
-from mohh.evaluation.final_observation_validation import validate_final_budget_evidence
+from mohh.evaluation.final_budget_evidence import validate_final_budget_evidence
 from mohh.moea.checkpoints import MoeaCheckpoint
 
 

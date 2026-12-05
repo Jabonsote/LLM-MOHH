@@ -106,7 +106,7 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
             next(iter(frame.consolidated_fronts.values())).setflags(write=True)
         assert all(np.isfinite(score.hypervolume) for score in frame.scores)
         assert len(frame.median_fronts) == len(frame.candidate_ids) * 2
-    assert frame.protocol_version == "final-hv-v2"
+    assert frame.protocol_version == "final-hv-v3"
 
 
 def test_a_single_frame_can_be_evaluated_without_unrelated_methods():
@@ -225,7 +225,7 @@ def test_initial_population_rejects_nonnumeric_decisions():
         )
 
 
-def test_frames_reject_degenerate_normalization_without_silent_nan():
+def test_degenerate_instance_is_recorded_without_aborting_frame():
     observations = tuple(
         _observation(name, method, "instance", 0, [[value, 1.0]])
         for name, method, value in (
@@ -236,8 +236,14 @@ def test_frames_reject_degenerate_normalization_without_silent_nan():
         )
     )
 
-    with pytest.raises(ValueError, match="degenerate scale"):
-        evaluate_final_frames(observations)
+    result = evaluate_final_frames(observations)["all"]
+
+    assert result.instance_diagnostics == {
+        "instance": "invalid_zero_width_scale: objective_indices=[0, 1]"
+    }
+    assert result.observations == observations
+    assert result.scores == ()
+    assert result.median_fronts == ()
 
 
 def test_frames_reject_training_data_mixed_context_and_unpaired_runs():
@@ -488,6 +494,15 @@ def test_frame_snapshot_identity_excludes_nonscientific_timing_values():
     assert first["all"].snapshot_id == second["all"].snapshot_id
 
 
+def test_frame_snapshot_identity_is_independent_of_observation_order():
+    observations = _observations()
+
+    forward = evaluate_final_frames(observations)["all"]
+    reversed_order = evaluate_final_frames(tuple(reversed(observations)))["all"]
+
+    assert forward.snapshot_id == reversed_order.snapshot_id
+
+
 def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
     assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx"}
     with pytest.raises(TypeError):
@@ -622,8 +637,8 @@ def test_moea_checkpoints_expand_and_persist_both_budget_counters(tmp_path):
     template = _observations()[0]
     checkpoints = (
         MoeaCheckpoint(
-            100,
-            104,
+            8,
+            8,
             2,
             1,
             4,
@@ -635,16 +650,16 @@ def test_moea_checkpoints_expand_and_persist_both_budget_counters(tmp_path):
 
     observations = observations_from_checkpoints(
         template,
-        {100: "budget-100"},
+        {8: "budget-8"},
         checkpoints,
     )
 
     assert len(observations) == 1
     assert observations[0].run_id == template.run_id
-    assert observations[0].budget_id == "budget-100"
-    assert observations[0].objective_evaluations == 104
+    assert observations[0].budget_id == "budget-8"
+    assert observations[0].objective_evaluations == 8
     assert observations[0].completed_generations == 1
-    assert observations[0].requested_evaluations == 100
+    assert observations[0].requested_evaluations == 8
     assert observations[0].checkpoint_generation == 2
     with pytest.raises(ValueError, match="was not captured"):
         observations_from_checkpoints(template, {500: "budget-500"}, checkpoints)
@@ -652,9 +667,9 @@ def test_moea_checkpoints_expand_and_persist_both_budget_counters(tmp_path):
     persisted_observations = tuple(
         replace(
             item,
-            requested_evaluations=100,
+            requested_evaluations=8,
             checkpoint_generation=2,
-            objective_evaluations=104,
+            objective_evaluations=8,
         )
         if item.candidate_id == template.candidate_id
         and item.instance_id == template.instance_id
@@ -676,8 +691,8 @@ def test_moea_checkpoints_expand_and_persist_both_budget_counters(tmp_path):
         if item["candidate_id"] == template.candidate_id
         and item["instance_id"] == template.instance_id
     )
-    assert saved["requested_evaluations"] == 100
-    assert saved["objective_evaluations"] == 104
+    assert saved["requested_evaluations"] == 8
+    assert saved["objective_evaluations"] == 8
     assert saved["checkpoint_generation"] == 2
 
 

@@ -35,7 +35,7 @@ def _observation() -> FinalObservation:
         front=np.array([[2.0, 3.0]]),
         initial_population=np.array([[0, 1], [1, 0]], dtype=np.int32),
         initial_objectives=np.array([[2.0, 3.0], [3.0, 2.0]]),
-        requested_evaluations=4,
+        requested_evaluations=3,
         checkpoint_generation=1,
     )
 
@@ -44,19 +44,25 @@ def _later(item: FinalObservation) -> FinalObservation:
     return replace(
         item,
         budget_id="large",
-        requested_evaluations=8,
-        objective_evaluations=6,
-        checkpoint_generation=2,
-        completed_generations=1,
+        requested_evaluations=6,
+        objective_evaluations=5,
+        checkpoint_generation=3,
+        completed_generations=2,
     )
 
 
 @pytest.mark.parametrize(
     ("changes", "message"),
     [
-        ({"requested_evaluations": 5}, "conflicting requested evaluations"),
+        ({"requested_evaluations": 2}, "conflicting requested evaluations"),
         (
-            {"checkpoint_generation": 2, "completed_generations": 1},
+            {
+                "checkpoint_generation": 3,
+                "completed_generations": 2,
+                "population_size": 1,
+                "initial_population": None,
+                "initial_objectives": None,
+            },
             "conflicting checkpoint generations",
         ),
     ],
@@ -76,9 +82,12 @@ def test_observed_counts_can_vary_by_execution_and_schedule():
         other,
         run_id="run-3",
         evaluator_moea_id="moead",
-        checkpoint_generation=3,
-        completed_generations=2,
-        objective_evaluations=8,
+        checkpoint_generation=2,
+        completed_generations=1,
+        population_size=3,
+        initial_population=None,
+        initial_objectives=None,
+        objective_evaluations=6,
     )
     # The actual counter can be below, equal to, or above a nominal budget.
     validate_final_budget_evidence((first, other, different_schedule))
@@ -137,6 +146,25 @@ def test_checkpoint_generation_must_agree_with_completed_generations():
         replace(_observation(), completed_generations=1)
 
 
+def test_checkpoint_generation_must_follow_nominal_budget_and_population():
+    with pytest.raises(ValueError, match="checkpoint generation 777.*generation 499"):
+        replace(
+            _observation(),
+            requested_evaluations=999,
+            checkpoint_generation=777,
+            completed_generations=776,
+            requested_generations=800,
+            objective_evaluations=1500,
+        )
+
+
+def test_checkpoint_schedule_floors_budget_and_preserves_actual_count():
+    observation = replace(_later(_observation()), requested_evaluations=7)
+
+    assert observation.checkpoint_generation == 3
+    assert observation.objective_evaluations == 5
+
+
 def test_initial_capture_actual_counter_equals_evaluated_population_size():
     with pytest.raises(ValueError, match="initial checkpoint actual evaluations"):
         replace(_observation(), objective_evaluations=3)
@@ -188,29 +216,31 @@ def test_generation_one_captures_only_the_initial_evaluation(evaluator):
 
 
 @pytest.mark.parametrize(
-    ("generation", "actual", "message"),
+    ("budget", "generation", "actual", "message"),
     [
-        (3, 4, "nonmonotonic"),
-        (2, 6, "conflicting actual evaluations"),
-        (1, 2, "nonmonotonic"),
+        (6, 3, 4, "nonmonotonic"),
+        (5, 2, 6, "conflicting actual evaluations"),
+        (8, 2, 8, "does not match expected generation 4"),
     ],
 )
-def test_bridge_rejects_inconsistent_actual_evaluations(generation, actual, message):
+def test_bridge_rejects_inconsistent_capture_evidence(
+    budget, generation, actual, message
+):
     template = _observation()
     first = _checkpoint(template, budget=4, generation=2, actual=5)
-    second = _checkpoint(template, budget=8, generation=generation, actual=actual)
+    second = _checkpoint(template, budget=budget, generation=generation, actual=actual)
     with pytest.raises(ValueError, match=message):
         observations_from_checkpoints(
-            template, {4: "small", 8: "large"}, (first, second)
+            template, {4: "small", budget: "large"}, (first, second)
         )
 
 
 def test_bridge_accepts_two_nominal_budgets_at_the_same_boundary():
     template = _observation()
-    first = _checkpoint(template, budget=4, generation=1, actual=2)
-    second = replace(first, requested_evaluations=5)
+    first = _checkpoint(template, budget=2, generation=1, actual=2)
+    second = replace(first, requested_evaluations=3)
     observations = observations_from_checkpoints(
-        template, {5: "large", 4: "small"}, (second, first)
+        template, {3: "large", 2: "small"}, (second, first)
     )
 
     assert [item.budget_id for item in observations] == ["small", "large"]

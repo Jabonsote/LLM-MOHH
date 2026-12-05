@@ -2,121 +2,19 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from collections.abc import Iterable
-from itertools import pairwise
-from operator import attrgetter
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
 from mohh.arrays import immutable_copy
+from mohh.evaluation.final_budget_evidence import validate_final_budget_evidence
 
-if TYPE_CHECKING:
-    from mohh.evaluation.final_observation import FinalObservation
-
-
-def validate_final_budget_evidence(observations: Iterable[FinalObservation]) -> None:
-    """Bind budget labels, evaluator schedules, and per-run counts in a batch."""
-    requested_by_budget: dict[str, int | None] = {}
-    generation_by_schedule: dict[tuple[str, str, str], int] = {}
-    runs: dict[str, list[FinalObservation]] = defaultdict(list)
-    for item in observations:
-        runs[item.run_id].append(item)
-        requested, generation = item.requested_evaluations, item.checkpoint_generation
-        if requested_by_budget.setdefault(item.budget_id, requested) != requested:
-            raise ValueError(
-                f"budget {item.budget_id!r} has conflicting requested evaluations"
-            )
-        if generation is None:
-            continue
-        schedule = (
-            item.budget_id,
-            item.evaluator_moea_id,
-            item.evaluation_configuration_id,
-        )
-        if generation_by_schedule.setdefault(schedule, generation) != generation:
-            raise ValueError(
-                f"budget {item.budget_id!r} has conflicting checkpoint generations "
-                f"for evaluator and configuration {schedule[1:]}"
-            )
-
-    for run in runs.values():
-        _validate_run_evidence(run)
-
-
-_run_identity = attrgetter(
-    "dataset_split",
-    "candidate_id",
-    "method",
-    "instance_id",
-    "instance_sha256",
-    "repetition",
-    "evaluator_moea_id",
-    "evaluation_configuration_id",
-    "requested_generations",
-    "sampling_configuration_id",
-    "sampling_seed",
-    "initial_population_group_id",
-)
-
-
-def _validate_run_evidence(run: list[FinalObservation]) -> None:
-    first = run[0]
-    label = f"run {first.run_id!r}"
-    budgets = {item.budget_id for item in run}
-    if len(budgets) != len(run):
-        raise ValueError(f"{label} has multiple observations for the same budget")
-    for item in run[1:]:
-        if item.seed != first.seed:
-            raise ValueError(f"{label} has conflicting seeds across budgets")
-        if _run_identity(item) != _run_identity(first):
-            raise ValueError(
-                f"{label} has conflicting execution settings across budgets"
-            )
-        if not (
-            _same_matrix(item.initial_population, first.initial_population)
-            and _same_matrix(item.initial_objectives, first.initial_objectives)
-        ):
-            raise ValueError(
-                f"{label} has conflicting initial cohort content across budgets"
-            )
-    _validate_checkpoint_progress(run, label)
-
-
-def _same_matrix(left: NDArray[Any] | None, right: NDArray[Any] | None) -> bool:
-    if left is None or right is None:
-        return left is right
-    return (
-        left.dtype == right.dtype
-        and left.shape == right.shape
-        and (left.tobytes() == right.tobytes())
-    )
-
-
-def _validate_checkpoint_progress(run: list[FinalObservation], label: str) -> None:
-    captures = sorted(
-        (
-            item.requested_evaluations,
-            item.checkpoint_generation,
-            item.objective_evaluations,
-        )
-        for item in run
-        if item.requested_evaluations is not None
-        and item.checkpoint_generation is not None
-    )
-    for previous, current in pairwise(captures):
-        _, generation, actual = current
-        _, previous_generation, previous_actual = previous
-        if generation < previous_generation or actual < previous_actual:
-            raise ValueError(
-                f"{label} has nonmonotonic checkpoint generations or actual evaluations"
-            )
-        if generation == previous_generation and actual != previous_actual:
-            raise ValueError(
-                f"{label} has conflicting actual evaluations at generation {generation}"
-            )
+__all__ = [
+    "prepare_observation_arrays",
+    "validate_final_budget_evidence",
+    "validate_observation_header",
+]
 
 
 def prepare_observation_arrays(
@@ -158,11 +56,19 @@ def _validate_checkpoint_metadata(item: Any) -> None:
         or generation < 1
     ):
         raise ValueError("checkpoint budget and generation must be positive integers")
-    if generation is not None:
+    if requested is not None and generation is not None:
+        expected_generation = max(1, requested // item.population_size)
+        if generation != expected_generation:
+            raise ValueError(
+                f"checkpoint generation {generation} does not match expected "
+                f"generation {expected_generation} for budget {item.budget_id!r} "
+                f"({requested} requested evaluations, "
+                f"population {item.population_size})"
+            )
         _validate_capture_counters(item, generation)
 
 
-def _validate_capture_counters(item: FinalObservation, generation: int) -> None:
+def _validate_capture_counters(item: Any, generation: int) -> None:
     # The recorder sees generation 1 just after evaluating the initial cohort.
     if item.completed_generations != generation - 1:
         raise ValueError("checkpoint generation counters are inconsistent")

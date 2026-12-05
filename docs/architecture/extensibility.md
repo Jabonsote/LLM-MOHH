@@ -43,13 +43,27 @@ sandbox real, los proveedores de pago, SLURM, la evaluación final y los
 experimentos completos siguen sin demostrarse. Las pruebas sintéticas y de
 contrato no se contabilizan como caracterización histórica.
 
-Los checkpoints GE v12 conservan decision sets sin redondeo y sus conteos
-por candidato e instancia dentro del estado del evaluador v6. Se resuelven
-desde la referencia de checkpoint en `run.json`; el resumen no duplica las
-matrices. El volumen crece con la suma de filas del decision set por anchura
-de representación e instancias, y los snapshots completos posteriores vuelven
-a serializar el histórico acumulado. Para búsquedas grandes, medir disco y
-tiempo de serialización antes de aumentar población o generaciones.
+Los checkpoints GE v13 conservan decision sets sin redondeo y sus conteos por
+candidato e instancia dentro del estado del evaluador v7. También conservan
+una sola población inicial efectiva y sus objetivos por instancia/contexto,
+con dtype, forma y SHA-256. Se resuelven desde la referencia de checkpoint en
+`run.json`; no se duplican por candidato. Los snapshots completos posteriores
+vuelven a serializar el histórico acumulado. Para búsquedas grandes, medir disco
+y tiempo de serialización antes de aumentar población o generaciones.
+
+El artefacto crudo de evaluación final ahora comparte arrays iniciales por
+contenido en vez de repetirlos en cada observación (`2378934`). El contrato
+`FinalObservation` aún materializa copias inmutables por observación. Una futura
+mejora independiente puede reducir esa duplicación en memoria, siempre que
+mantenga el resolver, la identidad y la verificación offline de los arrays.
+
+La matriz esperada de la evaluación final es opcional y explícita mediante
+`FinalEvaluationPlan`. Cuando se usa, enlaza celdas, evaluadores, presupuestos,
+configuraciones resueltas, split y hashes de instancias; se persiste y el lector
+offline la reconstruye. Los parámetros con claves que indiquen credenciales no
+se admiten en los ajustes persistidos. Los resultados sin plan conservan el
+modo de validación inferido desde las observaciones, con la limitación de que no
+puede detectar configuraciones omitidas en su totalidad.
 
 Los conteos siguen las fórmulas del código de referencia: `weak_non_dominated`
 es el número de filas recibidas; `unique_solutions` cuenta filas de decisión

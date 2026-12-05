@@ -103,6 +103,26 @@ marco contra las observaciones de entrada antes de escribir artefactos. Se
 separaron los contratos/configuración pymoo del módulo adaptador, que pasó de
 204 a 106 líneas.
 
+## Trabajo GE sin commit — población inicial compartida
+
+El evaluador GE transporta desde `MoeaResult` y persiste una población inicial
+por instancia dentro del contexto del evaluador, sin repetirla por candidato.
+Los arrays son inmutables y su identidad SHA-256 incluye dtype, forma y bytes.
+Antes de publicar resultados candidatos, se exige cobertura completa de las
+instancias y coincidencia con los snapshots ya observados; ante una diferencia
+el ledger permanece intacto. El estado del evaluador/checkpoint/protocolo pasó
+a v7/v13/`ge-search-6`; `ge-run-5` se verifica con ese formato y los formatos
+anteriores mantienen una ruta de verificación histórica.
+
+Pruebas focalizadas: `uv run pytest -q tests/test_permutation_evaluation.py
+tests/test_ge_historical_evaluator.py tests/test_checkpoints.py
+tests/test_cli_ge.py tests/test_cli_ge_resume.py
+tests/test_ge_result_validation_edges.py` — PASS: 138 pruebas. `uv run mypy`
+— PASS: 186 módulos fuente. Ruff y formato en los archivos de alcance — PASS.
+La suite completa se ejecutó, pero el árbol compartido falló en una prueba
+durante la edición concurrente. El ciclo estático de imports y la expectativa
+antigua de escala degenerada se corrigieron; la suite completa posterior pasó.
+
 | Comprobación | Resultado |
 |---|---|
 | Pruebas focalizadas de captura, adaptadores y evaluación | PASS: 52 passed |
@@ -2145,6 +2165,52 @@ El gate de ramas de 85% permanece incumplido. Los módulos de generación,
 orquestación y población GE miden 62, 151 y 132 líneas. El smoke usa una
 configuración sintética reducida y no sustituye la comparación contra el ciclo
 de búsqueda original.
+
+## Validación local — evaluación final y snapshots GE — 2026-12-04
+
+El checkpoint GE conserva una sola población MOEA inicial y sus objetivos por
+instancia, junto con los decision sets y conteos de cada candidato. El hash del
+snapshot incluye dtype, forma y bytes; los datos se validan antes de publicar
+el ranking. La restauración comprueba los snapshots al reanudar o verificar.
+
+La evaluación final consolida resultados de varios MOEAs dentro del mismo
+marco, valida cobertura entre candidatos, configuraciones, evaluadores,
+repeticiones e instancias, y conserva identidades separadas de generador,
+operador y evaluador. Los arrays iniciales se deduplican por contenido en el
+artefacto crudo (`final-observations-8`). Una instancia con escala degenerada
+queda marcada con diagnóstico y no invalida las demás; se conservan las
+observaciones crudas. El presupuesto nominal se liga al límite de generación
+del callback, y la evaluación con varios presupuestos comprueba continuidad de
+la misma ejecución y de su cohorte inicial. `FinalEvaluationPlan` permite
+declarar la matriz esperada completa —incluidos evaluadores y configuraciones—,
+enlaza cada instancia por SHA-256 y sus ajustes efectivos por `config_id`. El
+plan queda persistido como `raw/final-evaluation-plan.json`; el lector offline
+lo reconstruye y lo utiliza para verificar los marcos asociados.
+
+El cambio de manejo para escalas degeneradas se identifica como protocolo
+`final-hv-v3` y snapshots `final-frame-v5`; los snapshots se calculan con el
+orden canónico de observaciones, de modo que permutar la entrada no cambia la
+identidad científica. El codec del evaluador GE se separó en módulos para
+matrices iniciales y decision sets: el módulo principal bajó de 390 a 220
+líneas sin cambiar el payload. El lector offline valida y reconstruye esquemas
+7 y 8; también verifica offline los artefactos de marcos y planes.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest -q` | PASS: 1,184 aprobadas, 8 omitidas |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-final5.json` | PASS: 1,184 aprobadas, 8 omitidas; líneas 90.0111% (7,504/8,074), ramas 81.37% (2,228/2,738) |
+| `uv run ruff check src/mohh tests` | PASS |
+| `uv run ruff format --check src/mohh tests` | PASS: 292 archivos |
+| `uv run mypy src/mohh` | PASS: 195 módulos fuente |
+| `git diff --check` | PASS |
+| Diferencial final contra Morales `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` | PASS: 5 pruebas, incluyendo 2–4 objetivos, mediana y empates |
+| Evaluación real reducida con Ollama `qwen2.5-coder:7b-instruct` | PASS: 3 pruebas, sin API de pago |
+
+El umbral de cobertura de ramas de 85% sigue pendiente. La matriz estricta se
+valida cuando el experimento proporciona un `FinalEvaluationPlan`; sin ese
+contrato, la cobertura solo puede inferirse de las observaciones recibidas. La
+comparación diferencial cubre el protocolo final sintético, no la ejecución
+completa de búsqueda GE frente al ciclo histórico.
 
 ## Persistencia de decision sets GE — 2026-12-04
 

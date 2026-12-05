@@ -5,6 +5,7 @@ from mohh.evaluation.contracts import (
     EvaluationContext,
     EvaluationResult,
     EvaluationSubject,
+    InitialPopulationSnapshot,
     validate_result,
 )
 from mohh.evaluation.cooperative import CooperativeEvaluation, evaluate_cooperative
@@ -18,6 +19,11 @@ from mohh.evaluation.final import (
     evaluate_final_frame,
     evaluate_final_frames,
 )
+from mohh.evaluation.final_plan import (
+    FinalEvaluationCell,
+    FinalEvaluationPlan,
+    PlannedEvaluator,
+)
 from mohh.evaluation.history import HistoricalRankingLedger
 from mohh.evaluation.pending import evaluate_pending
 from mohh.evaluation.permutation import (
@@ -30,11 +36,15 @@ __all__ = [
     "EvaluationContext",
     "EvaluationResult",
     "EvaluationSubject",
+    "InitialPopulationSnapshot",
     "FRAME_METHODS",
     "FinalFrameResult",
     "FinalMedianFront",
     "FinalObservation",
     "FinalScore",
+    "FinalEvaluationPlan",
+    "FinalEvaluationCell",
+    "PlannedEvaluator",
     "validate_result",
     "HistoricalRankingLedger",
     "evaluate_pending",

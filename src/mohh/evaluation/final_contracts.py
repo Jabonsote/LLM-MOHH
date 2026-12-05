@@ -1,6 +1,6 @@
 """Immutable inputs and outputs for final evaluation."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Mapping
 
@@ -9,6 +9,8 @@ from numpy.typing import NDArray
 
 from mohh.arrays import immutable_copy
 from mohh.evaluation.final_observation import FinalObservation
+
+FINAL_PROTOCOL_VERSION = "final-hv-v3"
 
 FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
@@ -20,6 +22,7 @@ FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(
 )
 __all__ = [
     "FRAME_METHODS",
+    "FINAL_PROTOCOL_VERSION",
     "FinalFrameResult",
     "FinalMedianFront",
     "FinalObservation",
@@ -74,13 +77,20 @@ class FinalFrameResult:
     observations: tuple[FinalObservation, ...]
     scores: tuple[FinalScore, ...]
     median_fronts: tuple[FinalMedianFront, ...]
-    protocol_version: str = "final-hv-v2"
+    protocol_version: str = FINAL_PROTOCOL_VERSION
+    instance_diagnostics: Mapping[str, str] = field(default_factory=dict)
+    plan_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(
             self,
             "instance_bounds",
             MappingProxyType(dict(self.instance_bounds)),
+        )
+        object.__setattr__(
+            self,
+            "instance_diagnostics",
+            MappingProxyType(dict(self.instance_diagnostics)),
         )
         for name in ("consolidated_fronts", "normalized_consolidated_fronts"):
             values = getattr(self, name)
