@@ -41,3 +41,13 @@ def test_symbol_probabilities_use_the_configured_codon_domain():
 def test_recursive_alternatives_match_complete_tokens():
     grammar = parse_bnf("<start> ::= <start> | <start2>\n<start2> ::= x")
     assert analyze_symbols(grammar)["start"].recursive_alternatives == 1
+
+
+def test_symbol_metrics_distinguish_mutual_recursion():
+    grammar = parse_bnf("<start> ::= <a>\n<a> ::= <b> | x\n<b> ::= <a> | y")
+    metrics = analyze_symbols(grammar)
+    assert metrics["a"].directly_recursive_alternatives == 0
+    assert metrics["a"].indirectly_recursive_alternatives == 1
+    assert metrics["b"].directly_recursive_alternatives == 0
+    assert metrics["b"].indirectly_recursive_alternatives == 1
+    assert metrics["a"].recursive_alternatives == 1

@@ -57,6 +57,29 @@ def test_reproduction_matrix_and_radius_capture_recursive_growth():
     assert spectral_radius(matrix) == 0.5
 
 
+def test_reproduction_matrix_counts_repeated_children():
+    grammar = parse_bnf("<start> ::= <child><child>\n<child> ::= x")
+    symbols, matrix = reproduction_matrix(grammar, codon_values=1)
+    assert symbols == ("start", "child")
+    assert matrix.tolist() == [[0.0, 2.0], [0.0, 0.0]]
+    assert spectral_radius(matrix) == 0.0
+
+
+def test_branching_analysis_rejects_undefined_references_consistently():
+    grammar = parse_bnf("<start> ::= <missing>")
+    for analyze in (reproduction_matrix, termination_probabilities):
+        with pytest.raises(ValueError, match="undefined nonterminal"):
+            analyze(grammar)
+
+
+def test_termination_analysis_reports_independent_branching_assumptions():
+    grammar = parse_bnf("<start> ::= <start><start> | x")
+    result = termination_probabilities(grammar, codon_values=2, max_iterations=1)
+    assert not result.converged
+    assert result.distribution_model == "uniform_codon_modulo"
+    assert "finite-genome wrapping is not modeled" in result.assumptions
+
+
 def test_termination_probabilities_reach_one_for_productive_grammar():
     grammar = parse_bnf("<start> ::= <start> | x")
     result = termination_probabilities(grammar, codon_values=4)
