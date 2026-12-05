@@ -1,3 +1,40 @@
+# Validación actual del HEAD `4fd216f9c47832377ad1ea10dfd8c86c9a76a3d9`
+
+Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Se añadieron planes inmutables de población inicial compartida, identificados
+por contenido y vinculados a split, repetición, semilla, instancias MQAP y
+configuración de muestreo. GE y LLaMEA pueden recibir el mismo plan a través de
+un runner MOEA común. Antes de comenzar una evaluación se verifican todas las
+instancias, matrices, permutaciones y tamaños poblacionales; después se compara
+la población realmente observada con la planeada. El identificador del plan se
+conserva en los resultados/checkpoints GE y LLaMEA. Los módulos de coordinación,
+ejecución y validación quedan separados en 126, 59 y 82 líneas.
+
+La etiqueta `train`/`synthetic` sigue siendo declarada por el llamador: este
+cambio no la verifica contra un manifiesto confiable ni demuestra por sí solo
+ausencia de fuga de datos. La política todavía no reproduce los flujos RNG ni
+las reglas de regeneración/duplicados originales de GE.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run --locked pytest -q` | PASS: 1,321 aprobadas, 7 omitidas |
+| Ruff `check` y `format --check` sobre `src` y `tests` | PASS: 323 archivos |
+| `uv run --locked mypy src/mohh` | PASS: 220 módulos fuente |
+| `git diff --check` | PASS |
+| Suite enfocada de población/GE/LLaMEA/permutation | PASS: 141 pruebas; repetida tras la refactorización: 90 pruebas |
+| Cobertura con ramas | FAIL gate 90%: 89.76% combinado; 8,766/9,449 líneas (92.77%) y 2,589/3,202 ramas (80.85%) |
+| Smoke local Ollama `qwen2.5-coder:7b-instruct` + evaluación en dos instancias KC reservadas y cuatro marcos | PASS: 2 pruebas |
+| Comparación diferencial del procesamiento final con Morales fijado `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` | PASS: 5 pruebas |
+
+Un agente supervisor revisó el cambio y recomendó validar el plan completo
+antes de ejecutar cualquier MOEA; esa prevalidación se incorporó al evaluador
+compartido y se probó. La identidad de contenido del problema se calcula desde
+las matrices efectivas de MQAP. La comparación diferencial cubre el
+procesamiento de evaluación final, no genera solvers crudos equivalentes entre
+repositorios. No se afirma equivalencia integral con Morales ni que el sistema
+esté completo.
+
 # Validación actual del HEAD `020c1aa61d90bc0b728c4d34db9a4caa26d18862`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
