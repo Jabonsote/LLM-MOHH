@@ -58,8 +58,8 @@ def _candidate_observations(candidate_id, operator, files, instances, instance_h
                     result.initial_population,
                     result.initial_objectives,
                     elapsed_ns,
-                    result.setup_time_ns,
-                    result.solve_time_ns,
+                    result.adapter_setup_ns,
+                    result.pymoo_run_ns,
                 )
             )
     return results

@@ -28,12 +28,12 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
     assert len(result["frame_snapshot_ids"]) == 4
     run_directory = Path(result["run_directory"])
     timings = json.loads((run_directory / "resources/phase-timings.json").read_text())
-    assert set(timings["dataset_load_ns"]) == set(result["instances"])
-    assert timings["candidate_generation_ns"]["ge"] >= 0
-    assert timings["candidate_generation_ns"]["llm_request_and_selection"] >= 0
+    assert set(timings["kc_parse_ns"]) == set(result["instances"])
+    assert timings["training_stage_ns"]["ge_search_and_evaluation"] >= 0
+    assert timings["training_stage_ns"]["llamea_iteration_end_to_end"] >= 0
     raw = json.loads((run_directory / "raw/final-observations.json").read_text())
-    assert all(row["setup_time_ns"] >= 0 for row in raw["observations"])
-    assert all(row["solve_time_ns"] >= 0 for row in raw["observations"])
+    assert all(row["adapter_setup_ns"] >= 0 for row in raw["observations"])
+    assert all(row["pymoo_run_ns"] >= 0 for row in raw["observations"])
 
 
 def test_final_smoke_rejects_a_directory_outside_the_reserved_test_split(tmp_path):

@@ -68,7 +68,7 @@ class MoeadAdapter:
             mutation=self.mutation,
         )
         record_initial_evaluation(algorithm)
-        setup_time_ns = perf_counter_ns() - setup_started
+        adapter_setup_ns = perf_counter_ns() - setup_started
         solve_started = perf_counter_ns()
         result = minimize(
             problem,
@@ -77,7 +77,7 @@ class MoeadAdapter:
             seed=seed,
             verbose=False,
         )
-        solve_time_ns = perf_counter_ns() - solve_started
+        pymoo_run_ns = perf_counter_ns() - solve_started
         internal_generations = int(result.algorithm.n_gen)
         recorder = result.algorithm.evaluator.callback
         return MoeaResult(
@@ -92,6 +92,6 @@ class MoeadAdapter:
             status="completed",
             initial_population=recorder.solutions,
             initial_objectives=recorder.objectives,
-            setup_time_ns=setup_time_ns,
-            solve_time_ns=solve_time_ns,
+            adapter_setup_ns=adapter_setup_ns,
+            pymoo_run_ns=pymoo_run_ns,
         )

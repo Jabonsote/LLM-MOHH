@@ -280,6 +280,20 @@ def test_frame_snapshot_identity_tracks_initial_cohort():
     assert first["all"].snapshot_id != second["all"].snapshot_id
 
 
+def test_frame_snapshot_identity_excludes_nonscientific_timing_values():
+    baseline = _observations()
+    changed = replace(
+        baseline[0],
+        moea_elapsed_ns=999,
+        adapter_setup_ns=123,
+        pymoo_run_ns=876,
+    )
+    first = evaluate_final_frames(baseline)
+    second = evaluate_final_frames((changed, *baseline[1:]))
+
+    assert first["all"].snapshot_id == second["all"].snapshot_id
+
+
 def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
     assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx"}
     with pytest.raises(TypeError):
@@ -293,8 +307,8 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
         initial_population=np.asarray([[0, 1], [1, 0]]),
         initial_objectives=np.asarray([[1.0, 2.0], [2.0, 1.0]]),
         moea_elapsed_ns=100,
-        setup_time_ns=20,
-        solve_time_ns=70,
+        adapter_setup_ns=20,
+        pymoo_run_ns=70,
     )
     observations = tuple(observations)
     frames = evaluate_final_frames(observations)
@@ -309,10 +323,10 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     }
     raw = json.loads((run.directory / "raw/final-observations.json").read_text())
     assert len(raw["observations"]) == len(observations)
-    assert raw["schema"] == "final-observations-2"
+    assert raw["schema"] == "final-observations-3"
     assert raw["observations"][0]["initial_population"] == [[0.0, 1.0], [1.0, 0.0]]
-    assert raw["observations"][0]["setup_time_ns"] == 20
-    assert raw["observations"][0]["solve_time_ns"] == 70
+    assert raw["observations"][0]["adapter_setup_ns"] == 20
+    assert raw["observations"][0]["pymoo_run_ns"] == 70
     for artifact in artifacts:
         content = (run.directory / artifact["path"]).read_bytes()
         assert sha256(content).hexdigest() == artifact["sha256"]

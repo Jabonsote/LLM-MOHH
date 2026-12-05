@@ -69,9 +69,6 @@ def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...])
             "front_sha256": sha256(item.front.tobytes()).hexdigest(),
             "initial_population": _array_identity(item.initial_population),
             "initial_objectives": _array_identity(item.initial_objectives),
-            "moea_elapsed_ns": item.moea_elapsed_ns,
-            "setup_time_ns": item.setup_time_ns,
-            "solve_time_ns": item.solve_time_ns,
         }
         for item in observations
     ]
@@ -83,7 +80,7 @@ def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...])
         "budget": context.budget_id,
         "observations": records,
     }
-    return f"final-frame-v1:{config_id(payload)}"
+    return f"final-frame-v2:{config_id(payload)}"
 
 
 def _array_identity(values: NDArray[np.float64] | None) -> dict[str, object] | None:
