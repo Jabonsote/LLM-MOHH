@@ -1,4 +1,4 @@
-# Validación actual del HEAD `4fd216f9c47832377ad1ea10dfd8c86c9a76a3d9`
+# Validación actual del HEAD `c9357c330180e95e84fd36127e144dfb8f63a383`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 
@@ -18,12 +18,12 @@ las reglas de regeneración/duplicados originales de GE.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run --locked pytest -q` | PASS: 1,321 aprobadas, 7 omitidas |
+| `uv run --locked pytest -q` | PASS: 1,322 aprobadas, 7 omitidas |
 | Ruff `check` y `format --check` sobre `src` y `tests` | PASS: 323 archivos |
 | `uv run --locked mypy src/mohh` | PASS: 220 módulos fuente |
 | `git diff --check` | PASS |
 | Suite enfocada de población/GE/LLaMEA/permutation | PASS: 141 pruebas; repetida tras la refactorización: 90 pruebas |
-| Cobertura con ramas | FAIL gate 90%: 89.76% combinado; 8,766/9,449 líneas (92.77%) y 2,589/3,202 ramas (80.85%) |
+| `uv run --locked pytest --cov=mohh --cov-branch --cov-report=json:coverage-current.json -q` | FAIL gate 90%: 1,322 aprobadas, 7 omitidas; 89.76% combinado; 8,766/9,449 líneas (92.77%) y 2,589/3,202 ramas (80.85%) |
 | Smoke local Ollama `qwen2.5-coder:7b-instruct` + evaluación en dos instancias KC reservadas y cuatro marcos | PASS: 2 pruebas |
 | Comparación diferencial del procesamiento final con Morales fijado `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` | PASS: 5 pruebas |
 
