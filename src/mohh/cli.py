@@ -83,6 +83,7 @@ def _dispatch(args: argparse.Namespace) -> None:
         "grammar": _grammar,
         "operator": _operator,
         "search": _search,
+        "evaluate": _evaluate,
     }
     if args.command in handlers:
         handlers[args.command](args)
@@ -130,3 +131,9 @@ def _search(args: argparse.Namespace) -> None:
     from mohh.cli_ge import run_ge_command
 
     run_ge_command(args)
+
+
+def _evaluate(args: argparse.Namespace) -> None:
+    from mohh.cli_final import run_final_command
+
+    run_final_command(args)

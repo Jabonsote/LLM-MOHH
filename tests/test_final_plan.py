@@ -48,6 +48,13 @@ def _plan_inputs():
             instance_id="instance-1",
             repetition_id=repetition,
             budget_id=budget,
+            operator_artifact_id=f"operator-{method}",
+            generator_moea_id=("moead" if method in {"ge", "llamea"} else None),
+            generator_model_id=("local-model" if method == "llamea" else None),
+            representative=("Best" if method == "ge" else None),
+            mutation_id="none",
+            crossover_probability=0.0,
+            mutation_probability=0.0,
         )
         for method in methods
         for repetition in range(2)
@@ -147,11 +154,76 @@ def test_plan_rejects_missing_or_unbound_cells():
             plan.instance_sha256,
         )
 
+
+def test_final_evaluation_cell_optional_identity_defaults_preserve_construction():
+    cell = FinalEvaluationCell(
+        "candidate", "ge", "moead", "config", "instance", 0, "budget"
+    )
+
+    assert cell.operator_artifact_id is None
+    assert cell.generator_moea_id is None
+    assert cell.generator_model_id is None
+    assert cell.representative is None
+    assert cell.mutation_id is None
+    assert cell.crossover_probability is None
+    assert cell.mutation_probability is None
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "operator_artifact_id",
+        "generator_moea_id",
+        "generator_model_id",
+        "representative",
+        "mutation_id",
+        "crossover_probability",
+        "mutation_probability",
+    ],
+)
+@pytest.mark.parametrize("replacement_kind", ["missing", "changed"])
+def test_plan_rejects_missing_or_changed_declared_identity(field, replacement_kind):
+    plan, observations = _plan_inputs()
+    synthetic_plan = FinalEvaluationPlan(
+        plan.expected_cells, plan.evaluators, "synthetic", plan.instance_sha256
+    )
+    replacement = None if replacement_kind == "missing" else _changed_value(field)
+    altered = tuple(
+        replace(item, dataset_split="synthetic", **{field: replacement})
+        for item in observations
+        if item.budget_id == "budget-1"
+    )
+
+    with pytest.raises(ValueError, match="does not match plan cells"):
+        synthetic_plan.validate_cells("all", "budget-1", altered)
+
+
+def _changed_value(field):
+    if field in {"crossover_probability", "mutation_probability"}:
+        return 0.5
+    return "changed"
+
+
+def test_plan_rejects_evaluator_configuration_mismatch():
+    plan, _ = _plan_inputs()
     changed = replace(plan.expected_cells[0], evaluation_configuration_id="wrong")
     with pytest.raises(ValueError, match="evaluator settings"):
         FinalEvaluationPlan(
             (changed, *plan.expected_cells[1:]),
             plan.evaluators,
+            plan.dataset_split,
+            plan.instance_sha256,
+        )
+
+
+def test_plan_rejects_declared_evaluator_without_matrix_cells():
+    plan, _ = _plan_inputs()
+    unused = PlannedEvaluator("unused", {})
+
+    with pytest.raises(ValueError, match="evaluator settings"):
+        FinalEvaluationPlan(
+            plan.expected_cells,
+            (*plan.evaluators, unused),
             plan.dataset_split,
             plan.instance_sha256,
         )

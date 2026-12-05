@@ -37,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--commit", required=True)
     _add_grammar_commands(commands)
     _add_search_commands(commands)
+    _add_evaluation_commands(commands)
     return parser
 
 
@@ -55,6 +56,18 @@ def _add_search_commands(commands: Any) -> None:
     resume.add_argument("--output-dir", type=Path, required=True)
     verify = actions.add_parser("verify")
     verify.add_argument("run_dir", type=Path)
+
+
+def _add_evaluation_commands(commands: Any) -> None:
+    evaluate = commands.add_parser("evaluate", help="run scientific evaluations")
+    evaluation_types = evaluate.add_subparsers(dest="evaluation_type", required=True)
+    final = evaluation_types.add_parser("final", help="run final evaluation")
+    actions = final.add_subparsers(dest="final_action", required=True)
+    validate = actions.add_parser("validate", help="validate final evaluation config")
+    validate.add_argument("configuration", type=Path)
+    run = actions.add_parser("run", help="execute final evaluation")
+    run.add_argument("configuration", type=Path)
+    run.add_argument("--output-dir", type=Path, required=True)
 
 
 def _add_grammar_commands(commands: Any) -> None:

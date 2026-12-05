@@ -122,6 +122,11 @@ def _validate_initial_cohort(
 
 
 def _validate_identity(item: Any) -> None:
+    if (
+        item.paired_initial_population is not None
+        and type(item.paired_initial_population) is not bool
+    ):
+        raise ValueError("paired_initial_population must be a boolean when provided")
     identities = (
         item.candidate_id,
         item.instance_id,
@@ -143,6 +148,8 @@ def _validate_identity(item: Any) -> None:
         raise ValueError("method must be ge, llamea, cx, pmx, or ox")
     if item.dataset_split not in {"test", "synthetic"}:
         raise ValueError("final evaluation accepts only test or synthetic data")
+    if item.dataset_split == "test" and item.paired_initial_population is False:
+        raise ValueError("test evaluation requires paired initial populations")
     optional_identities = (
         item.initial_population_group_id,
         item.sampling_configuration_id,

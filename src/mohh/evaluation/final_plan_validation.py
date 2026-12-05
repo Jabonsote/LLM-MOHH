@@ -1,7 +1,8 @@
 """Validation helpers for declared final-evaluation plans."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from typing import TypeVar
 
 from mohh.evaluation.final_contracts import FRAME_METHODS, FinalObservation
 from mohh.evaluation.final_plan_contracts import FinalEvaluationCell, PlannedEvaluator
@@ -27,11 +28,12 @@ def validate_plan(
         (item.evaluator_moea_id, item.evaluation_configuration_id)
         for item in evaluators
     }
-    if len(pairs) != len(evaluators) or any(
-        not _bound_cell(cell, pairs) for cell in cells
-    ):
+    cell_pairs = {
+        (cell.evaluator_moea_id, cell.evaluation_configuration_id) for cell in cells
+    }
+    if len(pairs) != len(evaluators) or cell_pairs != pairs:
         raise ValueError("plan evaluator settings do not bind its expected cells")
-    _validate_matrix(cells, pairs)
+    _validate_matrix(cells)
 
 
 def validated_instance_hashes(
@@ -63,44 +65,101 @@ def _valid_cell(cell: FinalEvaluationCell) -> bool:
         and cell.method in _all_methods()
         and type(cell.repetition_id) is int
         and cell.repetition_id >= 0
+        and _valid_optional_identities(cell)
+        and _valid_probabilities(cell)
+    )
+
+
+def _valid_optional_identities(cell: FinalEvaluationCell) -> bool:
+    values = (
+        cell.operator_artifact_id,
+        cell.generator_moea_id,
+        cell.generator_model_id,
+        cell.representative,
+        cell.mutation_id,
+    )
+    return all(
+        value is None or (isinstance(value, str) and bool(value.strip()))
+        for value in values
+    )
+
+
+def _valid_probabilities(cell: FinalEvaluationCell) -> bool:
+    values = (cell.crossover_probability, cell.mutation_probability)
+    return all(
+        value is None
+        or (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and 0 <= value <= 1
+        )
+        for value in values
     )
 
 
 def _validate_matrix(
-    cells: tuple[FinalEvaluationCell, ...], pairs: set[tuple[str, str]]
+    cells: tuple[FinalEvaluationCell, ...],
 ) -> None:
     candidate_pairs = {(cell.candidate_id, cell.method) for cell in cells}
     if len({candidate for candidate, _ in candidate_pairs}) != len(candidate_pairs):
         raise ValueError("candidate IDs must identify one method each")
     if {cell.method for cell in cells} != _all_methods():
         raise ValueError("plan must include every final-frame method")
-    expected_count = _cell_count(cells, pairs, candidate_pairs)
+
+    candidate_identity = _unique_projection(
+        cells,
+        lambda item: item.candidate_id,
+        lambda item: (
+            item.method,
+            item.operator_artifact_id,
+            item.generator_moea_id,
+            item.generator_model_id,
+            item.representative,
+        ),
+        "candidate metadata must be consistent across the declared matrix",
+    )
+    evaluator_identity = _unique_projection(
+        cells,
+        lambda item: (item.evaluator_moea_id, item.evaluation_configuration_id),
+        lambda item: (
+            item.mutation_id,
+            item.crossover_probability,
+            item.mutation_probability,
+        ),
+        "evaluator variation must be consistent across the declared matrix",
+    )
+    instances = {cell.instance_id for cell in cells}
+    repetitions = {cell.repetition_id for cell in cells}
+    budgets = {cell.budget_id for cell in cells}
+    expected_count = (
+        len(candidate_identity)
+        * len(evaluator_identity)
+        * len(instances)
+        * len(repetitions)
+        * len(budgets)
+    )
     if len(cells) != expected_count:
         raise ValueError("plan cells must cover the complete declared matrix")
 
 
-def _cell_count(
+CellIdentity = TypeVar("CellIdentity")
+Projection = TypeVar("Projection")
+
+
+def _unique_projection(
     cells: tuple[FinalEvaluationCell, ...],
-    evaluator_pairs: set[tuple[str, str]],
-    candidate_pairs: set[tuple[str, str]],
-) -> int:
-    dimensions = (
-        len(candidate_pairs),
-        len(evaluator_pairs),
-        len({cell.instance_id for cell in cells}),
-        len({cell.repetition_id for cell in cells}),
-        len({cell.budget_id for cell in cells}),
-    )
-    total = 1
-    for size in dimensions:
-        total *= size
-    return total
-
-
-def _bound_cell(
-    cell: FinalEvaluationCell, evaluator_pairs: set[tuple[str, str]]
-) -> bool:
-    return (cell.evaluator_moea_id, cell.evaluation_configuration_id) in evaluator_pairs
+    key: Callable[[FinalEvaluationCell], CellIdentity],
+    project: Callable[[FinalEvaluationCell], Projection],
+    error_message: str,
+) -> dict[CellIdentity, Projection]:
+    values: dict[CellIdentity, Projection] = {}
+    for cell in cells:
+        identity = key(cell)
+        projected = project(cell)
+        if identity in values and values[identity] != projected:
+            raise ValueError(error_message)
+        values[identity] = projected
+    return values
 
 
 def _all_methods() -> set[str]:
@@ -117,4 +176,11 @@ def observation_cell(item: FinalObservation) -> FinalEvaluationCell:
         item.instance_id,
         item.repetition,
         item.budget_id,
+        item.operator_artifact_id,
+        item.generator_moea_id,
+        item.generator_model_id,
+        item.representative,
+        item.mutation_id,
+        item.crossover_probability,
+        item.mutation_probability,
     )

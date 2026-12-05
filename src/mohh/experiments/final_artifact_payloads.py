@@ -36,6 +36,7 @@ def raw_observations_payload(
                 "initial_population_group_id": item.initial_population_group_id,
                 "sampling_configuration_id": item.sampling_configuration_id,
                 "sampling_seed": item.sampling_seed,
+                "paired_initial_population": item.paired_initial_population,
                 "generator_moea_id": item.generator_moea_id,
                 "generator_model_id": item.generator_model_id,
                 "operator_artifact_id": item.operator_artifact_id,

@@ -50,6 +50,7 @@ def _observation_identity(item: FinalObservation) -> dict[str, object]:
         "initial_population_group": item.initial_population_group_id,
         "sampling_configuration": item.sampling_configuration_id,
         "sampling_seed": item.sampling_seed,
+        "paired_initial_population": item.paired_initial_population,
         "instance": item.instance_id,
         "instance_sha256": item.instance_sha256,
         "repetition": item.repetition,

@@ -1,6 +1,6 @@
 # Riesgos, seguimiento y métricas del plan
 
-Estado al 2026-12-02: planificación y auditoría estática parciales; **0/13 fases y 0/26 incrementos aceptados**. No hay oráculos ejecutados, implementación nueva, quality gates ni benchmarks de LLM-MOHH medidos por este trabajo. Sí se midió el código de referencia Morales con Lizard y se generó un grafo estático: ver `14-gramaticas-ge.md`. `plan/` es privado en este clon; cuando se aprueben contratos/ADR, crear documentación pública rastreada adecuada, sin copiar automáticamente información privada.
+Estado al 2026-12-05: **0/13 fases y 0/26 incrementos aceptados formalmente**. Hay implementación y verificación parcial en el árbol de trabajo, pero todavía no se ha cerrado ningún incremento bajo sus Definition of Done. La evidencia más reciente está en `docs/validation/local-validation.md`; las métricas de pruebas no equivalen a porcentaje de incrementos aceptados. `plan/` es privado en este clon; cuando se aprueben contratos/ADR, crear documentación pública rastreada adecuada, sin copiar automáticamente información privada.
 
 | Riesgo | Impacto / evidencia | Mitigación y puerta |
 |---|---|---|
@@ -31,6 +31,24 @@ Cada entrada futura debe incluir: incremento y fecha UTC; requisito, decisión y
 6. Aprobar umbrales, política de excepciones, herramientas mínimas y denominadores de métricas; medir solo tras existir código representativo.
 
 ## Evidencia incremental posterior
+
+### 2026-12-05 — Caso de uso configurable de evaluación final (sin commit)
+
+Se añadieron el parser estricto de configuración, la resolución del diseño
+experimental, el preflight del manifiesto/split/evaluadores/presupuestos, la
+verificación de emparejamiento de cohortes y un serializer de ejecuciones que
+conserva evidencia de checkpoints capturados y no capturados. Se separaron
+orquestación y ejecución de celdas; el orquestador pasó de 257 a 95 líneas. La
+API de checkpoints también puede devolver observaciones parciales y estado por
+presupuesto, aunque el runner aún usa el modo estricto y aborta si falta uno.
+
+Verificación de árbol sucio: 1,257 pruebas aprobadas y 8 omitidas; cobertura de
+líneas 90.08% y ramas 81.47%; Ruff, formato y Mypy (213 módulos) pasan. La suite
+no ejecuta búsquedas GE/LLaMEA de producción. El runner permite inyectar un
+resolver confiable, pero la CLI aún no resuelve artefactos generados de forma
+segura. El muestreo de población es una política reproducible nueva sin
+equivalencia demostrada con Morales. Por ello, este trabajo es parcial y no
+acepta el incremento ni cambia el contador formal 0/26.
 
 ### 2026-12-04 — `f86a922b6bc143fd23e015ac17b789c83c861207`
 

@@ -53,6 +53,7 @@ _run_identity = attrgetter(
     "requested_generations",
     "sampling_configuration_id",
     "sampling_seed",
+    "paired_initial_population",
     "initial_population_group_id",
 )
 

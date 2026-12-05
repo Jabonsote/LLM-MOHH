@@ -8,7 +8,11 @@ import pytest
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.evaluation.final_observation import FinalObservation
 from mohh.evaluation.final_observation_validation import validate_final_budget_evidence
-from mohh.experiments.final_checkpoints import observations_from_checkpoints
+from mohh.experiments.final_checkpoints import (
+    FinalCheckpointStatus,
+    checkpoint_batch_from_results,
+    observations_from_checkpoints,
+)
 from mohh.moea import default_moea_registry
 from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.moea.mutation import NoMutation
@@ -256,6 +260,45 @@ def test_bridge_reports_missing_or_unreached_budget(record_unreached):
     )
     with pytest.raises(ValueError, match="requested checkpoint 100 was not captured"):
         observations_from_checkpoints(_observation(), {100: "unavailable"}, checkpoints)
+
+
+def test_partial_checkpoint_batch_preserves_available_observation_and_statuses():
+    template = _observation()
+    captured = _checkpoint(template, budget=4, generation=2, actual=4)
+    unreached = MoeaCheckpoint(6, None, None, None, None, None, None)
+
+    batch = checkpoint_batch_from_results(
+        template,
+        {4: "budget-4", 6: "budget-6", 8: "budget-8"},
+        (captured, unreached),
+    )
+
+    assert not batch.complete
+    assert len(batch.observations) == 1
+    assert batch.observations[0].budget_id == "budget-4"
+    assert [state.status for state in batch.states] == [
+        FinalCheckpointStatus.CAPTURED,
+        FinalCheckpointStatus.NOT_CAPTURED,
+        FinalCheckpointStatus.NOT_CAPTURED,
+    ]
+    assert [state.actual_evaluations for state in batch.states] == [4, None, None]
+    assert [state.completed_generations for state in batch.states] == [1, None, None]
+
+
+def test_partial_checkpoint_batch_is_complete_when_all_requested_budgets_exist():
+    template = _observation()
+    checkpoints = (
+        _checkpoint(template, budget=4, generation=2, actual=4),
+        _checkpoint(template, budget=6, generation=3, actual=6),
+    )
+
+    batch = checkpoint_batch_from_results(
+        template, {4: "budget-4", 6: "budget-6"}, checkpoints
+    )
+
+    assert batch.complete
+    assert len(batch.observations) == 2
+    assert all(state.status is FinalCheckpointStatus.CAPTURED for state in batch.states)
 
 
 def _checkpoint(

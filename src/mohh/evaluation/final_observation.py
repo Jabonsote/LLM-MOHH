@@ -40,6 +40,7 @@ class FinalObservation:
     initial_population_group_id: str | None = None
     sampling_configuration_id: str | None = None
     sampling_seed: int | None = None
+    paired_initial_population: bool | None = None
     generator_moea_id: str | None = None
     generator_model_id: str | None = None
     operator_artifact_id: str | None = None

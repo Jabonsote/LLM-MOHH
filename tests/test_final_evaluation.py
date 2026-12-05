@@ -292,6 +292,7 @@ def _multi_evaluator_observations():
                     ),
                     sampling_configuration_id="fixed-bank-v1",
                     sampling_seed=item.seed,
+                    paired_initial_population=True,
                     initial_population=initial,
                     initial_objectives=objectives,
                     front=(
@@ -340,6 +341,25 @@ def test_paired_initial_population_mismatch_is_rejected_even_with_same_seed():
         evaluate_final_frames(tuple(observations))
 
 
+def test_explicitly_unpaired_sampling_streams_allow_distinct_initial_populations():
+    observations = tuple(
+        replace(
+            item,
+            paired_initial_population=False,
+            sampling_seed=item.seed + 100,
+            initial_population_group_id=f"unpaired-{item.instance_id}-{item.repetition}",
+            initial_population=item.initial_population[::-1],
+        )
+        if item.evaluator_moea_id == "nsga2"
+        else replace(item, paired_initial_population=False)
+        for item in _multi_evaluator_observations()
+    )
+
+    result = evaluate_final_frames(observations)["all"]
+
+    assert len(result.scores) == len(observations) - 4
+
+
 def test_test_observation_cannot_bypass_population_pairing_with_another_group_id():
     observations = list(_multi_evaluator_observations())
     observations = [replace(item, dataset_split="test") for item in observations]
@@ -355,7 +375,7 @@ def test_test_observation_cannot_bypass_population_pairing_with_another_group_id
         initial_population=item.initial_population[::-1],
     )
 
-    with pytest.raises(ValueError, match="different initial populations"):
+    with pytest.raises(ValueError, match="incomplete or unpaired"):
         evaluate_final_frames(tuple(observations))
 
 

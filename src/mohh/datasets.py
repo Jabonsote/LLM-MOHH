@@ -25,8 +25,8 @@ def build_manifest(root: Path, entries: list[dict[str, str]]) -> dict[str, Any]:
         identifier, relative, split = entry["id"], entry["path"], entry["split"]
         if not identifier.strip() or identifier in ids:
             raise ValueError("instance IDs must be unique and nonempty")
-        if split not in {"train", "test"}:
-            raise ValueError("split must be train or test")
+        if split not in {"train", "test", "synthetic"}:
+            raise ValueError("split must be train, test, or synthetic")
         relative_path = Path(relative)
         if relative_path.is_absolute():
             raise ValueError("instance path must be relative")

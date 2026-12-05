@@ -25,6 +25,8 @@ def validate_observations(observations: tuple[FinalObservation, ...]) -> None:
     ]
     if len(set(identities)) != len(identities):
         raise ValueError("duplicate candidate/instance/repetition observation")
+    if len({item.paired_initial_population for item in observations}) != 1:
+        raise ValueError("final observations mix paired and unpaired designs")
     _validate_candidate_and_configuration_identities(observations)
     _validate_shared_context(observations)
 
@@ -113,18 +115,38 @@ def _validate_configuration_coverage(
 
 
 def _has_paired_schedule(members: list[FinalObservation]) -> bool:
-    schedules: dict[int, tuple[object, ...]] = {}
+    schedules: dict[tuple[int, str, str], tuple[object, ...]] = {}
+    paired_groups: dict[int, tuple[str, int]] = {}
     for item in members:
         schedule = (
             item.seed,
             item.requested_generations,
             item.population_size,
             item.sampling_configuration_id,
-            item.sampling_seed,
         )
-        if schedules.setdefault(item.repetition, schedule) != schedule:
+        key = (
+            item.repetition,
+            item.evaluator_moea_id,
+            item.evaluation_configuration_id,
+        )
+        if schedules.setdefault(key, schedule) != schedule:
             return False
+        if (
+            _requires_paired_population(item)
+            and item.initial_population_group_id is not None
+            and item.sampling_seed is not None
+        ):
+            identity = (
+                item.initial_population_group_id,
+                item.sampling_seed,
+            )
+            if paired_groups.setdefault(item.repetition, identity) != identity:
+                return False
     return True
+
+
+def _requires_paired_population(item: FinalObservation) -> bool:
+    return item.paired_initial_population is True or item.dataset_split == "test"
 
 
 def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None:
@@ -152,22 +174,28 @@ def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None
 def _validate_initial_population_groups(
     members: list[FinalObservation], instance_id: str, frame_id: str
 ) -> None:
-    strict_test_pairing = any(item.dataset_split == "test" for item in members)
-    if strict_test_pairing and not _has_test_population_provenance(members):
-        raise ValueError(
-            f"frame {frame_id} lacks test initial-population provenance for "
-            f"{instance_id}"
+    paired_design = any(_requires_paired_population(item) for item in members)
+    if paired_design and not _has_population_provenance(members):
+        detail = (
+            "test initial-population provenance"
+            if any(item.dataset_split == "test" for item in members)
+            else "paired initial-population provenance"
         )
+        raise ValueError(f"frame {frame_id} lacks {detail} for {instance_id}")
     paired_members = (
         members
-        if strict_test_pairing
+        if paired_design
         else [item for item in members if item.initial_population_group_id]
     )
-    groups: dict[tuple[int, str | None, int | None, int], list[FinalObservation]] = {}
+    groups: dict[
+        tuple[int, str | None, str | None, int | None, int],
+        list[FinalObservation],
+    ] = {}
     for item in paired_members:
         key = (
             item.repetition,
             item.sampling_configuration_id,
+            item.initial_population_group_id,
             item.sampling_seed,
             item.population_size,
         )
@@ -176,7 +204,7 @@ def _validate_initial_population_groups(
         _validate_paired_group(group_members, frame_id, repr(group_key))
 
 
-def _has_test_population_provenance(members: list[FinalObservation]) -> bool:
+def _has_population_provenance(members: list[FinalObservation]) -> bool:
     return all(
         item.initial_population is not None
         and item.initial_objectives is not None
@@ -193,12 +221,10 @@ def _validate_paired_group(
     if len(members) < 2:
         return
     reference = members[0]
+    if reference.initial_population is None or reference.initial_objectives is None:
+        raise ValueError(f"frame {frame_id} lacks initial cohort for group {group_id}")
     for item in members:
         if item.initial_population is None or item.initial_objectives is None:
-            raise ValueError(
-                f"frame {frame_id} lacks initial cohort for group {group_id}"
-            )
-        if reference.initial_population is None or reference.initial_objectives is None:
             raise ValueError(
                 f"frame {frame_id} lacks initial cohort for group {group_id}"
             )

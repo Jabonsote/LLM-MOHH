@@ -18,6 +18,13 @@ class FinalEvaluationCell:
     instance_id: str
     repetition_id: int
     budget_id: str
+    operator_artifact_id: str | None = None
+    generator_moea_id: str | None = None
+    generator_model_id: str | None = None
+    representative: str | None = None
+    mutation_id: str | None = None
+    crossover_probability: float | None = None
+    mutation_probability: float | None = None
 
 
 @dataclass(frozen=True, init=False)
