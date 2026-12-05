@@ -1947,3 +1947,46 @@ en el reporte de `check_code_size.py`. El módulo de validación de resultados
 queda 16 líneas sobre el umbral de revisión; conserva en una responsabilidad
 cohesiva lectura estricta, hash y validación de esquema. No se dividió más para
 evitar fragmentación artificial.
+
+## Evidencia del commit `9b3a707` — consolidación de evaluación final
+
+Fecha: 2026-12-04. La observación final identifica separadamente al MOEA
+evaluador y a la configuración de evaluación. Cada marco mantiene su escala
+independiente y consolida frentes de todos sus MOEAs evaluadores. Los frentes
+medianos se seleccionan por candidato, MOEA y configuración, preservando la
+mediana superior observada. El snapshot incluye las identidades de generador,
+modelo, operador, representante, mutación, probabilidades y muestreo cuando
+están disponibles.
+
+Las configuraciones que declaran el mismo `initial_population_group_id` deben
+contener exactamente la misma población inicial y objetivos, con forma y tipo
+compatibles. El balance también comprueba semilla, tamaño y configuración de
+muestreo. El artefacto crudo `final-observations-6` conserva hash, tipo y
+configuración/semilla del muestreo. Las validaciones de observación e identidad
+se separaron en módulos cohesionados para mantenerlos próximos al umbral de
+tamaño sin acoplar el dominio al CLI.
+
+| Comando | Resultado |
+| --- | --- |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-final-verified.json --cov-report=term-missing` | PASS: 1,036 aprobadas, 3 omitidas; 90.97% líneas, 82.55% ramas |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 269 archivos |
+| `uv run mypy` | PASS: 180 módulos fuente |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run pytest -q tests/integration/test_final_evaluation_real.py` | PASS: 2 pruebas; modelo local y datos KC reservados |
+
+Smoke persistente: dos instancias KC (`KC10-2fl-3rl.txt`,
+`KC10-2fl-4rl.txt`), 16 corridas, 384 evaluaciones objetivo, cuatro marcos y
+13 artefactos verificados. Experimento
+`23712c42f1eac04840315aea0c376ee3bf0d0dab212e4bf3a77787437a5661a4`; corrida
+`.artifacts/final-evaluation-multi-moea/23712c42f1eac04840315aea0c376ee3bf0d0dab212e4bf3a77787437a5661a4/runs/seed-0000000042-e955a5cb5daf`.
+Los artefactos permanecen locales y fuera del commit.
+
+Las pruebas sintéticas incluyen varios evaluadores en un mismo marco y
+comprueban que ambos contribuyen a los límites de normalización, que no se
+mezclan medianas entre configuraciones y que una población distinta con el
+mismo identificador de cohorte falla. La ejecución local con datos KC sigue
+usando un MOEA evaluador; aún falta una corrida real con varios MOEAs. También
+siguen pendientes la captura de varios presupuestos en una sola ejecución y la
+comparación diferencial de todo el procedimiento con el código de referencia.
+La cobertura de ramas no alcanza el gate del 85%; no se declara equivalencia
+científica completa.
