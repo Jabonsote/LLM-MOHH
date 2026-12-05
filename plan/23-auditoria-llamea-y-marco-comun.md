@@ -112,6 +112,20 @@ La revisión de priors y cooperación confirmó lo siguiente:
   expone sus snapshots en `GESearchExperimentResult`; ambos son puntos de
   integración, pero aún no existe un plan/orquestador que suministre una misma
   cohorte antes de iniciar las dos búsquedas.
+- **Presupuesto y captura final: PARTIAL.** En Morales, `EVAL_BUDGETS` expresa
+  evaluaciones objetivo; `MyCallback` las convierte en generación mediante
+  `max(1, budget // population_size)` y toma varios snapshots durante una misma
+  ejecución. La implementación actual conserva esa fórmula y ahora valida el
+  calendario por presupuesto, evaluador, configuración e instancia, permitiendo
+  generaciones distintas cuando cambia el tamaño poblacional por instancia.
+  La prueba diferencial contra el commit fijado verifica cinco casos del
+  procesamiento de frentes, pero todavía no compara ejecuciones crudas de los
+  solvers en ambos repositorios.
+- **Emparejamiento final: PARTIAL.** La validación exige coherencia de identidad
+  del sampler y grupo inicial entre evaluadores emparejados dentro del mismo
+  estrato de repetición y población. Si los tamaños efectivos difieren, se
+  conservan como estratos distintos; hace falta que el plan experimental
+  suministre explícitamente el banco o plan común antes de ejecutar los MOEAs.
 - **Sandbox LLaMEA: BLOCKED.** `probe_sandbox()` ahora ejecuta una carga fija e
   inocua y devuelve capacidad disponible/no disponible; esto comprueba el
   backend configurado, pero todavía no conecta la ejecución aislada de un

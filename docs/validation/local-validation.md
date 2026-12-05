@@ -1,4 +1,4 @@
-# Validación actual del HEAD `81da6c69f8b142d548399d02b30decdc305cd91d`
+# Validación actual del HEAD `020c1aa61d90bc0b728c4d34db9a4caa26d18862`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 Árbol de código limpio; permanecen artefactos de cobertura y `.artifacts/` sin
@@ -6,7 +6,12 @@ seguimiento que no forman parte del repositorio.
 
 La validación se ejecutó después de los commits de snapshots iniciales LLaMEA,
 sampler fijo compartido, preflight del sandbox y recuperación checkpointable de
-fallos del proveedor LLM. Estos fallos ahora registran etapa, identidad de
+fallos del proveedor LLM y correcciones de validación de evaluación final. Los
+presupuestos finales se identifican como evaluaciones objetivo; su generación
+de captura sigue la fórmula del callback del Morales fijado. Los validadores
+ahora permiten checkpoints en generaciones distintas entre instancias y
+detectan identidades de muestreo incompatibles dentro de tratamientos
+emparejados. Los fallos del proveedor registran etapa, identidad de
 solicitud, recepción de respuesta y política de reintento; el contador de
 reintentos sobrevive a reanudación y los checkpoints previos siguen siendo
 legibles. La suite completa no incluye los smokes locales por defecto; estos se
@@ -16,24 +21,28 @@ las propiedades de seguridad ni conecta operadores generados al evaluador.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-provider-recovery.json` | PASS: 1,287 aprobadas, 7 omitidas; líneas 90.00% (8,481/9,125), ramas 81.27% (2,495/3,070) |
-| Gate de cobertura de líneas >=90% | PASS, por margen mínimo (0.004 puntos sobre el umbral) |
-| Gate de cobertura de ramas >=85% | FAIL; faltan 3.73 puntos porcentuales |
+| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-schedule-final.json` | PASS: 1,290 aprobadas, 7 omitidas; líneas 90.01% (8,486/9,130), ramas 81.29% (2,499/3,074) |
+| Gate de cobertura de líneas >=90% | PASS, por margen mínimo (0.011 puntos sobre el umbral) |
+| Gate de cobertura de ramas >=85% | FAIL; faltan 3.71 puntos porcentuales |
 | `uv run --locked ruff check src scripts tests` | PASS |
 | `uv run --locked ruff format --check src scripts tests` | PASS: 323 archivos |
 | `uv run --locked mypy src/mohh` | PASS: 216 módulos fuente |
-| Smokes locales LLaMEA y evaluación final con `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` | PASS: 2 pruebas en 4.44 s; 1 iteración LLaMEA y evaluación reducida sobre dos instancias KC reservadas, 32 candidate-runs, cuatro marcos y 96 observaciones de presupuesto |
+| `MORALES_REFERENCE_ROOT=/tmp/mohh-morales-reference uv run --locked pytest -q tests/test_morales_final_differential.py` | PASS: 5 comparaciones contra el commit fijado `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` |
+| Smokes locales LLaMEA y evaluación final con `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` | PASS: 2 pruebas en 1.23 s; 1 iteración LLaMEA y evaluación reducida sobre dos instancias KC reservadas, 32 candidate-runs, cuatro marcos y 96 observaciones de presupuesto |
 | Preflight Bubblewrap con `SandboxPolicy()` | PASS: `available=True`; se ejecutó únicamente la carga inocua fija |
 
-Esto actualiza la evidencia del HEAD. La cobertura de ramas continúa bajo el
-objetivo y la de líneas apenas lo supera. No demuestra equivalencia diferencial
-con Morales, igualdad de una población planificada entre GE y LLaMEA, ejecución
-de operadores generados en el sandbox ni persistencia append-only del ledger
-completo de intentos LLM. Los fallos del proveedor solo se normalizan cuando el
+Esto actualiza la evidencia del HEAD `020c1aa` con la corrida completa de 1,290
+pruebas (7 omitidas), cobertura de líneas 90.01% (8,486/9,130) y ramas 81.29%
+(2,499/3,074). El encabezado anterior de esta sección se conserva abajo como
+registro histórico, no como evidencia del HEAD actual. La comparación
+diferencial valida el procedimiento final sobre frentes sintéticos; no prueba
+que los solvers generen frentes crudos idénticos entre repositorios. Tampoco
+demuestra igualdad de una población planificada entre GE y LLaMEA, ejecución de
+operadores generados en el sandbox ni persistencia append-only del ledger
+completo de intentos LLM. Los errores de proveedor solo se normalizan cuando el
 adaptador los expone como `LlmProviderError`; errores de programación y fallos
-de identidad de replay continúan propagándose. La suite completa reporta skips
-condicionales; los smokes locales se informan aparte y no se suman al conteo de
-1,287 pruebas.
+de identidad de replay continúan propagándose. Los smokes locales se informan
+aparte y no se suman al conteo de la suite completa.
 
 # Validación local — evaluación final parcial y procedencia (2026-12-05)
 
