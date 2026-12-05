@@ -44,7 +44,7 @@ class HistoricalPermutationEvaluator:
             self._publish(
                 pending, identities, tuple(item.candidate_id for item in population)
             )
-        else:
+        elif tuple(item.candidate_id for item in population) != self._active_cohort:
             self._rank_active(tuple(item.candidate_id for item in population))
         return self._fitness_values(population)
 

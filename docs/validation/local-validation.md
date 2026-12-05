@@ -2126,6 +2126,11 @@ población inicial aunque las observaciones proporcionen IDs de grupo
 diferentes; para datos de test también exigen identidad y configuración de
 muestreo. Estas verificaciones no certifican equivalencia científica completa.
 
+El evaluador GE reutiliza el snapshot cuando recibe otra vez la misma cohorte
+sin nuevos candidatos; un cambio de cohorte sin evaluaciones nuevas recalcula
+los ranks sobre el archivo compartido. Una prueba instrumenta llamadas al
+ranker para asegurar este comportamiento y evitar trabajo histórico duplicado.
+
 | Comprobación | Resultado |
 |---|---|
 | `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-ge-final-audit.json` | PASS: 1,074 aprobadas, 8 omitidas; 90.53% líneas (6,764/7,240), 81.74% ramas (1,952/2,388) |

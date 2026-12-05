@@ -161,6 +161,8 @@ def test_cached_call_ranks_the_cohort_once(monkeypatch):
     assert calls == 1
     evaluator(population)
 
+    assert calls == 1
+    evaluator(population[:1])
     assert calls == 2
     assert evaluator.evaluation_count == 2
 
