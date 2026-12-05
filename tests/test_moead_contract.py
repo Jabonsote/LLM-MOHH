@@ -182,6 +182,22 @@ def test_common_moea_result_rejects_half_captured_initial_cohort():
         )
 
 
+def test_common_moea_result_rejects_invalid_phase_timing():
+    with pytest.raises(ValueError, match="phase timings"):
+        MoeaResult(
+            front=np.ones((1, 2)),
+            solutions=np.ones((1, 2)),
+            evaluations=2,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=2,
+            seed=1,
+            status="completed",
+            setup_time_ns=True,
+        )
+
+
 def test_common_moea_result_rejects_boolean_counters_and_seed():
     values = dict(
         front=np.ones((1, 2)),

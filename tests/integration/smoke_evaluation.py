@@ -16,18 +16,23 @@ def evaluate_real_instances(files, instances, ge_operator, llm_operator):
         "cx": cycle_pair,
         "pmx": pmx_pair,
     }
+    instance_hashes = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in files
+    }
     observations = []
     for candidate_id, operator in operators.items():
         observations.extend(
-            _candidate_observations(candidate_id, operator, files, instances)
+            _candidate_observations(
+                candidate_id, operator, files, instances, instance_hashes
+            )
         )
     return tuple(observations)
 
 
-def _candidate_observations(candidate_id, operator, files, instances):
+def _candidate_observations(candidate_id, operator, files, instances, instance_hashes):
     results = []
     for index, path in enumerate(files):
-        instance_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        instance_hash = instance_hashes[path.name]
         for repetition in range(2):
             seed = 42 + index + repetition * 100
             started_ns = perf_counter_ns()
@@ -53,6 +58,8 @@ def _candidate_observations(candidate_id, operator, files, instances):
                     result.initial_population,
                     result.initial_objectives,
                     elapsed_ns,
+                    result.setup_time_ns,
+                    result.solve_time_ns,
                 )
             )
     return results

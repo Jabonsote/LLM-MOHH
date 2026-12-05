@@ -25,6 +25,8 @@ class MoeaResult:
     status: str
     initial_population: NDArray[Any] | None = None
     initial_objectives: NDArray[np.float64] | None = None
+    setup_time_ns: int | None = None
+    solve_time_ns: int | None = None
 
     def __post_init__(self) -> None:
         """Protect numerical results from mutation after publication."""
@@ -40,6 +42,7 @@ class MoeaResult:
         if solutions.ndim == 0 or len(solutions) != len(front):
             raise ValueError("solutions and front must have matching rows")
         _validate_solutions(solutions)
+        _validate_timings(self.setup_time_ns, self.solve_time_ns)
         initial, initial_objectives = _copy_initial_cohort(
             self.initial_population, self.initial_objectives, front.shape[1]
         )
@@ -78,6 +81,13 @@ def _validate_solutions(solutions: NDArray[Any]) -> None:
         raise ValueError("solutions must contain numeric decision values")
     if not np.isfinite(solutions).all():
         raise ValueError("solutions must contain finite decision values")
+
+
+def _validate_timings(*values: int | None) -> None:
+    if any(
+        value is not None and (type(value) is not int or value < 0) for value in values
+    ):
+        raise ValueError("MOEA phase timings must be non-negative integers")
 
 
 def _copy_initial_cohort(

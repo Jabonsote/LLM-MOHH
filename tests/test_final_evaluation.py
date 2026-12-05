@@ -287,7 +287,16 @@ def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
 
 
 def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_path):
-    observations = _observations()
+    observations = list(_observations())
+    observations[0] = replace(
+        observations[0],
+        initial_population=np.asarray([[0, 1], [1, 0]]),
+        initial_objectives=np.asarray([[1.0, 2.0], [2.0, 1.0]]),
+        moea_elapsed_ns=100,
+        setup_time_ns=20,
+        solve_time_ns=70,
+    )
+    observations = tuple(observations)
     frames = evaluate_final_frames(observations)
     run = ExperimentStore(tmp_path).create_run(
         {"protocol": "final-smoke"}, {"dataset": "synthetic"}, seed=500
@@ -301,7 +310,9 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     raw = json.loads((run.directory / "raw/final-observations.json").read_text())
     assert len(raw["observations"]) == len(observations)
     assert raw["schema"] == "final-observations-2"
-    assert raw["observations"][0]["initial_population"] is None
+    assert raw["observations"][0]["initial_population"] == [[0.0, 1.0], [1.0, 0.0]]
+    assert raw["observations"][0]["setup_time_ns"] == 20
+    assert raw["observations"][0]["solve_time_ns"] == 70
     for artifact in artifacts:
         content = (run.directory / artifact["path"]).read_bytes()
         assert sha256(content).hexdigest() == artifact["sha256"]

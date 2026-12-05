@@ -31,6 +31,8 @@ class FinalObservation:
     initial_population: NDArray[np.float64] | None = None
     initial_objectives: NDArray[np.float64] | None = None
     moea_elapsed_ns: int | None = None
+    setup_time_ns: int | None = None
+    solve_time_ns: int | None = None
 
     def __post_init__(self) -> None:
         _validate_header(self)
@@ -44,7 +46,9 @@ class FinalObservation:
         initial = _readonly_matrix(self.initial_population, "initial_population")
         objectives = _readonly_matrix(self.initial_objectives, "initial_objectives")
         _validate_initial_cohort(initial, objectives, points.shape[1])
-        _validate_elapsed_time(self.moea_elapsed_ns)
+        _validate_elapsed_time(
+            self.moea_elapsed_ns, self.setup_time_ns, self.solve_time_ns
+        )
         object.__setattr__(self, "front", points)
         object.__setattr__(self, "initial_population", initial)
         object.__setattr__(self, "initial_objectives", objectives)
@@ -123,6 +127,8 @@ def _validate_run_parameters(item: FinalObservation) -> None:
         raise ValueError("MOEA generation counters are inconsistent")
 
 
-def _validate_elapsed_time(elapsed_ns: int | None) -> None:
-    if elapsed_ns is not None and (type(elapsed_ns) is not int or elapsed_ns < 0):
-        raise ValueError("MOEA elapsed time must be a non-negative integer")
+def _validate_elapsed_time(*values: int | None) -> None:
+    if any(
+        value is not None and (type(value) is not int or value < 0) for value in values
+    ):
+        raise ValueError("MOEA timings must be non-negative integers")
