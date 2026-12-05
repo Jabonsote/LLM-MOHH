@@ -267,3 +267,31 @@ cuatro marcos, 16 corridas y 384 evaluaciones objetivo; no constituye búsqueda
 de calidad ni equivalencia con el protocolo de referencia. Artefactos locales
 verificados: 13, en el experimento identificado por
 `868022221671810474e99cb016006b266013f5b29bf71964ed58f63fcbbf26be`.
+
+### Pooling de evaluadores y cohortes iniciales — `9b3a707`
+
+La evaluación final acepta más de un MOEA evaluador por marco. El consolidado
+y la normalización siguen agrupados por marco, instancia y presupuesto; las
+median runs conservan el agrupamiento por candidato, MOEA y configuración. La
+identidad de observación distingue método/modelo generador, operador,
+representante, mutación, probabilidades y configuración del evaluador cuando
+esos valores se conocen. El muestreo inicial registra identificador de grupo,
+configuración, semilla, hash y tipo de datos.
+
+Una cohorte compartida se compara por contenido, forma y dtype; poblaciones u
+objetivos diferentes con el mismo identificador se rechazan. No se fuerza el
+emparejamiento entre grupos con identidades distintas. Las pruebas sintéticas
+verifican dos MOEAs en el mismo marco y la selección independiente de medianas.
+
+Validación: 1,036 pruebas aprobadas y 3 omitidas; cobertura 90.97% de líneas y
+82.55% de ramas. Ruff, formato y Mypy pasan. El smoke con modelo Ollama local y
+dos instancias reales KC completa 16 corridas, 384 evaluaciones objetivo, los
+cuatro marcos y 13 artefactos verificados. La corrida local está registrada
+bajo `.artifacts/final-evaluation-multi-moea/`; no se versiona.
+
+Estado: corrección de pooling y validación de población compartida implementada
+y probada. Sigue pendiente validar con varios MOEAs en un mismo experimento
+real, capturar presupuestos múltiples de una ejecución, completar la
+caracterización diferencial y alcanzar el gate de ramas. No se declara
+equivalencia del protocolo completo ni se acepta por ello el incremento de
+evaluación final.
