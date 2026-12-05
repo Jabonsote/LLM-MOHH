@@ -248,3 +248,22 @@ El flujo GE continúa disponible como API programática. No existe aún un caso
 de uso CLI/configurado y persistido que ejecute una búsqueda GE/LLaMEA, y el
 smoke no usa operadores nuevos ni datos del split 80/20. El resultado no
 acepta incrementos por sí mismo ni acredita equivalencia científica.
+
+### Seguimiento de evaluación final y resultados MOEA — `0c3dd8d`
+
+El artefacto MOEA v2 preserva la población inicial evaluada y sus objetivos,
+además de los tiempos de preparación del adaptador y ejecución de `pymoo`; se
+mantiene lectura del esquema v1. El contrato valida que las dimensiones de
+decisión coincidan entre cohortes inicial y final. Los snapshots de evaluación
+final excluyen las duraciones de su identidad para que ruido de reloj no cambie
+la identidad científica. Capturar la cohorte inicial agrega trabajo al tiempo
+medido de ejecución; ese overhead no consume RNG ni evaluaciones objetivo.
+
+Validación de `0c3dd8d57be090a39bf0d63ff717d553a3bb5982`: 1,031 pruebas
+aprobadas, 3 omitidas; 90.99% de líneas y 82.57% de ramas. Ruff, formato y Mypy
+pasan; el gate de ramas (85%) sigue pendiente. El smoke integrado con
+`qwen2.5-coder:7b-instruct` y dos instancias KC del split test completó los
+cuatro marcos, 16 corridas y 384 evaluaciones objetivo; no constituye búsqueda
+de calidad ni equivalencia con el protocolo de referencia. Artefactos locales
+verificados: 13, en el experimento identificado por
+`868022221671810474e99cb016006b266013f5b29bf71964ed58f63fcbbf26be`.
