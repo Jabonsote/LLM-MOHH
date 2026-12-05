@@ -92,7 +92,9 @@ def validate_response_identity(
     request: LlmRequest, response: LlmResponse, source: str
 ) -> None:
     """Validate optional response identity fields against one request."""
-    if response.model != request.model:
+    if response.model != request.model and (
+        response.effective_sha256 != request.effective_sha256
+    ):
         raise ValueError(f"{source} model does not match request")
     if response.request_id not in (None, request.request_id):
         raise ValueError(f"{source} request identity does not match request")

@@ -1,6 +1,7 @@
 """Tests for the OpenAI-compatible vLLM endpoint adapter."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -8,6 +9,7 @@ from mohh.infrastructure.llm import (
     LlmProviderError,
     LlmRequest,
     OpenAICompatibleProvider,
+    validate_response_identity,
 )
 
 
@@ -63,6 +65,11 @@ def test_vllm_adapter_sends_configured_request_and_records_usage(monkeypatch):
     assert response.input_tokens == 19
     assert response.output_tokens == 8
     assert response.request_id == request.request_id
+    validate_response_identity(request, response, "vLLM")
+    with pytest.raises(ValueError, match="model does not match"):
+        validate_response_identity(
+            request, replace(response, effective_sha256="0" * 64), "vLLM"
+        )
     assert provider.request_records[0].effective_sha256 == request.effective_sha256
     assert provider.attempt_records[0].response_id == "chatcmpl-local-1"
 

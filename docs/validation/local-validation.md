@@ -2331,6 +2331,8 @@ configurados y conserva modelo reportado, identidad de respuesta, tokens,
 latencia, solicitud e intento mediante los contratos compartidos. No introduce
 una dependencia de cliente ni acopla el proveedor a LLaMEA o al ranking. Los
 campos de protocolo no pueden sobrescribirse desde parámetros de inferencia.
+El modelo devuelto por el servidor puede diferir del alias solicitado; se acepta
+solo si el hash efectivo de la respuesta la vincula con la solicitud original.
 
 La prueba usa un transporte HTTP simulado; valida request/response, fallos,
 timeouts y URLs malformadas. No demuestra conexión a un servidor vLLM real ni
