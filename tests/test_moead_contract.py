@@ -28,6 +28,76 @@ def test_moead_contract_adapter_returns_common_result():
     assert result.completed_generations == 1
 
 
+@pytest.mark.parametrize(("objectives", "population_size"), ((2, 4), (3, 10)))
+def test_moead_contract_population_is_derived_for_objective_count(
+    objectives, population_size
+):
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.stack([np.array([[0, i + 1], [i + 1, 0]]) for i in range(objectives)]),
+    )
+    adapter = MoeadContractAdapter(
+        MoeadRunConfig(partitions=3, neighbors=2, generations=1),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+
+    result = adapter.run(problem, seed=5)
+
+    assert result.population_size == population_size
+    assert result.front.shape[1] == objectives
+
+
+def test_moead_run_config_rejects_explicit_population_size():
+    with pytest.raises(ValueError, match="derived from reference directions"):
+        MoeadRunConfig(population_size=99)
+
+
+def test_moead_validates_neighbor_count_for_problem_objective_dimension():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    config = MoeadRunConfig(partitions=3, neighbors=5)
+
+    with pytest.raises(ValueError, match=r"reference directions \(4\)"):
+        config.validate_problem(problem)
+
+
+def test_moead_run_config_defaults_to_reference_direction_population():
+    config = MoeadRunConfig()
+
+    assert config.population_size is None
+    assert config.partitions == 3
+
+
+def test_moead_rejects_duplicate_policy_it_does_not_implement():
+    with pytest.raises(ValueError, match="does not expose eliminate_duplicates"):
+        MoeadRunConfig(eliminate_duplicates=True)
+
+
+def test_moead_contract_injects_the_sampling_strategy():
+    from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
+
+    class RejectSampling(Sampling):
+        def _do(self, problem, n_samples, **kwargs):
+            raise RuntimeError("injected sampler invoked")
+
+    adapter = MoeadContractAdapter(
+        MoeadRunConfig(partitions=1, neighbors=2, generations=1),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+        RejectSampling(),
+    )
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+
+    with pytest.raises(RuntimeError, match="injected sampler invoked"):
+        adapter.run(problem, seed=5)
+
+
 def test_moead_registry_factory_rejects_generic_run_config():
     with pytest.raises(TypeError, match="MoeadRunConfig"):
         moead_adapter(

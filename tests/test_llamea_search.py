@@ -532,6 +532,143 @@ def test_llamea_real_moead_checkpoint_restores_replay_and_ranking(tmp_path):
     assert restored_evaluator.objective_evaluations == evaluator.objective_evaluations
 
 
+@pytest.mark.parametrize(
+    ("corruption", "message"),
+    [
+        ("fingerprints", "evaluator fingerprints are inconsistent"),
+        ("cohort", "evaluator cohort is inconsistent"),
+        ("incumbent_score", "incumbent score is inconsistent"),
+    ],
+)
+def test_llamea_resume_rejects_cross_inconsistent_evaluator_checkpoint(
+    corruption, message
+):
+    config = LLaMEAConfig(iterations=2)
+    partial = run_llamea(
+        "cx",
+        config,
+        generate=lambda _candidate, _iteration: "ox",
+        evaluate_cohort=_real_llamea_evaluator(),
+        candidate_fingerprint=repr,
+        max_new_iterations=1,
+    )
+    checkpoint = partial.checkpoint_state
+    assert checkpoint is not None and checkpoint.evaluator_state is not None
+    evaluator_state = dict(checkpoint.evaluator_state)
+    if corruption == "fingerprints":
+        evaluator_state["candidate_fingerprints"] = {
+            **evaluator_state["candidate_fingerprints"],
+            "llamea:proposal:1": "wrong-fingerprint",
+        }
+        changed = replace(checkpoint, evaluator_state=evaluator_state)
+    elif corruption == "cohort":
+        evaluator_state["active_cohort"] = ["llamea:proposal:1", "llamea:initial"]
+        changed = replace(checkpoint, evaluator_state=evaluator_state)
+    else:
+        scores = (*checkpoint.scores[:-1], checkpoint.incumbent_score + 0.5)
+        changed = replace(
+            checkpoint,
+            scores=scores,
+            incumbent_score=scores[-1],
+        )
+
+    evaluator = _real_llamea_evaluator()
+    evaluator((EvaluationSubject("keep", "cx", "keep-v1"),))
+    evaluator_before = evaluator.snapshot_state()
+
+    class Generator:
+        calls = 41
+
+        def __call__(self, _candidate, _iteration):
+            self.calls += 1
+            return "ox"
+
+        def snapshot_state(self):
+            return {"calls": self.calls}
+
+        def restore_state(self, state):
+            self.calls = state["calls"]
+
+    generator = Generator()
+    with pytest.raises(ValueError, match=message):
+        run_llamea(
+            "cx",
+            config,
+            generate=generator,
+            evaluate_cohort=evaluator,
+            candidate_fingerprint=repr,
+            resume_state=changed,
+        )
+
+    assert evaluator.snapshot_state() == evaluator_before
+    assert generator.calls == 41
+
+
+def test_llamea_evaluator_restore_failure_preserves_generator_state():
+    class Generator:
+        def __init__(self, calls=0):
+            self.calls = calls
+
+        def __call__(self, _candidate, _iteration):
+            self.calls += 1
+            return "ox"
+
+        def snapshot_state(self):
+            return {"calls": self.calls}
+
+        def restore_state(self, state):
+            self.calls = state["calls"]
+
+    class Evaluator:
+        def __init__(self, value="initial"):
+            self.value = value
+            self.fail_checkpoint_restore = False
+
+        def __call__(self, cohort):
+            return tuple(float(index) for index, _ in enumerate(cohort))
+
+        def snapshot_state(self):
+            return {"value": self.value}
+
+        def restore_state(self, state):
+            self.value = state["value"]
+            if self.fail_checkpoint_restore and self.value == "checkpoint":
+                raise RuntimeError("evaluator restore failed")
+
+    config = LLaMEAConfig(iterations=2)
+    partial = run_llamea(
+        "cx",
+        config,
+        generate=Generator(),
+        evaluate_cohort=Evaluator(),
+        candidate_fingerprint=repr,
+        max_new_iterations=1,
+    )
+    assert partial.checkpoint_state is not None
+    checkpoint = replace(
+        partial.checkpoint_state,
+        evaluator_state={"value": "checkpoint"},
+    )
+    generator = Generator(calls=41)
+    evaluator = Evaluator(value="before-restore")
+    evaluator.fail_checkpoint_restore = True
+    generator_before = generator.snapshot_state()
+    evaluator_before = evaluator.snapshot_state()
+
+    with pytest.raises(RuntimeError, match="evaluator restore failed"):
+        run_llamea(
+            "cx",
+            config,
+            generate=generator,
+            evaluate_cohort=evaluator,
+            candidate_fingerprint=repr,
+            resume_state=checkpoint,
+        )
+
+    assert generator.snapshot_state() == generator_before
+    assert evaluator.snapshot_state() == evaluator_before
+
+
 def _resume_real_llamea(responses, config, tmp_path):
     evaluator = _real_llamea_evaluator()
     partial = run_llamea(

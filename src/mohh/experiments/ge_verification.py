@@ -1,0 +1,131 @@
+"""Structural integrity checks for persisted GE experiment runs."""
+
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from mohh.experiments.ge_result_validation import validate_result_summary
+from mohh.experiments.ge_run_documents import (
+    contained_file,
+    read_object,
+    verify_run_documents,
+)
+from mohh.grammar import fingerprint_grammar, parse_bnf
+from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
+
+
+def verify_run(directory: Path) -> bool:
+    try:
+        if directory.is_symlink() or not contained_file(directory, "run.json"):
+            return False
+        document = read_object(directory / "run.json")
+        if set(document) != _RUN_FIELDS or document.get("schema") != "ge-run-1":
+            return False
+        if document.get("content_sha256") != artifact_hash(document):
+            return False
+        return _verify_references(directory, document)
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OverflowError,
+        json.JSONDecodeError,
+    ):
+        return False
+
+
+def artifact_hash(document: dict[str, Any]) -> str:
+    unsigned = {
+        key: value for key, value in document.items() if key != "content_sha256"
+    }
+    encoded = json.dumps(
+        unsigned, sort_keys=True, separators=(",", ":"), allow_nan=False
+    )
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _verify_references(directory: Path, document: dict[str, Any]) -> bool:
+    checkpoint = document["checkpoint"]
+    if not _valid_checkpoint_record(checkpoint):
+        return False
+    if not _valid_result_record(document["result"]):
+        return False
+    relative = PurePosixPath(checkpoint["path"])
+    if relative.is_absolute() or ".." in relative.parts:
+        return False
+    checkpoint_path = directory.joinpath(*relative.parts)
+    current = directory
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            return False
+    if not checkpoint_path.resolve().is_relative_to(directory.resolve()):
+        return False
+    config = verify_run_documents(directory, document)
+    return config is not None and _verify_checkpoint(
+        directory, checkpoint_path, checkpoint, document, config
+    )
+
+
+def _valid_checkpoint_record(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and set(value) == {"path", "generation", "sha256"}
+        and isinstance(value["path"], str)
+        and type(value["generation"]) is int
+        and value["generation"] >= 0
+        and _is_sha256(value["sha256"])
+    )
+
+
+def _valid_result_record(value: Any) -> bool:
+    return isinstance(value, dict) and set(value) == {
+        "generations",
+        "objective_evaluations",
+        "ranking_snapshot_id",
+        "candidate_ids",
+        "ranks",
+        "fitness",
+        "population",
+    }
+
+
+def _is_sha256(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def _verify_checkpoint(
+    directory: Path,
+    checkpoint_path: Path,
+    checkpoint: dict[str, Any],
+    document: dict[str, Any],
+    config: dict[str, Any],
+) -> bool:
+    identity = CheckpointIdentity(document["experiment_id"], "ge-search-1")
+    _, state = load_checkpoint(checkpoint_path, expected_identity=identity)
+    saved = read_object(checkpoint_path)
+    if saved.get("checkpoint_sha256") != checkpoint["sha256"]:
+        return False
+    grammar = parse_bnf((directory / "grammar.bnf").read_text(encoding="utf-8"))
+    return state.grammar_fingerprint == fingerprint_grammar(
+        grammar
+    ) and validate_result_summary(state, checkpoint, document["result"], config)
+
+
+_RUN_FIELDS = {
+    "schema",
+    "experiment_id",
+    "configuration",
+    "provenance",
+    "grammar_sha256",
+    "result",
+    "checkpoint",
+    "content_sha256",
+}

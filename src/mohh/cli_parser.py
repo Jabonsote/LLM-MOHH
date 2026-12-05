@@ -36,7 +36,25 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--experiment-id", required=True)
     report.add_argument("--commit", required=True)
     _add_grammar_commands(commands)
+    _add_search_commands(commands)
     return parser
+
+
+def _add_search_commands(commands: Any) -> None:
+    search = commands.add_parser("search", help="run configured scientific search")
+    methods = search.add_subparsers(dest="search_method", required=True)
+    ge = methods.add_parser("ge", help="run grammatical evolution")
+    actions = ge.add_subparsers(dest="search_action", required=True)
+    for name in ("validate", "run"):
+        command = actions.add_parser(name)
+        command.add_argument("configuration", type=Path)
+        if name == "run":
+            command.add_argument("--output-dir", type=Path, required=True)
+    resume = actions.add_parser("resume", help="continue an interrupted GE run")
+    resume.add_argument("run_dir", type=Path)
+    resume.add_argument("--output-dir", type=Path, required=True)
+    verify = actions.add_parser("verify")
+    verify.add_argument("run_dir", type=Path)
 
 
 def _add_grammar_commands(commands: Any) -> None:

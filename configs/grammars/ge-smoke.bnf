@@ -1,0 +1,2 @@
+<start> ::= <operator>
+<operator> ::= cx pmx | pmx ox | ox cx

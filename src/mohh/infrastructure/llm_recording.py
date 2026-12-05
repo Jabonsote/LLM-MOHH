@@ -59,5 +59,6 @@ class RecordingProvider:
                 response.output_tokens,
                 response.response_id,
                 response.error,
+                response.cost,
             )
         )

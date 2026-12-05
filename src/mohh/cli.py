@@ -66,34 +66,67 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        if args.command == "identify":
-            print(config_id(_configuration(args.configuration)))
-        elif args.command == "demo":
-            from mohh.demo import run_demo, save_run
-
-            print(save_run(args.output_dir, run_demo(args.operator, args.seed)))
-        elif args.command == "verify":
-            from mohh.demo import verify_run
-
-            if not verify_run(args.manifest):
-                parser.error("manifest integrity verification failed")
-            print("OK")
-        elif args.command in {"dataset-manifest", "dataset-verify"}:
-            _run_dataset(args)
-        elif args.command == "analysis-report":
-            from mohh.cli_analysis import run_analysis_report
-
-            run_analysis_report(args)
-        elif args.command == "grammar":
-            from mohh.cli_grammar import run_grammar_command
-
-            run_grammar_command(args)
-        elif args.command == "operator":
-            from mohh.cli_operator import run_operator_command
-
-            run_operator_command(args)
-        else:
-            _run_configuration(args)
+        _dispatch(args)
     except (OSError, ValueError) as error:
         parser.error(str(error))
     return 0
+
+
+def _dispatch(args: argparse.Namespace) -> None:
+    handlers = {
+        "identify": _identify,
+        "demo": _demo,
+        "verify": _verify,
+        "dataset-manifest": _run_dataset,
+        "dataset-verify": _run_dataset,
+        "analysis-report": _analysis,
+        "grammar": _grammar,
+        "operator": _operator,
+        "search": _search,
+    }
+    if args.command in handlers:
+        handlers[args.command](args)
+    else:
+        _run_configuration(args)
+
+
+def _identify(args: argparse.Namespace) -> None:
+    print(config_id(_configuration(args.configuration)))
+
+
+def _demo(args: argparse.Namespace) -> None:
+    from mohh.demo import run_demo, save_run
+
+    print(save_run(args.output_dir, run_demo(args.operator, args.seed)))
+
+
+def _verify(args: argparse.Namespace) -> None:
+    from mohh.demo import verify_run
+
+    if not verify_run(args.manifest):
+        raise ValueError("manifest integrity verification failed")
+    print("OK")
+
+
+def _analysis(args: argparse.Namespace) -> None:
+    from mohh.cli_analysis import run_analysis_report
+
+    run_analysis_report(args)
+
+
+def _grammar(args: argparse.Namespace) -> None:
+    from mohh.cli_grammar import run_grammar_command
+
+    run_grammar_command(args)
+
+
+def _operator(args: argparse.Namespace) -> None:
+    from mohh.cli_operator import run_operator_command
+
+    run_operator_command(args)
+
+
+def _search(args: argparse.Namespace) -> None:
+    from mohh.cli_ge import run_ge_command
+
+    run_ge_command(args)

@@ -2,16 +2,14 @@
 
 import math
 
-import numpy as np
-
 from mohh.grammar import Grammar, fingerprint_grammar, map_genome
 from mohh.search.ge.contracts import (
     Evaluator,
     GenerationObserver,
-    RefreshableEvaluator,
 )
 from mohh.search.ge.core import Individual
 from mohh.search.ge.models import GEGenerationSnapshot, GESearchConfig, GESearchResult
+from mohh.search.ge.resume_validation import restore_evaluator, restore_rng
 from mohh.search.ge.search import _continue_ge
 
 
@@ -42,9 +40,8 @@ def resume_ge(
         config
     ):
         raise ValueError("snapshot search configuration does not match the request")
-    _restore_evaluator(evaluate, snapshot)
-    rng = np.random.default_rng(seed)
-    rng.bit_generator.state = dict(snapshot.rng_state)
+    rng = restore_rng(seed, snapshot.rng_state)
+    restore_evaluator(evaluate, snapshot)
     return _continue_ge(
         grammar,
         config,
@@ -91,38 +88,6 @@ def _validate_individual(
         raise ValueError("snapshot mapping does not match the configured grammar")
     if individual.fitness is None or not math.isfinite(individual.fitness):
         raise ValueError("snapshot population must contain finite fitness values")
-
-
-def _restore_evaluator(evaluate: Evaluator, snapshot: GEGenerationSnapshot) -> None:
-    restore = getattr(evaluate, "restore_state", None)
-    if snapshot.evaluation_state is None:
-        if callable(restore):
-            raise ValueError("snapshot does not contain evaluator history")
-        return
-    if not callable(restore):
-        raise ValueError("evaluator cannot restore the snapshot history")
-    restore(snapshot.evaluation_state)
-    if isinstance(evaluate, RefreshableEvaluator):
-        ranking = getattr(evaluate, "ranking_snapshot", None)
-        if ranking is None:
-            actual = evaluate.refresh(snapshot.population)
-            valid = actual == tuple(
-                _snapshot_fitness(item.fitness) for item in snapshot.population
-            )
-        else:
-            valid = all(
-                ranking.fitness.get(item.candidate_id)
-                == _snapshot_fitness(item.fitness)
-                for item in snapshot.population
-            )
-        if not valid:
-            raise ValueError("snapshot fitness does not match restored evaluator state")
-
-
-def _snapshot_fitness(value: float | None) -> float:
-    if value is None:
-        raise ValueError("snapshot population must have evaluated fitness")
-    return float(value)
 
 
 def _validate_seed(seed: int) -> None:

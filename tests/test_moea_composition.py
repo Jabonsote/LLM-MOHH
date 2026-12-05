@@ -44,7 +44,7 @@ def test_default_registry_runs_all_registered_permutation_moeas():
     for name in ("nsga2", "smsemoa"):
         adapter = registry.build(
             name,
-            MoeadRunConfig(partitions=1, neighbors=2, generations=1),
+            PymooRunConfig(population_size=4, generations=1),
             PermutationCrossover(permutation_pair("ox")),
             NoMutation(),
         )
@@ -97,6 +97,16 @@ def test_registry_validates_config_type_before_building():
         registry.build(
             "moead",
             PymooRunConfig(generations=1),
+            PermutationCrossover(permutation_pair("cx")),
+            NoMutation(),
+        )
+
+
+def test_registry_rejects_population_size_for_moead_configuration():
+    with pytest.raises(ValueError, match="derived from reference directions"):
+        default_moea_registry().build_from_parameters(
+            "moead",
+            {"population_size": 99, "partitions": 3, "neighbors": 2},
             PermutationCrossover(permutation_pair("cx")),
             NoMutation(),
         )
