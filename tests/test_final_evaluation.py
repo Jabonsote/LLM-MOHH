@@ -1,6 +1,7 @@
 """Protocol tests for isolated final evaluation frames."""
 
 import json
+from base64 import b64decode
 from dataclasses import replace
 from hashlib import sha256
 
@@ -22,6 +23,10 @@ from mohh.experiments import (
     observations_from_checkpoints,
     publish_final_evaluation,
     publish_final_evaluation_series,
+)
+from mohh.experiments.final_artifact_payloads import (
+    json_bytes,
+    raw_observations_payload,
 )
 from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.moea.checkpoints import MoeaCheckpoint
@@ -489,6 +494,65 @@ def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
         FRAME_METHODS["new"] = frozenset({"ge"})
 
 
+def test_raw_payload_reuses_exact_arrays_across_candidates_and_budgets():
+    base, _, other = _observations()[:3]
+    population = np.array([[0, 1], [1, 0], [0, 0], [1, 1]], dtype=">i4")
+    objectives = np.array([[-0.0, 2.0], [2.0, 1.0], [0.5, 0.5], [0.8, 0.8]])
+    first = replace(base, initial_population=population, initial_objectives=objectives)
+    second = replace(first, budget_id="later-budget")
+    third = replace(
+        other, initial_population=population.copy(), initial_objectives=objectives + 1
+    )
+
+    raw = json.loads(json_bytes(raw_observations_payload((first, second, third, base))))
+
+    assert raw["schema"] == "final-observations-8"
+    rows, arrays = raw["observations"], raw["initial_arrays"]
+    assert len(arrays) == 3
+    for field, matrix in (("population", population), ("objectives", objectives)):
+        ref = f"initial_{field}_sha256"
+        key = rows[0][ref]
+        record = arrays[key]
+        metadata = json.dumps(
+            [matrix.dtype.str, list(matrix.shape)], separators=(",", ":")
+        ).encode("ascii")
+        assert key == sha256(metadata + b"\0" + matrix.tobytes()).hexdigest()
+        assert rows[1][ref] == key
+        assert rows[3][ref] is None
+        assert all(f"initial_{field}" not in row for row in rows)
+        assert record["dtype"] == matrix.dtype.str
+        assert record["shape"] == list(matrix.shape)
+        assert b64decode(record["base64"], validate=True) == matrix.tobytes()
+    assert rows[2]["initial_population_sha256"] == rows[0]["initial_population_sha256"]
+    assert rows[2]["initial_objectives_sha256"] != rows[0]["initial_objectives_sha256"]
+
+
+@pytest.mark.parametrize("change", ["dtype", "shape", "bytes"])
+def test_raw_payload_keeps_distinct_array_identities(change):
+    base = _observations()[0]
+    population = np.arange(8, dtype=np.int32).reshape(4, 2)
+    alternative = {
+        "dtype": population.view(np.uint32),
+        "shape": population.reshape(2, 4),
+        "bytes": population + 1,
+    }[change]
+    observations = tuple(
+        replace(
+            base,
+            population_size=len(values),
+            initial_population=values,
+            initial_objectives=np.zeros((len(values), 2)),
+        )
+        for values in (population, alternative)
+    )
+
+    raw = raw_observations_payload(observations)
+
+    keys = {row["initial_population_sha256"] for row in raw["observations"]}
+    assert len(keys) == 2
+    assert keys <= raw["initial_arrays"].keys()
+
+
 def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_path):
     observations = list(_observations())
     observations[0] = replace(
@@ -512,18 +576,13 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     }
     raw = json.loads((run.directory / "raw/final-observations.json").read_text())
     assert len(raw["observations"]) == len(observations)
-    assert raw["schema"] == "final-observations-7"
-    assert raw["observations"][0]["initial_population"] == [
-        [0, 1],
-        [1, 0],
-        [0, 0],
-        [1, 1],
-    ]
-    assert raw["observations"][0]["initial_population_dtype"] == np.dtype(np.int64).str
-    assert (
-        raw["observations"][0]["initial_population_sha256"]
-        == sha256(observations[0].initial_population.tobytes()).hexdigest()
-    )
+    assert raw["schema"] == "final-observations-8"
+    row = raw["observations"][0]
+    snapshot = raw["initial_arrays"][row["initial_population_sha256"]]
+    population = np.frombuffer(
+        b64decode(snapshot["base64"], validate=True), dtype=snapshot["dtype"]
+    ).reshape(snapshot["shape"])
+    np.testing.assert_array_equal(population, observations[0].initial_population)
     assert raw["observations"][0]["adapter_setup_ns"] == 20
     assert raw["observations"][0]["pymoo_run_ns"] == 70
     for artifact in artifacts:

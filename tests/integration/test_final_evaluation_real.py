@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from tests.integration.smoke_configuration import selected_test_instances
@@ -38,7 +39,7 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
     assert timings["training_stage_ns"]["ge_search_and_evaluation"] >= 0
     assert timings["training_stage_ns"]["llamea_iteration_end_to_end"] >= 0
     raw = json.loads((run_directory / "raw/final-observations.json").read_text())
-    assert raw["schema"] == "final-observations-7"
+    assert raw["schema"] == "final-observations-8"
     assert {item["requested_evaluations"] for item in raw["observations"]} == {
         8,
         16,
@@ -55,10 +56,10 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
         )
     assert result["objective_evaluations"] == sum(evaluations_by_run.values())
     assert all(
-        isinstance(value, int)
+        np.issubdtype(
+            raw["initial_arrays"][row["initial_population_sha256"]]["dtype"], np.integer
+        )
         for row in raw["observations"]
-        for decision in row["initial_population"]
-        for value in decision
     )
     assert all(row["adapter_setup_ns"] >= 0 for row in raw["observations"])
     assert all(row["pymoo_run_ns"] >= 0 for row in raw["observations"])
@@ -66,7 +67,7 @@ def test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances(tmp_path
     for row in raw["observations"]:
         pair_id = (row["instance_id"], row["repetition"])
         paired_populations.setdefault(pair_id, set()).add(
-            json.dumps(row["initial_population"], separators=(",", ":"))
+            row["initial_population_sha256"]
         )
     assert all(len(populations) == 1 for populations in paired_populations.values())
     frame_paths = list((run_directory / "results").glob("final-frame-*.json"))

@@ -1,8 +1,11 @@
 """Stable JSON payloads for final-evaluation scientific artifacts."""
 
 import json
+from base64 import b64encode
 from hashlib import sha256
 from typing import Any
+
+from numpy.typing import NDArray
 
 from mohh.evaluation.final import FinalFrameResult, FinalObservation
 
@@ -10,9 +13,11 @@ from mohh.evaluation.final import FinalFrameResult, FinalObservation
 def raw_observations_payload(
     observations: tuple[FinalObservation, ...],
 ) -> dict[str, Any]:
-    """Serialize original fronts and run-level provenance without aggregation."""
+    """Serialize raw observations with references to shared initial arrays."""
+    initial_arrays: dict[str, dict[str, Any]] = {}
     return {
-        "schema": "final-observations-7",
+        "schema": "final-observations-8",
+        "initial_arrays": initial_arrays,
         "observations": [
             {
                 "candidate_id": item.candidate_id,
@@ -43,15 +48,12 @@ def raw_observations_payload(
                 "objective_evaluations": item.objective_evaluations,
                 "population_size": item.population_size,
                 "front": item.front.tolist(),
-                "initial_population": _array_payload(item.initial_population),
-                "initial_population_sha256": _array_sha256(item.initial_population),
-                "initial_population_dtype": (
-                    None
-                    if item.initial_population is None
-                    else item.initial_population.dtype.str
+                "initial_population_sha256": _store_initial_array(
+                    initial_arrays, item.initial_population
                 ),
-                "initial_objectives": _array_payload(item.initial_objectives),
-                "initial_objectives_sha256": _array_sha256(item.initial_objectives),
+                "initial_objectives_sha256": _store_initial_array(
+                    initial_arrays, item.initial_objectives
+                ),
                 "moea_elapsed_ns": item.moea_elapsed_ns,
                 "adapter_setup_ns": item.adapter_setup_ns,
                 "pymoo_run_ns": item.pymoo_run_ns,
@@ -119,9 +121,22 @@ def json_bytes(value: dict[str, Any]) -> bytes:
     return (encoded + "\n").encode()
 
 
-def _array_payload(values: Any) -> list[Any] | None:
-    return None if values is None else values.tolist()
-
-
-def _array_sha256(values: Any) -> str | None:
-    return None if values is None else sha256(values.tobytes()).hexdigest()
+def _store_initial_array(
+    arrays: dict[str, dict[str, Any]], values: NDArray[Any] | None
+) -> str | None:
+    """Hash compact JSON [dtype, shape], a NUL separator, and C-order bytes."""
+    if values is None:
+        return None
+    dtype, shape = values.dtype.str, list(values.shape)
+    raw = values.tobytes(order="C")
+    metadata = json.dumps([dtype, shape], separators=(",", ":")).encode("ascii")
+    digest = sha256(metadata + b"\0")
+    digest.update(raw)
+    key = digest.hexdigest()
+    if key not in arrays:
+        arrays[key] = {
+            "dtype": dtype,
+            "shape": shape,
+            "base64": b64encode(raw).decode("ascii"),
+        }
+    return key
