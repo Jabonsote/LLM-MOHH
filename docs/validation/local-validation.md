@@ -1,4 +1,37 @@
-# Validación del HEAD `87f78319411f599411b609497a12ecd495a15503`
+# Evidencia de validación — commits `35fbe33`, `9e74bf2`, `0d5c30c`
+
+Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Se conectó el ledger JSONL opcional a la configuración y composición de LLaMEA.
+El smoke local ahora solicita código real a Ollama, lo valida y evalúa mediante
+Bubblewrap; el código nunca se ejecuta en el proceso del MOEA. El adaptador
+serializa lotes de cruces para evitar un arranque del sandbox por pareja y
+deriva una semilla por cruce desde el RNG del MOEA. El protocolo y el adaptador
+quedaron separados en módulos de 139 y 109 líneas.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run --locked pytest -q` | PASS: 1,406 aprobadas, 7 omitidas |
+| Suite con cobertura de líneas y ramas | PASS pruebas: 1,406 aprobadas, 7 omitidas; cobertura combinada 89.60%; líneas cubiertas 9,266/10,004; ramas 80.71% (2,741/3,396) |
+| `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct uv run --locked pytest -q tests/integration/test_llamea_local_model.py` | PASS: una iteración con generación de código, sandbox, MOEA/D y ledger durable |
+| Pruebas enfocadas de sandbox, cruce y ledger | PASS: 83 pruebas antes de extraer el protocolo; 38 pruebas después de la refactorización |
+| `uv run --locked ruff check src/mohh tests` | PASS |
+| `uv run --locked mypy src/mohh` | PASS: 225 módulos fuente |
+| `git diff --check` | PASS |
+
+La cobertura combinada y de ramas continúa bajo los objetivos de 90% y 85%.
+La ejecución local caracteriza un modelo y una instancia sintética pequeña; no
+demuestra calidad comparativa ni rendimiento a escala. Se agrupan cruces en un
+proceso, pero falta medir el costo en búsquedas completas. El sandbox requiere
+Bubblewrap disponible y su prueba de capacidad no es una certificación de
+seguridad. La ruta de producción configurable para ejecutar búsquedas LLaMEA
+completas, la persistencia de artefactos del operador en checkpoints y la
+validación contra intentos adversariales siguen pendientes.
+
+El código fue validado antes del push. Los artefactos locales de cobertura y
+`.artifacts/` no forman parte de los commits.
+
+## Snapshot histórico — HEAD `87f78319411f599411b609497a12ecd495a15503`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 
