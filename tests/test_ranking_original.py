@@ -109,6 +109,8 @@ def test_historical_ranking_requires_the_same_cohort_per_instance():
 
 
 def test_historical_candidate_changes_nadir_without_entering_active_ranks():
+    from mohh.identity import config_id
+
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     archive = empty_archive(context.archive_id("i1"))
     archive = add_front(archive, "active-a", np.array([[1.0, 8.0]]))
@@ -122,6 +124,23 @@ def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     assert snapshot.instance_nadirs["i1"].tolist() == [10.0, 8.0]
     assert snapshot.candidate_ids == ("active-a", "active-b", "active-c")
     assert "removed" not in snapshot.instance_ranks["i1"]
+    complete_archive = add_front(archive, "active-c", np.array([[2.0, 6.0]]))
+    assert snapshot.instance_archive_ids["i1"] == (
+        "historical-archive-v1:" + config_id(complete_archive.to_payload())
+    )
+    without_removed_archive = add_front(
+        empty_archive(context.archive_id("i1")), "active-a", np.array([[1.0, 8.0]])
+    )
+    without_removed_archive = add_front(
+        without_removed_archive, "active-b", np.array([[4.0, 4.0]])
+    )
+    without_removed = rank_historical(
+        (EvaluationResult("active-c", context, {"i1": np.array([[2.0, 6.0]])}, 1),),
+        {"i1": without_removed_archive},
+        ("active-a", "active-b", "active-c"),
+    )
+    assert snapshot.instance_archive_ids != without_removed.instance_archive_ids
+    assert snapshot.snapshot_id != without_removed.snapshot_id
 
 
 def test_historical_multi_instance_ranks_only_active_cohort_before_aggregation():
@@ -166,6 +185,7 @@ def test_historical_multi_instance_ranks_only_active_cohort_before_aggregation()
     }
     assert snapshot.fitness == {"active-a": 2.0, "active-b": 1.5, "active-c": 2.5}
     assert all("removed" not in ranks for ranks in snapshot.instance_ranks.values())
+    assert set(snapshot.instance_archive_ids) == {"i1", "i2"}
 
 
 @pytest.mark.parametrize(

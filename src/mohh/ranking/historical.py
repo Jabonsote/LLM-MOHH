@@ -11,6 +11,7 @@ from mohh.evaluation.contracts import (
     EvaluationResult,
     validate_result,
 )
+from mohh.identity import config_id
 from mohh.indicators import hypervolume
 from mohh.ranking.archive import ArchiveState, add_front
 from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly
@@ -59,7 +60,14 @@ def rank_archives(
         evaluation_context=context,
         instance_hypervolumes=freeze_nested(hypervolumes),
         instance_nadirs=MappingProxyType(nadirs),
+        instance_archive_ids=MappingProxyType(
+            {instance: _archive_id(archive) for instance, archive in archives.items()}
+        ),
     )
+
+
+def _archive_id(archive: ArchiveState) -> str:
+    return "historical-archive-v1:" + config_id(archive.to_payload())
 
 
 def _validate_archives(

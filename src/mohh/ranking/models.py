@@ -30,6 +30,7 @@ class RankingSnapshot:
     evaluation_context: EvaluationContext | None = None
     instance_hypervolumes: Mapping[str, Mapping[str, float]] = MappingProxyType({})
     instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
+    instance_archive_ids: Mapping[str, str] = MappingProxyType({})
 
     @property
     def snapshot_id(self) -> str:
@@ -66,6 +67,11 @@ class RankingSnapshot:
                 {key: readonly(value) for key, value in self.instance_nadirs.items()}
             ),
         )
+        object.__setattr__(
+            self,
+            "instance_archive_ids",
+            MappingProxyType(dict(self.instance_archive_ids)),
+        )
 
 
 def validate_candidate_ids(candidate_ids: tuple[str, ...]) -> None:
@@ -100,6 +106,7 @@ def _snapshot_payload(snapshot: RankingSnapshot) -> dict[str, object]:
         "instance_nadirs": {
             key: value.tolist() for key, value in snapshot.instance_nadirs.items()
         },
+        "instance_archive_ids": dict(snapshot.instance_archive_ids),
     }
 
 
