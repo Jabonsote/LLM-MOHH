@@ -13,7 +13,11 @@ from mohh.search.llamea.contracts import (
     validated_score,
 )
 from mohh.search.llamea.feedback import FeedbackArtifact
-from mohh.search.llamea.generation import create_feedback, create_proposal
+from mohh.search.llamea.generation import (
+    create_feedback,
+    create_proposal,
+    validate_feedback_snapshot,
+)
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.transitions import advance_state
@@ -39,6 +43,11 @@ def run_iterations(
             state.incumbent_score,
             iteration,
             comparison_available=state.completed_iterations > 0,
+        )
+        validate_feedback_snapshot(
+            artifact,
+            getattr(evaluate, "ranking_snapshot", None),
+            state.incumbent_id,
         )
         proposal = create_proposal(
             generate, generate_with_feedback, state.incumbent, iteration, artifact

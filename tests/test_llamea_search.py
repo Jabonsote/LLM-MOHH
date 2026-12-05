@@ -906,6 +906,25 @@ def test_llamea_records_feedback_without_changing_evaluation():
     assert observed == list(result.feedback)
 
 
+def test_llamea_rejects_feedback_from_a_different_ranking_snapshot():
+    evaluator = _real_llamea_evaluator()
+
+    def stale_feedback(_candidate, _score, _iteration):
+        snapshot = evaluator.ranking_snapshot
+        assert snapshot is not None
+        return FeedbackArtifact("ranking", "stale-snapshot", dict(snapshot.fitness))
+
+    with pytest.raises(ValueError, match="active snapshot"):
+        run_llamea(
+            "cx",
+            LLaMEAConfig(iterations=2),
+            generate=lambda _candidate, _iteration: "ox",
+            evaluate_cohort=evaluator,
+            candidate_fingerprint=repr,
+            feedback_factory=stale_feedback,
+        )
+
+
 def test_llamea_runs_with_provider_feedback_adapter():
     provider = MockProvider(LlmResponse("2", "mock"))
     prompts = []

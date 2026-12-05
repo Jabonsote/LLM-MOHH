@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 
+from mohh.ranking import RankingSnapshot
 from mohh.search.llamea.contracts import (
     Candidate,
     FeedbackFactory,
@@ -35,6 +36,25 @@ def create_feedback(
     if not isinstance(feedback, FeedbackArtifact):
         raise ValueError("feedback factory must return a FeedbackArtifact")
     return feedback
+
+
+def validate_feedback_snapshot(
+    feedback: FeedbackArtifact,
+    snapshot: RankingSnapshot | None,
+    candidate_id: str,
+) -> None:
+    """Reject ranking feedback detached from the evaluator's active snapshot."""
+    if snapshot is None or feedback.policy != "ranking":
+        return
+    if feedback.context_id != snapshot.snapshot_id:
+        raise ValueError("ranking feedback does not match the active snapshot")
+    if candidate_id not in snapshot.candidate_ids:
+        raise ValueError("feedback candidate is absent from the active snapshot")
+    if any(
+        candidate not in snapshot.fitness or score != snapshot.fitness[candidate]
+        for candidate, score in feedback.values.items()
+    ):
+        raise ValueError("ranking feedback values differ from the active snapshot")
 
 
 def create_proposal(
