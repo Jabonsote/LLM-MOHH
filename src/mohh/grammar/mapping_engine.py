@@ -85,22 +85,37 @@ def select_production(
         return state.failed(genome, "NONPRODUCTIVE_RULE", observer)
     if node_depth >= max_depth:
         return state.failed(genome, "DEPTH_LIMIT", observer)
+    codon_index = consume_codon(genome, max_wraps, state)
+    if codon_index is None:
+        return state.failed(genome, "WRAP_LIMIT", observer)
+    choice_index = genome[codon_index] % len(choices)
+    production = choices[choice_index]
+    _emit_selection(
+        observer,
+        token,
+        genome[codon_index],
+        choice_index,
+        len(choices),
+        production,
+        pending,
+        state,
+    )
+    return production
+
+
+def consume_codon(
+    genome: tuple[int, ...], max_wraps: int, state: MappingState
+) -> int | None:
     if state.cursor >= len(genome):
         state.wraps += 1
         state.cursor = 0
         if state.wraps > max_wraps:
-            return state.failed(genome, "WRAP_LIMIT", observer)
+            return None
     state.used_positions.add(state.cursor)
-    codon = genome[state.cursor]
-    choice_index = codon % len(choices)
-    production = choices[choice_index]
     state.cursor += 1
     state.consumed += 1
     state.expansions += 1
-    _emit_selection(
-        observer, token, codon, choice_index, len(choices), production, pending, state
-    )
-    return production
+    return state.cursor - 1
 
 
 def _emit_selection(

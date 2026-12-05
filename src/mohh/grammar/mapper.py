@@ -63,18 +63,18 @@ def map_genome(
             return choice
         pending.extendleft((item, node_depth + 1) for item in reversed(choice))
     result = state.result(genome, tuple(output))
-    phenotype_id = identify_phenotype(result.phenotype or ())
-    emit(
-        observer,
-        MappingEvent(
-            "mapping_completed",
-            state.expansions,
-            pending=0,
-            mapping_id=mapping_id,
-            grammar_id=grammar_id,
-            grammar_fingerprint=grammar_fingerprint,
-            genotype_id=genotype_id,
-            phenotype_id=phenotype_id,
-        ),
-    )
+    if observer is not None:
+        emit(
+            observer,
+            MappingEvent(
+                "mapping_completed",
+                state.expansions,
+                pending=0,
+                mapping_id=mapping_id,
+                grammar_id=grammar_id,
+                grammar_fingerprint=grammar_fingerprint,
+                genotype_id=genotype_id,
+                phenotype_id=identify_phenotype(result.phenotype or ()),
+            ),
+        )
     return result
