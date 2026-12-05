@@ -1,4 +1,44 @@
-# Validación actual del HEAD `646f78a096c0aab4ce48fdc7c25eb6db352b9da4`
+# Validación del HEAD `87f78319411f599411b609497a12ecd495a15503`
+
+Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Este snapshot incorpora hashes de las poblaciones iniciales emparejadas,
+operadores GE optativos con fórmulas del commit fijado de Morales y la
+persistencia versionada de `variation_profile` (`ge-checkpoint-14`,
+`ge-search-7`). Los checkpoints anteriores se migran explícitamente al perfil
+`modern`. El perfil `morales-operator-distributions-v1` conserva fórmulas y
+distribuciones de cruce/mutación; no reproduce el flujo RNG ni la trayectoria
+completa del GE original.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run --locked pytest -q` | PASS: 1,368 aprobadas, 7 omitidas |
+| `uv run --locked pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-ge-profile-20261205-final.json --cov-fail-under=0` | PASS pruebas; cobertura combinada 89.79%; líneas 92.78% (9,012/9,713); ramas 80.97% (2,672/3,300). El gate combinado de 90% no se alcanza. |
+| `uv run --locked ruff check src tests` | PASS |
+| Ruff `format --check` para los archivos modificados | PASS |
+| `uv run --locked mypy src/mohh` | PASS: 222 módulos fuente |
+| `git diff --check` | PASS |
+| Pruebas enfocadas de perfil GE, checkpoints y reanudación | PASS; incluidas en la suite completa |
+
+La ejecución con cobertura desactiva solo el umbral automático para poder
+registrar los datos después de corregir fixtures históricos. El resultado
+numérico sigue por debajo del objetivo combinado de 90%; las ramas también
+están por debajo del objetivo de 85%. No se ejecutaron aquí el proveedor LLM
+local, el benchmark final completo ni la comparación diferencial de todos los
+solvers. La captura múltiple de presupuestos reutiliza una ejecución y se hace
+por fronteras de generación; no equivale a detenerse exactamente en cada
+número nominal de evaluaciones.
+
+Pendiente tras este snapshot: consolidar MOEAs evaluadores en un mismo marco
+final sin mezclar la selección mediana entre configuraciones; comprobar
+poblaciones y demás factores emparejados; ampliar pruebas de capturas para
+NSGA-II y SMS-EMOA; demostrar fidelidad de trayectoria GE (RNG, inicialización,
+validación y regeneración); integrar y ejecutar LLaMEA de extremo a extremo con
+modelos locales pequeños y sandbox validado; cerrar persistencia de solicitudes
+y respuestas; y completar los incrementos de evaluación, recuperación,
+estadística, paralelismo y benchmarking del roadmap.
+
+## Snapshot anterior — HEAD `646f78a096c0aab4ce48fdc7c25eb6db352b9da4`
 
 Fecha: 2026-12-05. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 
