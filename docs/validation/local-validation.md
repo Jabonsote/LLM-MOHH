@@ -1,3 +1,32 @@
+# Validación del commit `d1565759837b82aac3523ea7b3abbce05a4c0960`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Los snapshots del ranking histórico ahora contienen por instancia una identidad
+SHA-256 versionada del `ArchiveState` completo, incluidos frentes individuales,
+consolidado y nadir. El checkpoint del evaluador conserva los archivos; el
+snapshot los referencia por contenido, evitando duplicar matrices. Pruebas
+comprueban que los candidatos históricos permanecen fuera de los ranks activos,
+que su estado afecta la identidad del archivo y snapshot y que los resultados
+multiinstancia mantienen ranks y fitness esperados. Esto mejora trazabilidad; no
+constituye comparación diferencial con una referencia científica externa.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas de ranking, archivo, evaluador GE y LLaMEA | PASS: 108 passed |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-ranking-final-20261204.json` | PASS: 967 passed, 1 skipped; líneas 91.33% (5717/6085), ramas 83.45% (1684/2018) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 237 archivos |
+| `uv run mypy` | PASS: 158 módulos fuente |
+| `git diff --check` | PASS |
+| Tamaño de `ranking/models.py` / `ranking/historical.py` | 136 / 134 líneas |
+
+El único skip es la prueba de Bubblewrap, cuyo namespace no puede inicializarse
+en este entorno. La equivalencia científica histórica y la ejecución segura en
+el entorno objetivo siguen sin verificarse.
+
 # Validación del commit `5fbe54334bdb0918cd1136b1bcfc2fbb62e72d24`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
