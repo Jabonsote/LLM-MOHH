@@ -1,3 +1,32 @@
+# Validación del commit `33b273d5f6661926830e958b650f2545748e6dc3`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+La salida GE usa ahora el esquema `ge-run-2` e identifica Best/Middle/Worst
+mediante los índices explícitos de la élite: `0`, `(elite_size - 1)//2` y
+`elite_size - 1`; `elite_size` se deriva de población menos descendientes. El
+verificador recalcula esos identificadores desde la población verificada y el
+config efectivo. Se conserva lectura compatible de `ge-run-1`. El cálculo de
+índices está centralizado y los módulos modificados permanecen bajo 150 líneas.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas dirigidas de GE, CLI y verificación de artefactos | PASS: 99 passed |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-ge-representatives-final-20261204.json` | PASS: 969 passed, 1 skipped; líneas 91.26% (5747/6121), ramas 83.35% (1692/2030) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 239 archivos |
+| `uv run mypy` | PASS: 160 módulos fuente |
+| `git diff --check` | PASS |
+| Tamaño de módulos nuevos/modificados principales | 12–144 líneas |
+
+Las pruebas incluyen selección de representantes con élite menor que la
+población, rechazo de metadatos alterados y verificación de compatibilidad
+`ge-run-1`. Esto no demuestra equivalencia del ciclo GE con el protocolo de
+referencia. El skip de Bubblewrap persiste porque el entorno no permite iniciar
+sus namespaces; el aislamiento ejecutable sigue sin validarse aquí.
+
 # Validación del commit `d1565759837b82aac3523ea7b3abbce05a4c0960`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
