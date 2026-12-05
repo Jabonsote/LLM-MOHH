@@ -3,6 +3,8 @@
 import math
 from dataclasses import dataclass
 
+VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
+
 
 @dataclass(frozen=True)
 class GESearchConfig:
@@ -16,6 +18,7 @@ class GESearchConfig:
     codon_values: int = 256
     rejection_attempt_factor: int = 30
     reject_duplicate_phenotypes: bool = True
+    variation_profile: str = "modern"
 
     def __post_init__(self) -> None:
         _validate_dimensions(self)
@@ -47,6 +50,11 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         raise ValueError("rejection attempt factor must be positive")
     if type(config.reject_duplicate_phenotypes) is not bool:
         raise ValueError("duplicate phenotype policy must be boolean")
+    if (
+        not isinstance(config.variation_profile, str)
+        or config.variation_profile not in VARIATION_PROFILES
+    ):
+        raise ValueError("GE variation profile is unsupported")
 
 
 def _validate_probabilities(config: GESearchConfig) -> None:

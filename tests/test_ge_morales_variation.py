@@ -58,6 +58,19 @@ def test_crossover_accepts_numpy_genomes_and_active_lengths():
     assert result == ((0, 5, 2, 3), (4, 1, 6, 7))
 
 
+def test_crossover_accepts_consumption_beyond_genome_length_after_wrapping():
+    first = (0, 1, 2, 3)
+    second = (4, 5, 6, 7)
+    cut = random.Random(0).sample(range(2, 8), k=1)[0]
+
+    children = k_point_crossover(first, second, (8,), rng=random.Random(0))
+
+    assert children == (
+        first[:1] + second[1:cut] + first[cut:],
+        second[:1] + first[1:cut] + second[cut:],
+    )
+
+
 def test_crossover_rejects_unavailable_cut_and_unsupported_k_points():
     with pytest.raises(ValueError, match="permit a cut"):
         k_point_crossover((1, 2, 3), (4, 5, 6), (2,), rng=random.Random(1))
@@ -75,7 +88,7 @@ def test_crossover_validates_parent_and_active_length_dimensions():
     with pytest.raises(ValueError, match="equal genome lengths"):
         k_point_crossover((1, 2), (3,), (1,), rng=random.Random(1))
     with pytest.raises(ValueError, match="active lengths"):
-        k_point_crossover((1, 2, 3), (4, 5, 6), (4,), rng=random.Random(1))
+        k_point_crossover((1, 2, 3), (4, 5, 6), (-1,), rng=random.Random(1))
     with pytest.raises(ValueError, match="active lengths"):
         k_point_crossover((1, 2, 3), (4, 5, 6), (), rng=random.Random(1))
 

@@ -74,6 +74,7 @@ def generate_offspring(
             offspring_index=len(children),
             child_count=min(2, config.offspring_size - len(children)),
             rng=rng,
+            variation_profile=config.variation_profile,
         )
         accepted = []
         for child in siblings:

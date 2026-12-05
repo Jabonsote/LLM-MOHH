@@ -1,11 +1,14 @@
 """Pure genotypic variation operators for the GE search state."""
 
+import random
 from collections.abc import Sequence
 
 import numpy as np
 
 from mohh.grammar import Grammar, map_genome
+from mohh.search.ge.configuration import VARIATION_PROFILES
 from mohh.search.ge.core import Individual
+from mohh.search.ge.morales_variation import bit_flip_mutation, k_point_crossover
 
 
 def one_point_crossover(
@@ -74,6 +77,7 @@ def make_children(
     offspring_index: int = 0,
     child_count: int = 2,
     rng: np.random.Generator,
+    variation_profile: str = "modern",
 ) -> tuple[Individual, ...]:
     """Apply configured crossover and mutation, then map a sibling pair."""
     if (
@@ -87,6 +91,21 @@ def make_children(
         raise ValueError("offspring index must be non-negative")
     if type(child_count) is not int or child_count not in (1, 2):
         raise ValueError("child count must be one or two")
+    if (
+        not isinstance(variation_profile, str)
+        or variation_profile not in VARIATION_PROFILES
+    ):
+        raise ValueError("GE variation profile is unsupported")
+    if variation_profile == "morales-operator-distributions-v1":
+        genomes = _morales_operator_children(
+            parents,
+            crossover_probability,
+            mutation_probability,
+            codon_values,
+            child_count,
+            rng,
+        )
+        return _individuals(grammar, genomes, codon_values, generation, offspring_index)
     genomes = _cross(parents, crossover_probability, codon_values, rng)
     mutated = tuple(
         mutate_genome(
@@ -97,6 +116,16 @@ def make_children(
         )
         for genome in genomes[:child_count]
     )
+    return _individuals(grammar, mutated, codon_values, generation, offspring_index)
+
+
+def _individuals(
+    grammar: Grammar,
+    genomes: tuple[tuple[int, ...], ...],
+    codon_values: int,
+    generation: int,
+    offspring_index: int,
+) -> tuple[Individual, ...]:
     return tuple(
         Individual(
             genome,
@@ -106,8 +135,41 @@ def make_children(
                 f"generation:{generation}:offspring:{offspring_index + offset}"
             ),
         )
-        for offset, genome in enumerate(mutated)
+        for offset, genome in enumerate(genomes)
     )
+
+
+def _morales_operator_children(
+    parents: tuple[Individual, Individual],
+    crossover_probability: float,
+    mutation_probability: float,
+    codon_values: int,
+    child_count: int,
+    rng: np.random.Generator,
+) -> tuple[tuple[int, ...], ...]:
+    """Use reference operator formulas with explicitly seeded local streams."""
+    if crossover_probability == 1.0 or (
+        crossover_probability > 0.0 and rng.random() < crossover_probability
+    ):
+        crossover_seed = int(rng.integers(0, 2**32, dtype=np.uint64))
+        genomes = k_point_crossover(
+            parents[0].genome,
+            parents[1].genome,
+            (parents[0].mapping.used_codons, parents[1].mapping.used_codons),
+            rng=random.Random(crossover_seed),
+        )
+    else:
+        genomes = parents[0].genome, parents[1].genome
+    mutated = tuple(
+        bit_flip_mutation(
+            genome,
+            probability=mutation_probability,
+            rng=rng,
+            codon_max=codon_values - 1,
+        )
+        for genome in genomes
+    )
+    return mutated[:child_count]
 
 
 def _cross(

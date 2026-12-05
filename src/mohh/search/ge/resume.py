@@ -98,7 +98,7 @@ def _validate_seed(seed: int) -> None:
         raise ValueError("seed must be a non-negative integer")
 
 
-def _dynamics(config: GESearchConfig) -> tuple[int | float, ...]:
+def _dynamics(config: GESearchConfig) -> tuple[int | float | bool | str, ...]:
     return (
         config.population_size,
         config.genome_length,
@@ -109,4 +109,5 @@ def _dynamics(config: GESearchConfig) -> tuple[int | float, ...]:
         config.codon_values,
         config.rejection_attempt_factor,
         config.reject_duplicate_phenotypes,
+        config.variation_profile,
     )

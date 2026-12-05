@@ -23,6 +23,7 @@ from mohh.search.ge import (
 from mohh.search.ge import offspring_generation as offspring_generation_module
 from mohh.search.ge.core import Individual
 from mohh.search.ge.core import replace as replace_population
+from mohh.search.ge.variation import make_children
 
 
 def _search_config(**values):
@@ -55,6 +56,83 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
         first.population[3],
     )
     assert first.middle == first.population[3]
+
+
+def test_ge_morales_operator_distribution_profile_is_opt_in_and_reproducible():
+    grammar = parse_bnf(
+        "<start> ::= <a><b><c>\n<a> ::= a | A\n<b> ::= b | B\n<c> ::= c | C\n"
+    )
+    genomes = ((0, 0, 0, 0, 0, 0), (0, 1, 1, 1, 1, 1))
+    parents = tuple(
+        Individual(genome, map_genome(grammar, genome), candidate_id=f"p{index}")
+        for index, genome in enumerate(genomes)
+    )
+    config = _search_config(
+        population_size=2,
+        genome_length=6,
+        variation_profile="morales-operator-distributions-v1",
+    )
+
+    first = make_children(
+        grammar,
+        parents,
+        mutation_probability=0.0,
+        crossover_probability=1.0,
+        codon_values=config.codon_values,
+        rng=np.random.default_rng(12),
+        variation_profile=config.variation_profile,
+    )
+    repeated = make_children(
+        grammar,
+        parents,
+        mutation_probability=0.0,
+        crossover_probability=1.0,
+        codon_values=config.codon_values,
+        rng=np.random.default_rng(12),
+        variation_profile=config.variation_profile,
+    )
+
+    assert first == repeated
+    assert len(first) == 2
+    assert all(not item.mapping.invalid for item in first)
+    assert tuple(item.genome for item in first) != genomes
+
+
+def test_ge_morales_profile_flows_through_odd_offspring_generation():
+    grammar = parse_bnf(
+        "<start> ::= <a><b><c>\n<a> ::= a | A\n<b> ::= b | B\n<c> ::= c | C\n"
+    )
+    genomes = ((0, 0, 0, 0, 0, 0), (0, 1, 1, 1, 1, 1))
+    population = tuple(
+        Individual(
+            genome,
+            map_genome(grammar, genome),
+            float(index),
+            candidate_id=f"parent:{index}",
+        )
+        for index, genome in enumerate(genomes)
+    )
+    config = _search_config(
+        population_size=2,
+        genome_length=6,
+        offspring_size=1,
+        tournament_size=1,
+        mutation_probability=0.5,
+        crossover_probability=0.0,
+        variation_profile="morales-operator-distributions-v1",
+    )
+
+    _, first = offspring_generation_module.generate_offspring(
+        grammar, population, config, 0, np.random.default_rng(17)
+    )
+    _, repeated = offspring_generation_module.generate_offspring(
+        grammar, population, config, 0, np.random.default_rng(17)
+    )
+
+    assert first == repeated
+    assert len(first) == 1
+    assert first[0].candidate_id == "generation:1:offspring:0"
+    assert not first[0].mapping.invalid
 
 
 def test_ge_generation_observer_receives_checkpointable_snapshots():
@@ -564,6 +642,10 @@ class _StatefulEvaluator:
         ({"tournament_size": 1}, "search configuration"),
         ({"mutation_probability": 0.25}, "search configuration"),
         ({"rejection_attempt_factor": 31}, "search configuration"),
+        (
+            {"variation_profile": "morales-operator-distributions-v1"},
+            "search configuration",
+        ),
     ],
 )
 def test_ge_resume_rejects_changed_evolution_dynamics(change, message):

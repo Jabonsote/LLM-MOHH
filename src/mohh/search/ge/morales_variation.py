@@ -82,10 +82,10 @@ def _validate_crossover_inputs(
     if len(active_lengths) == 0 or any(
         isinstance(length, (bool, np.bool_))
         or not isinstance(length, (int, np.integer))
-        or not 0 <= length <= len(first)
+        or length < 0
         for length in active_lengths
     ):
-        raise ValueError("active lengths must be valid positions within each genome")
+        raise ValueError("active lengths must be non-negative integers")
     if not isinstance(rng, random.Random):
         raise TypeError("rng must be an explicit random.Random instance")
     if type(k_points) is not int or not 1 <= k_points <= 3:
