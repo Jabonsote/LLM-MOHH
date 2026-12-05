@@ -13,6 +13,7 @@ from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
 from mohh.moea.contracts import MoeaResult, validate_seed
+from mohh.moea.initial_population import record_initial_evaluation
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class MoeadAdapter:
             crossover=self.crossover,
             mutation=self.mutation,
         )
+        record_initial_evaluation(algorithm)
         result = minimize(
             problem,
             algorithm,
@@ -72,6 +74,7 @@ class MoeadAdapter:
             verbose=False,
         )
         internal_generations = int(result.algorithm.n_gen)
+        recorder = result.algorithm.evaluator.callback
         return MoeaResult(
             front=np.asarray(result.F, dtype=np.float64),
             solutions=np.asarray(result.X, dtype=np.int64),
@@ -82,4 +85,6 @@ class MoeadAdapter:
             population_size=int(len(result.algorithm.pop)),
             seed=seed,
             status="completed",
+            initial_population=recorder.solutions,
+            initial_objectives=recorder.objectives,
         )

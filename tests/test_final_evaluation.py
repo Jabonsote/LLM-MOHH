@@ -137,6 +137,40 @@ def test_observations_copy_and_freeze_raw_fronts(method):
     assert not item.front.flags.writeable
 
 
+def test_test_observations_require_and_freeze_initial_evaluation_cohort():
+    values = dict(
+        candidate_id="candidate",
+        method="cx",
+        instance_id="instance",
+        instance_sha256=sha256(b"instance").hexdigest(),
+        dataset_split="test",
+        repetition=0,
+        run_id="run",
+        seed=500,
+        moea_id="moead",
+        budget_id="small",
+        requested_generations=1,
+        objective_evaluations=4,
+        completed_generations=1,
+        population_size=4,
+        front=np.asarray([[1.0, 2.0]]),
+    )
+    with pytest.raises(ValueError, match="initial population"):
+        FinalObservation(**values)
+    initial = np.asarray([[0, 1], [1, 0]])
+    objectives = np.asarray([[2.0, 1.0], [1.0, 2.0]])
+    item = FinalObservation(
+        **values,
+        initial_population=initial,
+        initial_objectives=objectives,
+        moea_elapsed_ns=100,
+    )
+    initial[0, 0] = 99
+    assert item.initial_population[0, 0] == 0
+    assert not item.initial_population.flags.writeable
+    assert not item.initial_objectives.flags.writeable
+
+
 def test_frames_reject_degenerate_normalization_without_silent_nan():
     observations = tuple(
         _observation(name, method, "instance", 0, [[value, 1.0]])
@@ -223,6 +257,21 @@ def test_frame_snapshot_identity_tracks_context_and_raw_fronts():
     )
 
 
+def test_frame_snapshot_identity_tracks_initial_cohort():
+    baseline = _observations()
+    item = baseline[0]
+    initial = np.asarray([[0, 1], [1, 0]])
+    objectives = np.asarray([[1.0, 2.0], [2.0, 1.0]])
+    captured = replace(item, initial_population=initial, initial_objectives=objectives)
+    altered = replace(
+        captured,
+        initial_population=np.asarray([[1, 0], [0, 1]]),
+    )
+    first = evaluate_final_frames((captured, *baseline[1:]))
+    second = evaluate_final_frames((altered, *baseline[1:]))
+    assert first["all"].snapshot_id != second["all"].snapshot_id
+
+
 def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
     assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx"}
     with pytest.raises(TypeError):
@@ -243,6 +292,8 @@ def test_final_frames_persist_raw_data_and_separate_hash_checked_snapshots(tmp_p
     }
     raw = json.loads((run.directory / "raw/final-observations.json").read_text())
     assert len(raw["observations"]) == len(observations)
+    assert raw["schema"] == "final-observations-2"
+    assert raw["observations"][0]["initial_population"] is None
     for artifact in artifacts:
         content = (run.directory / artifact["path"]).read_bytes()
         assert sha256(content).hexdigest() == artifact["sha256"]

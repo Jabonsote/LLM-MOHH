@@ -2,6 +2,9 @@
 
 from hashlib import sha256
 
+import numpy as np
+from numpy.typing import NDArray
+
 from mohh.evaluation.final_contracts import FinalObservation
 from mohh.identity import config_id
 
@@ -64,6 +67,9 @@ def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...])
             "objective_evaluations": item.objective_evaluations,
             "population_size": item.population_size,
             "front_sha256": sha256(item.front.tobytes()).hexdigest(),
+            "initial_population": _array_identity(item.initial_population),
+            "initial_objectives": _array_identity(item.initial_objectives),
+            "moea_elapsed_ns": item.moea_elapsed_ns,
         }
         for item in observations
     ]
@@ -76,6 +82,16 @@ def frame_snapshot_id(frame_id: str, observations: tuple[FinalObservation, ...])
         "observations": records,
     }
     return f"final-frame-v1:{config_id(payload)}"
+
+
+def _array_identity(values: NDArray[np.float64] | None) -> dict[str, object] | None:
+    if values is None:
+        return None
+    return {
+        "sha256": sha256(values.tobytes()).hexdigest(),
+        "shape": list(values.shape),
+        "dtype": values.dtype.str,
+    }
 
 
 def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None:

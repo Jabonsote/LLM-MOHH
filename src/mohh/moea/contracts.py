@@ -22,11 +22,17 @@ class MoeaResult:
     population_size: int
     seed: int
     status: str
+    initial_population: NDArray[Any] | None = None
+    initial_objectives: NDArray[np.float64] | None = None
 
     def __post_init__(self) -> None:
         """Protect numerical results from mutation after publication."""
         front = np.array(self.front, dtype=np.float64, copy=True)
         solutions = np.array(self.solutions, copy=True)
+        initial = _copy_initial_population(self.initial_population)
+        initial_objectives = _copy_initial_objectives(
+            self.initial_objectives, initial, front.shape[1]
+        )
         if (
             front.ndim != 2
             or front.shape[0] == 0
@@ -65,6 +71,8 @@ class MoeaResult:
         solutions.setflags(write=False)
         object.__setattr__(self, "front", front)
         object.__setattr__(self, "solutions", solutions)
+        object.__setattr__(self, "initial_population", initial)
+        object.__setattr__(self, "initial_objectives", initial_objectives)
 
 
 def _validate_solutions(solutions: NDArray[Any]) -> None:
@@ -72,6 +80,38 @@ def _validate_solutions(solutions: NDArray[Any]) -> None:
         raise ValueError("solutions must contain numeric decision values")
     if not np.isfinite(solutions).all():
         raise ValueError("solutions must contain finite decision values")
+
+
+def _copy_initial_population(values: NDArray[Any] | None) -> NDArray[Any] | None:
+    if values is None:
+        return None
+    initial = np.array(values, copy=True)
+    if initial.ndim != 2 or not len(initial):
+        raise ValueError("initial population must be a nonempty matrix")
+    _validate_solutions(initial)
+    initial.setflags(write=False)
+    return initial
+
+
+def _copy_initial_objectives(
+    values: NDArray[np.float64] | None,
+    initial: NDArray[Any] | None,
+    objective_count: int,
+) -> NDArray[np.float64] | None:
+    if values is None:
+        return None
+    objectives = np.array(values, dtype=np.float64, copy=True)
+    if (
+        initial is None
+        or objectives.ndim != 2
+        or objectives.shape != (len(initial), objective_count)
+        or not np.isfinite(objectives).all()
+    ):
+        raise ValueError(
+            "initial objectives must match initial solutions and objectives"
+        )
+    objectives.setflags(write=False)
+    return objectives
 
 
 class Moea(Protocol):

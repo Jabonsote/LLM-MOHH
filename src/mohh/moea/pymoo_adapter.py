@@ -12,6 +12,7 @@ from pymoo.optimize import minimize  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.moea.contracts import MoeaResult, validate_seed
+from mohh.moea.initial_population import record_initial_evaluation
 from mohh.problems.contracts import Problem
 
 
@@ -149,6 +150,7 @@ class PymooMoeaAdapter:
         validate_seed(seed)
         self.capabilities.validate(problem)
         algorithm = self._build_algorithm()
+        record_initial_evaluation(algorithm)
         result = minimize(
             PymooProblem(problem),
             algorithm,
@@ -156,7 +158,8 @@ class PymooMoeaAdapter:
             seed=seed,
             verbose=False,
         )
-        return _translate_result(result, self.config, seed)
+        recorder = result.algorithm.evaluator.callback
+        return _translate_result(result, self.config, seed, recorder)
 
     def _build_algorithm(self) -> Any:
         """Build the configured pymoo algorithm with the injected operators."""
@@ -164,7 +167,10 @@ class PymooMoeaAdapter:
 
 
 def _translate_result(
-    result: PymooResult, config: PymooRunConfig, seed: int
+    result: PymooResult,
+    config: PymooRunConfig,
+    seed: int,
+    recorder: Any | None = None,
 ) -> MoeaResult:
     """Translate pymoo's final state into the domain result contract."""
     if result.F is None or result.X is None:
@@ -184,6 +190,8 @@ def _translate_result(
         population_size=population_size,
         seed=seed,
         status="completed",
+        initial_population=(None if recorder is None else recorder.solutions),
+        initial_objectives=(None if recorder is None else recorder.objectives),
     )
 
 

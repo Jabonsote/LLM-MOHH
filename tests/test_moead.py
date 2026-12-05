@@ -35,6 +35,10 @@ def test_moead_adapter_returns_typed_scientific_result():
     assert result.requested_generations == 3
     assert result.completed_generations == 3
     assert result.population_size == 4
+    assert result.initial_population.shape == (4, 3)
+    assert result.initial_objectives.shape == (4, 2)
+    assert not result.initial_population.flags.writeable
+    assert not result.initial_objectives.flags.writeable
     assert result.front.shape[1] == 2
     assert all(sorted(solution.tolist()) == [0, 1, 2] for solution in result.solutions)
 

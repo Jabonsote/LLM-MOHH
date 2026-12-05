@@ -1,6 +1,7 @@
 """Run paired low-budget MOEAs over a small set of real KC test instances."""
 
 import hashlib
+from time import perf_counter_ns
 
 from mohh.evaluation.final import FinalObservation
 from mohh.experiments.ge import moea_budget_id
@@ -29,7 +30,9 @@ def _candidate_observations(candidate_id, operator, files, instances):
         instance_hash = hashlib.sha256(path.read_bytes()).hexdigest()
         for repetition in range(2):
             seed = 42 + index + repetition * 100
+            started_ns = perf_counter_ns()
             result = run_moea(operator, instances[path.name], seed)
+            elapsed_ns = perf_counter_ns() - started_ns
             results.append(
                 FinalObservation(
                     candidate_id,
@@ -47,6 +50,9 @@ def _candidate_observations(candidate_id, operator, files, instances):
                     result.completed_generations,
                     result.population_size,
                     result.front,
+                    result.initial_population,
+                    result.initial_objectives,
+                    elapsed_ns,
                 )
             )
     return results
