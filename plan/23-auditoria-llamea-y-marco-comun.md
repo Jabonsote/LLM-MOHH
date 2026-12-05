@@ -109,6 +109,10 @@ La revisión de priors y cooperación confirmó lo siguiente:
   expone sus snapshots en `GESearchExperimentResult`; ambos son puntos de
   integración, pero aún no existe un plan/orquestador que suministre una misma
   cohorte antes de iniciar las dos búsquedas.
+- **Sandbox LLaMEA: BLOCKED.** `probe_sandbox()` ahora ejecuta una carga fija e
+  inocua y devuelve capacidad disponible/no disponible; esto comprueba el
+  backend configurado, pero todavía no conecta la ejecución aislada de un
+  operador generado con los evaluadores de búsqueda o final.
 - El supervisor prioriza semillas y transiciones de fallos antes de ampliar
   métricas. Las referencias de código y los casos pendientes quedan listados
   aquí; verificar que aún corresponden al HEAD antes de editarlos.

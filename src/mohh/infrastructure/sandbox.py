@@ -61,6 +61,36 @@ class SandboxResult:
     returncode: int
 
 
+@dataclass(frozen=True)
+class SandboxCapability:
+    """Result of a harmless isolated probe, not a security certification."""
+
+    available: bool
+    backend: str
+    diagnostic: str | None = None
+
+
+_PROBE_SOURCE = "def probe():\n    return 'sandbox-ready-v1'\nprint(probe())\n"
+
+
+def probe_sandbox(
+    executor: SandboxExecutor, policy: SandboxPolicy
+) -> SandboxCapability:
+    """Check the configured executor with a fixed, non-operator payload."""
+    backend = type(executor).__name__
+    try:
+        result = executor.execute(_PROBE_SOURCE, policy)
+    except SandboxUnavailable as error:
+        return SandboxCapability(False, backend, str(error))
+    stdout = getattr(result, "stdout", None)
+    returncode = getattr(result, "returncode", None)
+    if type(stdout) is not bytes or type(returncode) is not int:
+        return SandboxCapability(False, backend, "sandbox returned an invalid result")
+    if returncode != 0 or stdout != b"sandbox-ready-v1\n":
+        return SandboxCapability(False, backend, "sandbox probe did not complete")
+    return SandboxCapability(True, backend)
+
+
 class BubblewrapSandbox:
     """Execute validated source in Linux namespaces using bubblewrap."""
 

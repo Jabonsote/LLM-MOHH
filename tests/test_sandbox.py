@@ -8,13 +8,57 @@ from mohh.infrastructure import (
     BubblewrapSandbox,
     RejectingSandbox,
     SandboxPolicy,
+    SandboxResult,
     SandboxUnavailable,
+    probe_sandbox,
 )
 
 
 def test_default_sandbox_rejects_untrusted_source():
     with pytest.raises(SandboxUnavailable, match="not configured"):
         RejectingSandbox().execute("raise SystemExit", SandboxPolicy())
+
+
+def test_sandbox_preflight_reports_rejecting_backend_as_unavailable():
+    result = probe_sandbox(RejectingSandbox(), SandboxPolicy())
+    assert result.available is False
+    assert result.backend == "RejectingSandbox"
+    assert result.diagnostic == "validated sandbox backend is not configured"
+
+
+def test_sandbox_preflight_runs_only_fixed_probe_and_reports_available():
+    class StubSandbox:
+        def __init__(self):
+            self.sources = []
+
+        def execute(self, source, policy):
+            self.sources.append(source)
+            return SandboxResult(b"sandbox-ready-v1\n", b"", 0)
+
+    sandbox = StubSandbox()
+    result = probe_sandbox(sandbox, SandboxPolicy())
+
+    assert result.available is True
+    assert result.backend == "StubSandbox"
+    assert sandbox.sources == [
+        "def probe():\n    return 'sandbox-ready-v1'\nprint(probe())\n"
+    ]
+
+
+def test_sandbox_preflight_rejects_nonzero_and_malformed_responses():
+    class StubSandbox:
+        def __init__(self, result):
+            self.result = result
+
+        def execute(self, _source, _policy):
+            return self.result
+
+    unavailable = probe_sandbox(
+        StubSandbox(SandboxResult(b"wrong\n", b"", 0)), SandboxPolicy()
+    )
+    malformed = probe_sandbox(StubSandbox(object()), SandboxPolicy())
+    assert unavailable.available is False
+    assert malformed.available is False
 
 
 @pytest.mark.parametrize(

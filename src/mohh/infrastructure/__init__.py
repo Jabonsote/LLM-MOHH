@@ -8,9 +8,11 @@ from mohh.infrastructure.code_validation import (
 from mohh.infrastructure.sandbox import (
     BubblewrapSandbox,
     RejectingSandbox,
+    SandboxCapability,
     SandboxPolicy,
     SandboxResult,
     SandboxUnavailable,
+    probe_sandbox,
 )
 
 __all__ = [
@@ -18,8 +20,10 @@ __all__ = [
     "BubblewrapSandbox",
     "RejectingSandbox",
     "SandboxPolicy",
+    "SandboxCapability",
     "SandboxUnavailable",
     "SandboxResult",
     "extract_source",
     "validate_source",
+    "probe_sandbox",
 ]
