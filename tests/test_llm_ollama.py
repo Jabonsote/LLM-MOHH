@@ -99,6 +99,19 @@ def test_llm_generation_config_rejects_empty_ledger_path():
         LlmGenerationConfig("ollama", "small-a", ledger_path=" ")
 
 
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://user:password@localhost:8000/v1",
+        "https://localhost/v1?api_key=secret",
+        "http://localhost/v1#token",
+    ],
+)
+def test_llm_generation_config_rejects_embedded_endpoint_credentials(endpoint):
+    with pytest.raises(ValueError, match="must not embed credentials"):
+        LlmGenerationConfig("openai-compatible", "local-model", endpoint=endpoint)
+
+
 def test_ollama_adapter_records_server_failures(monkeypatch):
     def fail_urlopen(*_args, **_kwargs):
         raise TimeoutError("local server timeout")

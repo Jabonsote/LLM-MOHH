@@ -1,9 +1,7 @@
 # Configuraciones de validación local
 
 Estas configuraciones son fixtures rápidos y no sustituyen las configuraciones
-de investigación. El prototipo implementado actualmente solo expone un
-experimento sintético MOEA/D; por eso no puede expresar población MOEA/GE,
-instancias train/test, repeticiones, LLaMEA ni workers del protocolo completo.
+de investigación ni los marcos de evaluación final.
 
 Las restricciones del contrato actual son:
 
@@ -17,3 +15,21 @@ Las restricciones del contrato actual son:
 `smoke.json` usa el mínimo práctico del demo. `integration.json` aumenta
 generaciones y direcciones, y cambia a PMX. Ninguno debe usarse para resultados
 científicos ni modifica `configs/demo.json`.
+
+## Búsqueda LLaMEA local
+
+`llamea-local-experiment.json` configura una iteración de LLaMEA con Ollama,
+Bubblewrap, NSGA-II y una instancia sintética de cuatro elementos. El modelo,
+endpoint, parámetros de inferencia, presupuesto y límites de aislamiento se
+pueden editar en ese JSON. El operador inicial está en
+`llamea-local/initial.py`.
+
+```bash
+mohh search llamea validate configs/validation/llamea-local-experiment.json
+mohh search llamea run configs/validation/llamea-local-experiment.json \
+  --output-dir results/llamea-local
+```
+
+La validación no contacta al proveedor. La ejecución sí utiliza el modelo local
+declarado. El ejemplo usa datos sintéticos y no representa una evaluación en
+instancias reservadas ni resultados científicos.

@@ -164,3 +164,62 @@ def test_configuration_file_loader_rejects_nonstandard_json_numbers(tmp_path):
 
     with pytest.raises(ValueError, match="non-standard JSON number"):
         load_llamea_experiment_config(path)
+
+
+def test_configuration_parser_rejects_non_object_values():
+    with pytest.raises(ValueError, match="must be an object"):
+        LLaMEAExperimentConfig.from_mapping([])
+
+
+@pytest.mark.parametrize("contents", [b"{", b"\xff"])
+def test_configuration_file_loader_reports_invalid_json_or_encoding(tmp_path, contents):
+    path = tmp_path / "invalid.json"
+    path.write_bytes(contents)
+
+    with pytest.raises(ValueError, match="cannot read LLaMEA configuration"):
+        load_llamea_experiment_config(path)
+
+
+def test_configuration_file_loader_reports_missing_file(tmp_path):
+    with pytest.raises(ValueError, match="cannot read LLaMEA configuration"):
+        load_llamea_experiment_config(tmp_path / "missing.json")
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("instances", [], "nonempty array"),
+        ("moea", {"parameters": {}}, "name is required"),
+        ("moea", {"name": "nsga2", "parameters": []}, "must be an object"),
+        (
+            "evaluation",
+            {"context_id": "", "dataset_split": "train"},
+            "context identity",
+        ),
+        ("seed", True, "seed must be"),
+        ("initial_source", "", "safe relative path"),
+    ],
+)
+def test_configuration_parser_rejects_invalid_contract_fields(field, value, message):
+    values = _config()
+    values[field] = value
+
+    with pytest.raises(ValueError, match=message):
+        LLaMEAExperimentConfig.from_mapping(values)
+
+
+def test_configuration_accepts_explicitly_disabled_sandbox_network():
+    values = _config()
+    values["sandbox"]["network"] = False
+
+    config = LLaMEAExperimentConfig.from_mapping(values)
+
+    assert config.sandbox.network is False
+
+
+def test_configuration_rejects_absolute_or_nested_ledger_paths():
+    values = _config()
+    values["generation"]["ledger_path"] = "../shared-events.jsonl"
+
+    with pytest.raises(ValueError, match="filename stored in this run"):
+        LLaMEAExperimentConfig.from_mapping(values)

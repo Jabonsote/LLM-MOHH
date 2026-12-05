@@ -128,6 +128,11 @@ def _operator(args: argparse.Namespace) -> None:
 
 
 def _search(args: argparse.Namespace) -> None:
+    if args.search_method == "llamea":
+        from mohh.cli_llamea import run_llamea_command
+
+        run_llamea_command(args)
+        return
     from mohh.cli_ge import run_ge_command
 
     run_ge_command(args)

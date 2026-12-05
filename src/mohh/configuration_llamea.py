@@ -52,6 +52,7 @@ class LLaMEAExperimentConfig:
         _validate_instances(self.instances)
         _validate_execution(self.moea, self.context_id, self.dataset_split, self.seed)
         _validate_policies(self.feedback_policy, self.sandbox)
+        _validate_ledger_filename(self.generation.ledger_path)
         _validate_relative_source_path(self.initial_source_path)
 
     @classmethod
@@ -152,6 +153,7 @@ def load_llamea_experiment_config(
         value = json.loads(
             path.read_text(encoding="utf-8"),
             parse_constant=_reject_nonstandard_json_constant,
+            object_pairs_hook=_reject_duplicate_json_keys,
         )
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ValueError(f"cannot read LLaMEA configuration: {path}") from error
@@ -203,9 +205,10 @@ def _build_component(value: object, label: str) -> ComponentConfig:
 
 
 def _build_sandbox(value: object) -> SandboxPolicy:
-    settings = _mapping(value, "sandbox")
+    settings = dict(_mapping(value, "sandbox"))
     if "network" in settings and settings["network"] is not False:
         raise ValueError("LLaMEA sandbox network access must remain disabled")
+    settings.pop("network", None)
     _require_keys(
         settings,
         {"max_seconds", "max_output_bytes", "max_memory_bytes"},
@@ -228,15 +231,23 @@ def _validate_relative_source_path(value: str) -> None:
         raise ValueError("initial source must be a safe relative path")
 
 
+def _validate_ledger_filename(value: str | None) -> None:
+    if value is None:
+        return
+    path = Path(value)
+    if path.is_absolute() or len(path.parts) != 1 or path.name in {"", ".", ".."}:
+        raise ValueError("LLM ledger path must be a filename stored in this run")
+
+
 def _validate_instances(instances: tuple[LLaMEAInstanceConfig, ...]) -> None:
     if not instances or any(
         not isinstance(item, LLaMEAInstanceConfig) for item in instances
     ):
         raise ValueError("at least one configured training instance is required")
     ids = tuple(item.instance_id for item in instances)
-    if any(
-        not isinstance(value, str) or not value.strip() for value in ids
-    ) or len(set(ids)) != len(ids):
+    if any(not isinstance(value, str) or not value.strip() for value in ids) or len(
+        set(ids)
+    ) != len(ids):
         raise ValueError("training instance identities must be unique and nonempty")
     if any(not isinstance(item.problem, ComponentConfig) for item in instances):
         raise ValueError("training instances require registered problem components")
@@ -296,6 +307,15 @@ def _required_text(value: object, label: str) -> str:
 
 def _reject_nonstandard_json_constant(value: str) -> None:
     raise ValueError(f"non-standard JSON number is not allowed: {value}")
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key in LLaMEA configuration: {key}")
+        result[key] = value
+    return result
 
 
 def _freeze_json(value: Any, label: str) -> Any:

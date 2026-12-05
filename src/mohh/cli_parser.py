@@ -57,6 +57,16 @@ def _add_search_commands(commands: Any) -> None:
     verify = actions.add_parser("verify")
     verify.add_argument("run_dir", type=Path)
 
+    llamea = methods.add_parser("llamea", help="run LLaMEA operator search")
+    llamea_actions = llamea.add_subparsers(dest="llamea_action", required=True)
+    validate = llamea_actions.add_parser(
+        "validate", help="validate a LLaMEA experiment configuration"
+    )
+    validate.add_argument("configuration", type=Path)
+    run = llamea_actions.add_parser("run", help="execute a LLaMEA experiment")
+    run.add_argument("configuration", type=Path)
+    run.add_argument("--output-dir", type=Path, required=True)
+
 
 def _add_evaluation_commands(commands: Any) -> None:
     evaluate = commands.add_parser("evaluate", help="run scientific evaluations")

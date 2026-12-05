@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 from mohh.identity import config_id
 from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
@@ -29,10 +30,8 @@ class LlmGenerationConfig:
         if type(self.max_requests) is not int or self.max_requests < 1:
             raise ValueError("LLM request budget must be a positive integer")
         validate_parameters(self.parameters)
-        if self.endpoint is not None and (
-            not isinstance(self.endpoint, str) or not self.endpoint.strip()
-        ):
-            raise ValueError("LLM endpoint must be nonempty when provided")
+        if self.endpoint is not None:
+            _validate_endpoint(self.endpoint)
         if self.ledger_path is not None and (
             not isinstance(self.ledger_path, str) or not self.ledger_path.strip()
         ):
@@ -78,3 +77,20 @@ class LlmGenerationConfig:
         if self.ledger_path is not None:
             value["ledger_path"] = self.ledger_path
         return value
+
+
+def _validate_endpoint(endpoint: str) -> None:
+    if not isinstance(endpoint, str) or not endpoint.strip():
+        raise ValueError("LLM endpoint must be nonempty when provided")
+    parsed = urlsplit(endpoint)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or parsed.hostname is None
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(
+            "LLM endpoint must not embed credentials, query parameters, or fragments"
+        )
