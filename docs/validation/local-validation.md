@@ -90,6 +90,52 @@ histórico permanece pendiente.
 
 # Validación local y estado de ingeniería
 
+## Validación del commit `bf43388ec3ca6ddf54bac9dfabb5034d95592218`
+
+Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
+
+Los adaptadores MOEA ahora conservan la primera cohorte realmente evaluada por
+pymoo junto con sus objetivos, mediante el callback del evaluador. La captura
+no vuelve a evaluar soluciones ni usa el RNG; mantiene el callback instalado
+por el algoritmo. Los resultados y observaciones copian sus arrays a respaldo
+inmutable que no puede reactivarse como escribible. La persistencia valida cada
+marco contra las observaciones de entrada antes de escribir artefactos. Se
+separaron los contratos/configuración pymoo del módulo adaptador, que pasó de
+204 a 106 líneas.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas focalizadas de captura, adaptadores y evaluación | PASS: 52 passed |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-coverage-integrity-final.json` | PASS: 1018 passed, 3 skipped; líneas 90.93% (6368/6798), ramas 82.47% (1821/2208) |
+| Gate de líneas, mínimo 90% | PASS |
+| Gate de ramas, mínimo 85% | FAIL; continúa pendiente |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS: 266 archivos |
+| `uv run mypy` | PASS: 177 módulos fuente |
+| `git diff --check` | PASS |
+| Smoke E2E local `qwen2.5-coder:7b-instruct` | PASS: 2 instancias KC reales de test, 16 corridas, 384 evaluaciones objetivo, 4 marcos y 12 artefactos verificados |
+
+La corrida de evidencia está localmente en
+`.artifacts/final-evaluation-integrity-v3/`, experimento
+`c24f037f99fb819c883570d4a76ff6424a05e14e504c9f8e11f21155536de872`. Los 16
+registros conservan las ocho soluciones y objetivos iniciales y el tiempo
+MOEA medido por reloj monotónico. La propuesta LLM fue `cycle_pair` y no se
+aceptó; LLaMEA retuvo su incumbente inicial. El smoke cubre dos instancias y
+presupuestos reducidos. No demuestra equivalencia del protocolo final ni
+novedad del operador generado.
+
+Una falla al observar el lote inicial queda aislada del callback del
+algoritmo; los marcos sobre test exigen que la cohorte esté disponible. La
+cobertura de ramas permanece bajo el umbral de 85%; no se ajustó el alcance de
+cobertura para ocultarlo.
+
+Los módulos nuevos/modificados relevantes miden: `arrays.py` 12 líneas,
+`initial_population.py` 52, `moea/contracts.py` 118,
+`moea/pymoo_adapter.py` 106, `moea/pymoo_contracts.py` 121,
+`final_contracts.py` 87, `final_observation.py` 128,
+`final_validation.py` 117 y `experiments/final_evaluation.py` 135. Los módulos
+de contratos, observación y persistencia se mantienen bajo 150 líneas.
+
 ## Validación del commit `f86a922b6bc143fd23e015ac17b789c83c861207`
 
 Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2,
