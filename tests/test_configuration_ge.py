@@ -28,6 +28,16 @@ def test_ge_configuration_resolves_immutable_components():
     assert config.search.generations == 2
     assert config.moea.name == "moead"
     assert config.resolved("a" * 64)["grammar_sha256"] == "a" * 64
+    assert config.search.reject_duplicate_phenotypes is True
+
+
+def test_duplicate_policy_is_part_of_effective_experiment_identity():
+    values = _mapping()
+    values["search"]["reject_duplicate_phenotypes"] = False
+    relaxed = GEExperimentConfig.from_mapping(values)
+    strict = GEExperimentConfig.from_mapping(_mapping())
+
+    assert relaxed.experiment_id("a" * 64, {}) != strict.experiment_id("a" * 64, {})
 
 
 def test_resolved_moea_budget_lists_remain_json_compatible():

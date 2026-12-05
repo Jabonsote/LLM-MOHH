@@ -38,7 +38,7 @@ def resume_ge_run(source: Path, output: Path) -> GESearchExperimentResult:
         config.seed,
         moea_budget_id(config.moea),
     )
-    identity = CheckpointIdentity(run.experiment_id, "ge-search-2")
+    identity = CheckpointIdentity(run.experiment_id, "ge-search-4")
     result, checkpoint = _resume_search(run, output, context, identity)
     _publish_resumed_run(run, output, result, checkpoint)
     return result

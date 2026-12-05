@@ -19,7 +19,13 @@ from mohh.search.ge import Individual, initialize, replace, tournament
 
 def test_ge_initialization_selection_and_replacement():
     grammar = parse_bnf("<start> ::= cx | pmx | ox")
-    parents = initialize(grammar, size=4, genome_length=2, rng=np.random.default_rng(4))
+    parents = initialize(
+        grammar,
+        size=4,
+        genome_length=2,
+        rng=np.random.default_rng(4),
+        reject_duplicate_phenotypes=False,
+    )
     parents = tuple(
         Individual(item.genome, item.mapping, float(index))
         for index, item in enumerate(parents)
@@ -50,7 +56,11 @@ def test_ge_core_rejects_invalid_population_operations():
     with pytest.raises(ValueError, match="positive"):
         initialize(grammar, size=0, genome_length=2, rng=np.random.default_rng(1))
     population = initialize(
-        grammar, size=2, genome_length=2, rng=np.random.default_rng(1)
+        grammar,
+        size=2,
+        genome_length=2,
+        rng=np.random.default_rng(1),
+        reject_duplicate_phenotypes=False,
     )
     with pytest.raises(ValueError, match="tournament"):
         tournament(population, size=0, rng=np.random.default_rng(1))
@@ -61,7 +71,11 @@ def test_ge_core_rejects_invalid_population_operations():
 def test_individual_rejects_mismatched_mapping():
     grammar = parse_bnf("<start> ::= cx")
     individual = initialize(
-        grammar, size=1, genome_length=2, rng=np.random.default_rng(1)
+        grammar,
+        size=1,
+        genome_length=2,
+        rng=np.random.default_rng(1),
+        reject_duplicate_phenotypes=False,
     )[0]
     with pytest.raises(ValueError, match="must match"):
         Individual((0, 0), individual.mapping)
@@ -70,7 +84,11 @@ def test_individual_rejects_mismatched_mapping():
 def test_ge_tournament_requires_evaluated_candidates():
     grammar = parse_bnf("<start> ::= cx")
     population = initialize(
-        grammar, size=2, genome_length=2, rng=np.random.default_rng(1)
+        grammar,
+        size=2,
+        genome_length=2,
+        rng=np.random.default_rng(1),
+        reject_duplicate_phenotypes=False,
     )
     with pytest.raises(ValueError, match="evaluated"):
         tournament(population, size=1, rng=np.random.default_rng(1))

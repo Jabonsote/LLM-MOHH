@@ -257,6 +257,8 @@ def _multi_evaluator_observations():
                     initial_population_group_id=(
                         f"{item.instance_id}-repetition-{item.repetition}"
                     ),
+                    sampling_configuration_id="fixed-bank-v1",
+                    sampling_seed=item.seed,
                     initial_population=initial,
                     initial_objectives=objectives,
                     front=(
@@ -302,6 +304,39 @@ def test_paired_initial_population_mismatch_is_rejected_even_with_same_seed():
     )
 
     with pytest.raises(ValueError, match="different initial populations"):
+        evaluate_final_frames(tuple(observations))
+
+
+def test_test_observation_cannot_bypass_population_pairing_with_another_group_id():
+    observations = list(_multi_evaluator_observations())
+    observations = [replace(item, dataset_split="test") for item in observations]
+    index = next(
+        index
+        for index, item in enumerate(observations)
+        if item.evaluator_moea_id == "nsga2"
+    )
+    item = observations[index]
+    observations[index] = replace(
+        item,
+        initial_population_group_id="unrelated-group",
+        initial_population=item.initial_population[::-1],
+    )
+
+    with pytest.raises(ValueError, match="different initial populations"):
+        evaluate_final_frames(tuple(observations))
+
+
+def test_test_observation_requires_initial_population_provenance():
+    observations = [
+        replace(item, dataset_split="test") for item in _multi_evaluator_observations()
+    ]
+    observations[0] = replace(
+        observations[0],
+        dataset_split="test",
+        initial_population_group_id=None,
+    )
+
+    with pytest.raises(ValueError, match="lacks test initial-population provenance"):
         evaluate_final_frames(tuple(observations))
 
 

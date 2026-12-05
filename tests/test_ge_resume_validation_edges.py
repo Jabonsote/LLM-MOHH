@@ -12,13 +12,18 @@ from mohh.search.ge import GESearchConfig, run_ge
 from mohh.search.ge.resume_validation import restore_evaluator, restore_rng
 
 
+def _search_config(**values):
+    values.setdefault("reject_duplicate_phenotypes", False)
+    return GESearchConfig(**values)
+
+
 def _snapshot(
     evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
 ):
     snapshots = []
     run_ge(
         parse_bnf("<start> ::= x"),
-        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        _search_config(population_size=2, genome_length=2, generations=1),
         seed=19,
         evaluate=evaluate,
         on_generation=snapshots.append,

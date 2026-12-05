@@ -52,7 +52,12 @@ def generate_ge_candidate(grammar_source: str) -> tuple[object, dict[str, object
     validate_grammar(grammar)
     problem = synthetic_training_problem()
     context = _training_context("ge")
-    search_config = GESearchConfig(population_size=4, genome_length=8, generations=1)
+    search_config = GESearchConfig(
+        population_size=4,
+        genome_length=8,
+        generations=1,
+        reject_duplicate_phenotypes=False,
+    )
     experiment = run_configured_ge(
         grammar,
         search_config,

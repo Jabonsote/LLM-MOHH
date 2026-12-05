@@ -1,6 +1,7 @@
 """Small GE population operations with explicit state and RNG ownership."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
 
@@ -54,11 +55,16 @@ def initialize(
     rng: np.random.Generator,
     codon_values: int = 256,
     rejection_attempt_factor: int = 30,
+    reject_duplicate_phenotypes: bool = True,
+    candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> tuple[Individual, ...]:
     _validate_initialization(size, genome_length, codon_values)
     if type(rejection_attempt_factor) is not int or rejection_attempt_factor < 1:
         raise ValueError("rejection attempt factor must be positive")
+    if type(reject_duplicate_phenotypes) is not bool:
+        raise ValueError("duplicate phenotype policy must be boolean")
     population: list[Individual] = []
+    phenotypes: set[tuple[str, ...]] = set()
     max_rejections = size * rejection_attempt_factor
     rejections = 0
     while len(population) < size:
@@ -66,7 +72,13 @@ def initialize(
             int(value) for value in rng.integers(0, codon_values, genome_length)
         )
         mapping = map_genome(grammar, genome)
-        if mapping.invalid:
+        duplicate = reject_duplicate_phenotypes and mapping.phenotype in phenotypes
+        functionally_invalid = (
+            not mapping.invalid
+            and candidate_validator is not None
+            and not candidate_validator(mapping.phenotype)
+        )
+        if mapping.invalid or duplicate or functionally_invalid:
             rejections += 1
             if rejections > max_rejections:
                 raise RuntimeError(
@@ -74,6 +86,8 @@ def initialize(
                     f"individuals after {rejections} rejected attempts"
                 )
             continue
+        if mapping.phenotype is not None:
+            phenotypes.add(mapping.phenotype)
         population.append(
             Individual(
                 genome,

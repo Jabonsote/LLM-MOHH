@@ -1,6 +1,7 @@
 """Validation and restoration for resumable GE runs."""
 
 import math
+from collections.abc import Callable
 
 from mohh.grammar import Grammar, fingerprint_grammar, map_genome
 from mohh.search.ge.contracts import (
@@ -21,6 +22,7 @@ def resume_ge(
     seed: int,
     evaluate: Evaluator,
     on_generation: GenerationObserver | None = None,
+    candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> GESearchResult:
     """Resume GE from a validated generation snapshot."""
     _validate_seed(seed)
@@ -53,6 +55,7 @@ def resume_ge(
         evaluate,
         on_generation,
         seed,
+        candidate_validator,
     )
 
 
@@ -105,4 +108,5 @@ def _dynamics(config: GESearchConfig) -> tuple[int | float, ...]:
         float(config.mutation_probability),
         config.codon_values,
         config.rejection_attempt_factor,
+        config.reject_duplicate_phenotypes,
     )

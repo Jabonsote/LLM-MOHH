@@ -138,6 +138,7 @@ def _read_search_config(value: Any) -> GESearchConfig | None:
         "mutation_probability",
         "codon_values",
         "rejection_attempt_factor",
+        "reject_duplicate_phenotypes",
     }
     if not isinstance(value, dict) or set(value) != fields:
         raise ValueError("checkpoint search configuration is invalid")

@@ -13,6 +13,11 @@ from mohh.problems.mqap import MQAP
 from mohh.search.ge import GESearchConfig
 
 
+def _search_config(**values):
+    values.setdefault("reject_duplicate_phenotypes", False)
+    return GESearchConfig(**values)
+
+
 def _inputs(moea_name="moead", parameters=None):
     grammar = parse_bnf("<start> ::= cx | pmx | ox")
     problem = MQAP(
@@ -42,7 +47,7 @@ def test_configured_ge_runs_registered_moeas(moea_name, parameters):
     grammar, instances, context = _inputs(moea_name, parameters)
     result = run_configured_ge(
         grammar,
-        GESearchConfig(
+        _search_config(
             population_size=2,
             genome_length=2,
             generations=1,
@@ -81,7 +86,7 @@ def test_configured_ge_rejects_context_mismatch_before_search():
     with pytest.raises(ValueError, match="context"):
         run_configured_ge(
             grammar,
-            GESearchConfig(population_size=2, genome_length=2),
+            _search_config(population_size=2, genome_length=2),
             instances,
             incompatible,
             ComponentConfig("moead", {"partitions": 1, "neighbors": 2}),
@@ -95,7 +100,7 @@ def test_configured_ge_rejects_moea_budget_identity_mismatch():
     with pytest.raises(ValueError, match="budget identity"):
         run_configured_ge(
             grammar,
-            GESearchConfig(population_size=2, genome_length=2),
+            _search_config(population_size=2, genome_length=2),
             instances,
             context,
             ComponentConfig(

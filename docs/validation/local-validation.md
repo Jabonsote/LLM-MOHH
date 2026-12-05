@@ -2101,22 +2101,34 @@ reducido valida integración y trazabilidad, no calidad experimental final.
 Se compararon las políticas de inicialización y variación con el checkout local
 fijado de Morales. GE ahora descarta resultados de `map_genome` marcados como
 inválidos y vuelve a muestrear en ambas etapas. `rejection_attempt_factor`
-queda serializado dentro de `GESearchConfig`, checkpoint schema 10 y forma
-parte de la identidad `ge-search-2` verificada al reanudar. La inicialización
+queda serializado dentro de `GESearchConfig`, checkpoint schema 11 y forma
+parte de la identidad `ge-search-4` verificada al reanudar. La inicialización
 cuenta rechazos, no muestras válidas, como RVD: el original permite hasta
 `30 × población` candidatos inválidos o duplicados. El límite de descendencia
 es una salvaguarda de ingeniería: el original no limita sus reintentos.
 
-La política de fenotipos duplicados y la validación funcional original todavía
-no se aplican; tampoco se persiste el detalle de cada genotipo rechazado ni se
-comparó diferencialmente el ciclo completo GE. El cambio de dinámica se marca
-con una nueva versión de protocolo; checkpoints GE anteriores no se reanudan
-como si fueran equivalentes. Por ello este incremento es parcial y no demuestra
-equivalencia científica total.
+El rechazo de fenotipos duplicados es configurable y forma parte de la identidad
+del experimento. La validación funcional usa el intérprete de primitivas
+confiables, una pareja fija de permutaciones y un RNG local; descarta candidatos
+que fallen, produzcan descendientes inválidos o modifiquen padres. Este control
+es determinista, pero no reproduce literalmente la prueba aleatoria de dos
+permutaciones del código original. Cada intento rechazado todavía no se persiste
+como evento individual y la búsqueda completa no tiene equivalencia diferencial.
+La política nueva se identifica como `ge-search-4`; checkpoints anteriores no
+se reanudan con esta dinámica como si fueran equivalentes.
+
+Verificación de la revisión actual: 1,074 pruebas aprobadas y 8 omitidas; 90.53%
+de cobertura de líneas (6,764/7,240) y 81.74% de ramas (1,952/2,388). Ruff,
+formato (281 archivos), Mypy (186 módulos) y `git diff --check` pasan. El gate de
+ramas de 85% sigue incumplido. El smoke GE configurado ejecutó y verificó sus
+artefactos. Las pruebas de evaluación final ahora rechazan discrepancias de
+población inicial aunque las observaciones proporcionen IDs de grupo
+diferentes; para datos de test también exigen identidad y configuración de
+muestreo. Estas verificaciones no certifican equivalencia científica completa.
 
 | Comprobación | Resultado |
 |---|---|
-| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-ge-rejection-final.json` | PASS: 1,061 aprobadas, 8 omitidas; 90.53% líneas (6,727/7,201), 81.81% ramas (1,947/2,380) |
+| `uv run pytest -q --cov=mohh --cov-branch --cov-report=json:/tmp/llm-mohh-ge-final-audit.json` | PASS: 1,074 aprobadas, 8 omitidas; 90.53% líneas (6,764/7,240), 81.74% ramas (1,952/2,388) |
 | `uv run mohh search ge run configs/ge-smoke.json --output-dir /tmp/llm-mohh-ge-rejection-smoke-v2` y `uv run mohh search ge verify /tmp/llm-mohh-ge-rejection-smoke-v2` | PASS: run configurado y artefactos verificados |
 | `uv run ruff check src scripts tests`; `uv run ruff format --check src scripts tests`; `uv run mypy`; `git diff --check` | PASS: formato (279 archivos), Mypy (185 módulos) |
 

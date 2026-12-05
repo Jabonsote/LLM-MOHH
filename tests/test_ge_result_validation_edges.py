@@ -24,6 +24,7 @@ def _write_configuration(directory: Path) -> Path:
             "tournament_size": 1,
             "offspring_size": 1,
             "mutation_probability": 0.0,
+            "reject_duplicate_phenotypes": False,
         },
         "instances": [
             {

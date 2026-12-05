@@ -95,10 +95,11 @@ explícitos: los mappings inválidos no deben llegar a ejecutar el MOEA y los
 checkpoints aún no identifican todos los semánticos de mapper/primitivas y
 callbacks LLM. Se implementó después rechazo y regeneración acotada de mappings
 inválidos en inicialización y variación; el factor de intentos es parte de la
-configuración y de la identidad de dinámica al reanudar. Esto no resuelve la
-deduplicación de fenotipos ni la validación funcional con el protocolo original.
-La unidad `candidate_evaluations` de GE debe mantenerse diferenciada de las
-evaluaciones objetivo MOEA.
+configuración y de la identidad de dinámica al reanudar. La deduplicación de
+fenotipos se incorporó como política explícita y ahora forma parte del hash de
+configuración y checkpoint. La validación funcional con el protocolo original
+sigue pendiente. La unidad `candidate_evaluations` de GE debe mantenerse
+diferenciada de las evaluaciones objetivo MOEA.
 
 ### Regeneración de mappings inválidos — parcial
 
@@ -109,18 +110,21 @@ explícito en vez de evaluar una cohorte incompleta o entrar en un bucle sin fin
 El valor predeterminado 30 sigue el límite de rechazos de RVD de Morales para
 inicialización: las muestras válidas no consumen ese presupuesto. El límite en
 descendencia es una salvaguarda de ingeniería, porque el bucle de descendencia
-original no tiene límite. No se filtran fenotipos duplicados ni se ejecuta la
-validación funcional histórica de candidatos todavía. Los intentos rechazados
-tampoco se persisten como eventos individuales. El checkpoint pasó al esquema
-10 y la identidad de protocolo GE a `ge-search-2`; no se reanudan checkpoints
-del protocolo anterior bajo una dinámica distinta.
+original no tiene límite. Los fenotipos duplicados se rechazan de acuerdo con
+el contexto: la población inicial evita duplicados y la generación compara
+hijos con los fenotipos parentales, sin actualizar ese conjunto con hijos ya
+aceptados durante la misma generación. El flujo configurado valida el fenotipo
+con primitivas confiables, una pareja fija y RNG local; una prueba fallida causa
+rechazo y regeneración. Es una aproximación determinista, no una réplica literal
+de la prueba aleatoria original. Persistir cada intento rechazado y comparar
+diferencialmente el ciclo completo GE siguen pendientes. El checkpoint permanece
+en schema 11 y la identidad de dinámica avanzó a `ge-search-4`; checkpoints
+previos no se reanudan bajo esta dinámica distinta.
 
-Verificación final: 1,061 pruebas aprobadas y 8 omitidas; 90.53% de líneas y
-81.81% de ramas. Las pruebas cubren regeneración de derivaciones inválidas,
-agotamiento de intentos rechazados, configuración de reanudación y
-serialización del factor en checkpoint schema 10. El CLI ejecutó
-`configs/ge-smoke.json` y verificó los artefactos. Ruff, formato y Mypy pasan;
-el gate de ramas de 85% sigue pendiente.
+Validación actual: 1,074 aprobadas, 8 omitidas; cobertura 90.53% de líneas y
+81.74% de ramas. Ruff, formato (281 archivos), Mypy (186 módulos), smoke GE
+configurado y verificación de artefactos pasan. El gate de ramas de 85% sigue
+pendiente.
 
 ### 2026-12-04 — `b934f13`
 

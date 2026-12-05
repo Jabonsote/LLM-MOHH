@@ -1,5 +1,7 @@
 """Generate a complete generation while discarding invalid mappings."""
 
+from collections.abc import Callable
+
 import numpy as np
 
 from mohh.grammar import Grammar
@@ -14,10 +16,16 @@ def generate_offspring(
     config: GESearchConfig,
     generation: int,
     rng: np.random.Generator,
+    candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> tuple[tuple[Individual, ...], tuple[Individual, ...]]:
     """Resample invalid children until the configured offspring count is met."""
     parents: list[Individual] = []
     children: list[Individual] = []
+    parent_phenotypes = {
+        item.mapping.phenotype
+        for item in population
+        if not item.mapping.invalid and item.mapping.phenotype is not None
+    }
     max_attempts = config.offspring_size * config.rejection_attempt_factor
     attempts = 0
     while len(children) < config.offspring_size and attempts < max_attempts:
@@ -34,7 +42,19 @@ def generate_offspring(
             child_count=min(2, config.offspring_size - len(children)),
             rng=rng,
         )
-        accepted = tuple(child for child in siblings if not child.mapping.invalid)
+        accepted = tuple(
+            child
+            for child in siblings
+            if not child.mapping.invalid
+            and (
+                candidate_validator is None
+                or candidate_validator(child.mapping.phenotype)
+            )
+            and (
+                not config.reject_duplicate_phenotypes
+                or child.mapping.phenotype not in parent_phenotypes
+            )
+        )
         if accepted:
             parents.extend(pair)
             children.extend(_identify_children(accepted, generation, len(children)))

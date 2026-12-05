@@ -33,6 +33,11 @@ from mohh.search.ge import (
 )
 
 
+def _search_config(**values):
+    values.setdefault("reject_duplicate_phenotypes", False)
+    return GESearchConfig(**values)
+
+
 def _state() -> CheckpointState:
     grammar = parse_bnf("<start> ::= cx | pmx")
     population = initialize(
@@ -78,14 +83,15 @@ def test_checkpoint_round_trip_preserves_state(tmp_path):
 
 
 def test_checkpoint_round_trip_preserves_rejection_policy(tmp_path):
-    config = GESearchConfig(
+    config = _search_config(
         population_size=2,
         genome_length=3,
         generations=4,
         rejection_attempt_factor=7,
+        reject_duplicate_phenotypes=True,
     )
     state = replace(_state(), search_config=config)
-    identity = CheckpointIdentity("retry-policy", "ge-search-2")
+    identity = CheckpointIdentity("retry-policy", "ge-search-4")
     path = tmp_path / "retry-policy.checkpoint.json"
 
     save_checkpoint(path, identity=identity, state=state)
@@ -195,7 +201,7 @@ def test_checkpoint_rejects_unrestorable_rng_state_with_valid_hash(tmp_path):
 
 def test_checkpoint_rejects_invalid_search_config_with_valid_hash(tmp_path):
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(population_size=2, genome_length=3, generations=2)
+    config = _search_config(population_size=2, genome_length=3, generations=2)
     snapshots = []
     run_ge(
         grammar,
@@ -302,7 +308,7 @@ def test_checkpoint_rejects_generation_beyond_saved_search_budget():
             state,
             generation=4,
             variation_events=events,
-            search_config=GESearchConfig(
+            search_config=_search_config(
                 population_size=2,
                 genome_length=3,
                 generations=3,
@@ -424,7 +430,7 @@ def test_ge_snapshot_bridge_preserves_resume_state():
 
 def test_persisted_ge_snapshot_resumes_identically(tmp_path):
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(population_size=4, genome_length=3, generations=4)
+    config = _search_config(population_size=4, genome_length=3, generations=4)
 
     def evaluate(population):
         return tuple(float(index) for index, _ in enumerate(population))

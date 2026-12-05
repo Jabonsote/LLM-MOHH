@@ -94,31 +94,66 @@ def _validate_shared_context(observations: tuple[FinalObservation, ...]) -> None
 def _validate_initial_population_groups(
     observations: tuple[FinalObservation, ...], instance_id: str, frame_id: str
 ) -> None:
-    groups: dict[str, list[FinalObservation]] = {}
-    for item in observations:
-        if item.instance_id == instance_id and item.initial_population_group_id:
-            groups.setdefault(item.initial_population_group_id, []).append(item)
-    for group_id, members in groups.items():
-        reference = members[0]
+    members = [item for item in observations if item.instance_id == instance_id]
+    strict_test_pairing = any(item.dataset_split == "test" for item in members)
+    if strict_test_pairing and not _has_test_population_provenance(members):
+        raise ValueError(
+            f"frame {frame_id} lacks test initial-population provenance for "
+            f"{instance_id}"
+        )
+    paired_members = (
+        members
+        if strict_test_pairing
+        else [item for item in members if item.initial_population_group_id]
+    )
+    groups: dict[tuple[int, str | None, int | None, int], list[FinalObservation]] = {}
+    for item in paired_members:
+        key = (
+            item.repetition,
+            item.sampling_configuration_id,
+            item.sampling_seed,
+            item.population_size,
+        )
+        groups.setdefault(key, []).append(item)
+    for group_key, group_members in groups.items():
+        _validate_paired_group(group_members, frame_id, repr(group_key))
+
+
+def _has_test_population_provenance(members: list[FinalObservation]) -> bool:
+    return all(
+        item.initial_population is not None
+        and item.initial_objectives is not None
+        and item.initial_population_group_id is not None
+        and item.sampling_configuration_id is not None
+        and item.sampling_seed is not None
+        for item in members
+    )
+
+
+def _validate_paired_group(
+    members: list[FinalObservation], frame_id: str, group_id: str
+) -> None:
+    if len(members) < 2:
+        return
+    reference = members[0]
+    for item in members:
+        if item.initial_population is None or item.initial_objectives is None:
+            raise ValueError(
+                f"frame {frame_id} lacks initial cohort for group {group_id}"
+            )
         if reference.initial_population is None or reference.initial_objectives is None:
             raise ValueError(
                 f"frame {frame_id} lacks initial cohort for group {group_id}"
             )
-        for item in members[1:]:
-            if item.initial_population is None or item.initial_objectives is None:
-                raise ValueError(
-                    f"frame {frame_id} lacks initial cohort for group {group_id}"
-                )
-            if not _same_array(reference.initial_population, item.initial_population):
-                raise ValueError(
-                    f"frame {frame_id} has different initial populations in group "
-                    f"{group_id}"
-                )
-            if not _same_array(reference.initial_objectives, item.initial_objectives):
-                raise ValueError(
-                    f"frame {frame_id} has different initial objectives in group "
-                    f"{group_id}"
-                )
+        if not _same_array(reference.initial_population, item.initial_population):
+            raise ValueError(
+                f"frame {frame_id} has different initial populations in group "
+                f"{group_id}"
+            )
+        if not _same_array(reference.initial_objectives, item.initial_objectives):
+            raise ValueError(
+                f"frame {frame_id} has different initial objectives in group {group_id}"
+            )
 
 
 def _same_array(left: NDArray[Any], right: NDArray[Any]) -> bool:

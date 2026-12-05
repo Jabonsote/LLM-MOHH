@@ -1,7 +1,7 @@
 """Minimal complete GE loop over an injected scientific evaluator."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 import numpy as np
 
@@ -24,6 +24,7 @@ def run_ge(
     seed: int,
     evaluate: Evaluator,
     on_generation: GenerationObserver | None = None,
+    candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> GESearchResult:
     """Run GE using an injected evaluator and lower fitness as better."""
     _validate_seed(seed)
@@ -35,6 +36,8 @@ def run_ge(
         rng=rng,
         codon_values=config.codon_values,
         rejection_attempt_factor=config.rejection_attempt_factor,
+        reject_duplicate_phenotypes=config.reject_duplicate_phenotypes,
+        candidate_validator=candidate_validator,
     )
     population, evaluations = _evaluate(population, evaluate)
     return _continue_ge(
@@ -48,6 +51,7 @@ def run_ge(
         evaluate,
         on_generation,
         seed,
+        candidate_validator,
     )
 
 
@@ -67,12 +71,13 @@ def _continue_ge(
     evaluate: Evaluator,
     on_generation: GenerationObserver | None,
     seed: int,
+    candidate_validator: Callable[[tuple[str, ...] | None], bool] | None,
 ) -> GESearchResult:
     grammar_fingerprint = fingerprint_grammar(grammar)
     events = list(previous_events)
     for generation in range(start_generation, config.generations):
         parents, children = generate_offspring(
-            grammar, population, config, generation, rng
+            grammar, population, config, generation, rng, candidate_validator
         )
         events.append(
             GEVariationEvent(

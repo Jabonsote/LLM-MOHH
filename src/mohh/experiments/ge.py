@@ -26,6 +26,7 @@ from mohh.search.ge import (
     resume_ge,
     run_ge,
 )
+from mohh.search.ge.candidate_validation import is_functionally_valid
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,9 @@ def run_configured_ge(
         seed=seed,
         evaluate=evaluator,
         on_generation=on_generation,
+        candidate_validator=lambda phenotype: is_functionally_valid(
+            phenotype, primitives
+        ),
     )
     ranking = evaluator.ranking_snapshot
     if ranking is None:
@@ -97,6 +101,9 @@ def resume_configured_ge(
         seed=seed,
         evaluate=evaluator,
         on_generation=on_generation,
+        candidate_validator=lambda phenotype: is_functionally_valid(
+            phenotype, primitives
+        ),
     )
     ranking = evaluator.ranking_snapshot
     if ranking is None:

@@ -31,6 +31,11 @@ from mohh.search.ge import (
 )
 
 
+def _search_config(**values):
+    values.setdefault("reject_duplicate_phenotypes", False)
+    return GESearchConfig(**values)
+
+
 def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
     grammar = parse_bnf("<start> ::= cx")
     mapping = map_genome(grammar, (0, 0))
@@ -183,7 +188,7 @@ def test_real_moead_ge_checkpoint_resume_matches_continuous_search(tmp_path):
         Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
     )
     grammar = parse_bnf(grammar_file.read_text(encoding="utf-8"))
-    config = GESearchConfig(
+    config = _search_config(
         population_size=2,
         genome_length=2,
         generations=2,
@@ -323,7 +328,7 @@ def test_historical_evaluator_rejects_state_for_another_context():
 
 def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix():
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    config = _search_config(population_size=4, genome_length=3, generations=3)
     problem = MQAP(
         np.array([[0, 1], [1, 0]]),
         np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
@@ -360,7 +365,7 @@ def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix(
     snapshots = []
     run_ge(
         grammar,
-        GESearchConfig(population_size=4, genome_length=3, generations=1),
+        _search_config(population_size=4, genome_length=3, generations=1),
         seed=9,
         evaluate=prefix_evaluator,
         on_generation=snapshots.append,

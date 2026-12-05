@@ -25,13 +25,18 @@ from mohh.search.ge.core import Individual
 from mohh.search.ge.core import replace as replace_population
 
 
+def _search_config(**values):
+    values.setdefault("reject_duplicate_phenotypes", False)
+    return GESearchConfig(**values)
+
+
 def test_ge_runs_generations_with_reproducible_evaluation_count():
     grammar = parse_bnf("<start> ::= cx | pmx | ox")
 
     def evaluate(population):
         return tuple(float(index) for index, _ in enumerate(population))
 
-    config = GESearchConfig(population_size=6, genome_length=4, generations=3)
+    config = _search_config(population_size=6, genome_length=4, generations=3)
     first = run_ge(grammar, config, seed=42, evaluate=evaluate)
     second = run_ge(grammar, config, seed=42, evaluate=evaluate)
     assert first == second
@@ -57,7 +62,7 @@ def test_ge_generation_observer_receives_checkpointable_snapshots():
     snapshots = []
     run_ge(
         grammar,
-        GESearchConfig(population_size=2, genome_length=2, generations=2),
+        _search_config(population_size=2, genome_length=2, generations=2),
         seed=4,
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
         on_generation=snapshots.append,
@@ -70,7 +75,7 @@ def test_ge_generation_observer_receives_checkpointable_snapshots():
 
 def test_ge_configures_non_byte_codon_domain():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(
+    config = _search_config(
         population_size=2, genome_length=2, generations=1, codon_values=16
     )
     result = run_ge(
@@ -103,6 +108,29 @@ def test_ge_initialization_discards_invalid_mappings_and_retries():
     assert len(population) == 1
     assert population[0].mapping.invalid is False
     assert population[0].mapping.phenotype == ("cx",)
+
+
+def test_ge_initialization_rejects_duplicate_phenotypes_with_rejection_budget():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+
+    class PresetRng:
+        def __init__(self):
+            self.genomes = iter(((0, 0), (0, 1), (1, 0)))
+
+        def integers(self, low, high, size):
+            return np.asarray(next(self.genomes))
+
+    population = initialize(
+        grammar,
+        size=2,
+        genome_length=2,
+        rng=PresetRng(),
+        rejection_attempt_factor=1,
+    )
+    assert tuple(item.mapping.phenotype for item in population) == (
+        ("cx",),
+        ("pmx",),
+    )
 
 
 def test_ge_initialization_reports_exhausted_rejection_budget():
@@ -141,7 +169,7 @@ def test_ge_offspring_discards_invalid_mappings_and_retries(monkeypatch):
         return (Individual(genome, mapping, candidate_id=f"attempt-{calls}"),)
 
     monkeypatch.setattr(offspring_generation_module, "make_children", produce)
-    config = GESearchConfig(
+    config = _search_config(
         population_size=2,
         genome_length=2,
         generations=1,
@@ -157,10 +185,44 @@ def test_ge_offspring_discards_invalid_mappings_and_retries(monkeypatch):
     assert children[0].candidate_id == "generation:1:offspring:0"
 
 
+def test_ge_offspring_rejects_phenotypes_in_parent_population(monkeypatch):
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    parents = tuple(
+        Individual(
+            genome,
+            map_genome(grammar, genome),
+            float(index),
+            candidate_id=f"parent-{index}",
+        )
+        for index, genome in enumerate(((0, 0), (0, 1)))
+    )
+    duplicate = Individual((0, 0), map_genome(grammar, (0, 0)))
+    novel = Individual((1, 0), map_genome(grammar, (1, 0)))
+    attempts = iter((duplicate, novel))
+    monkeypatch.setattr(
+        offspring_generation_module,
+        "make_children",
+        lambda *args, **kwargs: (next(attempts),),
+    )
+    config = GESearchConfig(
+        population_size=2,
+        genome_length=2,
+        generations=1,
+        offspring_size=1,
+        rejection_attempt_factor=2,
+    )
+
+    _, children = offspring_generation_module.generate_offspring(
+        grammar, parents, config, 0, np.random.default_rng(2)
+    )
+
+    assert children[0].mapping.phenotype == ("pmx",)
+
+
 def test_ge_generates_configured_odd_offspring_count_with_unique_ids():
     grammar = parse_bnf("<start> ::= cx | pmx")
     snapshots = []
-    config = GESearchConfig(
+    config = _search_config(
         population_size=8,
         genome_length=4,
         generations=1,
@@ -189,7 +251,7 @@ def test_ge_preserves_large_codon_domain_in_individuals():
     grammar = parse_bnf("<start> ::= cx | pmx")
     result = run_ge(
         grammar,
-        GESearchConfig(
+        _search_config(
             population_size=2, genome_length=2, generations=1, codon_values=512
         ),
         seed=4,
@@ -201,7 +263,7 @@ def test_ge_preserves_large_codon_domain_in_individuals():
 
 def test_ge_rejects_invalid_codon_domain():
     with pytest.raises(ValueError, match="codon values"):
-        GESearchConfig(codon_values=0)
+        _search_config(codon_values=0)
 
 
 @pytest.mark.parametrize("field", ("size", "genome_length"))
@@ -221,7 +283,11 @@ def test_ge_tournament_rejects_boolean_size():
 
     grammar = parse_bnf("<start> ::= cx")
     population = initialize(
-        grammar, size=2, genome_length=2, rng=np.random.default_rng(3)
+        grammar,
+        size=2,
+        genome_length=2,
+        rng=np.random.default_rng(3),
+        reject_duplicate_phenotypes=False,
     )
     evaluated = tuple(Individual(item.genome, item.mapping, 1.0) for item in population)
     with pytest.raises(ValueError, match="tournament population or size"):
@@ -232,7 +298,7 @@ def test_ge_tournament_rejects_boolean_size():
 
 def test_ge_resume_rejects_a_different_codon_domain():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(
+    config = _search_config(
         population_size=4, genome_length=3, generations=2, codon_values=16
     )
     snapshots = []
@@ -246,7 +312,7 @@ def test_ge_resume_rejects_a_different_codon_domain():
     with pytest.raises(ValueError, match="codon values"):
         resume_ge(
             grammar,
-            GESearchConfig(
+            _search_config(
                 population_size=4, genome_length=3, generations=2, codon_values=32
             ),
             snapshots[0],
@@ -262,7 +328,7 @@ def test_ge_generation_snapshot_validates_and_freezes_state():
     snapshots = []
     run_ge(
         grammar,
-        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        _search_config(population_size=2, genome_length=2, generations=1),
         seed=3,
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
         on_generation=snapshots.append,
@@ -276,7 +342,7 @@ def test_ge_snapshot_rejects_incomplete_variation_history():
     snapshots = []
     run_ge(
         grammar,
-        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        _search_config(population_size=2, genome_length=2, generations=1),
         seed=3,
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
         on_generation=snapshots.append,
@@ -293,7 +359,7 @@ def test_ge_snapshot_rejects_incomplete_variation_history():
 
 def test_ge_resume_matches_continuous_run():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(population_size=4, genome_length=3, generations=4)
+    config = _search_config(population_size=4, genome_length=3, generations=4)
 
     def evaluate(population):
         return tuple(float(i) for i, _ in enumerate(population))
@@ -320,7 +386,7 @@ def test_ge_resume_matches_continuous_run():
 @pytest.mark.parametrize("failure", ["rng", "restore", "fitness"])
 def test_ge_resume_failure_preserves_evaluator_state(failure):
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    config = _search_config(population_size=4, genome_length=3, generations=3)
     evaluator = _StatefulEvaluator()
     snapshots = []
     run_ge(
@@ -410,7 +476,7 @@ class _StatefulEvaluator:
 )
 def test_ge_resume_rejects_changed_evolution_dynamics(change, message):
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    config = _search_config(population_size=4, genome_length=3, generations=3)
     snapshots = []
     run_ge(
         grammar,
@@ -419,7 +485,7 @@ def test_ge_resume_rejects_changed_evolution_dynamics(change, message):
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
         on_generation=snapshots.append,
     )
-    altered = GESearchConfig(**{**config.__dict__, **change})
+    altered = _search_config(**{**config.__dict__, **change})
 
     with pytest.raises(ValueError, match=message):
         resume_ge(
@@ -435,8 +501,8 @@ def test_ge_resume_rejects_changed_evolution_dynamics(change, message):
 
 def test_ge_resume_allows_extending_only_generation_budget():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    initial = GESearchConfig(population_size=4, genome_length=3, generations=3)
-    extended = GESearchConfig(population_size=4, genome_length=3, generations=4)
+    initial = _search_config(population_size=4, genome_length=3, generations=3)
+    extended = _search_config(population_size=4, genome_length=3, generations=4)
 
     def evaluate(population):
         return tuple(float(i) for i, _ in enumerate(population))
@@ -452,7 +518,7 @@ def test_ge_resume_allows_extending_only_generation_budget():
 def test_ge_resume_rejects_snapshot_mapped_with_another_grammar():
     original_grammar = parse_bnf("<start> ::= cx")
     changed_grammar = parse_bnf("<start> ::= pmx")
-    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    config = _search_config(population_size=2, genome_length=2, generations=2)
     snapshots = []
     run_ge(
         original_grammar,
@@ -477,7 +543,7 @@ def test_ge_resume_rejects_snapshot_mapped_with_another_grammar():
 def test_ge_resume_rejects_grammar_change_outside_current_derivations():
     original = parse_bnf("<start> ::= cx")
     changed = parse_bnf("<start> ::= cx\n<unused> ::= extra")
-    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    config = _search_config(population_size=2, genome_length=2, generations=2)
     snapshots = []
     run_ge(
         original,
@@ -502,7 +568,7 @@ def test_ge_resume_rejects_grammar_change_outside_current_derivations():
 @pytest.mark.parametrize("fingerprint", ["short", "g" * 64])
 def test_ge_snapshot_rejects_invalid_grammar_fingerprint(fingerprint):
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=2, genome_length=2, generations=1)
+    config = _search_config(population_size=2, genome_length=2, generations=1)
     snapshots = []
     run_ge(
         grammar,
@@ -518,7 +584,7 @@ def test_ge_snapshot_rejects_invalid_grammar_fingerprint(fingerprint):
 
 def test_ge_resume_rejects_individual_with_different_codon_domain():
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    config = _search_config(population_size=2, genome_length=2, generations=2)
     snapshots = []
     run_ge(
         grammar,
@@ -566,7 +632,7 @@ def test_ge_resume_rejects_individual_with_different_codon_domain():
 )
 def test_ge_resume_rejects_snapshot_from_another_configuration(config_change, message):
     grammar = parse_bnf("<start> ::= cx | pmx")
-    original = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    original = _search_config(population_size=4, genome_length=3, generations=3)
     snapshots = []
     run_ge(
         grammar,
@@ -575,7 +641,7 @@ def test_ge_resume_rejects_snapshot_from_another_configuration(config_change, me
         evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
         on_generation=snapshots.append,
     )
-    changed = GESearchConfig(**{**original.__dict__, **config_change})
+    changed = _search_config(**{**original.__dict__, **config_change})
 
     with pytest.raises(ValueError, match=message):
         resume_ge(
@@ -591,7 +657,7 @@ def test_ge_resume_rejects_snapshot_from_another_configuration(config_change, me
 
 def test_ge_resume_rejects_unevaluated_snapshot_population():
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=2, genome_length=2, generations=2)
+    config = _search_config(population_size=2, genome_length=2, generations=2)
     snapshots = []
     run_ge(
         grammar,
@@ -616,7 +682,7 @@ def test_ge_resume_rejects_unevaluated_snapshot_population():
 
 def test_ge_evaluator_must_return_a_complete_cohort():
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=2, genome_length=2)
+    config = _search_config(population_size=2, genome_length=2)
 
     def incomplete(population):
         return (0.0,)
@@ -635,7 +701,7 @@ def test_ge_rejects_ambiguous_seed(seed):
     with pytest.raises(ValueError, match="non-negative integer"):
         run_ge(
             grammar,
-            GESearchConfig(population_size=2, genome_length=2),
+            _search_config(population_size=2, genome_length=2),
             seed=seed,
             evaluate=lambda population: tuple(
                 float(i) for i, _ in enumerate(population)
@@ -657,7 +723,7 @@ def test_ge_result_rejects_invalid_direct_construction():
 def test_ge_result_distinguishes_unknown_and_invalid_objective_counts():
     result = run_ge(
         parse_bnf("<start> ::= cx"),
-        GESearchConfig(population_size=2, genome_length=2, generations=1),
+        _search_config(population_size=2, genome_length=2, generations=1),
         seed=2,
         evaluate=lambda population: (1.0,) * len(population),
     )
@@ -669,13 +735,19 @@ def test_ge_result_distinguishes_unknown_and_invalid_objective_counts():
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan")])
 def test_ge_rejects_invalid_mutation_probability(probability):
     with pytest.raises(ValueError, match="mutation probability"):
-        GESearchConfig(mutation_probability=probability)
+        _search_config(mutation_probability=probability)
 
 
 @pytest.mark.parametrize("factor", [0, -1, True, 1.5])
 def test_ge_rejects_invalid_rejection_attempt_factor(factor):
     with pytest.raises(ValueError, match="rejection attempt factor"):
-        GESearchConfig(rejection_attempt_factor=factor)
+        _search_config(rejection_attempt_factor=factor)
+
+
+@pytest.mark.parametrize("policy", [None, 0, 1, "reject"])
+def test_ge_rejects_non_boolean_duplicate_policy(policy):
+    with pytest.raises(ValueError, match="duplicate phenotype policy"):
+        _search_config(reject_duplicate_phenotypes=policy)
 
 
 @pytest.mark.parametrize("field", ["population_size", "genome_length", "generations"])
@@ -683,17 +755,17 @@ def test_ge_rejects_boolean_budgets(field):
     values = GESearchConfig().__dict__.copy()
     values[field] = True
     with pytest.raises(ValueError):
-        GESearchConfig(**values)
+        _search_config(**values)
 
 
 def test_ge_rejects_boolean_mutation_probability():
     with pytest.raises(ValueError, match="mutation probability"):
-        GESearchConfig(mutation_probability=True)
+        _search_config(mutation_probability=True)
 
 
 def test_ge_rejects_non_finite_fitness():
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=2, genome_length=2)
+    config = _search_config(population_size=2, genome_length=2)
     with pytest.raises(ValueError, match="finite"):
         run_ge(
             grammar,
@@ -721,7 +793,7 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
 
     result = run_ge(
         grammar,
-        GESearchConfig(population_size=2, genome_length=2, generations=2),
+        _search_config(population_size=2, genome_length=2, generations=2),
         seed=3,
         evaluate=evaluate,
     )
@@ -736,7 +808,7 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
 
 def test_shared_ge_evaluator_rejects_invalid_mappings_before_execution():
     grammar = parse_bnf("<start> ::= cx")
-    config = GESearchConfig(population_size=2, genome_length=2)
+    config = _search_config(population_size=2, genome_length=2)
     invalid = run_ge(
         grammar,
         config,
@@ -767,7 +839,7 @@ def test_shared_ge_evaluator_rejects_invalid_mappings_before_execution():
 
 def test_resume_rejects_a_different_snapshot_seed():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(population_size=4, genome_length=3, generations=3)
+    config = _search_config(population_size=4, genome_length=3, generations=3)
     snapshots = []
     run_ge(
         grammar,
@@ -821,7 +893,7 @@ def test_replacement_keeps_best_parent_count_and_every_child():
 @pytest.mark.parametrize(("generations", "offspring_size"), [(1, 2), (2, 3)])
 def test_ge_budget_counts_initial_and_generation_cohorts(generations, offspring_size):
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(
+    config = _search_config(
         population_size=6,
         genome_length=4,
         generations=generations,
@@ -861,7 +933,7 @@ def test_ge_budget_counts_initial_and_generation_cohorts(generations, offspring_
 
 def test_ge_does_not_recalculate_fitness_after_replacement():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(
+    config = _search_config(
         population_size=4,
         genome_length=4,
         generations=1,
@@ -894,7 +966,7 @@ def test_ge_does_not_recalculate_fitness_after_replacement():
 
 def test_ge_evaluation_failure_does_not_publish_partial_generation():
     grammar = parse_bnf("<start> ::= cx | pmx")
-    config = GESearchConfig(
+    config = _search_config(
         population_size=4, genome_length=4, generations=2, offspring_size=2
     )
     snapshots = []

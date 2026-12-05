@@ -15,6 +15,7 @@ class GESearchConfig:
     mutation_probability: float = 0.05
     codon_values: int = 256
     rejection_attempt_factor: int = 30
+    reject_duplicate_phenotypes: bool = True
 
     def __post_init__(self) -> None:
         _validate_dimensions(self)
@@ -44,6 +45,8 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         or config.rejection_attempt_factor < 1
     ):
         raise ValueError("rejection attempt factor must be positive")
+    if type(config.reject_duplicate_phenotypes) is not bool:
+        raise ValueError("duplicate phenotype policy must be boolean")
 
 
 def _validate_probabilities(config: GESearchConfig) -> None:

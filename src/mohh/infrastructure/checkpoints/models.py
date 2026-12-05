@@ -13,7 +13,7 @@ class CheckpointIdentity:
     """Identity required to resume an experiment safely."""
 
     experiment_id: str
-    protocol_version: str = "ge-2"
+    protocol_version: str = "ge-3"
 
     def __post_init__(self) -> None:
         if not isinstance(self.experiment_id, str) or not self.experiment_id.strip():

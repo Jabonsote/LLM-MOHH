@@ -118,7 +118,7 @@ def _verify_checkpoint(
     document: dict[str, Any],
     config: dict[str, Any],
 ) -> bool:
-    identity = CheckpointIdentity(document["experiment_id"], "ge-search-2")
+    identity = CheckpointIdentity(document["experiment_id"], "ge-search-4")
     _, state = load_checkpoint(checkpoint_path, expected_identity=identity)
     saved = read_object(checkpoint_path)
     if saved.get("checkpoint_sha256") != checkpoint["sha256"]:
