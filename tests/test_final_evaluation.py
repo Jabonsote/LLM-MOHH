@@ -165,6 +165,14 @@ def test_test_observations_require_and_freeze_initial_evaluation_cohort():
         completed_generations=1,
         population_size=4,
         front=np.asarray([[1.0, 2.0]]),
+        evaluation_configuration_id="cx-null-mutation-v1",
+        initial_population_group_id="instance-repetition-0",
+        sampling_configuration_id="PermutationRandomSampling",
+        sampling_seed=500,
+        operator_artifact_id="cx-artifact-v1",
+        mutation_id="none",
+        crossover_probability=1.0,
+        mutation_probability=0.0,
     )
     with pytest.raises(ValueError, match="initial population"):
         FinalObservation(**values)
@@ -254,6 +262,14 @@ def _multi_evaluator_observations():
                     run_id=f"{item.run_id}-{evaluator}",
                     evaluator_moea_id=evaluator,
                     evaluation_configuration_id=f"{evaluator}-null-mutation",
+                    generator_moea_id=(
+                        "moead" if item.method in {"ge", "llamea"} else None
+                    ),
+                    generator_model_id=(
+                        "small-local-model" if item.method == "llamea" else None
+                    ),
+                    operator_artifact_id=f"operator-{item.candidate_id}",
+                    representative="Best" if item.method == "ge" else None,
                     initial_population_group_id=(
                         f"{item.instance_id}-repetition-{item.repetition}"
                     ),
@@ -337,6 +353,29 @@ def test_test_observation_requires_initial_population_provenance():
     )
 
     with pytest.raises(ValueError, match="lacks test initial-population provenance"):
+        evaluate_final_frames(tuple(observations))
+
+
+def test_test_observations_require_complete_method_and_operator_identity():
+    with pytest.raises(ValueError, match="complete operator provenance"):
+        replace(
+            _multi_evaluator_observations()[0],
+            dataset_split="test",
+            evaluation_configuration_id="resolved-config",
+            operator_artifact_id=None,
+        )
+
+
+def test_configuration_identity_cannot_alias_different_operator_settings():
+    observations = list(_multi_evaluator_observations())
+    index = next(
+        index
+        for index, item in enumerate(observations)
+        if item.evaluator_moea_id == "nsga2"
+    )
+    observations[index] = replace(observations[index], mutation_probability=0.5)
+
+    with pytest.raises(ValueError, match="identity refers to different settings"):
         evaluate_final_frames(tuple(observations))
 
 

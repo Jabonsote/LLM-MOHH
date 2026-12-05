@@ -121,10 +121,35 @@ diferencialmente el ciclo completo GE siguen pendientes. El checkpoint permanece
 en schema 11 y la identidad de dinámica avanzó a `ge-search-4`; checkpoints
 previos no se reanudan bajo esta dinámica distinta.
 
-Validación actual: 1,074 aprobadas, 8 omitidas; cobertura 90.53% de líneas y
-81.74% de ramas. Ruff, formato (281 archivos), Mypy (186 módulos), smoke GE
-configurado y verificación de artefactos pasan. El gate de ramas de 85% sigue
-pendiente.
+Validación de esta actualización: 1,076 aprobadas, 8 omitidas; cobertura
+90.56% de líneas y 81.83% de ramas. Ruff, formato (281 archivos), Mypy (186
+módulos), smoke GE configurado y verificación de artefactos pasan. El gate de
+ramas de 85% sigue pendiente.
+
+### Diferencias científicas GE pendientes — auditoría estática 2026-12-04
+
+La implementación actual usa `numpy.random.default_rng` y un dominio de codones
+con extremo superior exclusivo; Morales utiliza RNG global de Python para
+inicialización/selección, `randint` inclusivo y también RNG global de NumPy en
+otros operadores. La evaluación GE actual deriva semilla por índice de instancia,
+mientras la referencia entrega la misma semilla al solver. Estos cambios
+favorecen aislamiento y control, pero no equivalen a la secuencia aleatoria de
+Morales. Mantenerlos identificados como protocolo actual; no declararlos
+reproducción exacta sin implementar un perfil compatible y una comparación
+diferencial.
+
+`GESearchResult.evaluations` cuenta entradas de candidatos enviadas al evaluador,
+incluidos individuos cuyo frente ya estaba cacheado y que solo vuelven a rankearse.
+No equivale a candidatos nuevos, ejecuciones MOEA ni evaluaciones objetivo. El
+resultado persistido debe conservar unidades distintas y no llamar a ese valor
+“evaluaciones MOEA”. Morales también persistía conjuntos de soluciones y
+conteos de soluciones únicas/dominancia por candidato e instancia; recuperarlos
+requiere verificar primero sus fórmulas exactas en el solver de referencia.
+Los artefactos GE actuales tampoco contienen directamente la población inicial
+efectiva por evaluación, todos los intentos rechazados ni una traza completa
+pre/post reemplazo. Estas son brechas de trazabilidad; no afectan la conclusión
+de que el ranking compartido funciona, pero impiden reconstruir todo el análisis
+sin información adicional.
 
 ### 2026-12-04 — `b934f13`
 

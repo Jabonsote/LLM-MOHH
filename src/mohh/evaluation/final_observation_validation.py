@@ -18,6 +18,8 @@ def prepare_observation_arrays(
         raise ValueError("front must be provided")
     if item.dataset_split == "test" and item.initial_population is None:
         raise ValueError("test evaluations require the evaluated initial population")
+    if item.dataset_split == "test":
+        _validate_test_configuration_identity(item)
     population = _readonly_decisions(item.initial_population)
     objectives = _readonly_matrix(item.initial_objectives, "initial_objectives")
     _validate_initial_cohort(
@@ -128,6 +130,28 @@ def _validate_identity(item: Any) -> None:
     probabilities = (item.crossover_probability, item.mutation_probability)
     if any(value is not None and not 0 <= value <= 1 for value in probabilities):
         raise ValueError("variation probabilities must be between zero and one")
+
+
+def _validate_test_configuration_identity(item: Any) -> None:
+    complete = (
+        item.evaluation_configuration_id != "default"
+        and item.operator_artifact_id is not None
+        and item.mutation_id is not None
+        and item.crossover_probability is not None
+        and item.mutation_probability is not None
+    )
+    method_provenance = True
+    if item.method == "ge":
+        method_provenance = (
+            item.generator_moea_id is not None
+            and item.representative in {"Best", "Middle", "Worst"}
+        )
+    elif item.method == "llamea":
+        method_provenance = (
+            item.generator_moea_id is not None and item.generator_model_id is not None
+        )
+    if not complete or not method_provenance:
+        raise ValueError("test evaluation requires complete operator provenance")
 
 
 def _validate_run_parameters(item: Any) -> None:

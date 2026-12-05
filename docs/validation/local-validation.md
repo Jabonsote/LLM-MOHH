@@ -2117,14 +2117,18 @@ como evento individual y la búsqueda completa no tiene equivalencia diferencial
 La política nueva se identifica como `ge-search-4`; checkpoints anteriores no
 se reanudan con esta dinámica como si fueran equivalentes.
 
-Verificación de la revisión actual: 1,074 pruebas aprobadas y 8 omitidas; 90.53%
-de cobertura de líneas (6,764/7,240) y 81.74% de ramas (1,952/2,388). Ruff,
+Verificación tras cerrar la identidad de evaluación: 1,076 pruebas aprobadas y
+8 omitidas; 90.56% de cobertura de líneas (6,783/7,259) y 81.83% de ramas
+(1,964/2,400). Ruff,
 formato (281 archivos), Mypy (186 módulos) y `git diff --check` pasan. El gate de
 ramas de 85% sigue incumplido. El smoke GE configurado ejecutó y verificó sus
 artefactos. Las pruebas de evaluación final ahora rechazan discrepancias de
 población inicial aunque las observaciones proporcionen IDs de grupo
 diferentes; para datos de test también exigen identidad y configuración de
-muestreo. Estas verificaciones no certifican equivalencia científica completa.
+muestreo, artefacto de operador, mutación, probabilidades y procedencia de
+generación aplicable. Un `evaluation_configuration_id` no puede reutilizarse
+para distintos parámetros bajo el mismo candidato. Estas verificaciones no
+certifican equivalencia científica completa.
 
 El evaluador GE reutiliza el snapshot cuando recibe otra vez la misma cohorte
 sin nuevos candidatos; un cambio de cohorte sin evaluaciones nuevas recalcula

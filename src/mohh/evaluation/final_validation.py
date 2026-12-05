@@ -26,10 +26,31 @@ def validate_observations(observations: tuple[FinalObservation, ...]) -> None:
     if len(set(identities)) != len(identities):
         raise ValueError("duplicate candidate/instance/repetition observation")
     methods: dict[str, str] = {}
+    configurations: dict[tuple[str, str], tuple[object, ...]] = {}
     for item in observations:
         if methods.setdefault(item.candidate_id, item.method) != item.method:
             raise ValueError("candidate identity cannot refer to multiple methods")
+        key = (item.candidate_id, item.evaluation_configuration_id)
+        identity = _configuration_identity(item)
+        if configurations.setdefault(key, identity) != identity:
+            raise ValueError(
+                "evaluation configuration identity refers to different settings"
+            )
     _validate_shared_context(observations)
+
+
+def _configuration_identity(item: FinalObservation) -> tuple[object, ...]:
+    return (
+        item.generator_moea_id,
+        item.generator_model_id,
+        item.operator_artifact_id,
+        item.representative,
+        item.mutation_id,
+        item.crossover_probability,
+        item.mutation_probability,
+        item.sampling_configuration_id,
+        item.sampling_seed,
+    )
 
 
 def validate_frame_balance(
