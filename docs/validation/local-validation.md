@@ -21,6 +21,7 @@ las propiedades de seguridad ni conecta operadores generados al evaluador.
 | `uv run --locked ruff format --check src scripts tests` | PASS: 323 archivos |
 | `uv run --locked mypy src/mohh` | PASS: 216 módulos fuente |
 | Smoke local `test_local_model_runs_one_llamea_iteration_through_shared_moea` con `MOHH_OLLAMA_MODEL=qwen2.5-coder:7b-instruct` | PASS: 1 iteración, 1 consulta local, 6.38 s |
+| `test_final_evaluation_runs_all_frames_on_two_real_kc_test_instances` con el mismo modelo local | PASS: 1 prueba; dos instancias KC reservadas, 32 candidate-runs, cuatro marcos y 96 observaciones de presupuesto |
 | Preflight Bubblewrap con `SandboxPolicy()` | PASS: `available=True`; se ejecutó únicamente la carga inocua fija |
 
 Esto actualiza la evidencia del HEAD. No demuestra equivalencia diferencial con
