@@ -126,8 +126,13 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
 
     run = json.loads((output / "run.json").read_text(encoding="utf-8"))
     phenotypes = [item["phenotype"] for item in run["result"]["population"]]
+    representatives = run["result"]["representatives"]
     assert phenotypes
     assert all(len(phenotype) > 1 for phenotype in phenotypes)
+    assert run["schema"] == "ge-run-2"
+    assert representatives["elite_size"] == 2
+    assert representatives["best"] == representatives["middle"]
+    assert representatives["worst"] != representatives["best"]
     capsys.readouterr()
 
 

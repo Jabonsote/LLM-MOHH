@@ -20,7 +20,8 @@ def verify_run(directory: Path) -> bool:
         if directory.is_symlink() or not contained_file(directory, "run.json"):
             return False
         document = read_object(directory / "run.json")
-        if set(document) != _RUN_FIELDS or document.get("schema") != "ge-run-1":
+        schema = document.get("schema")
+        if set(document) != _RUN_FIELDS or schema not in {"ge-run-1", "ge-run-2"}:
             return False
         if document.get("content_sha256") != artifact_hash(document):
             return False
@@ -51,7 +52,7 @@ def _verify_references(directory: Path, document: dict[str, Any]) -> bool:
     checkpoint = document["checkpoint"]
     if not _valid_checkpoint_record(checkpoint):
         return False
-    if not _valid_result_record(document["result"]):
+    if not _valid_result_record(document["result"], document["schema"]):
         return False
     relative = PurePosixPath(checkpoint["path"])
     if relative.is_absolute() or ".." in relative.parts:
@@ -81,8 +82,8 @@ def _valid_checkpoint_record(value: Any) -> bool:
     )
 
 
-def _valid_result_record(value: Any) -> bool:
-    return isinstance(value, dict) and set(value) == {
+def _valid_result_record(value: Any, schema: str) -> bool:
+    fields = {
         "generations",
         "objective_evaluations",
         "ranking_snapshot_id",
@@ -91,6 +92,9 @@ def _valid_result_record(value: Any) -> bool:
         "fitness",
         "population",
     }
+    if schema == "ge-run-2":
+        fields.add("representatives")
+    return isinstance(value, dict) and set(value) == fields
 
 
 def _is_sha256(value: Any) -> bool:
@@ -116,7 +120,13 @@ def _verify_checkpoint(
     grammar = parse_bnf((directory / "grammar.bnf").read_text(encoding="utf-8"))
     return state.grammar_fingerprint == fingerprint_grammar(
         grammar
-    ) and validate_result_summary(state, checkpoint, document["result"], config)
+    ) and validate_result_summary(
+        state,
+        checkpoint,
+        document["result"],
+        config,
+        require_representatives=document["schema"] == "ge-run-2",
+    )
 
 
 _RUN_FIELDS = {
