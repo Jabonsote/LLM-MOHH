@@ -1,6 +1,7 @@
 """Shared evaluation contracts for search strategies."""
 
 from mohh.evaluation.contracts import (
+    CandidateInstanceResult,
     EvaluationContext,
     EvaluationResult,
     EvaluationSubject,
@@ -25,6 +26,7 @@ from mohh.evaluation.permutation import (
 )
 
 __all__ = [
+    "CandidateInstanceResult",
     "EvaluationContext",
     "EvaluationResult",
     "EvaluationSubject",

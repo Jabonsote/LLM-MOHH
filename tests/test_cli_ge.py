@@ -6,9 +6,17 @@ from pathlib import Path
 import pytest
 
 from mohh.cli import main
+from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge_verification import artifact_hash, verify_run
 from mohh.identity import config_id
+from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
 from mohh.infrastructure.checkpoints.codec import digest, encode
+from mohh.search.ge import resolve_candidate_instance_result
+
+
+def _latest_checkpoint(directory: Path) -> Path:
+    checkpoints = tuple(directory.glob("generation-*.json"))
+    return max(checkpoints, key=lambda path: int(path.stem.removeprefix("generation-")))
 
 
 def _configuration(tmp_path):
@@ -130,7 +138,30 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     representatives = run["result"]["representatives"]
     assert phenotypes
     assert all(len(phenotype) > 1 for phenotype in phenotypes)
-    assert run["schema"] == "ge-run-3"
+    assert run["schema"] == "ge-run-4"
+    checkpoint_path = output / run["checkpoint"]["path"]
+    identity, checkpoint = load_checkpoint(
+        checkpoint_path,
+        expected_identity=CheckpointIdentity(run["experiment_id"], "ge-search-5"),
+    )
+    assert identity.experiment_id == run["experiment_id"]
+    evaluator_context = checkpoint.evaluation_state["context"]
+    context = EvaluationContext(
+        evaluator_context["context_id"],
+        tuple(evaluator_context["instance_ids"]),
+        evaluator_context["moea_id"],
+        evaluator_context["seed"],
+        evaluator_context["budget_id"],
+    )
+    resolved = resolve_candidate_instance_result(
+        checkpoint.evaluation_state,
+        context,
+        run["result"]["candidate_ids"][0],
+        "synthetic-mqap-3",
+    )
+    assert resolved.solutions.ndim == 2
+    assert resolved.weak_non_dominated == len(resolved.solutions)
+    assert resolved.unique_solutions <= resolved.weak_non_dominated
     instance_result = run["result"]["instance_results"]["synthetic-mqap-3"]
     assert instance_result["seed"] == 42
     assert set(instance_result["ranks"]) == set(run["result"]["candidate_ids"])
@@ -310,7 +341,7 @@ def test_ge_run_verification_rejects_symlinked_checkpoint_file(tmp_path, capsys)
     output = tmp_path / "run"
     main(["search", "ge", "run", str(config), "--output-dir", str(output)])
     capsys.readouterr()
-    checkpoint = next((output / "checkpoints").glob("generation-*.json"))
+    checkpoint = _latest_checkpoint(output / "checkpoints")
     copied = checkpoint.with_name("checkpoint-copy.json")
     copied.write_bytes(checkpoint.read_bytes())
     checkpoint.unlink()

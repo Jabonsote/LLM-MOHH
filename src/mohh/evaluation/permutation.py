@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Protocol
 
-from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
+import numpy as np
+
+from mohh.evaluation.contracts import (
+    CandidateInstanceResult,
+    EvaluationContext,
+    EvaluationResult,
+)
 from mohh.moea.contracts import MoeaResult
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
@@ -33,6 +39,7 @@ def evaluate_permutation_operator(
     if not instances or set(instances) != set(context.instance_ids):
         raise ValueError("instances must match the evaluation context")
     fronts = {}
+    instance_results = {}
     evaluations = 0
     for instance_id in context.instance_ids:
         seed = context.seed_for_instance(instance_id)
@@ -45,8 +52,16 @@ def evaluate_permutation_operator(
         if result.seed != seed:
             raise ValueError("MOEA result seed does not match the requested seed")
         fronts[instance_id] = result.front
+        instance_results[instance_id] = CandidateInstanceResult(
+            solutions=result.solutions,
+            weak_non_dominated=len(result.solutions),
+            unique_solutions=len(np.unique(result.solutions, axis=0)),
+            strong_non_dominated=len(np.unique(result.front, axis=0)),
+        )
         evaluations += result.evaluations
-    return EvaluationResult(candidate_id, context, fronts, evaluations)
+    return EvaluationResult(
+        candidate_id, context, fronts, evaluations, instance_results=instance_results
+    )
 
 
 def evaluate_permutation_cohort(

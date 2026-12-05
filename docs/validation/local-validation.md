@@ -2145,3 +2145,38 @@ El gate de ramas de 85% permanece incumplido. Los módulos de generación,
 orquestación y población GE miden 62, 151 y 132 líneas. El smoke usa una
 configuración sintética reducida y no sustituye la comparación contra el ciclo
 de búsqueda original.
+
+## Persistencia de decision sets GE — 2026-12-04
+
+El contrato de evaluación conserva las soluciones exactas por candidato e
+instancia y los conteos `weak_non_dominated`, `unique_solutions` y
+`strong_non_dominated`. El checkpoint general pasó a `ge-checkpoint-12`, el
+estado del evaluador a `ge-historical-evaluator-6`, la identidad del protocolo
+a `ge-search-5` y el manifiesto GE a `ge-run-4`. El manifiesto referencia el
+checkpoint; no duplica las matrices. El verificador comprueba el esquema nuevo,
+la cobertura completa de candidatos/instancias y la consistencia de los conteos.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas GE focalizadas (`test_permutation_evaluation`, `test_ge_historical_evaluator`, `test_ge_search`, `test_checkpoints`, `test_cli_ge`, `test_cli_ge_resume`) | PASS: 167 aprobadas |
+| `uv run ruff check src scripts tests`; `uv run ruff format --check src scripts tests`; `uv run mypy` | PASS: formato (281 archivos), Mypy (186 módulos) |
+| Smoke `configs/ge-smoke.json` + `mohh search ge verify` | PASS |
+| Copia serializada de un checkpoint de smoke | 5,655 bytes; 5.354 ms de escritura en una medición local |
+| Suite completa con cobertura | PASS: 1,088 aprobadas, 8 omitidas; 93.18% líneas, 81.30% ramas |
+| Differential final Morales y pruebas de evaluación final | PASS: 34 aprobadas |
+
+La medición corresponde a un checkpoint con 8 candidatos y 14 filas totales de
+decision sets; el estado del evaluador ocupó 3,077 bytes. Es una muestra pequeña,
+no un benchmark de escalabilidad. Cada snapshot posterior vuelve a serializar
+el histórico acumulado, por lo que el costo total de disco crece con generaciones
+y candidatos; medir configuraciones grandes antes de caracterizarlas. El gate
+de ramas de 85% sigue pendiente; no se excluyeron módulos ni se relajaron
+umbrales.
+
+La verificación de artefactos de lectura acepta las combinaciones históricas
+contrastadas en el historial (`ge-checkpoint-9/ge-search-1`,
+`ge-checkpoint-10/ge-search-2`, `ge-checkpoint-11/ge-search-4`) y la actual
+(`ge-checkpoint-12/ge-search-5`). Las versiones antiguas usan una ruta de
+verificación de solo lectura; la carga normal para reanudar exige la versión
+actual. Los checkpoints anteriores a la versión 9 aún no tienen lector de
+migración en este incremento.

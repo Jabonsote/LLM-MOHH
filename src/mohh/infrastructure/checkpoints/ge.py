@@ -11,7 +11,7 @@ from .codec import digest, encode, json_value, publish_once, read_object
 from .models import CheckpointIdentity, CheckpointState
 from .validation import read_identity, read_state
 
-_SCHEMA = "ge-checkpoint-11"
+_SCHEMA = "ge-checkpoint-12"
 
 
 def checkpoint_state(snapshot: GEGenerationSnapshot) -> CheckpointState:
@@ -70,6 +70,60 @@ def load_checkpoint(
     if identity != expected_identity:
         raise ValueError("checkpoint identity does not match the requested experiment")
     return identity, read_state(document.get("state"))
+
+
+def load_checkpoint_for_verification(
+    path: Path, *, expected_identity: CheckpointIdentity
+) -> tuple[CheckpointIdentity, CheckpointState]:
+    """Read explicitly supported historical checkpoints for verification only."""
+    document = read_object(path)
+    recorded = document.pop("checkpoint_sha256", None)
+    if not isinstance(recorded, str) or digest(encode(document)) != recorded:
+        raise ValueError("checkpoint hash does not match content")
+    version = (document.get("schema"), _protocol_version(document))
+    supported = {
+        ("ge-checkpoint-9", "ge-search-1"),
+        ("ge-checkpoint-10", "ge-search-2"),
+        ("ge-checkpoint-11", "ge-search-4"),
+        ("ge-checkpoint-12", "ge-search-5"),
+    }
+    if version not in supported:
+        raise ValueError("unsupported checkpoint schema for verification")
+    identity = read_identity(document.get("identity"))
+    if (
+        identity != expected_identity
+        or version[1] != expected_identity.protocol_version
+    ):
+        raise ValueError("checkpoint identity does not match its schema")
+    state = document.get("state")
+    if version[0] in {
+        "ge-checkpoint-9",
+        "ge-checkpoint-10",
+        "ge-checkpoint-11",
+    }:
+        state = _upgrade_legacy_state(state, version[0])
+    return identity, read_state(state)
+
+
+def _protocol_version(document: dict[str, Any]) -> object:
+    identity = document.get("identity")
+    return identity.get("protocol_version") if isinstance(identity, dict) else None
+
+
+def _upgrade_legacy_state(value: Any, schema: str) -> dict[str, Any]:
+    """Adapt known historical fields for the current read-only state validator."""
+    if not isinstance(value, dict):
+        raise ValueError("checkpoint state has an invalid structure")
+    state = dict(value)
+    search_config = state.get("search_config")
+    if isinstance(search_config, dict):
+        normalized = dict(search_config)
+        if schema == "ge-checkpoint-9":
+            normalized["rejection_attempt_factor"] = 30
+        if schema in {"ge-checkpoint-9", "ge-checkpoint-10"}:
+            normalized["reject_duplicate_phenotypes"] = True
+        state["search_config"] = normalized
+    return state
 
 
 def _payload(identity: CheckpointIdentity, state: CheckpointState) -> dict[str, Any]:

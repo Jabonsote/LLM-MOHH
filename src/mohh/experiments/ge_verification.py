@@ -13,6 +13,7 @@ from mohh.experiments.ge_run_documents import (
 )
 from mohh.grammar import fingerprint_grammar, parse_bnf
 from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
+from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
 
 
 def verify_run(directory: Path) -> bool:
@@ -25,6 +26,7 @@ def verify_run(directory: Path) -> bool:
             "ge-run-1",
             "ge-run-2",
             "ge-run-3",
+            "ge-run-4",
         }:
             return False
         if document.get("content_sha256") != artifact_hash(document):
@@ -98,7 +100,7 @@ def _valid_result_record(value: Any, schema: str) -> bool:
     }
     if schema != "ge-run-1":
         fields.add("representatives")
-    if schema == "ge-run-3":
+    if schema in {"ge-run-3", "ge-run-4"}:
         fields.add("instance_results")
     return isinstance(value, dict) and set(value) == fields
 
@@ -118,11 +120,29 @@ def _verify_checkpoint(
     document: dict[str, Any],
     config: dict[str, Any],
 ) -> bool:
-    identity = CheckpointIdentity(document["experiment_id"], "ge-search-4")
-    _, state = load_checkpoint(checkpoint_path, expected_identity=identity)
     saved = read_object(checkpoint_path)
     if saved.get("checkpoint_sha256") != checkpoint["sha256"]:
         return False
+    identity_document = saved.get("identity")
+    if not isinstance(identity_document, dict):
+        return False
+    protocol = identity_document.get("protocol_version")
+    if not isinstance(protocol, str) or not protocol:
+        return False
+    schema = saved.get("schema")
+    pair = (schema, protocol)
+    current_pair = ("ge-checkpoint-12", "ge-search-5")
+    legacy_pairs = {
+        ("ge-checkpoint-9", "ge-search-1"),
+        ("ge-checkpoint-10", "ge-search-2"),
+        ("ge-checkpoint-11", "ge-search-4"),
+    }
+    legacy = pair in legacy_pairs
+    if pair != current_pair and not legacy:
+        return False
+    identity = CheckpointIdentity(document["experiment_id"], protocol)
+    loader = load_checkpoint_for_verification if legacy else load_checkpoint
+    _, state = loader(checkpoint_path, expected_identity=identity)
     grammar = parse_bnf((directory / "grammar.bnf").read_text(encoding="utf-8"))
     return state.grammar_fingerprint == fingerprint_grammar(
         grammar
@@ -132,7 +152,8 @@ def _verify_checkpoint(
         document["result"],
         config,
         require_representatives=document["schema"] != "ge-run-1",
-        require_extended_results=document["schema"] == "ge-run-3",
+        require_extended_results=document["schema"] in {"ge-run-3", "ge-run-4"},
+        allow_legacy_verification=legacy,
     )
 
 

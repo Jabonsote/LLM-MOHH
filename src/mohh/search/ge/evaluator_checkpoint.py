@@ -1,11 +1,16 @@
 """JSON-compatible state codec for the historical GE evaluator."""
 
 from collections.abc import Mapping
+from typing import cast
+
+import numpy as np
+from numpy.typing import NDArray
 
 from mohh.evaluation import EvaluationContext
+from mohh.evaluation.contracts import CandidateInstanceResult
 from mohh.ranking import ArchiveState, RankingSnapshot, rank_archives
 
-_SCHEMA = "ge-historical-evaluator-5"
+_SCHEMA = "ge-historical-evaluator-6"
 
 
 def encode_state(
@@ -15,6 +20,7 @@ def encode_state(
     evaluations_by_candidate: Mapping[str, int],
     evaluation_count: int,
     active_cohort: tuple[str, ...],
+    instance_results_by_candidate: Mapping[str, Mapping[str, CandidateInstanceResult]],
 ) -> Mapping[str, object]:
     """Return a detached state document suitable for checkpoint serialization."""
     return {
@@ -31,20 +37,42 @@ def encode_state(
         "evaluations_by_candidate": dict(evaluations_by_candidate),
         "evaluation_count": evaluation_count,
         "active_cohort": list(active_cohort),
+        "candidate_instance_results": {
+            candidate: {
+                instance: {
+                    "solutions": value.solutions.tolist(),
+                    "solutions_dtype": value.solutions.dtype.str,
+                    "solutions_shape": list(value.solutions.shape),
+                    "weak_non_dominated": value.weak_non_dominated,
+                    "unique_solutions": value.unique_solutions,
+                    "strong_non_dominated": value.strong_non_dominated,
+                }
+                for instance, value in instances.items()
+            }
+            for candidate, instances in instance_results_by_candidate.items()
+        },
     }
 
 
 def decode_state(
-    state: Mapping[str, object], context: EvaluationContext
+    state: Mapping[str, object],
+    context: EvaluationContext,
+    *,
+    allow_legacy_verification: bool = False,
 ) -> tuple[
     dict[str, ArchiveState],
     dict[str, tuple[int, ...]],
     dict[str, int],
+    dict[str, dict[str, CandidateInstanceResult]],
     tuple[str, ...],
     RankingSnapshot | None,
 ]:
     """Validate a state document and reconstruct its ranking snapshot."""
-    if state.get("schema") != _SCHEMA:
+    schema = state.get("schema")
+    legacy_verification = (
+        allow_legacy_verification and schema == "ge-historical-evaluator-5"
+    )
+    if schema != _SCHEMA and not legacy_verification:
         raise ValueError("unsupported historical evaluator state")
     if not _matches_context(state.get("context"), context):
         raise ValueError("historical evaluator context does not match")
@@ -53,10 +81,12 @@ def decode_state(
     raw_evaluations = state.get("evaluations_by_candidate")
     count = state.get("evaluation_count")
     raw_cohort = state.get("active_cohort")
+    raw_instance_results = state.get("candidate_instance_results", {})
     if (
         not isinstance(raw_archives, Mapping)
         or not isinstance(raw_genomes, Mapping)
         or not isinstance(raw_evaluations, Mapping)
+        or not isinstance(raw_instance_results, Mapping)
         or not isinstance(raw_cohort, (list, tuple))
     ):
         raise ValueError("historical evaluator state is incomplete")
@@ -65,14 +95,130 @@ def decode_state(
     archives = _restore_archives(raw_archives, context)
     genomes = _restore_genomes(raw_genomes)
     evaluations = _restore_evaluations(raw_evaluations)
+    instance_results = _restore_instance_results(raw_instance_results, context)
     active_cohort = _restore_active_cohort(raw_cohort, genomes)
     cohorts = {frozenset(archive.fronts) for archive in archives.values()}
     if len(cohorts) != 1 or next(iter(cohorts)) != set(genomes):
         raise ValueError("historical evaluator archives and genomes disagree")
     if set(evaluations) != set(genomes) or sum(evaluations.values()) != count:
         raise ValueError("historical evaluator counts and candidates disagree")
+    _validate_instance_results(instance_results, genomes, archives, legacy_verification)
     ranking = rank_archives(context, archives, active_cohort) if active_cohort else None
-    return archives, genomes, evaluations, active_cohort, ranking
+    return archives, genomes, evaluations, instance_results, active_cohort, ranking
+
+
+def _validate_instance_results(
+    results: dict[str, dict[str, CandidateInstanceResult]],
+    genomes: Mapping[str, tuple[int, ...]],
+    archives: Mapping[str, ArchiveState],
+    legacy_verification: bool,
+) -> None:
+    if legacy_verification:
+        if results:
+            raise ValueError(
+                "legacy verification state has unexpected candidate results"
+            )
+        return
+    if set(results) != set(genomes):
+        raise ValueError(
+            "historical evaluator instance results and candidates disagree"
+        )
+    for candidate, by_instance in results.items():
+        for instance, value in by_instance.items():
+            front = archives[instance].fronts[candidate]
+            if value.strong_non_dominated != len(np.unique(front, axis=0)):
+                raise ValueError(
+                    "historical evaluator strong counts disagree with fronts"
+                )
+
+
+def resolve_candidate_instance_result(
+    state: Mapping[str, object],
+    context: EvaluationContext,
+    candidate_id: str,
+    instance_id: str,
+) -> CandidateInstanceResult:
+    """Resolve one exact decision set and its counts from persisted GE state."""
+    if not isinstance(candidate_id, str) or not candidate_id.strip():
+        raise ValueError("candidate identity is required")
+    if instance_id not in context.instance_ids:
+        raise ValueError("instance identity is outside the evaluator context")
+    _, _, _, results, _, _ = decode_state(state, context)
+    try:
+        return results[candidate_id][instance_id]
+    except KeyError as error:
+        raise ValueError("candidate-instance result is unavailable") from error
+
+
+def _restore_instance_results(
+    raw: Mapping[object, object], context: EvaluationContext
+) -> dict[str, dict[str, CandidateInstanceResult]]:
+    restored = {}
+    for candidate, raw_instances in raw.items():
+        if not isinstance(candidate, str) or not isinstance(raw_instances, Mapping):
+            raise ValueError("historical evaluator candidate results are invalid")
+        if set(raw_instances) != set(context.instance_ids):
+            raise ValueError("historical evaluator candidate instances are invalid")
+        instances = {}
+        for instance, value in raw_instances.items():
+            if not isinstance(instance, str) or not isinstance(value, Mapping):
+                raise ValueError("historical evaluator instance result is invalid")
+            instances[instance] = _restore_one_instance_result(value)
+        restored[candidate] = instances
+    return restored
+
+
+def _restore_one_instance_result(
+    value: Mapping[object, object],
+) -> CandidateInstanceResult:
+    fields = {
+        "solutions",
+        "solutions_dtype",
+        "solutions_shape",
+        "weak_non_dominated",
+        "unique_solutions",
+        "strong_non_dominated",
+    }
+    if set(value) != fields:
+        raise ValueError("historical evaluator instance result is incomplete")
+    solutions = _restore_solutions(value)
+    counts = tuple(
+        value[name]
+        for name in (
+            "weak_non_dominated",
+            "unique_solutions",
+            "strong_non_dominated",
+        )
+    )
+    if any(type(count) is not int for count in counts):
+        raise ValueError("historical evaluator solution counts are invalid")
+    return CandidateInstanceResult(
+        solutions,
+        cast(int, counts[0]),
+        cast(int, counts[1]),
+        cast(int, counts[2]),
+    )
+
+
+def _restore_solutions(value: Mapping[object, object]) -> NDArray[np.generic]:
+    dtype = value["solutions_dtype"]
+    shape = value["solutions_shape"]
+    if not isinstance(dtype, str) or not isinstance(shape, (list, tuple)):
+        raise ValueError("historical evaluator solution metadata is invalid")
+    try:
+        parsed_dtype = np.dtype(dtype)
+    except TypeError as error:
+        raise ValueError("historical evaluator solution dtype is invalid") from error
+    if (
+        parsed_dtype.kind not in {"i", "u", "f"}
+        or len(shape) != 2
+        or any(type(dimension) is not int or dimension < 1 for dimension in shape)
+    ):
+        raise ValueError("historical evaluator solution metadata is invalid")
+    solutions = np.asarray(value["solutions"], dtype=parsed_dtype)
+    if solutions.shape != tuple(shape):
+        raise ValueError("historical evaluator solution shape is invalid")
+    return solutions
 
 
 def _restore_active_cohort(

@@ -1,5 +1,6 @@
 """Multi-generation GE fitness remains comparable through historical ranks."""
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
-from mohh.evaluation import EvaluationContext
+from mohh.evaluation import EvaluationContext, EvaluationResult
 from mohh.grammar import map_genome, parse_bnf
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
@@ -29,6 +30,7 @@ from mohh.search.ge import (
     resume_ge,
     run_ge,
 )
+from mohh.search.ge.evaluator_checkpoint import resolve_candidate_instance_result
 
 
 def _search_config(**values):
@@ -218,7 +220,9 @@ def _run_checkpointed_ge(grammar, config, tmp_path):
     )
     identity = CheckpointIdentity("ge-real-moead-resume", "ge-protocol-1")
     checkpoint = tmp_path / "ge-real-moead.json"
-    save_checkpoint(checkpoint, identity=identity, state=checkpoint_state(snapshots[0]))
+    save_checkpoint(
+        checkpoint, identity=identity, state=checkpoint_state(snapshots[-1])
+    )
     _, state = load_checkpoint(checkpoint, expected_identity=identity)
     resumed_evaluator, resumed_operators = _real_moead_ge_evaluator()
     resumed = resume_ge(
@@ -268,6 +272,25 @@ def test_historical_evaluator_rejects_duplicate_candidate_occurrences():
         evaluator((candidate, candidate))
 
 
+def test_incomplete_candidate_instance_data_is_rejected_before_ledger_publish():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem}, context, lambda *_: None
+    )
+    result = EvaluationResult("candidate", context, {"train-1": np.array([[1, 2]])}, 1)
+
+    with pytest.raises(ValueError, match="per-instance results"):
+        evaluator._publish([result], {"candidate": (0, 0)}, ("candidate",))
+
+    state = evaluator.snapshot_state()
+    assert state["genomes"] == {}
+    assert state["candidate_instance_results"] == {}
+
+
 def test_historical_evaluator_restores_archives_without_re_evaluation():
     grammar = parse_bnf("<start> ::= cx")
     mapping = map_genome(grammar, (0, 0))
@@ -298,7 +321,7 @@ def test_historical_evaluator_restores_archives_without_re_evaluation():
     context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
     evaluator = HistoricalPermutationEvaluator({"train-1": problem}, context, run_moea)
     fitness = evaluator(candidates)
-    state = evaluator.snapshot_state()
+    state = json.loads(json.dumps(evaluator.snapshot_state()))
     restored = HistoricalPermutationEvaluator({"train-1": problem}, context, run_moea)
 
     restored.restore_state(state)
@@ -306,6 +329,46 @@ def test_historical_evaluator_restores_archives_without_re_evaluation():
     assert restored.refresh(candidates) == fitness
     assert restored.evaluation_count == evaluator.evaluation_count == 2
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.int16, np.uint32])
+def test_checkpoint_resolves_candidate_instance_solutions_without_rounding(dtype):
+    grammar = parse_bnf("<start> ::= cx")
+    mapping = map_genome(grammar, (0, 0))
+    candidate = Individual((0, 0), mapping, candidate_id="candidate-a")
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    solutions = np.array([[1.0, 2.0]], dtype=dtype)
+    front = np.array([[1.2345678901234567, 2.0]], dtype=np.float64)
+
+    evaluator = HistoricalPermutationEvaluator(
+        {"train-1": problem},
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        lambda *_: MoeaResult(front, solutions, 1, 1, 1, 1, 1, 7, "completed"),
+    )
+    evaluator((candidate,))
+    state = json.loads(json.dumps(evaluator.snapshot_state()))
+    assert (
+        state["candidate_instance_results"]["candidate-a"]["train-1"]["solutions_dtype"]
+        == solutions.dtype.str
+    )
+    resolved = resolve_candidate_instance_result(
+        state,
+        EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1"),
+        "candidate-a",
+        "train-1",
+    )
+
+    assert state["schema"] == "ge-historical-evaluator-6"
+    assert np.array_equal(resolved.solutions, solutions)
+    assert resolved.solutions.dtype == solutions.dtype
+    assert resolved.weak_non_dominated == 1
+    assert resolved.unique_solutions == 1
+    assert resolved.strong_non_dominated == 1
+    with pytest.raises(TypeError):
+        evaluator.candidate_instance_results["candidate-a"]["train-1"] = resolved
 
 
 def test_historical_evaluator_rejects_state_for_another_context():
@@ -379,7 +442,7 @@ def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix(
     resumed = resume_ge(
         grammar,
         config,
-        snapshots[0],
+        snapshots[-1],
         seed=9,
         evaluate=resumed_evaluator,
     )
@@ -399,6 +462,7 @@ def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix(
         ("wrong_total_count", "counts and candidates"),
         ("boolean_codon", "codons"),
         ("unknown_archive", "archives are invalid"),
+        ("missing_instance_result", "candidate instances are invalid"),
     ],
 )
 def test_evaluator_restore_rejects_inconsistent_checkpoint(corruption, message):
@@ -412,6 +476,8 @@ def test_evaluator_restore_rejects_inconsistent_checkpoint(corruption, message):
         state["evaluation_count"] += 1
     elif corruption == "boolean_codon":
         state["genomes"]["checkpoint-candidate"] = [True]
+    elif corruption == "missing_instance_result":
+        state["candidate_instance_results"]["checkpoint-candidate"].clear()
     else:
         state["archives"]["unknown"] = state["archives"].pop("train-1")
     target = _populated_evaluator()

@@ -6,7 +6,10 @@ from hashlib import sha256
 
 import numpy as np
 import pytest
+from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
+from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.adapters.pymoo_problem import PymooMQAP
 from mohh.evaluation.final import (
     FRAME_METHODS,
     FinalObservation,
@@ -20,7 +23,10 @@ from mohh.experiments import (
     publish_final_evaluation,
     publish_final_evaluation_series,
 )
+from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.moea.checkpoints import MoeaCheckpoint
+from mohh.operators.permutation import permutation_pair
+from mohh.problems.mqap import MQAP
 
 
 def _observation(candidate, method, instance, repetition, front):
@@ -614,6 +620,71 @@ def test_moea_checkpoints_expand_and_persist_both_budget_counters(tmp_path):
     assert saved["requested_evaluations"] == 100
     assert saved["objective_evaluations"] == 104
     assert saved["checkpoint_generation"] == 2
+
+
+def test_one_runner_execution_captures_paired_budget_observations(monkeypatch):
+    class NoMutation(Mutation):  # type: ignore[misc]
+        def _do(self, problem, values, **kwargs):  # type: ignore[no-untyped-def]
+            return values
+
+    import mohh.moea.moead as moead_module
+
+    original_minimize = moead_module.minimize
+    runner_calls = 0
+
+    def count_runner_calls(*args, **kwargs):
+        nonlocal runner_calls
+        runner_calls += 1
+        return original_minimize(*args, **kwargs)
+
+    monkeypatch.setattr(moead_module, "minimize", count_runner_calls)
+    problem = MQAP(
+        np.asarray([[0, 1], [1, 0]]),
+        np.asarray([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    result = MoeadAdapter(
+        PermutationCrossover(permutation_pair("cx")), NoMutation()
+    ).run(
+        PymooMQAP(problem),
+        MoeadConfig(
+            partitions=1,
+            neighbors=2,
+            generations=2,
+            evaluation_budgets=(2, 4, 100),
+        ),
+        seed=42,
+    )
+    template = replace(
+        _observations()[0],
+        initial_population=result.initial_population,
+        initial_objectives=result.initial_objectives,
+        population_size=result.population_size,
+    )
+
+    observations = observations_from_checkpoints(
+        template,
+        {2: "budget-2", 4: "budget-4"},
+        result.checkpoints,
+    )
+
+    assert runner_calls == 1
+    assert len(observations) == 2
+    assert {item.run_id for item in observations} == {template.run_id}
+    assert {item.budget_id for item in observations} == {"budget-2", "budget-4"}
+    assert np.array_equal(
+        observations[0].initial_population, observations[1].initial_population
+    )
+    assert np.array_equal(
+        observations[0].initial_objectives, observations[1].initial_objectives
+    )
+    unavailable = next(
+        item for item in result.checkpoints if item.requested_evaluations == 100
+    )
+    assert not unavailable.captured
+    assert unavailable.front is None
+    assert unavailable.solutions is None
+    with pytest.raises(ValueError, match="was not captured"):
+        observations_from_checkpoints(template, {100: "budget-100"}, result.checkpoints)
 
 
 def test_final_evaluation_series_keeps_budget_scales_independent(tmp_path, monkeypatch):

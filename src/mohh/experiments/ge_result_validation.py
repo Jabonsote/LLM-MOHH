@@ -22,8 +22,11 @@ def validate_result_summary(
     *,
     require_representatives: bool = False,
     require_extended_results: bool = False,
+    allow_legacy_verification: bool = False,
 ) -> bool:
-    ranking = _ranking_from_state(state.evaluation_state, config)
+    ranking = _ranking_from_state(
+        state.evaluation_state, config, allow_legacy_verification
+    )
     return ranking is not None and _matches(
         state,
         checkpoint,
@@ -35,7 +38,9 @@ def validate_result_summary(
     )
 
 
-def _ranking_from_state(state: Any, config: dict[str, Any]) -> Any:
+def _ranking_from_state(
+    state: Any, config: dict[str, Any], allow_legacy_verification: bool
+) -> Any:
     if state is None:
         return None
     moea = config["moea"]
@@ -47,7 +52,9 @@ def _ranking_from_state(state: Any, config: dict[str, Any]) -> Any:
         config["seed"],
         config_id({"moea": moea["name"], "parameters": moea["parameters"]}),
     )
-    *_, ranking = decode_state(state, context)
+    *_, ranking = decode_state(
+        state, context, allow_legacy_verification=allow_legacy_verification
+    )
     return ranking
 
 

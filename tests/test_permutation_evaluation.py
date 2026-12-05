@@ -51,11 +51,37 @@ def test_injected_operators_produce_shared_evaluation_contract() -> None:
     assert first.evaluations > 0
     assert first.context == second.context
     assert all(front.shape[1] == 2 for front in first.fronts.values())
+    assert set(first.instance_results or {}) == {"a", "b"}
 
     snapshot = rank_evaluations((first, second))
     assert snapshot.candidate_ids == ("cx", "ox")
     assert set(snapshot.fitness) == {"cx", "ox"}
     assert set(snapshot.instance_ranks) == {"a", "b"}
+
+
+def test_evaluation_retains_exact_decision_set_and_reference_counts():
+    context = EvaluationContext("run", ("a",), "moead", 3, "budget")
+    solutions = np.array(
+        [[0.12345678901234566, 1.0], [0.12345678901234566, 1.0], [2.0, 3.0]],
+        dtype=np.float64,
+    )
+    front = np.array([[1.0, 2.0], [1.0, 2.0], [2.0, 1.0]])
+
+    result = evaluate_permutation_operator(
+        "candidate",
+        cycle_pair,
+        {"a": _problem(1)},
+        context,
+        lambda *_: MoeaResult(front, solutions, 1, 1, 1, 1, 3, 3, "completed"),
+    )
+
+    details = result.instance_results["a"]
+    assert details.solutions.dtype == solutions.dtype
+    assert details.solutions.shape == solutions.shape
+    assert np.array_equal(details.solutions, solutions)
+    assert not details.solutions.flags.writeable
+    assert (details.weak_non_dominated, details.unique_solutions) == (3, 2)
+    assert details.strong_non_dominated == 2
 
 
 def test_permutation_cohort_uses_shared_ranking_context():

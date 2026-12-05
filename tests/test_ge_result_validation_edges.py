@@ -10,6 +10,8 @@ import pytest
 from mohh.cli import main
 from mohh.experiments.ge_verification import artifact_hash, verify_run
 from mohh.infrastructure.checkpoints.codec import digest, encode
+from mohh.infrastructure.checkpoints.ge import load_checkpoint
+from mohh.infrastructure.checkpoints.models import CheckpointIdentity
 
 
 def _write_configuration(directory: Path) -> Path:
@@ -23,8 +25,8 @@ def _write_configuration(directory: Path) -> Path:
             "generations": 1,
             "tournament_size": 1,
             "offspring_size": 1,
-            "mutation_probability": 0.0,
-            "reject_duplicate_phenotypes": False,
+            "mutation_probability": 1.0,
+            "reject_duplicate_phenotypes": True,
         },
         "instances": [
             {
@@ -91,6 +93,27 @@ def _rewrite_checkpoint(
     checkpoint["checkpoint_sha256"] = digest(encode(unsigned))
     checkpoint_path.write_text(json.dumps(checkpoint), encoding="utf-8")
     document["checkpoint"]["sha256"] = checkpoint["checkpoint_sha256"]
+
+
+def _downgrade_checkpoint(
+    directory: Path,
+    document: dict[str, Any],
+    schema: str = "ge-checkpoint-9",
+    protocol: str = "ge-search-1",
+) -> None:
+    def downgrade(checkpoint: dict[str, Any]) -> None:
+        checkpoint["schema"] = schema
+        checkpoint["identity"]["protocol_version"] = protocol
+        search_config = checkpoint["state"]["search_config"]
+        if schema == "ge-checkpoint-9":
+            search_config.pop("rejection_attempt_factor")
+        if schema in {"ge-checkpoint-9", "ge-checkpoint-10"}:
+            search_config.pop("reject_duplicate_phenotypes")
+        evaluation = checkpoint["state"]["evaluation_state"]
+        evaluation["schema"] = "ge-historical-evaluator-5"
+        evaluation.pop("candidate_instance_results")
+
+    _rewrite_checkpoint(directory, document, downgrade)
 
 
 @pytest.mark.parametrize(
@@ -184,6 +207,7 @@ def test_result_rejects_representatives_that_do_not_match_elite_indices(
 
 def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
     document = _read_run(run_copy)
+    _downgrade_checkpoint(run_copy, document)
     document["schema"] = "ge-run-1"
     document["result"].pop("representatives")
     document["result"].pop("instance_results")
@@ -196,6 +220,7 @@ def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
 
 def test_verifier_keeps_ge_run_v2_compatibility(run_copy: Path) -> None:
     document = _read_run(run_copy)
+    _downgrade_checkpoint(run_copy, document)
     document["schema"] = "ge-run-2"
     document["result"].pop("instance_results")
     for individual in document["result"]["population"]:
@@ -203,6 +228,47 @@ def test_verifier_keeps_ge_run_v2_compatibility(run_copy: Path) -> None:
     _write_run(run_copy, document)
 
     assert verify_run(run_copy)
+
+
+@pytest.mark.parametrize(
+    ("run_schema", "checkpoint_schema", "protocol"),
+    (
+        ("ge-run-1", "ge-checkpoint-9", "ge-search-1"),
+        ("ge-run-2", "ge-checkpoint-10", "ge-search-2"),
+        ("ge-run-3", "ge-checkpoint-11", "ge-search-4"),
+    ),
+)
+def test_verifier_reads_legacy_run_checkpoint_without_enabling_resume(
+    run_copy: Path, run_schema: str, checkpoint_schema: str, protocol: str
+) -> None:
+    document = _read_run(run_copy)
+    _downgrade_checkpoint(run_copy, document, checkpoint_schema, protocol)
+    document["schema"] = run_schema
+    if run_schema in {"ge-run-1", "ge-run-2"}:
+        document["result"].pop("instance_results")
+        for individual in document["result"]["population"]:
+            individual.pop("mapping")
+    if run_schema == "ge-run-1":
+        document["result"].pop("representatives")
+    _write_run(run_copy, document)
+
+    assert verify_run(run_copy)
+    with pytest.raises(ValueError, match="unsupported checkpoint schema"):
+        load_checkpoint(
+            run_copy / document["checkpoint"]["path"],
+            expected_identity=CheckpointIdentity(document["experiment_id"], protocol),
+        )
+
+
+def test_verifier_rejects_unsupported_checkpoint_schema_protocol_pair(
+    run_copy: Path,
+) -> None:
+    document = _read_run(run_copy)
+    _downgrade_checkpoint(run_copy, document, "ge-checkpoint-9", "ge-search-2")
+    document["schema"] = "ge-run-3"
+    _write_run(run_copy, document)
+
+    assert not verify_run(run_copy)
 
 
 @pytest.mark.parametrize(

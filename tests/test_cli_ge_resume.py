@@ -4,7 +4,7 @@ import hashlib
 import json
 
 import pytest
-from test_cli_ge import _configuration
+from test_cli_ge import _configuration, _latest_checkpoint
 
 from mohh.cli import main
 from mohh.experiments.ge_verification import verify_run
@@ -29,13 +29,13 @@ def _interrupt_after_checkpoint(monkeypatch, checkpoint_generation=1):
     monkeypatch.setattr(cli_ge, "run_configured_ge", interrupt)
 
 
-def _create_interrupted(tmp_path, monkeypatch, capsys):
+def _create_interrupted(tmp_path, monkeypatch, capsys, checkpoint_generation=1):
     configuration = _configuration(tmp_path)
     raw = json.loads(configuration.read_text(encoding="utf-8"))
     raw["search"]["generations"] = 3
     configuration.write_text(json.dumps(raw), encoding="utf-8")
     source = tmp_path / "interrupted"
-    _interrupt_after_checkpoint(monkeypatch)
+    _interrupt_after_checkpoint(monkeypatch, checkpoint_generation)
     with pytest.raises(RuntimeError, match="synthetic interruption"):
         main(
             [
@@ -93,11 +93,30 @@ def test_resume_case_use_continues_from_serialized_checkpoint(
     assert verify_run(output)
 
 
+def test_ge_cli_publishes_and_resumes_generation_zero_checkpoint(
+    tmp_path, monkeypatch, capsys
+):
+    source = _create_interrupted(tmp_path, monkeypatch, capsys, checkpoint_generation=0)
+
+    from mohh.experiments.ge_resume_state import load_interrupted_run
+
+    interrupted = load_interrupted_run(source)
+    assert interrupted.snapshot.generation == 0
+    assert interrupted.snapshot.variation_events == ()
+
+    output = tmp_path / "generation-zero-resumed"
+    assert (
+        main(["search", "ge", "resume", str(source), "--output-dir", str(output)]) == 0
+    )
+    capsys.readouterr()
+    assert verify_run(output)
+
+
 def test_resume_rejects_changed_checkpoint_without_consuming_source(
     tmp_path, monkeypatch, capsys
 ):
     source = _create_interrupted(tmp_path, monkeypatch, capsys)
-    checkpoint = next((source / "checkpoints").glob("generation-*.json"))
+    checkpoint = _latest_checkpoint(source / "checkpoints")
     checkpoint.write_text("{}", encoding="utf-8")
     before = checkpoint.read_bytes()
 
@@ -111,9 +130,11 @@ def test_resume_rejects_changed_checkpoint_without_consuming_source(
     assert "checkpoint hash" in capsys.readouterr().err
 
 
-def test_resume_rejects_symlinked_checkpoint(tmp_path, monkeypatch, capsys):
+def test_resume_falls_back_when_latest_checkpoint_is_symlinked(
+    tmp_path, monkeypatch, capsys
+):
     source = _create_interrupted(tmp_path, monkeypatch, capsys)
-    checkpoint = next((source / "checkpoints").glob("generation-*.json"))
+    checkpoint = _latest_checkpoint(source / "checkpoints")
     moved = checkpoint.with_suffix(".copy")
     moved.write_bytes(checkpoint.read_bytes())
     checkpoint.unlink()
@@ -121,8 +142,8 @@ def test_resume_rejects_symlinked_checkpoint(tmp_path, monkeypatch, capsys):
 
     from mohh.experiments.ge_resume_state import load_interrupted_run
 
-    with pytest.raises(ValueError, match="no valid GE checkpoint"):
-        load_interrupted_run(source)
+    run = load_interrupted_run(source)
+    assert run.snapshot.generation == 0
 
 
 def test_resume_rejects_completed_run(tmp_path, monkeypatch, capsys):

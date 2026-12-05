@@ -60,14 +60,33 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
 def test_ge_generation_observer_receives_checkpointable_snapshots():
     grammar = parse_bnf("<start> ::= cx | pmx")
     snapshots = []
+    evaluator_calls = []
+
+    def evaluate(population):
+        evaluator_calls.append(tuple(item.candidate_id for item in population))
+        return tuple(float(i) for i, _ in enumerate(population))
+
+    def observe(snapshot):
+        if snapshot.generation == 0:
+            assert len(evaluator_calls) == 1
+            assert all(
+                candidate_id.startswith("initial:")
+                for candidate_id in evaluator_calls[0]
+            )
+            assert snapshot.variation_events == ()
+        snapshots.append(snapshot)
+
     run_ge(
         grammar,
         _search_config(population_size=2, genome_length=2, generations=2),
         seed=4,
-        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
-        on_generation=snapshots.append,
+        evaluate=evaluate,
+        on_generation=observe,
     )
-    assert [item.generation for item in snapshots] == [1, 2]
+    assert [item.generation for item in snapshots] == [0, 1, 2]
+    assert snapshots[0].evaluations == 2
+    assert snapshots[0].variation_events == ()
+    assert all(item.fitness is not None for item in snapshots[0].population)
     assert snapshots[-1].evaluations == 10
     assert snapshots[-1].rng_state
     assert len(snapshots[-1].variation_events) == 2
@@ -348,11 +367,11 @@ def test_ge_snapshot_rejects_incomplete_variation_history():
         on_generation=snapshots.append,
     )
     with pytest.raises(ValueError, match="variation history"):
-        type(snapshots[0])(
-            snapshots[0].generation,
-            snapshots[0].population,
-            snapshots[0].evaluations,
-            snapshots[0].rng_state,
+        type(snapshots[-1])(
+            snapshots[-1].generation,
+            snapshots[-1].population,
+            snapshots[-1].evaluations,
+            snapshots[-1].rng_state,
             (),
         )
 
@@ -920,14 +939,17 @@ def test_ge_budget_counts_initial_and_generation_cohorts(generations, offspring_
     assert result.generations == generations
     assert result.evaluations == expected_evaluations
     assert len(result.variation_events) == generations
-    assert len(snapshots) == generations
+    assert len(snapshots) == generations + 1
     assert [len(cohort) for cohort in evaluator_calls] == [
         config.population_size,
         *[config.population_size + offspring_size] * generations,
     ]
     assert [snapshot.evaluations for snapshot in snapshots] == [
-        config.population_size + index * (config.population_size + offspring_size)
-        for index in range(1, generations + 1)
+        config.population_size,
+        *[
+            config.population_size + index * (config.population_size + offspring_size)
+            for index in range(1, generations + 1)
+        ],
     ]
 
 
@@ -988,10 +1010,10 @@ def test_ge_evaluation_failure_does_not_publish_partial_generation():
             on_generation=snapshots.append,
         )
 
-    assert [snapshot.generation for snapshot in snapshots] == [1]
-    assert snapshots[0].evaluations == 10
-    assert len(snapshots[0].population) == config.population_size
-    assert len(snapshots[0].variation_events) == 1
+    assert [snapshot.generation for snapshot in snapshots] == [0, 1]
+    assert snapshots[-1].evaluations == 10
+    assert len(snapshots[-1].population) == config.population_size
+    assert len(snapshots[-1].variation_events) == 1
 
 
 def _evaluated_individual(grammar, candidate_id, codon, fitness):

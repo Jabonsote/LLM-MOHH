@@ -43,6 +43,21 @@ sandbox real, los proveedores de pago, SLURM, la evaluación final y los
 experimentos completos siguen sin demostrarse. Las pruebas sintéticas y de
 contrato no se contabilizan como caracterización histórica.
 
+Los checkpoints GE v12 conservan decision sets sin redondeo y sus conteos
+por candidato e instancia dentro del estado del evaluador v6. Se resuelven
+desde la referencia de checkpoint en `run.json`; el resumen no duplica las
+matrices. El volumen crece con la suma de filas del decision set por anchura
+de representación e instancias, y los snapshots completos posteriores vuelven
+a serializar el histórico acumulado. Para búsquedas grandes, medir disco y
+tiempo de serialización antes de aumentar población o generaciones.
+
+Los conteos siguen las fórmulas del código de referencia: `weak_non_dominated`
+es el número de filas recibidas; `unique_solutions` cuenta filas de decisión
+únicas; `strong_non_dominated` cuenta filas objetivo únicas. En LLM-MOHH se
+calculan sobre las matrices entregadas por `MoeaResult`; adaptadores que
+pre-deduplican su frente no permiten recuperar multiplicidades previas que no
+forman parte de ese contrato.
+
 ## Puertas siguientes
 
 Cerrar la configuración de instancias externas y los flujos GE/LLaMEA

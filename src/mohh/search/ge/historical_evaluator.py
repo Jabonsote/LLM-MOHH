@@ -1,9 +1,10 @@
 """Stateful per-run evaluator using the shared historical ranking protocol."""
 
 from collections.abc import Mapping
+from types import MappingProxyType
 
 from mohh.evaluation import EvaluationContext
-from mohh.evaluation.contracts import EvaluationResult
+from mohh.evaluation.contracts import CandidateInstanceResult, EvaluationResult
 from mohh.evaluation.history import HistoricalRankingLedger
 from mohh.evaluation.permutation import MoeaRunner, evaluate_permutation_operator
 from mohh.grammar import interpret_permutation
@@ -33,6 +34,9 @@ class HistoricalPermutationEvaluator:
         self._ledger = HistoricalRankingLedger(context)
         self._genomes: dict[str, tuple[int, ...]] = {}
         self._evaluations_by_candidate: dict[str, int] = {}
+        self._instance_results_by_candidate: dict[
+            str, dict[str, CandidateInstanceResult]
+        ] = {}
         self._ranking: RankingSnapshot | None = None
         self._active_cohort: tuple[str, ...] = ()
 
@@ -82,6 +86,18 @@ class HistoricalPermutationEvaluator:
         """Latest immutable ranking for the active cohort."""
         return self._ranking
 
+    @property
+    def candidate_instance_results(
+        self,
+    ) -> Mapping[str, Mapping[str, CandidateInstanceResult]]:
+        """Exact decision sets and source count metrics keyed by candidate."""
+        return MappingProxyType(
+            {
+                candidate: MappingProxyType(dict(instances))
+                for candidate, instances in self._instance_results_by_candidate.items()
+            }
+        )
+
     def snapshot_state(self) -> Mapping[str, object]:
         """Serialize ranking history without provider or executable objects."""
         return encode_state(
@@ -91,16 +107,18 @@ class HistoricalPermutationEvaluator:
             self._evaluations_by_candidate,
             self.evaluation_count,
             self._active_cohort,
+            self._instance_results_by_candidate,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore and validate historical state before a resumed search."""
-        archives, genomes, evaluations, active_cohort, ranking = decode_state(
-            state, self._context
+        archives, genomes, evaluations, instance_results, active_cohort, ranking = (
+            decode_state(state, self._context)
         )
         self._ledger.restore(archives)
         self._genomes = genomes
         self._evaluations_by_candidate = evaluations
+        self._instance_results_by_candidate = instance_results
         self._active_cohort = active_cohort
         self._ranking = ranking
 
@@ -154,11 +172,19 @@ class HistoricalPermutationEvaluator:
         identities: Mapping[str, tuple[int, ...]],
         active_cohort: tuple[str, ...],
     ) -> None:
+        prepared_results = {}
+        for result in pending:
+            if result.instance_results is None:
+                raise ValueError("GE evaluations must retain per-instance results")
+            if set(result.instance_results) != set(self._context.instance_ids):
+                raise ValueError("GE evaluation instance results are incomplete")
+            prepared_results[result.candidate_id] = dict(result.instance_results)
         ranking = self._ledger.publish(tuple(pending), active_cohort)
         self._genomes.update(identities)
         self._evaluations_by_candidate.update(
             {result.candidate_id: result.evaluations for result in pending}
         )
+        self._instance_results_by_candidate.update(prepared_results)
         self._active_cohort = active_cohort
         self._ranking = ranking
 

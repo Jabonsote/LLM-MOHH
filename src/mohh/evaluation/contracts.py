@@ -13,6 +13,39 @@ Candidate = TypeVar("Candidate")
 
 
 @dataclass(frozen=True)
+class CandidateInstanceResult:
+    """Unrounded decision set and reference counts for one candidate/instance."""
+
+    solutions: NDArray[np.generic]
+    weak_non_dominated: int
+    unique_solutions: int
+    strong_non_dominated: int
+
+    def __post_init__(self) -> None:
+        solutions = np.array(self.solutions, copy=True)
+        if solutions.ndim != 2 or not len(solutions):
+            raise ValueError("candidate solutions must be a nonempty matrix")
+        if (
+            not np.issubdtype(solutions.dtype, np.number)
+            or not np.isfinite(solutions).all()
+        ):
+            raise ValueError("candidate solutions must contain finite numeric values")
+        counts = (
+            self.weak_non_dominated,
+            self.unique_solutions,
+            self.strong_non_dominated,
+        )
+        if any(type(value) is not int or value < 1 for value in counts):
+            raise ValueError("candidate solution counts must be positive integers")
+        if self.weak_non_dominated != len(solutions):
+            raise ValueError("weak count must match the stored decision set")
+        if self.unique_solutions != len(np.unique(solutions, axis=0)):
+            raise ValueError("unique count must match the stored decision set")
+        solutions.setflags(write=False)
+        object.__setattr__(self, "solutions", solutions)
+
+
+@dataclass(frozen=True)
 class EvaluationSubject(Generic[Candidate]):
     """Stable occurrence identity bound to a candidate content fingerprint."""
 
@@ -92,6 +125,7 @@ class EvaluationResult:
     fronts: Mapping[str, NDArray[np.float64]]
     evaluations: int
     status: str = "completed"
+    instance_results: Mapping[str, CandidateInstanceResult] | None = None
 
     @property
     def instance_seeds(self) -> Mapping[str, int]:
@@ -113,13 +147,36 @@ class EvaluationResult:
             raise ValueError("evaluations must be a non-negative integer")
         if not isinstance(self.status, str) or not self.status.strip():
             raise ValueError("evaluation status is required")
-        if not isinstance(self.fronts, Mapping):
-            raise ValueError("evaluation fronts must be a mapping")
-        copied = {
-            instance_id: _readonly_front(front)
-            for instance_id, front in self.fronts.items()
-        }
-        object.__setattr__(self, "fronts", MappingProxyType(copied))
+        fronts = _freeze_fronts(self.fronts)
+        object.__setattr__(self, "fronts", fronts)
+        details = _freeze_instance_results(self.instance_results, fronts)
+        object.__setattr__(self, "instance_results", details)
+
+
+def _freeze_fronts(
+    fronts: Mapping[str, NDArray[np.float64]],
+) -> Mapping[str, NDArray[np.float64]]:
+    if not isinstance(fronts, Mapping):
+        raise ValueError("evaluation fronts must be a mapping")
+    return MappingProxyType(
+        {instance_id: _readonly_front(front) for instance_id, front in fronts.items()}
+    )
+
+
+def _freeze_instance_results(
+    values: Mapping[str, CandidateInstanceResult] | None,
+    fronts: Mapping[str, NDArray[np.float64]],
+) -> Mapping[str, CandidateInstanceResult] | None:
+    if values is None:
+        return None
+    if not isinstance(values, Mapping) or set(values) != set(fronts):
+        raise ValueError("instance results must match evaluated fronts")
+    for instance, value in values.items():
+        if not isinstance(value, CandidateInstanceResult):
+            raise ValueError("instance result has an invalid type")
+        if value.strong_non_dominated != len(np.unique(fronts[instance], axis=0)):
+            raise ValueError("strong count must match the objective front")
+    return MappingProxyType(dict(values))
 
 
 def _readonly_front(front: NDArray[np.float64]) -> NDArray[np.float64]:

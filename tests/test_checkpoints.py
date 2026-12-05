@@ -91,7 +91,7 @@ def test_checkpoint_round_trip_preserves_rejection_policy(tmp_path):
         reject_duplicate_phenotypes=True,
     )
     state = replace(_state(), search_config=config)
-    identity = CheckpointIdentity("retry-policy", "ge-search-4")
+    identity = CheckpointIdentity("retry-policy", "ge-search-5")
     path = tmp_path / "retry-policy.checkpoint.json"
 
     save_checkpoint(path, identity=identity, state=state)
@@ -444,16 +444,20 @@ def test_persisted_ge_snapshot_resumes_identically(tmp_path):
         evaluate=evaluate,
         on_generation=snapshots.append,
     )
+    assert snapshots[0].generation == 0
+    assert snapshots[0].variation_events == ()
+    assert len(snapshots[0].population) == config.population_size
     identity = CheckpointIdentity("ge-reproducibility")
     path = tmp_path / "ge.checkpoint.json"
     save_checkpoint(
         path,
         identity=identity,
-        state=checkpoint_state(snapshots[1]),
+        state=checkpoint_state(snapshots[0]),
     )
     _, state = load_checkpoint(path, expected_identity=identity)
     assert state.search_config == config
-    assert state.grammar_fingerprint == snapshots[1].grammar_fingerprint
+    assert state.generation == 0
+    assert state.grammar_fingerprint == snapshots[0].grammar_fingerprint
     resumed = resume_ge(
         grammar,
         config,

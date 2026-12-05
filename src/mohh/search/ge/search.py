@@ -40,6 +40,20 @@ def run_ge(
         candidate_validator=candidate_validator,
     )
     population, evaluations = _evaluate(population, evaluate)
+    if on_generation is not None:
+        on_generation(
+            _generation_snapshot(
+                generation=0,
+                population=population,
+                evaluations=evaluations,
+                rng=rng,
+                events=(),
+                seed=seed,
+                config=config,
+                grammar_fingerprint=fingerprint_grammar(grammar),
+                evaluate=evaluate,
+            )
+        )
     return _continue_ge(
         grammar,
         config,
@@ -94,19 +108,17 @@ def _continue_ge(
         population = replace(evaluated_parents, evaluated_children)
         evaluations += evaluated_count
         if on_generation is not None:
-            evaluation_state = _snapshot_evaluator(evaluate)
             on_generation(
-                GEGenerationSnapshot(
-                    generation + 1,
-                    population,
-                    evaluations,
-                    rng.bit_generator.state,
-                    tuple(events),
-                    seed,
-                    config.codon_values,
-                    config,
-                    grammar_fingerprint,
-                    evaluation_state,
+                _generation_snapshot(
+                    generation=generation + 1,
+                    population=population,
+                    evaluations=evaluations,
+                    rng=rng,
+                    events=tuple(events),
+                    seed=seed,
+                    config=config,
+                    grammar_fingerprint=grammar_fingerprint,
+                    evaluate=evaluate,
                 )
             )
     return GESearchResult(
@@ -145,6 +157,32 @@ def _evaluate(
 def _snapshot_evaluator(evaluate: Evaluator) -> Mapping[str, object] | None:
     snapshot = getattr(evaluate, "snapshot_state", None)
     return snapshot() if callable(snapshot) else None
+
+
+def _generation_snapshot(
+    *,
+    generation: int,
+    population: tuple[Individual, ...],
+    evaluations: int,
+    rng: np.random.Generator,
+    events: tuple[GEVariationEvent, ...],
+    seed: int,
+    config: GESearchConfig,
+    grammar_fingerprint: str,
+    evaluate: Evaluator,
+) -> GEGenerationSnapshot:
+    return GEGenerationSnapshot(
+        generation,
+        population,
+        evaluations,
+        rng.bit_generator.state,
+        events,
+        seed,
+        config.codon_values,
+        config,
+        grammar_fingerprint,
+        _snapshot_evaluator(evaluate),
+    )
 
 
 def _objective_evaluations(evaluate: Evaluator) -> int | None:

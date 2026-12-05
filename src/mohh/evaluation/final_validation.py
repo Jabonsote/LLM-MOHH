@@ -49,7 +49,6 @@ def _configuration_identity(item: FinalObservation) -> tuple[object, ...]:
         item.crossover_probability,
         item.mutation_probability,
         item.sampling_configuration_id,
-        item.sampling_seed,
     )
 
 
