@@ -24,3 +24,23 @@ class InvalidProposalError(ValueError):
             raise ValueError("proposal retryable status must be boolean or unknown")
         self.retryable = retryable
         super().__init__(f"proposal {stage} failed ({cause_type})")
+
+
+class LLaMEAEvaluationError(RuntimeError):
+    """A cohort could not be scored; callers must not invent candidate fitness."""
+
+    def __init__(self, candidate_ids: tuple[str, ...], cause_type: str) -> None:
+        if (
+            not isinstance(candidate_ids, tuple)
+            or not candidate_ids
+            or any(
+                not isinstance(candidate_id, str) or not candidate_id.strip()
+                for candidate_id in candidate_ids
+            )
+        ):
+            raise ValueError("evaluation failure candidate IDs are invalid")
+        if not isinstance(cause_type, str) or not cause_type.strip():
+            raise ValueError("evaluation failure cause type is required")
+        self.candidate_ids = candidate_ids
+        self.cause_type = cause_type
+        super().__init__(f"candidate cohort evaluation failed ({cause_type})")

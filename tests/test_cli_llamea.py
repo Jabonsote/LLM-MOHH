@@ -62,10 +62,26 @@ def test_parser_exposes_public_llamea_validate_and_run_commands(tmp_path):
     run = parser.parse_args(
         ["search", "llamea", "run", str(config), "--output-dir", str(tmp_path)]
     )
+    resume = parser.parse_args(
+        [
+            "search",
+            "llamea",
+            "resume",
+            str(tmp_path / "source-run"),
+            "--configuration",
+            str(config),
+            "--output-dir",
+            str(tmp_path / "resumed"),
+        ]
+    )
 
     assert (validate.search_method, validate.llamea_action) == ("llamea", "validate")
     assert (run.search_method, run.llamea_action) == ("llamea", "run")
     assert run.output_dir == tmp_path
+    assert (resume.search_method, resume.llamea_action) == ("llamea", "resume")
+    assert resume.run_dir == tmp_path / "source-run"
+    assert resume.configuration == config
+    assert resume.output_dir == tmp_path / "resumed"
 
 
 def test_parser_requires_output_directory_for_run():
@@ -190,3 +206,46 @@ def test_run_uses_json_config_and_prints_result_and_output_path(
         "output_dir": str(output),
         "status": "completed",
     }
+
+
+def test_resume_reuses_configuration_and_reports_source_run(
+    tmp_path, capsys, monkeypatch
+):
+    import mohh.experiments.llamea as llamea
+
+    config_path = _write_configuration(tmp_path)
+    source_run = tmp_path / "source-run"
+    output = tmp_path / "resumed"
+    observed = {}
+
+    def fake_run(config, **kwargs):
+        observed["config"] = config
+        observed.update(kwargs)
+        return SimpleNamespace(
+            iterations=2,
+            incumbent=SimpleNamespace(artifact_sha256="b" * 64),
+        )
+
+    monkeypatch.setattr(llamea, "run_llamea_experiment", fake_run)
+
+    assert (
+        main(
+            [
+                "search",
+                "llamea",
+                "resume",
+                str(source_run),
+                "--configuration",
+                str(config_path),
+                "--output-dir",
+                str(output),
+            ]
+        )
+        == 0
+    )
+
+    result = json.loads(capsys.readouterr().out)
+    assert observed["configuration_directory"] == tmp_path
+    assert observed["output_root"] == output
+    assert observed["resume_from"] == source_run
+    assert result["resumed_from"] == str(source_run)

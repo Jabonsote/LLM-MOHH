@@ -45,27 +45,30 @@ HEAD al iniciar cada actividad.
 | Fitness común Morales | PARTIAL | Diferencial por instancia, archivo, nadir, HV, ranks, empates y media de ranks contra el código fijado |
 | Contexto compartido | PARTIAL | Incluir todas las condiciones que cambian resultados y demostrar poblaciones iniciales efectivamente emparejadas |
 | LLaMEA end-to-end | PARTIAL | Priors opcionales, generación, extracción, evaluación común, ranking conjunto, aceptación, persistencia y reanudación |
-| Strong priors | NOT_IMPLEMENTED | `run_llamea()` recibe un candidato inicial; no existe catálogo, evaluación conjunta ni selección del incumbente entre priors |
+| Strong priors | PARTIAL | La configuración permite priors relativos; el runner evalúa inicial+priors juntos, selecciona el menor score y persiste el screening. La recuperación reinicia la cohorte completa en un run con lineage, validando identidad y artefactos; sigue pendiente el reanálisis por candidato |
 | Estrategias generativas | UNVERIFIED | Recuperar/refactorizar `create` y `refine`; registrar por separado la fuente del prompt y el incumbente con el que compite la propuesta |
-| Feedback habilitado | PARTIAL | El renderer predeterminado ahora agrega snapshot y scores al prompt; faltan escalado de contexto y validación experimental con proveedores/replay |
-| Feedback deshabilitado | PARTIAL | Se usa el prompt base y se omite el renderer de feedback; falta probar filtración indirecta por historial, nombres, instrucciones y resultados |
+| Feedback habilitado | PARTIAL | El prompt incluye ID del snapshot/scores y el resultado persiste contexto/valores; faltan escalado y validación con proveedores/replay |
+| Feedback deshabilitado | PARTIAL | Persiste motivo y repair metadata sin scores; falta validar filtración indirecta por historial, nombres, instrucciones y resultados |
 | Fallos LLM | PARTIAL | Truncado, error proveedor, parseo, contrato, política de seguridad, ejecución y fallo MOEA tienen estados distintos; preservar incumbente y continuar si procede |
 | Selección LLaMEA | PARTIAL | Comparar padre e hijo en un único snapshot; persistir decisión ante aceptación y rechazo; aplicar política explícita de empate |
-| Priors y fitness | UNVERIFIED | Prohibir atribuir al prior el score del incumbente o reutilizar rank de cohorte previa |
+| Priors y fitness | PARTIAL | Scores de screening separados del score de búsqueda; falta reanálisis detallado y reanudación de priors sin repetir MOEA |
 | Costos y presupuestos | PARTIAL | Contabilizar solicitud lógica, intentos, respuestas, tokens, coste, candidatos y evaluaciones objetivo; terminar controladamente |
 | Proveedores | PARTIAL | Verificar Ollama, vLLM y proveedores soportados, parámetros/endpoint, retries, timeout, respuesta, uso, replay y reanudación |
 | Cooperación | PARTIAL | La evaluación por lotes calcula snapshots separados y agrega fitness, pero no hay ledger persistente cooperativo por MOEA/instancia |
 | Persistencia de búsqueda | PARTIAL | Reconstruir incumbente/propuesta, frentes, archivo, nadir, HV/ranks, snapshot, decisión, genealogía y costes sin repetir MOEA/LLM |
-| Artefactos de operador | BLOCKED | Identidad content-addressed ligada al contenido real; exportación GE/LLaMEA común; resolver y ejecución con aislamiento |
+| Artefactos de operador | PARTIAL | GE exporta representantes content-addressed y la CLI final resuelve artefactos GE/LLaMEA por hash; falta validar el ciclo de producción completo y sandbox/IPC extremo a extremo |
 | Evaluación final | PARTIAL | Cuatro marcos, pooling de evaluadores, dimensiones completas, población común, presupuestos, mediana superior y diferencial con Morales |
 
 ## Auditoría paralela del HEAD `9ec7df0`
 
 La revisión de priors y cooperación confirmó lo siguiente:
 
-- **Strong priors: NOT_IMPLEMENTED.** `run_llamea()` acepta un solo candidato
-  inicial. Los archivos de referencia en `plan/ref-cluster/` no constituyen
-  funcionalidad de producción. El loop (1+1) existente sí puede reutilizarse.
+- **Strong priors: PARTIAL.** La configuración acepta fuentes opcionales,
+  evalúa candidato inicial y priors en una sola cohorte, selecciona el menor
+  score y conserva el reporte/hash de cada fuente. El seleccionado se vuelve a
+  evaluar como `llamea:initial`, por lo que su score de screening no se mezcla
+  con el score de búsqueda. Falta reanudar el screening y reconstruirlo sin
+  repetir MOEA.
 - **Cooperación por lote: PARTIAL.** Hay evaluación/snapshots independientes
   por MOEA, media de fitness configurable y equivalencia estática de un MOEA.
   No hay ledger histórico cooperativo persistente ni reproducción de decisiones
@@ -94,6 +97,12 @@ La revisión de priors y cooperación confirmó lo siguiente:
   errores marcados como no reintentables no se vuelven a solicitar. Falta un
   ledger append-only de solicitudes/intentos/respuestas que sobreviva a la
   terminación del proceso, además de política y recuperación para fallos MOEA.
+- Los fallos de evaluación de cohorte ahora se exponen como
+  `LLaMEAEvaluationError`, con IDs y tipo de causa; la ejecución configurada
+  registra etapa `evaluation` y termina sin resultado de fitness. El checkpoint
+  anterior conserva el incumbent. No se reintenta automáticamente: sigue
+  pendiente clasificar errores transitorios y verificar posibles efectos
+  parciales del MOEA.
 - **Feedback: PARTIAL.** El proveedor puede incluir contexto/scores y acepta un
   renderer; falta una prueba directa del renderer predeterminado y una prueba
   negativa de filtración indirecta cuando feedback está desactivado.
@@ -126,10 +135,10 @@ La revisión de priors y cooperación confirmó lo siguiente:
   estrato de repetición y población. Si los tamaños efectivos difieren, se
   conservan como estratos distintos; hace falta que el plan experimental
   suministre explícitamente el banco o plan común antes de ejecutar los MOEAs.
-- **Sandbox LLaMEA: BLOCKED.** `probe_sandbox()` ahora ejecuta una carga fija e
-  inocua y devuelve capacidad disponible/no disponible; esto comprueba el
-  backend configurado, pero todavía no conecta la ejecución aislada de un
-  operador generado con los evaluadores de búsqueda o final.
+- **Sandbox LLaMEA: PARTIAL.** La evaluación final resuelve fuentes desde
+  artefactos verificados y crea el adaptador aislado; la CLI hace preflight del
+  sandbox antes de evaluar. Falta validar el flujo completo de generación,
+  resolución, IPC y evaluación de producción.
 - El supervisor prioriza semillas y transiciones de fallos antes de ampliar
   métricas. Las referencias de código y los casos pendientes quedan listados
   aquí; verificar que aún corresponden al HEAD antes de editarlos.

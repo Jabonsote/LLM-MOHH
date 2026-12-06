@@ -24,6 +24,7 @@ from mohh.infrastructure.permutation_source_artifact import (
 )
 from mohh.infrastructure.sandbox import BubblewrapSandbox, SandboxPolicy
 from mohh.problems.registry import ProblemRegistry
+from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig
 
@@ -77,6 +78,23 @@ class SourceProvider:
         )
 
 
+class InvalidOnceSourceProvider(SourceProvider):
+    def complete(self, request: LlmRequest) -> LlmResponse:
+        self.prompts.append(request.prompt)
+        text = (
+            "def crossover(:\n    pass\n" if len(self.prompts) == 1 else PROPOSAL_SOURCE
+        )
+        return LlmResponse(
+            text=text,
+            model=request.model,
+            request_id=request.request_id,
+            prompt_sha256=request.prompt_sha256,
+            effective_sha256=request.effective_sha256,
+            parameters=request.parameters,
+            response_id=f"mock-{len(self.prompts)}",
+        )
+
+
 def _config(
     *,
     iterations: int = 1,
@@ -111,6 +129,10 @@ def _run(
     config_dir = tmp_path / "config"
     config_dir.mkdir(exist_ok=True)
     (config_dir / "initial.py").write_text(INITIAL_SOURCE, encoding="utf-8")
+    for path in config.strong_priors:
+        prior = config_dir / path
+        prior.parent.mkdir(parents=True, exist_ok=True)
+        prior.write_text(PROPOSAL_SOURCE, encoding="utf-8")
     registry = ProblemRegistry({"tiny": lambda: TinyPermutationProblem()})
     return run_llamea_experiment(
         config,
@@ -169,16 +191,226 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     ]
 
 
+def test_configured_experiment_screens_priors_together_before_search(tmp_path):
+    provider = SourceProvider()
+    result = _run(
+        tmp_path,
+        replace(_config(), strong_priors=("priors/alternate.py",)),
+        provider,
+    )
+    run_directory = _run_directory(tmp_path / "experiments")
+    screening = json.loads(
+        (run_directory / "events/strong-prior-screening.json").read_text()
+    )
+    checkpoint = result.checkpoint_state
+
+    assert screening["schema"] == "llamea-prior-screening-1"
+    assert checkpoint is not None
+    assert screening["snapshot_id"]
+    assert screening["objective_evaluations"] > 0
+    assert [item["candidate_id"] for item in screening["evaluations"]] == [
+        "llamea:prior:initial",
+        "llamea:prior:0001",
+    ]
+    assert sum(item["selected"] for item in screening["evaluations"]) == 1
+    selected = next(item for item in screening["evaluations"] if item["selected"])
+    assert selected["fingerprint"] == (checkpoint.initial_candidate.artifact_sha256)
+    assert checkpoint.initial_candidate.source in provider.prompts[0]
+    assert (run_directory / f"operators/{selected['fingerprint']}.json").is_file()
+    prior_ids = {item["candidate_id"] for item in screening["evaluations"]}
+    evaluator_state = checkpoint.evaluator_state
+    assert evaluator_state is not None
+    historical_ids = evaluator_state["candidate_fingerprints"]
+    assert prior_ids <= set(historical_ids)
+
+
+def test_failed_prior_screening_restarts_full_cohort_and_preserves_source(
+    tmp_path, monkeypatch
+):
+    config = replace(_config(), strong_priors=("priors/alternate.py",))
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "initial.py").write_text(INITIAL_SOURCE, encoding="utf-8")
+    prior = config_dir / "priors" / "alternate.py"
+    prior.parent.mkdir()
+    prior.write_text(PROPOSAL_SOURCE, encoding="utf-8")
+    output_root = tmp_path / "experiments"
+    registry = ProblemRegistry({"tiny": lambda: TinyPermutationProblem()})
+
+    def fail_screening(*_args):
+        def fail(_cohort):
+            raise KeyboardInterrupt
+
+        return fail
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            "mohh.experiments.llamea.build_permutation_evaluator", fail_screening
+        )
+        with pytest.raises(KeyboardInterrupt):
+            run_llamea_experiment(
+                config,
+                configuration_directory=config_dir,
+                output_root=output_root,
+                problem_registry=registry,
+                provider_factories={"mock": lambda _settings: SourceProvider()},
+                sandbox=BubblewrapSandbox(),
+            )
+
+    source_run = _run_directory(output_root)
+    source_statuses = sorted(source_run.glob("status-*.json"))
+    source_status = json.loads(source_statuses[-1].read_text())
+    source_files = {
+        path.relative_to(source_run): path.read_bytes()
+        for path in source_run.rglob("*")
+        if path.is_file()
+    }
+    assert source_status["status"] == "interrupted"
+    assert source_status["details"]["experiment_stage"] == "prior-screening"
+    assert not (source_run / "events/strong-prior-screening.json").exists()
+
+    operator_file = next(source_run.glob("operators/*.py"))
+    operator_source = operator_file.read_bytes()
+    try:
+        operator_file.write_bytes(b"changed")
+        with pytest.raises(ValueError, match="integrity check failed"):
+            run_llamea_experiment(
+                config,
+                configuration_directory=config_dir,
+                output_root=output_root,
+                problem_registry=registry,
+                provider_factories={"mock": lambda _settings: SourceProvider()},
+                sandbox=BubblewrapSandbox(),
+                resume_from=source_run,
+            )
+    finally:
+        operator_file.write_bytes(operator_source)
+
+    with pytest.raises(ValueError, match="configuration does not match"):
+        run_llamea_experiment(
+            replace(config, seed=config.seed + 1),
+            configuration_directory=config_dir,
+            output_root=output_root,
+            problem_registry=registry,
+            provider_factories={"mock": lambda _settings: SourceProvider()},
+            sandbox=BubblewrapSandbox(),
+            resume_from=source_run,
+        )
+    assert len(tuple(source_run.parent.glob("seed-*"))) == 1
+
+    result = run_llamea_experiment(
+        config,
+        configuration_directory=config_dir,
+        output_root=output_root,
+        problem_registry=registry,
+        provider_factories={"mock": lambda _settings: SourceProvider()},
+        sandbox=BubblewrapSandbox(),
+        resume_from=source_run,
+    )
+
+    runs = sorted(source_run.parent.glob("seed-*"))
+    resumed_run = next(item for item in runs if item != source_run)
+    lineage = json.loads((resumed_run / "events/resume-lineage.json").read_text())
+    screening = json.loads(
+        (resumed_run / "events/strong-prior-screening.json").read_text()
+    )
+    assert result.iterations == 1
+    assert lineage["source_run_id"] == source_run.name
+    assert lineage["policy"] == "restart-full-cohort"
+    assert [item["candidate_id"] for item in screening["evaluations"]] == [
+        "llamea:prior:initial",
+        "llamea:prior:0001",
+    ]
+    assert source_files == {
+        path.relative_to(source_run): path.read_bytes()
+        for path in source_run.rglob("*")
+        if path.is_file()
+    }
+
+
+def test_resume_rejects_a_completed_prior_screening(tmp_path):
+    config = replace(_config(), strong_priors=("priors/alternate.py",))
+    provider = SourceProvider()
+    _run(tmp_path, config, provider)
+    source_run = _run_directory(tmp_path / "experiments")
+    config_dir = tmp_path / "config"
+
+    with pytest.raises(ValueError, match="completed LLaMEA prior screenings"):
+        run_llamea_experiment(
+            config,
+            configuration_directory=config_dir,
+            output_root=tmp_path / "experiments",
+            problem_registry=ProblemRegistry(
+                {"tiny": lambda: TinyPermutationProblem()}
+            ),
+            provider_factories={"mock": lambda _settings: SourceProvider()},
+            sandbox=BubblewrapSandbox(),
+            resume_from=source_run,
+        )
+
+    assert len(tuple(source_run.parent.glob("seed-*"))) == 1
+
+
 def test_ranking_feedback_is_included_only_after_a_comparable_iteration(tmp_path):
     provider = SourceProvider()
-    _run(tmp_path, _config(iterations=2, feedback="ranking"), provider)
+    result = _run(tmp_path, _config(iterations=2, feedback="ranking"), provider)
 
     assert len(provider.prompts) == 2
     assert "Ranking feedback" not in provider.prompts[0]
     assert "Ranking feedback (lower is better)" in provider.prompts[1]
+    context_id = result.feedback[1].context_id
+    assert context_id is not None
+    payload = json.dumps(
+        {"context_id": context_id, "scores": dict(result.feedback[1].values)},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    assert payload in provider.prompts[1]
     run_directory = _run_directory(tmp_path / "experiments")
+    persisted = json.loads((run_directory / "results/llamea-result.json").read_text())
+    assert persisted["feedback"][0] == {
+        "policy": "disabled",
+        "context_id": None,
+        "values": {},
+        "reason": "no_comparable_cohort",
+        "repair_stage": None,
+        "repair_cause_type": None,
+    }
+    assert persisted["feedback"][1]["policy"] == "ranking"
+    assert persisted["feedback"][1]["context_id"] == result.feedback[1].context_id
+    assert persisted["feedback"][1]["values"] == dict(result.feedback[1].values)
     checkpoints = sorted((run_directory / "checkpoints").glob("*.json"))
     assert len(checkpoints) >= 3
+
+
+def test_result_persists_retry_feedback_without_ranking_leakage(tmp_path):
+    base = _config()
+    config = replace(
+        base,
+        search=LLaMEAConfig(iterations=1, generation_retries=1),
+        generation=replace(base.generation, max_requests=2),
+    )
+    provider = InvalidOnceSourceProvider()
+
+    result = _run(tmp_path, config, provider)
+
+    assert result.feedback[0].policy == "disabled"
+    assert result.feedback[0].repair_stage == "parsing"
+    assert len(provider.prompts) == 2
+    assert all("Ranking feedback" not in prompt for prompt in provider.prompts)
+    persisted = json.loads(
+        (
+            _run_directory(tmp_path / "experiments") / "results/llamea-result.json"
+        ).read_text()
+    )
+    assert persisted["feedback"][0] == {
+        "policy": "disabled",
+        "context_id": None,
+        "values": {},
+        "reason": "no_comparable_cohort",
+        "repair_stage": "parsing",
+        "repair_cause_type": "ValueError",
+    }
 
 
 def test_local_operator_prompt_specifies_valid_cycle_crossover_without_imports():
@@ -301,10 +533,48 @@ def test_provider_factory_failure_persists_failed_run_status(tmp_path):
     statuses = sorted(run_directory.glob("status-*.json"))
     assert json.loads(statuses[-1].read_text())["status"] == "failed"
     assert json.loads(statuses[-1].read_text())["details"] == {
-        "error_type": "RuntimeError"
+        "error_type": "RuntimeError",
+        "experiment_stage": "search",
     }
     initial_hash = sha256(INITIAL_SOURCE.strip().encode()).hexdigest()
     assert (run_directory / f"operators/{initial_hash}.py").is_file()
+
+
+def test_moea_evaluation_failure_persists_stage_without_candidate_score(
+    tmp_path, monkeypatch
+):
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "initial.py").write_text(INITIAL_SOURCE, encoding="utf-8")
+
+    def fail_evaluator(_cohort):
+        raise OSError("MOEA worker stopped")
+
+    monkeypatch.setattr(
+        "mohh.experiments.llamea.build_permutation_evaluator",
+        lambda *_args: fail_evaluator,
+    )
+    with pytest.raises(LLaMEAEvaluationError):
+        run_llamea_experiment(
+            _config(),
+            configuration_directory=config_dir,
+            output_root=tmp_path / "experiments",
+            problem_registry=ProblemRegistry(
+                {"tiny": lambda: TinyPermutationProblem()}
+            ),
+            provider_factories={"mock": lambda _settings: SourceProvider()},
+            sandbox=BubblewrapSandbox(),
+        )
+
+    run_directory = _run_directory(tmp_path / "experiments")
+    statuses = sorted(run_directory.glob("status-*.json"))
+    assert json.loads(statuses[-1].read_text())["details"] == {
+        "candidate_ids": ["llamea:initial"],
+        "error_type": "OSError",
+        "failure_stage": "evaluation",
+        "experiment_stage": "search",
+    }
+    assert not (run_directory / "results/llamea-result.json").exists()
 
 
 def test_default_provider_factories_build_local_adapters_without_network_calls():

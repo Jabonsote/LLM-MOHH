@@ -90,8 +90,12 @@ def render_permutation_prompt(candidate: object) -> str:
 def render_ranking_feedback(candidate: object, feedback: FeedbackArtifact) -> str:
     """Append a stable ranking snapshot to the candidate prompt."""
     prompt = render_permutation_prompt(candidate)
-    scores = json.dumps(dict(feedback.values), sort_keys=True, separators=(",", ":"))
-    return f"{prompt}\n\nRanking feedback (lower is better): {scores}"
+    payload = json.dumps(
+        {"context_id": feedback.context_id, "scores": dict(feedback.values)},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return f"{prompt}\n\nRanking feedback (lower is better): {payload}"
 
 
 def build_feedback_factory(

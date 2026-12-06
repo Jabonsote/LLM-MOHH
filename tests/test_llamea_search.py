@@ -34,6 +34,7 @@ from mohh.problems.mqap import MQAP
 from mohh.ranking import rank_cohort
 from mohh.search.llamea import (
     LLaMEAConfig,
+    LLaMEAEvaluationError,
     permutation_cohort_evaluator,
     run_llamea,
 )
@@ -1054,6 +1055,43 @@ def test_llamea_can_accept_equal_scores_when_configured():
     )
     assert result.incumbent == 2
     assert result.accepted == (True,)
+
+
+def test_evaluation_failure_preserves_last_valid_incumbent_without_fitness():
+    checkpoints = []
+    proposals = iter((3.0, 2.0))
+
+    def fail_proposal_evaluation(cohort):
+        if len(cohort) == 1:
+            return (4.0,)
+        if cohort[1].candidate_id == "llamea:proposal:1":
+            return (4.0, 3.0)
+        raise OSError("MOEA worker stopped")
+
+    with pytest.raises(LLaMEAEvaluationError) as captured:
+        run_llamea(
+            4.0,
+            LLaMEAConfig(iterations=2),
+            generate=lambda *_: next(proposals),
+            evaluate_cohort=fail_proposal_evaluation,
+            candidate_fingerprint=repr,
+            checkpoint_observer=checkpoints.append,
+        )
+
+    failure = captured.value
+    assert failure.candidate_ids == (
+        "llamea:proposal:1",
+        "llamea:proposal:2",
+    )
+    assert failure.cause_type == "OSError"
+    assert isinstance(failure.__cause__, OSError)
+    checkpoint = checkpoints[-1]
+    assert checkpoint.completed_iterations == 1
+    assert checkpoint.incumbent == 3.0
+    assert checkpoint.incumbent_score == 3.0
+    assert checkpoint.scores == (4.0, 3.0)
+    assert checkpoint.accepted == (True,)
+    assert checkpoint.proposals == (3.0,)
 
 
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):

@@ -15,6 +15,7 @@ from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
 from mohh.search.llamea.models import LLaMEAResult
+from mohh.search.llamea.priors import PriorScreening
 from mohh.search.llamea.state import LLaMEASearchState
 
 
@@ -48,6 +49,40 @@ def persist_operator(run: ExperimentRun, artifact: PermutationSourceArtifact) ->
         "operators",
         f"{artifact.artifact_sha256}.json",
         json_bytes(artifact.to_payload()),
+    )
+
+
+def persist_prior_screening(
+    run: ExperimentRun,
+    screening: PriorScreening[PermutationSourceArtifact],
+    objective_evaluations: int,
+) -> None:
+    """Persist joint prior scores and their shared ranking context."""
+    if type(objective_evaluations) is not int or objective_evaluations < 0:
+        raise ValueError("prior screening evaluation count must be non-negative")
+    run.write_artifact(
+        "events",
+        "strong-prior-screening.json",
+        json_bytes(
+            {
+                "schema": "llamea-prior-screening-1",
+                "snapshot_id": screening.snapshot_id,
+                "selected_candidate_id": screening.selected_candidate_id,
+                "selected_fingerprint": screening.selected_fingerprint,
+                "objective_evaluations": objective_evaluations,
+                "evaluations": [
+                    {
+                        "candidate_id": item.candidate_id,
+                        "fingerprint": item.fingerprint,
+                        "score": item.score,
+                        "selected": (
+                            item.candidate_id == screening.selected_candidate_id
+                        ),
+                    }
+                    for item in screening.evaluations
+                ],
+            }
+        ),
     )
 
 
@@ -103,6 +138,9 @@ def persist_result(
                         "policy": item.policy,
                         "context_id": item.context_id,
                         "values": dict(item.values),
+                        "reason": item.reason,
+                        "repair_stage": item.repair_stage,
+                        "repair_cause_type": item.repair_cause_type,
                     }
                     for item in result.feedback
                 ],

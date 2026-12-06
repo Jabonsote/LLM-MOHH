@@ -1,7 +1,7 @@
 """Provider-independent LLaMEA search contracts."""
 
 from mohh.search.llamea.composition import build_proposal_generator
-from mohh.search.llamea.errors import InvalidProposalError
+from mohh.search.llamea.errors import InvalidProposalError, LLaMEAEvaluationError
 from mohh.search.llamea.evaluation import permutation_cohort_evaluator
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.generation_config import LlmGenerationConfig
@@ -14,6 +14,7 @@ __all__ = [
     "FeedbackArtifact",
     "InvalidProposalError",
     "LLaMEAConfig",
+    "LLaMEAEvaluationError",
     "LLaMEAResult",
     "LlmGenerationConfig",
     "LLaMEASearchState",

@@ -59,12 +59,28 @@ def test_llamea_configuration_reads_initial_source_inside_config_root(tmp_path):
     assert config.read_initial_source(tmp_path).startswith(b"def crossover")
 
 
+def test_llamea_configuration_reads_optional_strong_prior_sources(tmp_path):
+    values = _config()
+    values["strong_priors"] = ["priors/first.py"]
+    config = LLaMEAExperimentConfig.from_mapping(values)
+    prior = tmp_path / "priors" / "first.py"
+    prior.parent.mkdir()
+    prior.write_text("def crossover(a, b, random_seed):\n    return b, a\n")
+
+    assert config.read_strong_prior_sources(tmp_path) == (prior.read_bytes(),)
+    assert LLaMEAExperimentConfig.from_mapping(config.to_mapping()) == config
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
         (lambda value: value.update(extra=True), "schema is invalid"),
         (lambda value: value.update(schema_version="future"), "schema is invalid"),
         (lambda value: value.update(initial_source="../outside.py"), "safe relative"),
+        (
+            lambda value: value.update(strong_priors=["../outside.py"]),
+            "strong prior must be a safe relative path",
+        ),
         (lambda value: value["sandbox"].update(network=True), "network access"),
         (lambda value: value["feedback"].update(policy="fitness"), "feedback policy"),
     ],
@@ -85,6 +101,14 @@ def test_llamea_configuration_rejects_duplicate_instances():
         LLaMEAExperimentConfig.from_mapping(values)
 
 
+def test_llamea_configuration_rejects_duplicate_strong_prior_paths():
+    values = _config()
+    values["strong_priors"] = ["prior.py", "prior.py"]
+
+    with pytest.raises(ValueError, match="strong prior source paths must be unique"):
+        LLaMEAExperimentConfig.from_mapping(values)
+
+
 def test_llamea_configuration_rejects_resolved_source_path_escape(tmp_path):
     config = LLaMEAExperimentConfig.from_mapping(_config())
     source_root = tmp_path / "config"
@@ -96,6 +120,21 @@ def test_llamea_configuration_rejects_resolved_source_path_escape(tmp_path):
 
     with pytest.raises(ValueError, match="escapes"):
         config.read_initial_source(source_root)
+
+
+def test_llamea_configuration_rejects_strong_prior_symlink_escape(tmp_path):
+    values = _config()
+    values["strong_priors"] = ["priors/linked.py"]
+    config = LLaMEAExperimentConfig.from_mapping(values)
+    source_root = tmp_path / "config"
+    prior_directory = source_root / "priors"
+    prior_directory.mkdir(parents=True)
+    outside_source = tmp_path / "outside.py"
+    outside_source.write_text("outside")
+    (prior_directory / "linked.py").symlink_to(outside_source)
+
+    with pytest.raises(ValueError, match="escapes"):
+        config.read_strong_prior_sources(source_root)
 
 
 def test_component_parameters_are_deeply_immutable_and_json_serializable():

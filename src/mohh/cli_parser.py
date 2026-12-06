@@ -66,6 +66,12 @@ def _add_search_commands(commands: Any) -> None:
     run = llamea_actions.add_parser("run", help="execute a LLaMEA experiment")
     run.add_argument("configuration", type=Path)
     run.add_argument("--output-dir", type=Path, required=True)
+    resume = llamea_actions.add_parser(
+        "resume", help="restart an interrupted strong-prior screening"
+    )
+    resume.add_argument("run_dir", type=Path)
+    resume.add_argument("--configuration", type=Path, required=True)
+    resume.add_argument("--output-dir", type=Path, required=True)
 
 
 def _add_evaluation_commands(commands: Any) -> None:

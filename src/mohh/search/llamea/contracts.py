@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from mohh.evaluation import EvaluationSubject
+from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.feedback import FeedbackArtifact
 
 Candidate = TypeVar("Candidate")
@@ -46,7 +47,12 @@ def score_cohort(
         )
         for candidate_id, candidate in zip(candidate_ids, candidates, strict=True)
     )
-    scores = evaluate(subjects)
+    try:
+        scores = evaluate(subjects)
+    except LLaMEAEvaluationError:
+        raise
+    except Exception as error:
+        raise LLaMEAEvaluationError(candidate_ids, type(error).__name__) from error
     if len(scores) != len(candidates):
         raise ValueError("cohort evaluator must return one score per candidate")
     return tuple(validated_score(score) for score in scores)

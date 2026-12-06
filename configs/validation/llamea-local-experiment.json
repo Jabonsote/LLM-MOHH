@@ -57,6 +57,7 @@
     "dataset_split": "synthetic"
   },
   "initial_source": "llamea-local/initial.py",
+  "strong_priors": [],
   "seed": 42,
   "feedback": {
     "policy": "ranking"

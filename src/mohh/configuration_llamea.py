@@ -43,6 +43,7 @@ class LLaMEAExperimentConfig:
     seed: int = 42
     feedback_policy: FeedbackPolicy = "disabled"
     sandbox: SandboxPolicy = SandboxPolicy()
+    strong_priors: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.search, LLaMEAConfig):
@@ -54,6 +55,7 @@ class LLaMEAExperimentConfig:
         _validate_policies(self.feedback_policy, self.sandbox)
         _validate_ledger_filename(self.generation.ledger_path)
         _validate_relative_source_path(self.initial_source_path)
+        _validate_strong_priors(self.strong_priors, self.initial_source_path)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> LLaMEAExperimentConfig:
@@ -72,7 +74,10 @@ class LLaMEAExperimentConfig:
         }
         if not isinstance(value, Mapping):
             raise ValueError("LLaMEA experiment configuration must be an object")
-        if set(value) != expected or value.get("schema_version") != _SCHEMA:
+        if (
+            set(value) not in (expected, expected | {"strong_priors"})
+            or value.get("schema_version") != _SCHEMA
+        ):
             raise ValueError("LLaMEA experiment configuration schema is invalid")
         try:
             search = _build_search(value["search"])
@@ -95,6 +100,7 @@ class LLaMEAExperimentConfig:
                 seed=value["seed"],
                 feedback_policy=feedback["policy"],
                 sandbox=sandbox,
+                strong_priors=_build_strong_priors(value.get("strong_priors", [])),
             )
         except TypeError as error:
             raise ValueError(
@@ -103,18 +109,18 @@ class LLaMEAExperimentConfig:
 
     def read_initial_source(self, configuration_directory: Path) -> bytes:
         """Read the initial operator source without allowing path traversal."""
-        root = configuration_directory.resolve()
-        source = (root / self.initial_source_path).resolve()
-        if not source.is_relative_to(root):
-            raise ValueError("initial source path escapes the configuration directory")
-        if not source.is_file():
-            raise ValueError("initial operator source must be a regular file")
-        if source.stat().st_size > _MAX_INITIAL_SOURCE_BYTES:
-            raise ValueError("initial operator source exceeds the 1 MiB limit")
-        content = source.read_bytes()
-        if not content.strip():
-            raise ValueError("initial operator source must not be empty")
-        return content
+        return _read_source_file(
+            self.initial_source_path, configuration_directory, "initial operator"
+        )
+
+    def read_strong_prior_sources(
+        self, configuration_directory: Path
+    ) -> tuple[bytes, ...]:
+        """Read optional prior sources under the configuration directory."""
+        return tuple(
+            _read_source_file(path, configuration_directory, "strong prior")
+            for path in self.strong_priors
+        )
 
     def to_mapping(self) -> dict[str, Any]:
         """Return the serializable resolved configuration."""
@@ -135,6 +141,7 @@ class LLaMEAExperimentConfig:
                 "dataset_split": self.dataset_split,
             },
             "initial_source": self.initial_source_path,
+            "strong_priors": list(self.strong_priors),
             "seed": self.seed,
             "feedback": {"policy": self.feedback_policy},
             "sandbox": {
@@ -143,6 +150,23 @@ class LLaMEAExperimentConfig:
                 "max_memory_bytes": self.sandbox.max_memory_bytes,
             },
         }
+
+
+def _read_source_file(
+    relative_path: str, configuration_directory: Path, label: str
+) -> bytes:
+    root = configuration_directory.resolve()
+    source = (root / relative_path).resolve()
+    if not source.is_relative_to(root):
+        raise ValueError(f"{label} path escapes the configuration directory")
+    if not source.is_file():
+        raise ValueError(f"{label} source must be a regular file")
+    if source.stat().st_size > _MAX_INITIAL_SOURCE_BYTES:
+        raise ValueError(f"{label} source exceeds the 1 MiB limit")
+    content = source.read_bytes()
+    if not content.strip():
+        raise ValueError(f"{label} source must not be empty")
+    return content
 
 
 def load_llamea_experiment_config(
@@ -188,6 +212,12 @@ def _build_instances(value: object) -> tuple[LLaMEAInstanceConfig, ...]:
     return tuple(instances)
 
 
+def _build_strong_priors(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise ValueError("strong priors must be an array of source paths")
+    return tuple(_required_text(item, "strong prior path") for item in value)
+
+
 def _build_component(value: object, label: str) -> ComponentConfig:
     item = _mapping(value, label)
     unknown = set(item) - {"name", "parameters"}
@@ -221,14 +251,23 @@ def _build_sandbox(value: object) -> SandboxPolicy:
     )
 
 
-def _validate_relative_source_path(value: str) -> None:
+def _validate_relative_source_path(value: str, label: str = "initial source") -> None:
     if (
         not isinstance(value, str)
         or not value.strip()
         or Path(value).is_absolute()
         or ".." in Path(value).parts
     ):
-        raise ValueError("initial source must be a safe relative path")
+        raise ValueError(f"{label} must be a safe relative path")
+
+
+def _validate_strong_priors(paths: tuple[str, ...], initial_source_path: str) -> None:
+    if not isinstance(paths, tuple) or any(not isinstance(path, str) for path in paths):
+        raise ValueError("strong priors must be an immutable tuple")
+    if len(set(paths)) != len(paths) or initial_source_path in paths:
+        raise ValueError("strong prior source paths must be unique")
+    for path in paths:
+        _validate_relative_source_path(path, "strong prior")
 
 
 def _validate_ledger_filename(value: str | None) -> None:

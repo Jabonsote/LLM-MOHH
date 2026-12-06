@@ -30,18 +30,17 @@ def run_llamea_command(args: argparse.Namespace) -> None:
         config,
         configuration_directory=configuration_directory,
         output_root=args.output_dir,
+        resume_from=args.run_dir if args.llamea_action == "resume" else None,
     )
-    print(
-        json.dumps(
-            {
-                "status": "completed",
-                "iterations": result.iterations,
-                "incumbent_sha256": result.incumbent.artifact_sha256,
-                "output_dir": str(args.output_dir),
-            },
-            sort_keys=True,
-        )
-    )
+    summary = {
+        "status": "completed",
+        "iterations": result.iterations,
+        "incumbent_sha256": result.incumbent.artifact_sha256,
+        "output_dir": str(args.output_dir),
+    }
+    if args.llamea_action == "resume":
+        summary["resumed_from"] = str(args.run_dir)
+    print(json.dumps(summary, sort_keys=True))
 
 
 def _load_initial_artifact(
