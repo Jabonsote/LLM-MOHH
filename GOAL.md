@@ -20,6 +20,9 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 - 2026-12-06 · refactor `configuration_llamea` · de 386 a módulos de 17–224 líneas; suite completa verde; commit `d279527`.
 - 2026-12-06 · guard LLaMEA · se exige `generations >= 2` para que el operador generado sea ejercitado; commit `964402f`.
 - 2026-12-06 · refactor reanudación final · módulos de 73–124 líneas; suite completa `1515 passed, 13 skipped`; commit `e5a87a5`.
+- 2026-12-06 · refactor orquestación LLaMEA · `llamea.py` 288→155 líneas, separados setup y búsqueda; commit `621f0b6`.
+- 2026-12-06 · refactor codec LLaMEA · contrato, encoder y decoder separados; commit `9492cec`.
+- 2026-12-06 · refactor observaciones finales · lectura de esquema y decodificación de arreglos separadas; commit `281c06d`.
 - 2026-12-06 · GE real · `mohh search ge run configs/ge-smoke.json`; `verify OK`; artefacto `eff1ec31…61639`.
 - 2026-12-06 · LLaMEA real · proveedor Ollama y aislamiento Docker local; 1 iteración; propuesta `1dbb8f81…7ba7b4`; scores `(1.0, 1.5)`.
 - 2026-12-06 · evaluación final · 4 candidatos (GE, LLaMEA, CX, PMX), 4 observaciones y 4 marcos; run `5793c735…044f1`; `all`, `llamea_vs_classics` y `llamea_vs_ge` publicados; `ge_vs_classics` diagnosticado `invalid_zero_width_scale`.
