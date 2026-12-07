@@ -276,7 +276,8 @@ def test_failed_prior_screening_restarts_full_cohort_and_preserves_source(
 
     with monkeypatch.context() as patch:
         patch.setattr(
-            "mohh.experiments.llamea.build_permutation_evaluator", fail_screening
+            "mohh.experiments.llamea_experiment_search.build_permutation_evaluator",
+            fail_screening,
         )
         with pytest.raises(KeyboardInterrupt):
             run_llamea_experiment(
@@ -621,7 +622,7 @@ def test_moea_evaluation_failure_persists_stage_without_candidate_score(
         raise OSError("MOEA worker stopped")
 
     monkeypatch.setattr(
-        "mohh.experiments.llamea.build_permutation_evaluator",
+        "mohh.experiments.llamea_experiment_search.build_permutation_evaluator",
         lambda *_args: fail_evaluator,
     )
     with pytest.raises(LLaMEAEvaluationError):
