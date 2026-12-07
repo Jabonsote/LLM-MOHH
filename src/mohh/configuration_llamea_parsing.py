@@ -1,0 +1,82 @@
+"""Builders for the nested LLaMEA experiment configuration sections."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from mohh.configuration_llamea_json import (
+    freeze_json,
+    mapping,
+    require_keys,
+    required_text,
+    thaw_json,
+)
+from mohh.configuration_models import ComponentConfig
+from mohh.infrastructure.sandbox import SandboxPolicy
+from mohh.search.llamea.generation_config import LlmGenerationConfig
+from mohh.search.llamea.models import LLaMEAConfig
+
+
+def build_search(value: object) -> LLaMEAConfig:
+    """Parse search settings into their dataclass."""
+    settings = mapping(value, "search")
+    require_keys(
+        settings, {"iterations", "accept_equal", "generation_retries"}, "search"
+    )
+    return LLaMEAConfig(**settings)
+
+
+def build_generation(value: object) -> LlmGenerationConfig:
+    """Parse provider and generation settings."""
+    return LlmGenerationConfig.from_mapping(dict(mapping(value, "generation")))
+
+
+def build_strong_priors(value: object) -> tuple[str, ...]:
+    """Parse optional strong-prior source paths."""
+    if not isinstance(value, list):
+        raise ValueError("strong priors must be an array of source paths")
+    return tuple(required_text(item, "strong prior path") for item in value)
+
+
+def build_component(value: object, label: str) -> ComponentConfig:
+    """Parse a registered component with frozen JSON parameters."""
+    item = mapping(value, label)
+    unknown = set(item) - {"name", "parameters"}
+    if unknown:
+        raise ValueError(
+            f"{label} has unknown configuration fields: {', '.join(sorted(unknown))}"
+        )
+    if "name" not in item:
+        raise ValueError(f"{label} name is required")
+    parameters = item.get("parameters", {})
+    if not isinstance(parameters, Mapping):
+        raise ValueError(f"{label} parameters must be an object")
+    frozen = freeze_json(parameters, f"{label} parameters")
+    return ComponentConfig(required_text(item["name"], f"{label} name"), frozen)
+
+
+def build_sandbox(value: object) -> SandboxPolicy:
+    """Parse resource limits while forcing network access off."""
+    settings = dict(mapping(value, "sandbox"))
+    if "network" in settings and settings["network"] is not False:
+        raise ValueError("LLaMEA sandbox network access must remain disabled")
+    settings.pop("network", None)
+    require_keys(
+        settings,
+        {"max_seconds", "max_output_bytes", "max_memory_bytes"},
+        "sandbox",
+    )
+    return SandboxPolicy(
+        max_seconds=settings["max_seconds"],
+        max_output_bytes=settings["max_output_bytes"],
+        max_memory_bytes=settings["max_memory_bytes"],
+    )
+
+
+def component_mapping(component: ComponentConfig) -> dict[str, Any]:
+    """Serialize a component back to its resolved JSON shape."""
+    return {
+        "name": component.name,
+        "parameters": thaw_json(component.parameters or {}),
+    }
