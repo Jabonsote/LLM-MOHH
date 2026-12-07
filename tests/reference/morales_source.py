@@ -3,6 +3,7 @@
 import ast
 import random
 import subprocess
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ REFERENCE_REPOSITORY = "https://github.com/AdrianMP1/MOHH-Specialized-Operators"
 REFERENCE_COMMIT = "e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1"
 SOURCE_FILES = (
     "src/mohh/core/problem/instance.py",
+    "src/mohh/core/representation/mapper.py",
     "src/mohh/core/utilities/algorithm/MO.py",
     "src/mohh/evaluation/experiment.py",
     "src/mohh/evaluation/params.py",
@@ -102,6 +104,15 @@ def load_morales_ge_variation_functions(root: Path):
     )
     namespace["codon_size"] = _dictionary(parameters, "hh_params")["CODON_SIZE"]
     return namespace
+
+
+def load_morales_mapper(root: Path):
+    """Compile the original genotype-to-phenotype mapper from the pinned source."""
+    _validate_checkout(root)
+    tree = _parse(root / "src/mohh/core/representation/mapper.py")
+    namespace = {"np": np, "deque": deque}
+    _compile_definition(tree, "map_ind_from_genome", namespace)
+    return namespace["map_ind_from_genome"]
 
 
 def _compile_class_method(tree, class_name, method_name, alias, namespace):
