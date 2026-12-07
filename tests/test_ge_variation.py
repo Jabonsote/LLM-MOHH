@@ -4,7 +4,8 @@ import numpy as np
 
 from mohh.grammar import parse_bnf
 from mohh.search.ge import initialize
-from mohh.search.ge.variation import make_children, mutate_genome, one_point_crossover
+from mohh.search.ge.operators import mutate_genome, one_point_crossover
+from mohh.search.ge.variation import make_children
 
 
 def test_one_point_crossover_preserves_parents_and_is_reproducible():
