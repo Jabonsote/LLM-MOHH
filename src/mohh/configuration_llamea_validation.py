@@ -52,6 +52,16 @@ def validate_execution(
         raise ValueError("seed must be between zero and 2**32 - 1")
 
 
+def validate_moea_exercises_operator(moea: ComponentConfig) -> None:
+    """Require a second generation so the generated operator is actually used."""
+    generations = (moea.parameters or {}).get("generations")
+    if type(generations) is not int or generations < 2:
+        raise ValueError(
+            "LLaMEA MOEA generations must be at least 2 so the generated "
+            "operator is exercised"
+        )
+
+
 def validate_policies(policy: str, sandbox: SandboxPolicy) -> None:
     """Validate feedback policy and sandbox limits."""
     if policy not in ("disabled", "ranking"):

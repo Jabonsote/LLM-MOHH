@@ -27,6 +27,9 @@ from mohh.configuration_llamea_validation import (
     validate_ledger_filename as _validate_ledger_filename,
 )
 from mohh.configuration_llamea_validation import (
+    validate_moea_exercises_operator as _validate_moea_exercises_operator,
+)
+from mohh.configuration_llamea_validation import (
     validate_policies as _validate_policies,
 )
 from mohh.configuration_llamea_validation import (
@@ -77,6 +80,7 @@ class LLaMEAExperimentConfig:
             raise ValueError("LLM generation settings are required")
         _validate_instances(self.instances)
         _validate_execution(self.moea, self.context_id, self.dataset_split, self.seed)
+        _validate_moea_exercises_operator(self.moea)
         _validate_policies(self.feedback_policy, self.sandbox)
         _validate_ledger_filename(self.generation.ledger_path)
         _validate_relative_source_path(self.initial_source_path)

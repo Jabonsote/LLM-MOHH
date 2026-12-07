@@ -83,6 +83,10 @@ def test_llamea_configuration_reads_optional_strong_prior_sources(tmp_path):
         ),
         (lambda value: value["sandbox"].update(network=True), "network access"),
         (lambda value: value["feedback"].update(policy="fitness"), "feedback policy"),
+        (
+            lambda value: value["moea"]["parameters"].update(generations=1),
+            "at least 2",
+        ),
     ],
 )
 def test_llamea_configuration_rejects_invalid_options(change, message):

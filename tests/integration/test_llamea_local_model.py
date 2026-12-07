@@ -78,7 +78,7 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
         np.array([[0, 1], [1, 0]]),
         np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
     )
-    config = MoeadConfig(partitions=1, neighbors=2, generations=1)
+    config = MoeadConfig(partitions=1, neighbors=2, generations=2)
 
     def run(operator, selected_problem, seed):
         return MoeadAdapter(PermutationCrossover(operator), NoMutation()).run(

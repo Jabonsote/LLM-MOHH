@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from dataclasses import replace
 from hashlib import sha256
@@ -22,7 +23,12 @@ from mohh.infrastructure.llm_openai_compatible import OpenAICompatibleProvider
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.infrastructure.sandbox import BubblewrapSandbox, SandboxPolicy
+from mohh.infrastructure.sandbox import (
+    BubblewrapSandbox,
+    SandboxPolicy,
+    SandboxResult,
+)
+from mohh.infrastructure.sandboxed_permutation_protocol import RESULT_MARKER
 from mohh.problems.registry import ProblemRegistry
 from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.generation_config import LlmGenerationConfig
@@ -36,6 +42,31 @@ PROPOSAL_SOURCE = """\
 def crossover(parent_a, parent_b, random_seed):
     return parent_b[:], parent_a[:]
 """
+
+
+@pytest.fixture(autouse=True)
+def deterministic_bubblewrap(monkeypatch):
+    """Keep orchestration tests independent of host namespace permissions."""
+
+    def execute(_self, source, _policy):
+        tree = ast.parse(source)
+        inputs = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Name) and target.id == "_inputs"
+                for target in node.targets
+            )
+        )
+        children = [(first, second) for first, second, _seed in inputs]
+        return SandboxResult(
+            f"{RESULT_MARKER}{children!r}\n".encode(),
+            b"",
+            0,
+        )
+
+    monkeypatch.setattr(BubblewrapSandbox, "execute", execute)
 
 
 class TinyPermutationProblem:
@@ -111,7 +142,7 @@ def _config(
             ledger_path=ledger_path,
         ),
         instances=(LLaMEAInstanceConfig("tiny-instance", ComponentConfig("tiny")),),
-        moea=ComponentConfig("nsga2", {"population_size": 6, "generations": 1}),
+        moea=ComponentConfig("nsga2", {"population_size": 6, "generations": 2}),
         context_id="llamea-test",
         initial_source_path="initial.py",
         dataset_split=split,
