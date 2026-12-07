@@ -1,6 +1,7 @@
 """Load focused functions from the pinned official Morales source checkout."""
 
 import ast
+import random
 import subprocess
 from pathlib import Path
 
@@ -14,6 +15,9 @@ SOURCE_FILES = (
     "src/mohh/core/utilities/algorithm/MO.py",
     "src/mohh/evaluation/experiment.py",
     "src/mohh/evaluation/params.py",
+    "src/mohh/generation/operators/crossover.py",
+    "src/mohh/generation/operators/mutation.py",
+    "src/mohh/generation/params.py",
 )
 
 
@@ -80,6 +84,36 @@ def load_morales_random_key_decoder(root: Path):
     namespace = {"np": np}
     _compile_node(method, namespace)
     return namespace["_decode_random_keys"]
+
+
+def load_morales_ge_variation_functions(root: Path):
+    """Compile original GE crossover/mutation methods from the pinned source."""
+    _validate_checkout(root)
+    source = root / "src/mohh"
+    crossover_tree = _parse(source / "generation/operators/crossover.py")
+    mutation_tree = _parse(source / "generation/operators/mutation.py")
+    parameters = _parse(source / "generation/params.py")
+    namespace = {"np": np, "random": random}
+    _compile_class_method(
+        crossover_tree, "KPointCrossover", "run", "k_point_crossover_run", namespace
+    )
+    _compile_class_method(
+        mutation_tree, "BitFlipMutation", "run", "bit_flip_mutation_run", namespace
+    )
+    namespace["codon_size"] = _dictionary(parameters, "hh_params")["CODON_SIZE"]
+    return namespace
+
+
+def _compile_class_method(tree, class_name, method_name, alias, namespace):
+    definition = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == class_name
+        for node in node.body
+        if isinstance(node, ast.FunctionDef) and node.name == method_name
+    )
+    _compile_node(definition, namespace)
+    namespace[alias] = namespace.pop(method_name)
 
 
 def _validate_checkout(root: Path) -> None:

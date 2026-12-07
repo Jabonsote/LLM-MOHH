@@ -27,6 +27,7 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 - 2026-12-06 · LLaMEA real · proveedor Ollama y aislamiento Docker local; 1 iteración; propuesta `1dbb8f81…7ba7b4`; scores `(1.0, 1.5)`.
 - 2026-12-06 · evaluación final · 4 candidatos (GE, LLaMEA, CX, PMX), 4 observaciones y 4 marcos; run `5793c735…044f1`; `all`, `llamea_vs_classics` y `llamea_vs_ge` publicados; `ge_vs_classics` diagnosticado `invalid_zero_width_scale`.
 - 2026-12-06 · ge_vs_classics unblock · offline de `{ge,cx,pmx}` sobre los 2 KC test instances reservadas por budgets 8/16/24 es non-degenerate (no hay `invalid_zero_width_scale`, 24 scores finite de frame/budget); lock regression `tests/integration/test_final_ge_vs_classics_offline.py` (2 tests); suite `1517 passed, 13 skipped`; ruff/format/mypy passes; coverage unchanged in run without the model (lines 89.12%, branches 79.67%), gates de lines/branches sigue pending.
+- 2026-12-06 · diferencial variación GE · `KPointCrossover.run` y `BitFlipMutation.run` originales de `e68afe1` compilados y comparados con `mohh.search.ge.morales_variation` bajo el mismo flujo RNG; `tests/test_morales_ge_variation_differential.py` (18 pruebas con la referencia); sin referencia se omiten; suite `1517 passed, 31 skipped`; ruff/format/mypy pasan.
 
 ## Bloqueos / Decisiones
 - Bubblewrap no puede inicializar namespaces en este host (`loopback: Failed RTM_NEWADDR`). El smoke LLaMEA/final usó un adaptador Docker local no certificado; no se presenta como backend de producción.
