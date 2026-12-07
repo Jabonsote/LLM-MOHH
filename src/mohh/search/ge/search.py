@@ -1,19 +1,15 @@
 """Minimal complete GE loop over an injected scientific evaluator."""
 
-import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 
 import numpy as np
 
 from mohh.grammar import Grammar, fingerprint_grammar
 from mohh.search.ge.contracts import Evaluator, GenerationObserver
 from mohh.search.ge.core import Individual, initialize, replace
-from mohh.search.ge.models import (
-    GEGenerationSnapshot,
-    GESearchConfig,
-    GESearchResult,
-    GEVariationEvent,
-)
+from mohh.search.ge.fitness import _evaluate, _objective_evaluations
+from mohh.search.ge.generation_snapshot import _generation_snapshot
+from mohh.search.ge.models import GESearchConfig, GESearchResult, GEVariationEvent
 from mohh.search.ge.offspring_generation import generate_offspring
 
 
@@ -129,66 +125,3 @@ def _continue_ge(
         tuple(events),
         _objective_evaluations(evaluate),
     )
-
-
-def _evaluate(
-    population: tuple[Individual, ...], evaluate: Evaluator
-) -> tuple[tuple[Individual, ...], int]:
-    values = evaluate(population)
-    if len(values) != len(population):
-        raise ValueError("evaluator must return one fitness per individual")
-    evaluated = tuple(
-        Individual(
-            item.genome,
-            item.mapping,
-            float(value),
-            item.codon_values,
-            item.candidate_id,
-        )
-        for item, value in zip(population, values, strict=True)
-    )
-    if any(
-        item.fitness is None or not math.isfinite(item.fitness) for item in evaluated
-    ):
-        raise ValueError("evaluator must return finite fitness values")
-    return evaluated, len(evaluated)
-
-
-def _snapshot_evaluator(evaluate: Evaluator) -> Mapping[str, object] | None:
-    snapshot = getattr(evaluate, "snapshot_state", None)
-    return snapshot() if callable(snapshot) else None
-
-
-def _generation_snapshot(
-    *,
-    generation: int,
-    population: tuple[Individual, ...],
-    evaluations: int,
-    rng: np.random.Generator,
-    events: tuple[GEVariationEvent, ...],
-    seed: int,
-    config: GESearchConfig,
-    grammar_fingerprint: str,
-    evaluate: Evaluator,
-) -> GEGenerationSnapshot:
-    return GEGenerationSnapshot(
-        generation,
-        population,
-        evaluations,
-        rng.bit_generator.state,
-        events,
-        seed,
-        config.codon_values,
-        config,
-        grammar_fingerprint,
-        _snapshot_evaluator(evaluate),
-    )
-
-
-def _objective_evaluations(evaluate: Evaluator) -> int | None:
-    count = getattr(evaluate, "objective_evaluations", None)
-    if count is None:
-        return None
-    if type(count) is not int or count < 0:
-        raise ValueError("evaluator objective evaluations must be non-negative")
-    return count
