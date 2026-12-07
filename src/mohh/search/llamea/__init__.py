@@ -9,6 +9,7 @@ from mohh.search.llamea.models import LLaMEAConfig, LLaMEAResult
 from mohh.search.llamea.provider import LlmProposalGenerator
 from mohh.search.llamea.search import run_llamea
 from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.strategy import ProposalStrategy, ProposalStrategyContext
 
 __all__ = [
     "FeedbackArtifact",
@@ -19,6 +20,8 @@ __all__ = [
     "LlmGenerationConfig",
     "LLaMEASearchState",
     "LlmProposalGenerator",
+    "ProposalStrategy",
+    "ProposalStrategyContext",
     "build_feedback",
     "build_proposal_generator",
     "permutation_cohort_evaluator",

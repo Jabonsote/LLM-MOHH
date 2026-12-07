@@ -383,6 +383,45 @@ def test_ranking_feedback_is_included_only_after_a_comparable_iteration(tmp_path
     assert len(checkpoints) >= 3
 
 
+def test_create_refine_prompts_and_lineage_are_persisted(tmp_path):
+    provider = SourceProvider()
+    result = _run(tmp_path, _config(iterations=2), provider)
+
+    persisted = json.loads(
+        (
+            _run_directory(tmp_path / "experiments") / "results/llamea-result.json"
+        ).read_text()
+    )
+    trace = persisted["proposal_generation"]
+
+    assert persisted["proposal_strategy_seed"] == 31
+    assert len(trace) == len(provider.prompts) == 2
+    for iteration, (entry, prompt) in enumerate(
+        zip(trace, provider.prompts, strict=True)
+    ):
+        assert entry["iteration"] == iteration
+        assert entry["compared_incumbent_id"]
+        assert entry["compared_incumbent_fingerprint"]
+        if entry["strategy"] == "create":
+            assert entry["prompt_source_candidate_id"] is None
+            assert entry["prompt_source_fingerprint"] is None
+            assert "Current operator source:" not in prompt
+            assert INITIAL_SOURCE.strip() not in prompt
+        else:
+            assert entry["prompt_source_candidate_id"] == entry["compared_incumbent_id"]
+            assert (
+                entry["prompt_source_fingerprint"]
+                == entry["compared_incumbent_fingerprint"]
+            )
+            assert "Current operator source:" in prompt
+            assert INITIAL_SOURCE.strip() in prompt or PROPOSAL_SOURCE.strip() in prompt
+
+    state = result.checkpoint_state
+    assert state is not None
+    assert state.proposal_strategy_seed == 31
+    assert len(state.generation_state["proposal_contexts"]) == 2
+
+
 def test_result_persists_retry_feedback_without_ranking_leakage(tmp_path):
     base = _config()
     config = replace(

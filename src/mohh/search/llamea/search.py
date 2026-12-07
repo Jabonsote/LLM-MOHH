@@ -8,6 +8,7 @@ from mohh.search.llamea.contracts import (
     EvaluateCohort,
     FeedbackFactory,
     Generate,
+    GenerateWithContext,
     GenerateWithFeedback,
 )
 from mohh.search.llamea.generation import (
@@ -30,6 +31,8 @@ def run_llamea(
     evaluate_cohort: EvaluateCohort[Candidate],
     candidate_fingerprint: CandidateFingerprint[Candidate],
     generate_with_feedback: GenerateWithFeedback[Candidate] | None = None,
+    generate_with_context: GenerateWithContext[Candidate] | None = None,
+    strategy_seed: int | None = None,
     feedback_factory: FeedbackFactory[Candidate] | None = None,
     resume_state: LLaMEASearchState[Candidate] | None = None,
     max_new_iterations: int | None = None,
@@ -39,7 +42,20 @@ def run_llamea(
     validate_run_limit(max_new_iterations)
     if feedback_factory is not None and generate_with_feedback is None:
         raise ValueError("feedback factory requires a feedback-aware generator")
-    generator_callback = generate_with_feedback or generate
+    if (generate_with_context is None) != (strategy_seed is None):
+        raise ValueError(
+            "proposal strategy seed and contextual generator are required together"
+        )
+    if strategy_seed is not None and (
+        type(strategy_seed) is not int or strategy_seed < 0
+    ):
+        raise ValueError("proposal strategy seed must be non-negative")
+    generator_callback = generate_with_context or generate_with_feedback or generate
+    if (
+        resume_state is not None
+        and resume_state.proposal_strategy_seed != strategy_seed
+    ):
+        raise ValueError("LLaMEA checkpoint proposal strategy seed does not match")
     state = _start_state(
         initial,
         config,
@@ -47,6 +63,7 @@ def run_llamea(
         evaluate_cohort,
         generator_callback,
         resume_state,
+        strategy_seed,
     )
     notify_checkpoint(checkpoint_observer, state)
     stop_at = min(
@@ -63,6 +80,8 @@ def run_llamea(
         generate_with_feedback,
         resolve_feedback_factory(generate_with_feedback, feedback_factory),
         checkpoint_observer,
+        strategy_seed,
+        generate_with_context,
     )
     return LLaMEAResult.from_state(state, config.iterations)
 
@@ -74,9 +93,17 @@ def _start_state(
     evaluate: EvaluateCohort[Candidate],
     generator_callback: Callable[..., object],
     resume: LLaMEASearchState[Candidate] | None,
+    strategy_seed: int | None,
 ) -> LLaMEASearchState[Candidate]:
     if resume is None:
-        return initial_state(initial, config, fingerprint, evaluate, generator_callback)
+        return initial_state(
+            initial,
+            config,
+            fingerprint,
+            evaluate,
+            generator_callback,
+            strategy_seed,
+        )
     return restore_state(
         initial, config, fingerprint, evaluate, resume, generator_callback
     )

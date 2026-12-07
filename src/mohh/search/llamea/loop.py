@@ -8,6 +8,7 @@ from mohh.search.llamea.contracts import (
     EvaluateCohort,
     FeedbackFactory,
     Generate,
+    GenerateWithContext,
     GenerateWithFeedback,
     score_incumbent_and_proposal,
     validated_score,
@@ -21,6 +22,7 @@ from mohh.search.llamea.generation import (
 )
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.strategy import build_proposal_context
 from mohh.search.llamea.transitions import advance_state, record_generation_failure
 
 CheckpointObserver = Callable[[LLaMEASearchState[Candidate]], None]
@@ -36,6 +38,8 @@ def run_iterations(
     generate_with_feedback: GenerateWithFeedback[Candidate] | None,
     feedback_factory: FeedbackFactory[Candidate] | None,
     observer: CheckpointObserver[Candidate] | None,
+    strategy_seed: int | None = None,
+    generate_with_context: GenerateWithContext[Candidate] | None = None,
 ) -> LLaMEASearchState[Candidate]:
     for iteration in range(state.completed_iterations, stop_at):
         failures_this_iteration = sum(
@@ -61,14 +65,27 @@ def run_iterations(
             getattr(evaluate, "ranking_snapshot", None),
             state.incumbent_id,
         )
+        context = (
+            build_proposal_context(
+                strategy_seed,
+                iteration,
+                state.incumbent_id,
+                state.incumbent,
+                fingerprint,
+            )
+            if strategy_seed is not None
+            else None
+        )
         while True:
             try:
                 proposal = create_proposal(
                     generate,
                     generate_with_feedback,
+                    generate_with_context,
                     state.incumbent,
                     iteration,
                     artifact,
+                    context,
                 )
                 break
             except InvalidProposalError as error:
@@ -77,7 +94,7 @@ def run_iterations(
                     evaluate,
                     error.stage,
                     error.cause_type,
-                    generate_with_feedback or generate,
+                    generate_with_context or generate_with_feedback or generate,
                     error.request_id,
                     error.response_received,
                     error.retryable,
@@ -112,7 +129,7 @@ def run_iterations(
             config,
             fingerprint,
             evaluate,
-            generate_with_feedback or generate,
+            generate_with_context or generate_with_feedback or generate,
         )
         _notify_checkpoint(observer, state)
     return state

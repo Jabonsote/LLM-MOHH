@@ -125,9 +125,15 @@ def persist_result(
         "llamea-result.json",
         json_bytes(
             {
-                "schema": "llamea-result-1",
+                "schema": "llamea-result-2",
                 "iterations": result.iterations,
                 "target_iterations": result.target_iterations,
+                "proposal_strategy_seed": (
+                    result.checkpoint_state.proposal_strategy_seed
+                    if result.checkpoint_state is not None
+                    else None
+                ),
+                "proposal_generation": _proposal_contexts(result),
                 "scores": list(result.scores),
                 "accepted": list(result.accepted),
                 "incumbent_id": result.incumbent_id,
@@ -168,6 +174,38 @@ def json_bytes(value: Mapping[str, Any]) -> bytes:
         )
         + "\n"
     ).encode("utf-8")
+
+
+def _proposal_contexts(
+    result: LLaMEAResult[PermutationSourceArtifact],
+) -> list[dict[str, object]]:
+    state = (
+        result.checkpoint_state.generation_state
+        if result.checkpoint_state is not None
+        else None
+    )
+    if state is None:
+        return []
+    contexts = state.get("proposal_contexts", ())
+    if not isinstance(contexts, (tuple, list)):
+        raise ValueError("LLaMEA proposal context trace must be a sequence")
+    expected = {
+        "iteration",
+        "strategy",
+        "prompt_source_candidate_id",
+        "prompt_source_fingerprint",
+        "compared_incumbent_id",
+        "compared_incumbent_fingerprint",
+    }
+    if any(not isinstance(item, Mapping) or set(item) != expected for item in contexts):
+        raise ValueError("LLaMEA proposal context trace is invalid")
+    if (
+        result.checkpoint_state is not None
+        and result.checkpoint_state.proposal_strategy_seed is not None
+        and len(contexts) != result.iterations
+    ):
+        raise ValueError("LLaMEA proposal context trace is incomplete")
+    return [dict(item) for item in contexts]
 
 
 def _as_artifact(candidate: object) -> PermutationSourceArtifact:

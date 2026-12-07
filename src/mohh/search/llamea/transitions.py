@@ -27,6 +27,7 @@ def initial_state(
     fingerprint: CandidateFingerprint[Candidate],
     evaluate: EvaluateCohort[Candidate],
     generate: Callable[..., object],
+    strategy_seed: int | None = None,
 ) -> LLaMEASearchState[Candidate]:
     identity = candidate_fingerprint(fingerprint, initial)
     score = score_cohort((initial,), ("llamea:initial",), fingerprint, evaluate)[0]
@@ -48,6 +49,7 @@ def initial_state(
         snapshot_generator(generate),
         config.generation_retries,
         (),
+        strategy_seed,
     )
 
 
@@ -81,6 +83,7 @@ def advance_state(
         snapshot_generator(generate),
         state.generation_retries,
         state.generation_failures,
+        state.proposal_strategy_seed,
     )
 
 
@@ -126,4 +129,5 @@ def record_generation_failure(
         snapshot_generator(generate),
         state.generation_retries,
         (*state.generation_failures, failure),
+        state.proposal_strategy_seed,
     )

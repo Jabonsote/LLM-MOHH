@@ -664,6 +664,58 @@ def test_llamea_resume_restores_callable_object_state():
     assert resumed_generator.calls == 2
 
 
+def test_llamea_strategy_seed_and_trace_resume_deterministically(tmp_path):
+    config = LLaMEAConfig(iterations=3)
+
+    def run(seed, *, limit=None, resume_state=None):
+        contexts = []
+
+        def generate_with_context(candidate, _iteration, _feedback, context):
+            contexts.append(context)
+            return candidate + 1
+
+        result = run_llamea(
+            0,
+            config,
+            generate=lambda candidate, _iteration: candidate + 1,
+            generate_with_context=generate_with_context,
+            strategy_seed=seed,
+            evaluate_cohort=_candidate_scores,
+            candidate_fingerprint=repr,
+            max_new_iterations=limit,
+            resume_state=resume_state,
+        )
+        return result, contexts
+
+    continuous, expected_contexts = run(31)
+    partial, _ = run(31, limit=1)
+    assert partial.checkpoint_state is not None
+    assert partial.checkpoint_state.proposal_strategy_seed == 31
+    identity = CheckpointIdentity("strategy-resume", "llamea-protocol-1")
+    checkpoint = tmp_path / "strategy.json"
+    save_llamea_checkpoint(
+        checkpoint,
+        identity=identity,
+        state=partial.checkpoint_state,
+        encode_candidate=lambda value: value,
+    )
+    _, restored_state = load_llamea_checkpoint(
+        checkpoint,
+        expected_identity=identity,
+        decode_candidate=lambda value: value,
+    )
+
+    resumed, resumed_contexts = run(
+        31,
+        limit=2,
+        resume_state=restored_state,
+    )
+    assert resumed == continuous
+    assert resumed_contexts == expected_contexts[1:]
+    with pytest.raises(ValueError, match="strategy seed does not match"):
+        run(32, resume_state=restored_state, limit=2)
+
+
 @pytest.mark.parametrize("limit", [0, -1, True, 1.5])
 def test_llamea_rejects_invalid_resume_iteration_limit(limit):
     with pytest.raises(ValueError, match="positive integer"):

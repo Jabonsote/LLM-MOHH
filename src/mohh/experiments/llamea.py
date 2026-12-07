@@ -55,7 +55,11 @@ from mohh.infrastructure.permutation_source_artifact import (
 from mohh.infrastructure.sandbox import BubblewrapSandbox
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.registry import ProblemRegistry
-from mohh.search.llamea.contracts import Generate, GenerateWithFeedback
+from mohh.search.llamea.contracts import (
+    Generate,
+    GenerateWithContext,
+    GenerateWithFeedback,
+)
 from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.models import LLaMEAResult
 from mohh.search.llamea.priors import PriorCandidate, screen_prior_candidates
@@ -202,6 +206,11 @@ def run_llamea_experiment(
                 GenerateWithFeedback[PermutationSourceArtifact],
                 generator.generate_with_feedback,
             ),
+            generate_with_context=cast(
+                GenerateWithContext[PermutationSourceArtifact],
+                generator.generate_with_context,
+            ),
+            strategy_seed=config.seed,
             feedback_factory=feedback_factory,
             evaluate_cohort=evaluator,
             candidate_fingerprint=lambda item: item.artifact_sha256,

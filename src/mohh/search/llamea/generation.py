@@ -7,9 +7,11 @@ from mohh.search.llamea.contracts import (
     Candidate,
     FeedbackFactory,
     Generate,
+    GenerateWithContext,
     GenerateWithFeedback,
 )
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
+from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
 def resolve_feedback_factory(
@@ -64,10 +66,18 @@ def validate_feedback_snapshot(
 def create_proposal(
     generate: Generate[Candidate],
     generate_with_feedback: GenerateWithFeedback[Candidate] | None,
+    generate_with_context: GenerateWithContext[Candidate] | None,
     incumbent: Candidate,
     iteration: int,
     feedback: FeedbackArtifact,
+    context: ProposalStrategyContext | None,
 ) -> Candidate:
+    if generate_with_context is not None:
+        if context is None:
+            raise ValueError("contextual proposal generation requires strategy context")
+        return generate_with_context(incumbent, iteration, feedback, context)
+    if context is not None:
+        raise ValueError("strategy context requires a contextual generator")
     if generate_with_feedback is not None:
         return generate_with_feedback(incumbent, iteration, feedback)
     return generate(incumbent, iteration)

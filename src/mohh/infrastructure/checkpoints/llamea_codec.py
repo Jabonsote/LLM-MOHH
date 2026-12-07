@@ -20,10 +20,11 @@ from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailur
 Candidate = TypeVar("Candidate")
 CandidateEncoder = Callable[[Candidate], object]
 CandidateDecoder = Callable[[object], Candidate]
-_STATE_SCHEMA = "llamea-search-state-6"
-_PREVIOUS_STATE_SCHEMA = "llamea-search-state-5"
-_OLDER_STATE_SCHEMA = "llamea-search-state-4"
-_LEGACY_STATE_SCHEMA = "llamea-search-state-3"
+_STATE_SCHEMA = "llamea-search-state-7"
+_PREVIOUS_STATE_SCHEMA = "llamea-search-state-6"
+_OLDER_STATE_SCHEMA = "llamea-search-state-5"
+_LEGACY_STATE_SCHEMA = "llamea-search-state-4"
+_OLDEST_STATE_SCHEMA = "llamea-search-state-3"
 
 
 def encode_state_payload(
@@ -70,6 +71,7 @@ def encode_state_payload(
             }
             for item in state.generation_failures
         ],
+        "proposal_strategy_seed": state.proposal_strategy_seed,
     }
 
 
@@ -77,7 +79,7 @@ def decode_state_payload(
     payload: Mapping[str, object], decode_candidate: CandidateDecoder[Candidate]
 ) -> LLaMEASearchState[Candidate]:
     decode_candidate = _validate_candidate_codec(decode_candidate)
-    legacy_keys = {
+    base_keys = {
         "schema",
         "target_iterations",
         "accept_equal",
@@ -95,17 +97,22 @@ def decode_state_payload(
         "evaluator_state",
         "generation_state",
     }
-    current_keys = legacy_keys | {"generation_retries", "generation_failures"}
-    previous_keys = current_keys
-    older_keys = current_keys
+    retry_keys = base_keys | {"generation_retries", "generation_failures"}
+    current_keys = retry_keys | {"proposal_strategy_seed"}
+    previous_keys = retry_keys
+    older_keys = retry_keys
+    legacy_keys = retry_keys
+    oldest_keys = base_keys
     schema = payload.get("schema")
     if (
-        (schema == _LEGACY_STATE_SCHEMA and set(payload) != legacy_keys)
+        (schema == _OLDEST_STATE_SCHEMA and set(payload) != oldest_keys)
+        or (schema == _LEGACY_STATE_SCHEMA and set(payload) != legacy_keys)
         or (schema == _OLDER_STATE_SCHEMA and set(payload) != older_keys)
         or (schema == _PREVIOUS_STATE_SCHEMA and set(payload) != previous_keys)
         or (schema == _STATE_SCHEMA and set(payload) != current_keys)
         or schema
         not in (
+            _OLDEST_STATE_SCHEMA,
             _LEGACY_STATE_SCHEMA,
             _OLDER_STATE_SCHEMA,
             _PREVIOUS_STATE_SCHEMA,
@@ -134,6 +141,7 @@ def decode_state_payload(
             )
             if schema
             in (
+                _LEGACY_STATE_SCHEMA,
                 _OLDER_STATE_SCHEMA,
                 _PREVIOUS_STATE_SCHEMA,
                 _STATE_SCHEMA,
@@ -157,9 +165,18 @@ def decode_state_payload(
             evaluator_state,
             generation_state,
             read_int(payload, "generation_retries")
-            if schema in (_PREVIOUS_STATE_SCHEMA, _STATE_SCHEMA)
+            if schema
+            in (
+                _OLDER_STATE_SCHEMA,
+                _PREVIOUS_STATE_SCHEMA,
+                _STATE_SCHEMA,
+            )
             else 0,
             failures,
+            read_int(payload, "proposal_strategy_seed")
+            if schema == _STATE_SCHEMA
+            and payload.get("proposal_strategy_seed") is not None
+            else None,
         )
     except (KeyError, TypeError) as error:
         raise ValueError("LLaMEA checkpoint state is incomplete") from error

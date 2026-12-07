@@ -7,10 +7,14 @@ from typing import TypeVar
 from mohh.evaluation import EvaluationSubject
 from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.strategy import ProposalStrategyContext
 
 Candidate = TypeVar("Candidate")
 Generate = Callable[[Candidate, int], Candidate]
 GenerateWithFeedback = Callable[[Candidate, int, FeedbackArtifact], Candidate]
+GenerateWithContext = Callable[
+    [Candidate, int, FeedbackArtifact, ProposalStrategyContext], Candidate
+]
 CandidateFingerprint = Callable[[Candidate], str]
 EvaluateCohort = Callable[[tuple[EvaluationSubject[Candidate], ...]], tuple[float, ...]]
 FeedbackFactory = Callable[[Candidate, float, int], FeedbackArtifact]

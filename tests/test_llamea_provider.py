@@ -27,6 +27,7 @@ from mohh.search.llamea import (
 )
 from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
 def test_provider_generator_renders_parses_and_records_request():
@@ -41,6 +42,70 @@ def test_provider_generator_renders_parses_and_records_request():
     assert generate("candidate-1", 0) == "CANDIDATE-2"
     assert provider.request_records[0].prompt_sha256
     assert provider.request_records[0].request_id == "llamea-0"
+
+
+def test_contextual_generator_hides_parent_for_create_and_checkpoints_strategy_trace():
+    provider = MockProvider(LlmResponse("proposal", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        render=lambda candidate: (
+            "SKELETON: define crossover"
+            if candidate is None
+            else f"REFINE SOURCE: {candidate}"
+        ),
+        parse=str,
+        configuration_id="create-refine-v1",
+    )
+    create = ProposalStrategyContext(
+        iteration=0,
+        strategy="create",
+        prompt_source_candidate_id=None,
+        prompt_source_fingerprint=None,
+        compared_incumbent_id="llamea:initial",
+        compared_incumbent_fingerprint="sha-initial",
+    )
+    refine = ProposalStrategyContext(
+        iteration=1,
+        strategy="refine",
+        prompt_source_candidate_id="llamea:initial",
+        prompt_source_fingerprint="sha-initial",
+        compared_incumbent_id="llamea:initial",
+        compared_incumbent_fingerprint="sha-initial",
+    )
+    feedback = FeedbackArtifact("disabled", None, {})
+
+    assert generator.generate_with_context("incumbent-code", 0, feedback, create) == (
+        "proposal"
+    )
+    assert generator.generate_with_context("incumbent-code", 1, feedback, refine) == (
+        "proposal"
+    )
+    prompts = [item.prompt for item in provider.request_records]
+    assert "incumbent-code" not in prompts[0]
+    assert "SKELETON" in prompts[0]
+    assert "incumbent-code" in prompts[1]
+    assert generator.snapshot_state()["proposal_contexts"] == (
+        create.to_payload(),
+        refine.to_payload(),
+    )
+
+    resumed = LlmProposalGenerator(
+        MockProvider(LlmResponse("proposal", "mock")),
+        "mock",
+        render=lambda candidate: (
+            "SKELETON: define crossover"
+            if candidate is None
+            else f"REFINE SOURCE: {candidate}"
+        ),
+        parse=str,
+        configuration_id="create-refine-v1",
+    )
+    resumed.restore_state(generator.snapshot_state())
+    assert resumed.snapshot_state()["proposal_contexts"] == (
+        create.to_payload(),
+        refine.to_payload(),
+    )
 
 
 def test_parser_failure_retains_safe_request_identity_without_candidate_score():

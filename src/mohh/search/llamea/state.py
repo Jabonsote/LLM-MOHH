@@ -65,6 +65,7 @@ class LLaMEASearchState(Generic[Candidate]):
     generation_state: Mapping[str, object] | None = None
     generation_retries: int = 0
     generation_failures: tuple[ProposalGenerationFailure, ...] = ()
+    proposal_strategy_seed: int | None = None
 
     def __post_init__(self) -> None:
         self._validate_counts()
@@ -72,6 +73,11 @@ class LLaMEASearchState(Generic[Candidate]):
         self._validate_scores()
         self._validate_trace()
         self._validate_failures()
+        if self.proposal_strategy_seed is not None and (
+            type(self.proposal_strategy_seed) is not int
+            or self.proposal_strategy_seed < 0
+        ):
+            raise ValueError("LLaMEA proposal strategy seed must be non-negative")
         if self.evaluator_state is not None:
             if not isinstance(self.evaluator_state, Mapping):
                 raise ValueError("LLaMEA evaluator checkpoint must be a mapping")

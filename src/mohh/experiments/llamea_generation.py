@@ -21,8 +21,8 @@ from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.provider import LlmProposalGenerator
 
 ProviderFactories = Mapping[str, ProviderFactory]
-PromptRenderer = Callable[[object], str]
-FeedbackRenderer = Callable[[object, FeedbackArtifact], str]
+PromptRenderer = Callable[[object | None], str]
+FeedbackRenderer = Callable[[object | None, FeedbackArtifact], str]
 FeedbackFactory = Callable[[PermutationSourceArtifact, float, int], FeedbackArtifact]
 
 
@@ -67,10 +67,9 @@ def build_configured_generator(
     )
 
 
-def render_permutation_prompt(candidate: object) -> str:
-    """Render the source-only crossover task for a prior candidate."""
-    artifact = _as_artifact(candidate)
-    return (
+def render_permutation_prompt(candidate: object | None) -> str:
+    """Render the crossover task with source only when refining an incumbent."""
+    instruction = (
         "Implement Cycle Crossover (CX) for two equal-length permutation lists. "
         "Return only Python source defining exactly "
         "crossover(parent_a, parent_b, random_seed). Use only Python built-ins; "
@@ -82,12 +81,20 @@ def render_permutation_prompt(candidate: object) -> str:
         "into child 1 and parent_b into child 2; odd cycles do the reverse. "
         "random_seed is required by the signature but unused. Do not add a "
         "docstring, annotations, defaults, imports, examples, or top-level "
-        "execution. Current operator source:\n"
-        f"{artifact.source}"
+        "execution."
     )
+    if candidate is None:
+        return (
+            f"{instruction} Generate a new implementation from scratch; no "
+            "incumbent source is provided."
+        )
+    artifact = _as_artifact(candidate)
+    return f"{instruction} Current operator source:\n{artifact.source}"
 
 
-def render_ranking_feedback(candidate: object, feedback: FeedbackArtifact) -> str:
+def render_ranking_feedback(
+    candidate: object | None, feedback: FeedbackArtifact
+) -> str:
     """Append a stable ranking snapshot to the candidate prompt."""
     prompt = render_permutation_prompt(candidate)
     payload = json.dumps(
