@@ -2695,3 +2695,23 @@ contrastadas en el historial (`ge-checkpoint-9/ge-search-1`,
 verificación de solo lectura; la carga normal para reanudar exige la versión
 actual. Los checkpoints anteriores a la versión 9 aún no tienen lector de
 migración en este incremento.
+
+# Ejecuciones GE/LLaMEA y bloqueo de sandbox — 2026-12-06
+
+La suite completa pasa (`1,515 passed, 13 skipped`), junto con Ruff, formato,
+Mypy (`250` módulos fuente) y `git diff --check`. GE se ejecutó de punta a punta
+con `configs/ge-smoke.json`; `mohh search ge verify` devolvió `OK` y publicó el
+artefacto de operador `eff1ec31cd64d95d09eeb472066bf05b91d38749c4e470e8728963fc62861639`.
+
+En este host Bubblewrap no puede inicializar namespaces
+(`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`). Por ello el
+smoke LLaMEA y la evaluación final usaron un adaptador Docker local, no
+certificado ni incorporado como backend de producción. Con aislamiento Docker,
+LLaMEA completó una iteración con el modelo local `qwen2.5-coder:7b-instruct`:
+propuesta `1dbb8f812969c191ef3198f3edce7f8ba8ee20a54fa4ae8ffd62c8d8887ba7b4`
+y scores `(1.0, 1.5)`. La evaluación final del marco común procesó cuatro
+candidatos (GE, LLaMEA, CX y PMX), cuatro observaciones y cuatro marcos. Los
+marcos `all`, `llamea_vs_classics` y `llamea_vs_ge` se publicaron; el marco
+`ge_vs_classics` quedó diagnosticado como `invalid_zero_width_scale` en ambos
+objetivos. El resultado no se declara aceptado: el adaptador Docker es evidencia
+local y el caso degenerado requiere revisión.

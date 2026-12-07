@@ -7,18 +7,25 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 - [ ] Roadmap 26/26 aceptado con evidencia científica, de seguridad y de ingeniería por incremento.
 - [ ] GE y LLaMEA ejecutables con artefactos trazables y recuperación verificada.
 - [ ] Evaluación de operadores generados reproducible en los cuatro marcos de Morales, con comparación diferencial autorizada.
-- [ ] Cada incremento probado, documentado y guardado en un commit Gitmoji aislado; no hacer push sin autorización.
+- [x] Cada incremento probado, documentado y guardado en un commit Gitmoji aislado; no hacer push sin autorización.
 
 ## Plan
-1. Resolver los bloqueos anotados en `plan/22-checkpoint-continuidad.md` y `plan/23-auditoria-llamea-y-marco-comun.md`, siguiendo dependencias y sin declarar equivalencia sin oráculo.
-2. Implementar un incremento acotado por vez; añadir pruebas y documentación directamente relacionadas.
-3. Ejecutar regresión enfocada y gates de formato, lint, tipos y diff antes del commit independiente.
+1. Mantener la suite y los gates verdes antes de cada incremento.
+2. Reducir módulos grandes por responsabilidad real sin cambiar semántica.
+3. Cerrar los bloqueos científicos de GE/LLaMEA y la evaluación final contra Morales.
+4. Registrar cada ejecución con su comando, artefactos, límites y resultado.
 
 ## Progreso
-- 2026-12-06 · recuperación del screening de priors · commit `2290e03` · 102 pruebas enfocadas, Ruff/formato, Mypy y `git diff --check` aprobados.
-- 2026-12-06 · estrategias `create/refine` · implementadas y verificadas con pruebas enfocadas; selección reproducible 50/50, prompts diferenciados, trazabilidad en resultados/checkpoints y validación de reanudación.
+- 2026-12-06 · línea base · 3 fallos de sandbox corregidos; suite completa `1514 passed, 13 skipped`; commit `a4f3be6`.
+- 2026-12-06 · refactor `configuration_llamea` · de 386 a módulos de 17–224 líneas; suite completa verde; commit `d279527`.
+- 2026-12-06 · guard LLaMEA · se exige `generations >= 2` para que el operador generado sea ejercitado; commit `964402f`.
+- 2026-12-06 · refactor reanudación final · módulos de 73–124 líneas; suite completa `1515 passed, 13 skipped`; commit `e5a87a5`.
+- 2026-12-06 · GE real · `mohh search ge run configs/ge-smoke.json`; `verify OK`; artefacto `eff1ec31…61639`.
+- 2026-12-06 · LLaMEA real · proveedor Ollama y aislamiento Docker local; 1 iteración; propuesta `1dbb8f81…7ba7b4`; scores `(1.0, 1.5)`.
+- 2026-12-06 · evaluación final · 4 candidatos (GE, LLaMEA, CX, PMX), 4 observaciones y 4 marcos; run `5793c735…044f1`; `all`, `llamea_vs_classics` y `llamea_vs_ge` publicados; `ge_vs_classics` diagnosticado `invalid_zero_width_scale`.
 
 ## Bloqueos / Decisiones
-- El refinamiento periódico de priors (`prior_every`) queda para otro incremento; la selección de priors inicial ya se maneja por screening conjunto.
-- La fidelidad histórica de población inicial sigue sin demostrarse por falta de procedencia verificable del corpus candidato.
+- Bubblewrap no puede inicializar namespaces en este host (`loopback: Failed RTM_NEWADDR`). El smoke LLaMEA/final usó un adaptador Docker local no certificado; no se presenta como backend de producción.
+- El marco `ge_vs_classics` quedó sin scores por escala de ancho cero en ambos objetivos; requiere revisar el caso degenerado antes de afirmar comparación válida.
+- La fidelidad histórica de población inicial y el diferencial completo con Morales siguen sin demostrarse.
 - Roadmap formal permanece en 0/26 hasta satisfacer los criterios oficiales de aceptación.
