@@ -17,10 +17,10 @@ from mohh.experiments.ge_artifacts import (
     record_failure,
 )
 from mohh.experiments.ge_result_payload import result_payload
+from mohh.experiments.ge_resume_output import prepare_resume_output
 from mohh.experiments.ge_resume_state import (
     InterruptedRun,
     load_interrupted_run,
-    prepare_resume_output,
 )
 from mohh.infrastructure.checkpoints import CheckpointIdentity
 from mohh.operators.primitives import default_primitive_registry

@@ -1,26 +1,19 @@
 """Load and prepare artifact state for GE checkpoint recovery."""
 
 import hashlib
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from mohh.configuration_ge import GEExperimentConfig
 from mohh.experiments.ge_configuration import resolve_moea_configuration
-from mohh.grammar import Grammar, fingerprint_grammar, parse_bnf
+from mohh.experiments.ge_resume_checkpoint import latest_snapshot
+from mohh.grammar import Grammar, parse_bnf
 from mohh.grammar.validation import validate_grammar
 from mohh.identity import config_id
-from mohh.infrastructure.checkpoints import (
-    CheckpointIdentity,
-    generation_snapshot,
-    load_checkpoint,
-)
-from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
 from mohh.problems import default_problem_registry
 from mohh.problems.contracts import Problem
 from mohh.search.ge.models import GEGenerationSnapshot
-from mohh.storage import write_new_bytes, write_new_text
 
 from .ge_run_documents import contained_file, read_object
 
@@ -117,47 +110,6 @@ def _migrate_legacy_search_profile(value: dict[str, Any]) -> dict[str, Any]:
     return migrated
 
 
-def latest_snapshot(
-    source: Path, source_experiment_id: str, grammar: Grammar
-) -> GEGenerationSnapshot:
-    paths = (source / "checkpoints").glob("generation-*.json")
-    candidates = sorted(paths, key=lambda path: _generation_number(path))
-    for path in reversed(candidates):
-        if path.is_symlink() or not path.is_file():
-            continue
-        checkpoint = read_object(path)
-        identity_document = checkpoint.get("identity")
-        protocol = (
-            identity_document.get("protocol_version")
-            if isinstance(identity_document, dict)
-            else None
-        )
-        if not isinstance(protocol, str) or not protocol:
-            protocol = "ge-search-7"
-        schema = checkpoint.get("schema")
-        identity = CheckpointIdentity(source_experiment_id, protocol)
-        if (schema, protocol) == ("ge-checkpoint-14", "ge-search-7"):
-            _, state = load_checkpoint(path, expected_identity=identity)
-        else:
-            _, state = load_checkpoint_for_verification(
-                path, expected_identity=identity
-            )
-        if path.name != f"generation-{state.generation:04}.json":
-            raise ValueError("checkpoint filename and generation disagree")
-        snapshot = generation_snapshot(state)
-        if snapshot.grammar_fingerprint != fingerprint_grammar(grammar):
-            raise ValueError("checkpoint grammar does not match the run")
-        return snapshot
-    raise ValueError("no valid GE checkpoint is available")
-
-
-def _generation_number(path: Path) -> int:
-    suffix = path.stem.removeprefix("generation-")
-    if not suffix.isdecimal():
-        raise ValueError("invalid generation checkpoint filename")
-    return int(suffix)
-
-
 def build_instances(config: GEExperimentConfig) -> dict[str, Problem]:
     registry = default_problem_registry()
     return {
@@ -166,17 +118,3 @@ def build_instances(config: GEExperimentConfig) -> dict[str, Problem]:
         )
         for item in config.instances
     }
-
-
-def prepare_resume_output(
-    output: Path, grammar: bytes, config: GEExperimentConfig, provenance: dict[str, Any]
-) -> None:
-    output.mkdir(parents=True, exist_ok=False)
-    (output / "checkpoints").mkdir()
-    grammar_hash = hashlib.sha256(grammar).hexdigest()
-    write_new_bytes(output / "grammar.bnf", grammar)
-    write_new_text(
-        output / "config.resolved.json",
-        json.dumps(config.resolved(grammar_hash), indent=2) + "\n",
-    )
-    write_new_text(output / "provenance.json", json.dumps(provenance, indent=2) + "\n")
