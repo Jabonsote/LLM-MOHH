@@ -5,20 +5,18 @@ import json
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from mohh.experiments.ge_legacy_verification import (
-    LEGACY_CHECKPOINTS,
-    verify_legacy_run_documents,
-)
+from mohh.experiments.ge_checkpoint_verification import verify_checkpoint
+from mohh.experiments.ge_legacy_verification import verify_legacy_run_documents
 from mohh.experiments.ge_operator_artifacts import verify_ge_operator_artifacts
-from mohh.experiments.ge_result_validation import validate_result_summary
 from mohh.experiments.ge_run_documents import (
     contained_file,
     read_object,
     verify_run_documents,
 )
-from mohh.grammar import fingerprint_grammar, parse_bnf
-from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
-from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
+from mohh.experiments.ge_run_validation import (
+    _valid_checkpoint_record,
+    _valid_result_record,
+)
 
 
 def verify_run(directory: Path) -> bool:
@@ -84,93 +82,11 @@ def _verify_references(directory: Path, document: dict[str, Any]) -> bool:
         config = verify_legacy_run_documents(directory, checkpoint_path, document)
     return (
         config is not None
-        and _verify_checkpoint(directory, checkpoint_path, checkpoint, document, config)
+        and verify_checkpoint(directory, checkpoint_path, checkpoint, document, config)
         and (
             document["schema"] != "ge-run-7"
             or verify_ge_operator_artifacts(directory, document["result"])
         )
-    )
-
-
-def _valid_checkpoint_record(value: Any) -> bool:
-    return (
-        isinstance(value, dict)
-        and set(value) == {"path", "generation", "sha256"}
-        and isinstance(value["path"], str)
-        and type(value["generation"]) is int
-        and value["generation"] >= 0
-        and _is_sha256(value["sha256"])
-    )
-
-
-def _valid_result_record(value: Any, schema: str) -> bool:
-    fields = {
-        "generations",
-        "objective_evaluations",
-        "ranking_snapshot_id",
-        "candidate_ids",
-        "ranks",
-        "fitness",
-        "population",
-    }
-    if schema != "ge-run-1":
-        fields.add("representatives")
-    if schema in {"ge-run-6", "ge-run-7"}:
-        fields.add("initial_population_plan_id")
-    if schema in {"ge-run-3", "ge-run-4", "ge-run-5"}:
-        fields.add("instance_results")
-    if schema in {"ge-run-6", "ge-run-7"}:
-        fields.add("instance_results")
-    if schema == "ge-run-7":
-        fields.update({"instance_results", "operator_artifacts"})
-    return isinstance(value, dict) and set(value) == fields
-
-
-def _is_sha256(value: Any) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
-
-
-def _verify_checkpoint(
-    directory: Path,
-    checkpoint_path: Path,
-    checkpoint: dict[str, Any],
-    document: dict[str, Any],
-    config: dict[str, Any],
-) -> bool:
-    saved = read_object(checkpoint_path)
-    if saved.get("checkpoint_sha256") != checkpoint["sha256"]:
-        return False
-    identity_document = saved.get("identity")
-    if not isinstance(identity_document, dict):
-        return False
-    protocol = identity_document.get("protocol_version")
-    if not isinstance(protocol, str) or not protocol:
-        return False
-    schema = saved.get("schema")
-    pair = (schema, protocol)
-    current_pair = ("ge-checkpoint-14", "ge-search-7")
-    legacy = pair in LEGACY_CHECKPOINTS
-    if pair != current_pair and not legacy:
-        return False
-    identity = CheckpointIdentity(document["experiment_id"], protocol)
-    loader = load_checkpoint_for_verification if legacy else load_checkpoint
-    _, state = loader(checkpoint_path, expected_identity=identity)
-    grammar = parse_bnf((directory / "grammar.bnf").read_text(encoding="utf-8"))
-    return state.grammar_fingerprint == fingerprint_grammar(
-        grammar
-    ) and validate_result_summary(
-        state,
-        checkpoint,
-        document["result"],
-        config,
-        require_representatives=document["schema"] != "ge-run-1",
-        require_extended_results=document["schema"]
-        in {"ge-run-3", "ge-run-4", "ge-run-5", "ge-run-6", "ge-run-7"},
-        allow_legacy_verification=legacy,
     )
 
 
