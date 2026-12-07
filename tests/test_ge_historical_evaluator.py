@@ -34,11 +34,11 @@ from mohh.search.ge import (
     resume_ge,
     run_ge,
 )
-from mohh.search.ge.evaluator_checkpoint import (
-    decode_state,
+from mohh.search.ge._evaluator_checkpoint_resolvers import (
     resolve_candidate_instance_result,
     resolve_initial_population,
 )
+from mohh.search.ge.evaluator_checkpoint import decode_state
 
 
 def _search_config(**values):

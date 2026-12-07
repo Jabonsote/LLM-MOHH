@@ -1,5 +1,9 @@
 """Minimal, trusted GE building blocks."""
 
+from mohh.search.ge._evaluator_checkpoint_resolvers import (
+    resolve_candidate_instance_result,
+    resolve_initial_population,
+)
 from mohh.search.ge.contracts import CheckpointableEvaluator, RefreshableEvaluator
 from mohh.search.ge.core import (
     Individual,
@@ -9,10 +13,6 @@ from mohh.search.ge.core import (
     tournament_pair,
 )
 from mohh.search.ge.evaluation import evaluate_population
-from mohh.search.ge.evaluator_checkpoint import (
-    resolve_candidate_instance_result,
-    resolve_initial_population,
-)
 from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
 from mohh.search.ge.models import (
     GEGenerationSnapshot,
