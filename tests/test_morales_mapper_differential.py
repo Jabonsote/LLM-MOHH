@@ -14,6 +14,7 @@ import pytest
 
 from mohh.grammar import parse_bnf
 from mohh.grammar.mapper import map_genome
+from mohh.grammar.mapping_morales import map_genome_morales
 from tests.reference.morales_source import load_morales_mapper
 
 REFERENCE_ROOT = os.getenv("MORALES_REFERENCE_ROOT")
@@ -102,3 +103,26 @@ def test_equivalence_domain_is_exercised():
         if not _morales_mapping(reference, grammar, genome, 90, 2)[1]
     ]
     assert valid, "no genome maps successfully; the equivalence check would be empty"
+
+
+@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.parametrize("max_wraps", [0, 1, 2])
+@pytest.mark.parametrize("max_depth", [0, 10, 90])
+@pytest.mark.parametrize("genome", GENOMES)
+def test_morales_profile_matches_original_exactly(genome, max_depth, max_wraps):
+    grammar = parse_bnf(GRAMMAR)
+    reference = load_morales_mapper(Path(REFERENCE_ROOT))
+    phenotype, invalid, used = _morales_mapping(
+        reference, grammar, genome, max_depth, max_wraps
+    )
+
+    result = map_genome_morales(
+        grammar, tuple(genome), max_wraps=max_wraps, max_depth=max_depth
+    )
+
+    assert result.invalid == invalid
+    assert result.used_codons == used
+    if invalid:
+        assert result.phenotype is None
+    else:
+        assert "".join(result.phenotype) == phenotype
