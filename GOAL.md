@@ -35,6 +35,7 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 - 2026-12-06 · refactor variación GE · `search/ge/variation.py` 188→133 líneas; operadores primitivos (`one_point_crossover`, `mutate_genome`) a `search/ge/operators.py` (62); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
 - 2026-12-06 · refactor checkpoint evaluador GE · `search/ge/evaluator_checkpoint.py` 233→177 líneas; restauración/validación de estado a `_evaluator_checkpoint_restore.py` (69); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
 - 2026-12-06 · refactor bucle GE · `search/ge/search.py` 194→127 líneas; snapshots a `generation_snapshot.py` (46) y fitness/contabilidad a `fitness.py` (40); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
+- 2026-12-06 · refactor composición GE · setup compartido de `run_configured_ge`/`resume_configured_ge` deduplicado en helpers; `moea_budget_id` y validación de composición a `experiments/ge_composition.py` (40); `experiments/ge.py` ~192 (fachada cohesiva); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
 
 ## Bloqueos / Decisiones
 - Bubblewrap no puede inicializar namespaces en este host (`loopback: Failed RTM_NEWADDR`). El smoke LLaMEA/final usó un adaptador Docker local no certificado; no se presenta como backend de producción.
