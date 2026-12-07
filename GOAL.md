@@ -26,9 +26,10 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 - 2026-12-06 · GE real · `mohh search ge run configs/ge-smoke.json`; `verify OK`; artefacto `eff1ec31…61639`.
 - 2026-12-06 · LLaMEA real · proveedor Ollama y aislamiento Docker local; 1 iteración; propuesta `1dbb8f81…7ba7b4`; scores `(1.0, 1.5)`.
 - 2026-12-06 · evaluación final · 4 candidatos (GE, LLaMEA, CX, PMX), 4 observaciones y 4 marcos; run `5793c735…044f1`; `all`, `llamea_vs_classics` y `llamea_vs_ge` publicados; `ge_vs_classics` diagnosticado `invalid_zero_width_scale`.
+- 2026-12-06 · ge_vs_classics unblock · offline de `{ge,cx,pmx}` sobre los 2 KC test instances reservadas por budgets 8/16/24 es non-degenerate (no hay `invalid_zero_width_scale`, 24 scores finite de frame/budget); lock regression `tests/integration/test_final_ge_vs_classics_offline.py` (2 tests); suite `1517 passed, 13 skipped`; ruff/format/mypy passes; coverage unchanged in run without the model (lines 89.12%, branches 79.67%), gates de lines/branches sigue pending.
 
 ## Bloqueos / Decisiones
 - Bubblewrap no puede inicializar namespaces en este host (`loopback: Failed RTM_NEWADDR`). El smoke LLaMEA/final usó un adaptador Docker local no certificado; no se presenta como backend de producción.
-- El marco `ge_vs_classics` quedó sin scores por escala de ancho cero en ambos objetivos; requiere revisar el caso degenerado antes de afirmar comparación válida.
+- El marco `ge_vs_classics` quedó sin scores por escala de ancho cero en ambos objetivos. Resuelto con evidencia offline: `{ge,cx,pmx}` sobre 2 instancias KC test y budgets 8/16/24 produce marcos no degenerados, fijados por `tests/integration/test_final_ge_vs_classics_offline.py`; la degeneración previa provenía de una configuración demasiado reducida de un solo presupuesto. Falta la aceptación formal del incremento 19 (protocolo HV aprobado y diferencial LLaMEA cooperativo) antes de afirmar comparación válida.
 - La fidelidad histórica de población inicial y el diferencial completo con Morales siguen sin demostrarse.
 - Roadmap formal permanece en 0/26 hasta satisfacer los criterios oficiales de aceptación.

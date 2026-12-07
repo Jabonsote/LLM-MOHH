@@ -41,6 +41,26 @@ def evaluate_real_instances(files, instances, ge_operator, llm_operator, model_i
     return tuple(observations)
 
 
+def evaluate_ge_vs_classics_instances(files, instances, ge_operator):
+    """Score GE and the trusted classical operators offline, without an LLM."""
+    operators = {
+        "ge": ge_operator,
+        "cx": cycle_pair,
+        "pmx": pmx_pair,
+    }
+    instance_hashes = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in files
+    }
+    observations = []
+    for candidate_id, operator in operators.items():
+        observations.extend(
+            _candidate_observations(
+                candidate_id, operator, files, instances, instance_hashes, "none"
+            )
+        )
+    return tuple(observations)
+
+
 def _candidate_observations(
     candidate_id, operator, files, instances, instance_hashes, model_id
 ):
