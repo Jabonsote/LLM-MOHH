@@ -1,4 +1,4 @@
-"""Load focused functions from the pinned Morales source checkout."""
+"""Load focused functions from the pinned official Morales source checkout."""
 
 import ast
 import subprocess
@@ -7,8 +7,10 @@ from pathlib import Path
 import numpy as np
 from pymoo.indicators.hv import HV
 
+REFERENCE_REPOSITORY = "https://github.com/AdrianMP1/MOHH-Specialized-Operators"
 REFERENCE_COMMIT = "e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1"
 SOURCE_FILES = (
+    "src/mohh/core/problem/instance.py",
     "src/mohh/core/utilities/algorithm/MO.py",
     "src/mohh/evaluation/experiment.py",
     "src/mohh/evaluation/params.py",
@@ -42,6 +44,44 @@ def load_morales_final_functions(root: Path):
     return namespace
 
 
+def load_morales_random_key_sampler(root: Path):
+    """Load the original MOSampling.generate method from the pinned checkout."""
+    _validate_checkout(root)
+    tree = _parse(root / "src/mohh/core/problem/instance.py")
+    sampler = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == "MOSampling"
+    )
+    method = next(
+        node
+        for node in sampler.body
+        if isinstance(node, ast.FunctionDef) and node.name == "generate"
+    )
+    namespace = {"np": np}
+    _compile_node(method, namespace)
+    return namespace["generate"]
+
+
+def load_morales_random_key_decoder(root: Path):
+    """Load the original random-key decoder from the pinned checkout."""
+    _validate_checkout(root)
+    tree = _parse(root / "src/mohh/core/problem/instance.py")
+    instance = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.ClassDef) and node.name == "Instance"
+    )
+    method = next(
+        node
+        for node in instance.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_decode_random_keys"
+    )
+    namespace = {"np": np}
+    _compile_node(method, namespace)
+    return namespace["_decode_random_keys"]
+
+
 def _validate_checkout(root: Path) -> None:
     revision = subprocess.run(
         ["git", "rev-parse", "HEAD"],
@@ -51,7 +91,9 @@ def _validate_checkout(root: Path) -> None:
         text=True,
     ).stdout.strip()
     if revision != REFERENCE_COMMIT:
-        raise ValueError(f"expected Morales {REFERENCE_COMMIT}, got {revision}")
+        raise ValueError(
+            f"expected {REFERENCE_REPOSITORY}@{REFERENCE_COMMIT}, got {revision}"
+        )
     for relative_path in SOURCE_FILES:
         pinned_source = subprocess.run(
             ["git", "show", f"{REFERENCE_COMMIT}:{relative_path}"],

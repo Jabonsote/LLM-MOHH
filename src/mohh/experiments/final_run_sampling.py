@@ -48,7 +48,9 @@ def initial_population(
         scope += (evaluator_id, evaluator.mutation_id, evaluator.crossover_probability)
         sampling_seed = _derived_seed(scope)
     if scope not in cache:
-        cache[scope] = _sample_unique(problem, size, sampling_seed)
+        cache[scope] = _sample_population(
+            problem, size, sampling_seed, config.sampling_configuration_id
+        )
     group = "initial-population:" + _group_hash(scope)
     return cache[scope], group, sampling_seed
 
@@ -94,6 +96,22 @@ def _sample_unique(problem: Problem, size: int, seed: int) -> NDArray[np.int64]:
     raise ValueError(
         f"could not sample {size} unique permutations for {problem.n_var} items"
     )
+
+
+def _sample_population(
+    problem: Problem, size: int, seed: int, configuration_id: str
+) -> NDArray[np.int64]:
+    """Create a seeded cohort using the declared permutation sampling profile.
+
+    The Morales profile matches its random-key decoding, but not its historical
+    initialization RNG sequence, which was generated before per-run seeding.
+    """
+    if configuration_id == "morales-random-keys-seeded-v1":
+        keys = np.random.RandomState(seed).random_sample((size, problem.n_var))
+        return np.argsort(keys, axis=1, kind="stable").astype(np.int64)
+    if configuration_id == "permutation-random-unique-v1":
+        return _sample_unique(problem, size, seed)
+    raise ValueError(f"unsupported initial population sampler: {configuration_id}")
 
 
 def _group_hash(scope: tuple[object, ...]) -> str:

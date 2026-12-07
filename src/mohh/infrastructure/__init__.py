@@ -5,6 +5,8 @@ from mohh.infrastructure.code_validation import (
     extract_source,
     validate_source,
 )
+from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
+from mohh.infrastructure.operator_artifact_store import OperatorArtifactStore
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
@@ -25,6 +27,8 @@ from mohh.infrastructure.sandboxed_permutation import (
 
 __all__ = [
     "CodeValidation",
+    "GEPermutationArtifact",
+    "OperatorArtifactStore",
     "BubblewrapSandbox",
     "RejectingSandbox",
     "SandboxPolicy",

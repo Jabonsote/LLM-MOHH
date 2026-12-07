@@ -239,6 +239,7 @@ def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
     _downgrade_checkpoint(run_copy, document)
     document["schema"] = "ge-run-1"
     document["result"].pop("initial_population_plan_id")
+    document["result"].pop("operator_artifacts")
     document["result"].pop("representatives")
     document["result"].pop("instance_results")
     for individual in document["result"]["population"]:
@@ -253,6 +254,7 @@ def test_verifier_keeps_ge_run_v2_compatibility(run_copy: Path) -> None:
     _downgrade_checkpoint(run_copy, document)
     document["schema"] = "ge-run-2"
     document["result"].pop("initial_population_plan_id")
+    document["result"].pop("operator_artifacts")
     document["result"].pop("instance_results")
     for individual in document["result"]["population"]:
         individual.pop("mapping")
@@ -276,6 +278,7 @@ def test_verifier_reads_legacy_run_checkpoint_without_enabling_resume(
     _downgrade_checkpoint(run_copy, document, checkpoint_schema, protocol)
     document["schema"] = run_schema
     document["result"].pop("initial_population_plan_id")
+    document["result"].pop("operator_artifacts")
     if run_schema in {"ge-run-1", "ge-run-2"}:
         document["result"].pop("instance_results")
         for individual in document["result"]["population"]:
@@ -386,6 +389,7 @@ def test_verifier_rejects_unsupported_checkpoint_schema_protocol_pair(
     _downgrade_checkpoint(run_copy, document, "ge-checkpoint-9", "ge-search-2")
     document["schema"] = "ge-run-3"
     document["result"].pop("initial_population_plan_id")
+    document["result"].pop("operator_artifacts")
     _write_run(run_copy, document)
 
     assert not verify_run(run_copy)

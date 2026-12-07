@@ -16,22 +16,28 @@ def record_moea_execution(
     observation: FinalObservation,
     elapsed_ns: int,
     checkpoints: Sequence[MoeaCheckpoint],
+    *,
+    attempt_number: int = 1,
 ) -> None:
     """Write checkpoint evidence before deriving final observations."""
+    if type(attempt_number) is not int or attempt_number < 1:
+        raise ValueError("attempt_number must be a positive integer")
     payload = serialize_moea_execution(
         run_id=observation.run_id,
-        identity=_execution_identity(observation),
+        identity=_execution_identity(observation, attempt_number),
         elapsed_ns=elapsed_ns,
         checkpoints=checkpoints,
     )
     run.write_artifact(
         "events",
-        f"final-execution-{observation.run_id}.json",
+        f"final-execution-{observation.run_id}-attempt-{attempt_number:04}.json",
         json_bytes(payload),
     )
 
 
-def _execution_identity(observation: FinalObservation) -> dict[str, object]:
+def _execution_identity(
+    observation: FinalObservation, attempt_number: int
+) -> dict[str, object]:
     return {
         "candidate_id": observation.candidate_id,
         "method": observation.method,
@@ -42,6 +48,7 @@ def _execution_identity(observation: FinalObservation) -> dict[str, object]:
         "instance_sha256": observation.instance_sha256,
         "dataset_split": observation.dataset_split,
         "repetition": observation.repetition,
+        "attempt_number": attempt_number,
         "seed": observation.seed,
         "sampling_configuration_id": observation.sampling_configuration_id,
         "sampling_seed": observation.sampling_seed,

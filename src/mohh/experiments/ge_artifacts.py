@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from mohh.configuration_ge import GEExperimentConfig
+from mohh.experiments.ge_operator_artifacts import publish_ge_operator_artifacts
 from mohh.experiments.ge_verification import artifact_hash
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
@@ -46,7 +47,11 @@ def publish_checkpoint(
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
-    document = {**payload, "schema": "ge-run-6"}
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        raise ValueError("GE run payload is missing its result")
+    publish_ge_operator_artifacts(directory, result)
+    document = {**payload, "schema": "ge-run-7"}
     document["content_sha256"] = artifact_hash(document)
     path = directory / "run.json"
     write_new_text(path, json.dumps(document, indent=2, allow_nan=False) + "\n")

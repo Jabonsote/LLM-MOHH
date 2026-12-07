@@ -138,7 +138,15 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     representatives = run["result"]["representatives"]
     assert phenotypes
     assert all(len(phenotype) > 1 for phenotype in phenotypes)
-    assert run["schema"] == "ge-run-6"
+    assert run["schema"] == "ge-run-7"
+    artifact_records = run["result"]["operator_artifacts"]
+    assert set(artifact_records) == {"Best", "Middle", "Worst"}
+    from mohh.infrastructure.operator_artifact_store import OperatorArtifactStore
+
+    artifact_store = OperatorArtifactStore((output,))
+    for record in artifact_records.values():
+        artifact = artifact_store.load(record["operator_artifact_id"])
+        assert list(artifact.phenotype) in phenotypes
     assert run["result"]["initial_population_plan_id"] is None
     checkpoint_path = output / run["checkpoint"]["path"]
     identity, checkpoint = load_checkpoint(
@@ -191,6 +199,30 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main(["search", "ge", "verify", str(output)])
     capsys.readouterr()
+
+
+def test_ge_verifier_rejects_modified_representative_operator_artifact(
+    tmp_path, capsys
+):
+    from mohh.experiments.ge_verification import verify_run
+
+    output = _create_run(tmp_path, capsys)
+    document = json.loads((output / "run.json").read_text(encoding="utf-8"))
+    artifact_id = document["result"]["operator_artifacts"]["Best"][
+        "operator_artifact_id"
+    ]
+    (output / "operators" / f"{artifact_id}.json").write_text("{}", encoding="utf-8")
+
+    assert not verify_run(output)
+
+
+def test_ge_verifier_rejects_unindexed_operator_artifacts(tmp_path, capsys):
+    from mohh.experiments.ge_verification import verify_run
+
+    output = _create_run(tmp_path, capsys)
+    (output / "operators" / "unindexed.json").write_text("{}", encoding="utf-8")
+
+    assert not verify_run(output)
 
 
 def test_ge_cli_rejects_existing_output_directory(tmp_path):

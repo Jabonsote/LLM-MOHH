@@ -59,12 +59,8 @@ def observations_from_payload(payload: Any) -> tuple[FinalObservation, ...]:
             "final-observations artifact has unexpected or missing top-level fields"
         )
     rows = payload.get("observations")
-    if (
-        not isinstance(rows, list)
-        or not rows
-        or any(not isinstance(row, dict) for row in rows)
-    ):
-        raise ValueError("observations must be a nonempty JSON array of objects")
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("observations must be a JSON array of objects")
     if schema == "final-observations-8":
         _validate_row_fields(
             rows, _OBSERVATION_FIELDS - set(_ARRAY_FIELDS) | _SCHEMA_8_REFERENCE_FIELDS

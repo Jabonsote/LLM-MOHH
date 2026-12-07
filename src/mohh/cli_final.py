@@ -11,27 +11,64 @@ from mohh.cli_io import load_json
 from mohh.experiments.configured_final_evaluation import (
     run_configured_final_evaluation,
 )
+from mohh.experiments.final_operator_resolver import build_final_operator_resolver
 from mohh.experiments.final_run_config import FinalRunConfig, parse_final_run_config
+from mohh.experiments.final_run_resume import load_partial_final_run
 from mohh.experiments.final_run_setup import resolve_final_design
+from mohh.infrastructure.sandbox import (
+    BubblewrapSandbox,
+    SandboxPolicy,
+    SandboxUnavailable,
+    probe_sandbox,
+)
 from mohh.operators.permutation import available_operators, permutation_pair
 
 
 def run_final_command(args: argparse.Namespace) -> None:
     """Validate or execute the final-evaluation design from a JSON file."""
-    config = _load_config(args.configuration)
-    _validate_trusted_operators(
-        config, require_generated_resolver=args.final_action == "run"
+    resume_state = (
+        load_partial_final_run(args.run_dir) if args.final_action == "resume" else None
     )
-    resolve_final_design(config)
+    config = (
+        resume_state.config
+        if resume_state is not None
+        else _load_config(args.configuration)
+    )
+    _validate_trusted_operators(config)
+    if resume_state is None:
+        resolve_final_design(config)
     if args.final_action == "validate":
         print(json.dumps(_validation_summary(config), sort_keys=True))
         return
 
-    result = run_configured_final_evaluation(
-        config,
-        args.output_dir,
-        operator_resolver=permutation_pair,
+    artifact_roots = getattr(args, "operator_artifact_dir", [])
+    has_llamea = any(item.method == "llamea" for item in config.candidates)
+    sandbox = BubblewrapSandbox() if has_llamea else None
+    policy = SandboxPolicy() if has_llamea else None
+    operator_resolver = build_final_operator_resolver(
+        config.candidates,
+        artifact_roots=artifact_roots,
+        sandbox=sandbox,
+        sandbox_policy=policy,
     )
+    if sandbox is not None and policy is not None:
+        capability = probe_sandbox(sandbox, policy)
+        if not capability.available:
+            diagnostic = capability.diagnostic or "sandbox probe failed"
+            raise SandboxUnavailable(f"configured sandbox is unavailable: {diagnostic}")
+    if resume_state is None:
+        result = run_configured_final_evaluation(
+            config,
+            args.output_dir,
+            operator_resolver=operator_resolver,
+        )
+    else:
+        result = run_configured_final_evaluation(
+            config,
+            args.output_dir,
+            operator_resolver=operator_resolver,
+            resume_state=resume_state,
+        )
     print(result.run.directory)
 
 
@@ -46,18 +83,10 @@ def _load_config(path: Path) -> FinalRunConfig:
     return parse_final_run_config(document)
 
 
-def _validate_trusted_operators(
-    config: FinalRunConfig, *, require_generated_resolver: bool
-) -> None:
+def _validate_trusted_operators(config: FinalRunConfig) -> None:
     for candidate in config.candidates:
         if candidate.method in {"ge", "llamea"}:
-            if not require_generated_resolver:
-                continue
-            raise ValueError(
-                f"candidate {candidate.candidate_id!r} requires a registered trusted "
-                "GE or LLaMEA operator resolver; the CLI will not treat a classical "
-                "operator as a generated artifact"
-            )
+            continue
         if candidate.operator_id != candidate.method:
             raise ValueError(
                 f"candidate {candidate.candidate_id!r} classical operator ID must "

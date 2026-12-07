@@ -186,10 +186,11 @@ def test_reader_rejects_invalid_observation_fields(tmp_path: Path) -> None:
         read_final_observations(_write(tmp_path, payload))
 
 
-def test_reader_rejects_empty_observation_artifact(tmp_path: Path) -> None:
+def test_reader_accepts_empty_observation_artifact_for_partial_runs(
+    tmp_path: Path,
+) -> None:
     payload = _payload()
     payload["observations"] = []
     payload["initial_arrays"] = {}
 
-    with pytest.raises(ValueError, match="nonempty JSON array"):
-        read_final_observations(_write(tmp_path, payload))
+    assert read_final_observations(_write(tmp_path, payload)) == ()

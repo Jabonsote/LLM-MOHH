@@ -31,6 +31,13 @@ def _observation() -> FinalObservation:
         run_id="run-1",
         seed=21,
         evaluator_moea_id="nsga2",
+        operator_artifact_id="operator-sha256-1",
+        representative="Best",
+        generator_model_id="local-model-v1",
+        generator_moea_id="moead",
+        mutation_id="swap",
+        crossover_probability=0.9,
+        mutation_probability=0.1,
         budget_id="small",
         requested_generations=4,
         objective_evaluations=2,
@@ -162,6 +169,26 @@ def test_shared_run_rejects_changed_evidence(changes, message):
     later = replace(_later(first), **changes)
 
     with pytest.raises(ValueError, match=message):
+        validate_final_budget_evidence((first, later))
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("operator_artifact_id", "operator-sha256-2"),
+        ("representative", "Middle"),
+        ("generator_model_id", "local-model-v2"),
+        ("generator_moea_id", "nsga2"),
+        ("mutation_id", "inversion"),
+        ("crossover_probability", 0.8),
+        ("mutation_probability", 0.2),
+    ],
+)
+def test_shared_run_rejects_operator_or_generation_identity_changes(field, value):
+    first = _observation()
+    later = replace(_later(first), **{field: value})
+
+    with pytest.raises(ValueError, match="conflicting execution settings"):
         validate_final_budget_evidence((first, later))
 
 

@@ -150,8 +150,11 @@ def test_sandboxed_random_choice_replays_from_the_moea_rng_seed():
     first_parent = np.asarray([0, 1, 2])
     second_parent = np.asarray([2, 1, 0])
 
-    first = crossover(first_parent, second_parent, np.random.default_rng(19))
-    replay = crossover(first_parent, second_parent, np.random.default_rng(19))
+    try:
+        first = crossover(first_parent, second_parent, np.random.default_rng(19))
+        replay = crossover(first_parent, second_parent, np.random.default_rng(19))
+    except SandboxUnavailable:
+        pytest.skip("bubblewrap namespaces unavailable")
 
     assert all(
         np.array_equal(left, right) for left, right in zip(first, replay, strict=True)

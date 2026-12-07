@@ -39,7 +39,10 @@ _ROOT_KEYS = {
     "paired_initial_population",
     "provenance",
 }
-_SAMPLERS = {"permutation-random-unique-v1"}
+_SAMPLERS = {
+    "morales-random-keys-seeded-v1",
+    "permutation-random-unique-v1",
+}
 
 
 def parse_final_run_config(value: Mapping[str, Any]) -> FinalRunConfig:

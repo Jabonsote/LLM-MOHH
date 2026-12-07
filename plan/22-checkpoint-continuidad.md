@@ -1,15 +1,18 @@
-# Checkpoint de continuidad — 2026-12-05
+# Checkpoint de continuidad — 2026-12-06
 
 ## Estado del repositorio
 
 - Rama: `desarrollo/caracterizacion-01`.
-- Último commit local: evaluación parcial, procedencia y auditoría LLaMEA.
-- Cambios posteriores sin commit: ninguno intencional; artefactos de cobertura
-  locales no versionados permanecen en el árbol.
+- HEAD: `f31f2c1`.
+- El árbol de trabajo contiene cambios sin commit en la evaluación final,
+  muestreo inicial, clasificación de fallos LLaMEA y reanudación de celdas
+  parciales. Preservarlos; no se creó commit ni se hizo push.
 - No incluir `.artifacts/`, `coverage-current.json`, `coverage.json` ni
   `coverage.xml` en commits.
-- Última suite completa: 1,266 aprobadas y 7 omitidas; líneas 90.16%, ramas
-  81.51%; Ruff, formato y Mypy sobre 215 módulos pasan.
+- En el incremento de reanudación: 25 pruebas focalizadas aprobadas, Ruff y
+  formato limpios, Mypy en 238 módulos fuente y `git diff --check` aprobados.
+  La suite completa no se repitió; las condiciones de la última suite completa
+  están registradas en `docs/validation/local-validation.md`.
 - Reporte: `docs/validation/local-validation.md`; progreso formal: 0/26
   incrementos aceptados.
 - Auditoría ampliada de LLaMEA y marco común:
@@ -36,8 +39,41 @@
 - Procedencia de software capturada automáticamente en nuevas corridas.
 - Feedback activo se agrega al prompt efectivo; configuración de feedback que
   no puede llegar al proveedor se rechaza. Falta verificar el test de no fuga.
-- El uso de operadores GE/LLaMEA por medio de la CLI sigue bloqueado hasta tener
-  artefactos fiables y un resolvedor que verifique su contenido.
+- GE publica los representantes `Best/Middle/Worst` como artefactos
+  content-addressed; el verificador enlaza representante, candidato, fenotipo y
+  hash, y rechaza contenido alterado o no indexado.
+- La CLI final acepta directorios de artefactos GE/LLaMEA. El almacén común
+  verifica hashes y límites de ruta; GE usa primitivas confiables y LLaMEA se
+  resuelve como fuente inerte para el adaptador aislado.
+- Candidatos distintos pueden compartir un `operator_artifact_id`; solo el
+  `candidate_id` debe ser único.
+- Los runs parciales ahora se pueden reanudar mediante
+  `mohh evaluate final resume RUN_DIR --output-dir OUTPUT_DIR`. Se valida la
+  configuración, el plan, los artefactos, estados, checkpoints e identidades
+  antes de ejecutar. Solo se reutilizan celdas completas; las incompletas se
+  repiten completas con su semilla original y un número de intento nuevo.
+- Los intentos previos se conservan para auditoría; las observaciones del
+  intento incompleto no se mezclan con el nuevo. La reanudación crea un run
+  independiente, conserva lineage y no modifica la fuente. Se admiten runs
+  legacy sin número de intento y parciales sin observaciones.
+- `llamea-result.json` conserva ahora política, snapshot, valores, motivo y
+  etapa/causa de reparación de cada feedback. Pruebas activas, deshabilitadas y
+  de reintento confirman persistencia; el prompt activo incluye el ID del
+  snapshot, y el deshabilitado no incluye scores. Siguen pendientes priors
+  fuertes, estrategias `create/refine` y filtraciones indirectas por historial.
+- Strong priors: `strong_priors` es una lista opcional de rutas relativas
+  validadas. El candidato inicial y los priors se evalúan en una cohorte;
+  se selecciona el score mínimo con desempate estable y se persisten hashes,
+  scores, snapshot y costo. El seleccionado se vuelve a evaluar como
+  `llamea:initial`, sin reutilizar el score previo. Screening/reanudación y
+  estrategias `create/refine` siguen pendientes.
+- Prueba CLI run/resume de extremo a extremo: 3 celdas reutilizadas, 1
+  reintentada y run completado. El ejecutor de sandbox se sustituyó por un doble
+  determinista; esto no certifica Bubblewrap ni continúa el estado interno del
+  MOEA. Validación focalizada: 25 pruebas; Ruff, formato, Mypy en 238 módulos
+  fuente y `git diff --check` pasan.
+- El ciclo LLaMEA productivo y la comparación integral con Morales siguen
+  pendientes. Progreso formal: 0/26 incrementos aceptados.
 
 ## Qué falta de la propuesta original
 
@@ -49,15 +85,27 @@
   configuración de evaluación, ejecución, observación y snapshot.
 - Ligar `operator_artifact_id` al hash del código/artefacto que se ejecuta;
   impedir que un resolver asocie el mismo ID a contenido diferente.
-- Añadir interrupción/reanudación al caso `partial` y comprobar que continúa
-  procesando celdas independientes tras un checkpoint faltante.
+- La reanudación de runs `partial` ya repite la celda incompleta con su semilla
+  original y conserva las completas. No reanuda el estado interno del solver;
+  falta demostrar equivalencia experimental y continuar la comparación
+  integral con Morales.
 - Registrar resultados inválidos por marco/instancia/presupuesto degenerado sin
   omitirlos silenciosamente ni perder resultados válidos de otras instancias.
 - Asegurar que una ejecución capture varios presupuestos sin repetir búsquedas;
   fijar semántica de `n_gen`, `n_eval`, presupuesto no alcanzado y estado final.
+- Se encontró un corpus externo candidato de 4 instancias × 31 repeticiones,
+  con 105 permutaciones válidas de 30 elementos por población. Las funciones
+  generadoras coinciden con la referencia, pero la copia no conserva Git,
+  lockfile ni manifiesto de ejecución; el usuario decidió esperar evidencia
+  completa. No importar el corpus ni atribuirle equivalencia oficial.
 - Verificar igualdad de poblaciones iniciales efectivas conforme a cada
-  protocolo, incluidos tamaños y objetivos; el sampler actual es una variante,
-  no una reproducción demostrada de Morales.
+  protocolo, incluidos tamaños y objetivos; el sampler sembrado actual es una
+  variante, no una reproducción demostrada de Morales.
+- Caracterizar inválidos/duplicados GE con el oráculo: el original rechaza
+  mappings inválidos y fenotipos repetidos en inicialización; en offspring
+  rechaza inválidos y duplicados contra los padres, pero no entre hermanos.
+  La política local coincide cuando se activa, aunque RNG, defaults y límites
+  de reintento difieren; falta validar trayectorias antes de afirmar equivalencia.
 - Completar pruebas diferenciales contra el checkout fijado de Morales para
   consolidado, `comprobate`, límites, normalización, referencia HV, mediana
   superior, casos degenerados y persistencia. La prueba existente de funciones
@@ -134,15 +182,27 @@
 
 1. Revalidar estado, suite, cobertura, Ruff, formato, Mypy, arquitectura y
    `git diff --check` sobre el árbol al reanudar.
-2. Verificar diferencialmente semillas y poblaciones iniciales; cerrar política,
-   reintentos y contabilidad de mappings GE inválidos.
-3. Añadir transiciones de fallo LLaMEA: preservar incumbente, registrar errores
-   de candidato/infraestructura y continuar sin asignar fitness ficticio.
-4. Añadir interrupción/reanudación y continuidad de celdas al caso `partial`.
-5. Completar strong priors, create/refine, feedback activo/inactivo y
-   persistencia de cada comparación en el mismo snapshot.
-6. Diseñar artefactos de operador content-addressed y resolver seguro; conectar
-   GE/LLaMEA exportados con sandbox IPC, sin ejecutar código en el coordinador.
+2. Verificar diferencialmente semillas y poblaciones iniciales; registrar la
+   política observada de mappings inválidos/duplicados GE y resolver sus
+   desviaciones de RNG, defaults y reintentos antes de afirmar equivalencia.
+3. Las fallas de generación LLaMEA ya se checkpointan. Ahora los errores del
+   evaluador se clasifican con etapa e IDs, preservan el último checkpoint
+   completo y no asignan fitness. Definir recuperación solo tras clasificar
+   errores transitorios y comprobar que el MOEA no dejó efectos parciales.
+4. Implementado: reanudación por celda del caso `partial`, con CLI, validación
+   de evidencia y lineage. La recuperación no restaura el estado del solver.
+5. Implementado parcialmente: feedback activo/inactivo con metadata y
+   reintentos; screening conjunto de priors con persistencia de scores y
+   selección. La recuperación de un screening `failed`/`interrupted` valida
+   identidad, hashes y contexto, crea un run con lineage y reinicia la cohorte
+   completa sin reutilizar scores parciales. `KeyboardInterrupt` se registra
+   como `interrupted`; los runs con screening terminado o estado `running` no
+   se reanudan. Siguen pendientes estrategias `create/refine`, filtraciones
+   indirectas y reanálisis de cada comparación.
+6. Completo en parte: GE/LLaMEA exportados se resuelven desde artefactos
+   verificados y la evaluación final usa intérprete GE confiable o adaptador
+   LLaMEA aislado. Falta validar IPC/sandbox extremo a extremo y el ciclo de
+   producción completo.
 7. Probar evaluación final reducida con instancias reales reservadas y menos
    repeticiones/presupuestos, separada del entrenamiento.
 8. Ejecutar comparación diferencial autorizada de búsqueda y evaluación final

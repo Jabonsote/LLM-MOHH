@@ -84,6 +84,23 @@ def _add_evaluation_commands(commands: Any) -> None:
     run = actions.add_parser("run", help="execute final evaluation")
     run.add_argument("configuration", type=Path)
     run.add_argument("--output-dir", type=Path, required=True)
+    run.add_argument(
+        "--operator-artifact-dir",
+        type=Path,
+        action="append",
+        default=[],
+        help="GE/LLaMEA run directory containing content-addressed operators",
+    )
+    resume = actions.add_parser("resume", help="resume a partial final evaluation")
+    resume.add_argument("run_dir", type=Path)
+    resume.add_argument("--output-dir", type=Path, required=True)
+    resume.add_argument(
+        "--operator-artifact-dir",
+        type=Path,
+        action="append",
+        default=[],
+        help="GE/LLaMEA run directory containing content-addressed operators",
+    )
 
 
 def _add_grammar_commands(commands: Any) -> None:

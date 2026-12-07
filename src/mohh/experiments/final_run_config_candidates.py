@@ -61,10 +61,9 @@ def parse_candidates(value: Any) -> tuple[FinalRunCandidate, ...]:
                 representative,
             )
         )
-    for field in ("candidate_id", "operator_id", "operator_artifact_id"):
-        require_unique(
-            tuple(getattr(item, field) for item in result), f"candidate {field}s"
-        )
+    require_unique(
+        tuple(item.candidate_id for item in result), "candidate candidate_ids"
+    )
     return tuple(result)
 
 

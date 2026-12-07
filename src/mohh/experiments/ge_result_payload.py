@@ -4,6 +4,7 @@ from typing import Any
 
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge import GESearchExperimentResult
+from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.ranking import RankingSnapshot
 from mohh.search.ge.core import Individual
 
@@ -25,6 +26,7 @@ def result_payload(
         config["search"]["population_size"] - config["search"]["offspring_size"]
     )
     best, middle, worst = search.elite_representatives(elite_size)
+    representatives = {"Best": best, "Middle": middle, "Worst": worst}
     return {
         "experiment_id": experiment_id,
         "configuration": config,
@@ -51,6 +53,10 @@ def result_payload(
                 "middle": middle.candidate_id,
                 "worst": worst.candidate_id,
             },
+            "operator_artifacts": {
+                name: _representative_artifact(item)
+                for name, item in representatives.items()
+            },
         },
     }
 
@@ -73,6 +79,17 @@ def _individual_payload(individual: Individual) -> dict[str, Any]:
             "failure_reason": mapping.failure_reason,
         },
         "fitness": individual.fitness,
+    }
+
+
+def _representative_artifact(individual: Individual) -> dict[str, str]:
+    phenotype = individual.mapping.phenotype
+    if individual.mapping.invalid or phenotype is None:
+        raise ValueError("GE representative must have a valid mapped phenotype")
+    artifact = GEPermutationArtifact.create(phenotype)
+    return {
+        "candidate_id": individual.candidate_id,
+        "operator_artifact_id": artifact.artifact_sha256,
     }
 
 

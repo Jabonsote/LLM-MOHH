@@ -87,6 +87,28 @@ def test_from_mapping_builds_typed_immutable_contracts() -> None:
     assert nested["flag"] is True
 
 
+def test_distinct_candidates_may_reference_the_same_operator_artifact() -> None:
+    source = _mapping()
+    source["candidates"][1]["operator_artifact_id"] = "artifact-ge"
+
+    config = parse_final_run_config(source)
+
+    assert config.candidates[0].candidate_id != config.candidates[1].candidate_id
+    assert (
+        config.candidates[0].operator_artifact_id
+        == config.candidates[1].operator_artifact_id
+    )
+
+
+def test_configuration_accepts_seeded_morales_random_keys_sampler():
+    source = _mapping()
+    source["sampling_configuration_id"] = "morales-random-keys-seeded-v1"
+
+    config = parse_final_run_config(source)
+
+    assert config.sampling_configuration_id == "morales-random-keys-seeded-v1"
+
+
 def test_paired_setup_accepts_evaluators_with_different_population_sizes():
     config = parse_final_run_config(_mapping())
     evaluators = tuple(

@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from mohh.configuration_ge import GEExperimentConfig
+from mohh.experiments.ge_operator_artifacts import verify_ge_operator_artifacts
 from mohh.experiments.ge_result_validation import validate_result_summary
 from mohh.experiments.ge_run_documents import (
     contained_file,
@@ -32,6 +33,7 @@ def verify_run(directory: Path) -> bool:
             "ge-run-4",
             "ge-run-5",
             "ge-run-6",
+            "ge-run-7",
         }:
             return False
         if document.get("content_sha256") != artifact_hash(document):
@@ -79,8 +81,13 @@ def _verify_references(directory: Path, document: dict[str, Any]) -> bool:
     config = verify_run_documents(directory, document)
     if config is None:
         config = _verify_legacy_run_documents(directory, checkpoint_path, document)
-    return config is not None and _verify_checkpoint(
-        directory, checkpoint_path, checkpoint, document, config
+    return (
+        config is not None
+        and _verify_checkpoint(directory, checkpoint_path, checkpoint, document, config)
+        and (
+            document["schema"] != "ge-run-7"
+            or verify_ge_operator_artifacts(directory, document["result"])
+        )
     )
 
 
@@ -107,12 +114,14 @@ def _valid_result_record(value: Any, schema: str) -> bool:
     }
     if schema != "ge-run-1":
         fields.add("representatives")
-    if schema == "ge-run-6":
+    if schema in {"ge-run-6", "ge-run-7"}:
         fields.add("initial_population_plan_id")
     if schema in {"ge-run-3", "ge-run-4", "ge-run-5"}:
         fields.add("instance_results")
-    if schema == "ge-run-6":
+    if schema in {"ge-run-6", "ge-run-7"}:
         fields.add("instance_results")
+    if schema == "ge-run-7":
+        fields.update({"instance_results", "operator_artifacts"})
     return isinstance(value, dict) and set(value) == fields
 
 
@@ -234,7 +243,7 @@ def _verify_checkpoint(
         config,
         require_representatives=document["schema"] != "ge-run-1",
         require_extended_results=document["schema"]
-        in {"ge-run-3", "ge-run-4", "ge-run-5", "ge-run-6"},
+        in {"ge-run-3", "ge-run-4", "ge-run-5", "ge-run-6", "ge-run-7"},
         allow_legacy_verification=legacy,
     )
 

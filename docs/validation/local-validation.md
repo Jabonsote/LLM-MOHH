@@ -1,3 +1,170 @@
+# Actualización local — 2026-12-06: población inicial y artefactos de operadores
+
+Se fijó como oráculo el repositorio oficial
+[MOHH-Specialized-Operators](https://github.com/AdrianMP1/MOHH-Specialized-Operators),
+commit `e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1` (HEAD de `main` verificado).
+`MOSampling.generate` crea claves aleatorias uniformes; la clase de evaluación
+las convierte a permutaciones con `_decode_random_keys`, mediante ordenamiento
+estable. En `evaluation/experiment.py`, las poblaciones se generan durante
+`instance.load_problem(...)` antes de que el bucle por corrida aplique
+`np.random.seed(seed)`. Por ello, el perfil
+`morales-random-keys-seeded-v1` reproduce el mecanismo de claves, pero no
+demuestra igualdad con las poblaciones históricas.
+
+La prueba diferencial carga `MOSampling.generate` y `_decode_random_keys` desde
+un checkout limpio del commit fijado mediante `MORALES_REFERENCE_ROOT`. Se
+compararon tres combinaciones de semilla, tamaño y dimensión; las pruebas de
+`tests/test_final_run_sampling.py` pasan (5 passed). La suite completa pasa
+(1,489 passed, 2 skipped) al configurar la referencia; sin ella, 1,481 passed
+y 10 skipped. Ruff, formato, Mypy (232 módulos) y `git diff --check` también
+pasan.
+
+Esta comparación valida el mecanismo aleatorio con semilla, no la población
+histórica: el original genera las poblaciones antes de aplicar la semilla por
+corrida. Por tanto, la equivalencia de secuencia/población histórica permanece
+UNVERIFIED y el estado formal del roadmap no cambia.
+
+Se encontró un corpus candidato en
+`SDD/MOHH-v4/results/DELTA P/Experiment_001/evaluation_results/initial_solutions/permutation`:
+4 instancias, 31 repeticiones por instancia y 105 permutaciones de 30 elementos
+por repetición. Las 124 poblaciones y sus listas de semillas tienen dimensiones
+consistentes; cada fila es una permutación válida. La implementación de
+`MOSampling.generate`, `_decode_random_keys` y la carga/generación de poblaciones
+coincide con la referencia fijada. Sin embargo, la copia de ejecución no conserva
+metadatos Git, su `pyproject.toml` declara rangos de dependencias sin lockfile y
+los resultados no incluyen un manifiesto que vincule esta evaluación a una
+revisión y entorno concretos. Además, otros módulos de la copia difieren del
+commit oficial. Por decisión del usuario, estos archivos no se importan ni se
+presentan como evidencia oficial hasta poder verificar ese registro. La
+equivalencia histórica permanece bloqueada; el perfil sembrado sigue siendo un
+protocolo distinto.
+
+## LLaMEA: persistencia del feedback
+
+El prompt con ranking incluye el ID del snapshot junto a los scores; el resultado
+`llamea-result.json` conserva todos los campos de cada `FeedbackArtifact`:
+política, snapshot, valores, motivo de desactivación y contexto de reparación.
+Las pruebas confirman que el modo `disabled` guarda valores vacíos y que un
+reintento tras una respuesta inválida persiste su etapa/causa sin filtrar ranking
+al prompt deshabilitado. Validación dirigida: 92 pruebas LLaMEA aprobadas,
+Ruff/formato, Mypy en los módulos fuente modificados y `git diff --check`; no se
+repitió la suite completa. La validación de filtraciones indirectas por historial
+sigue pendiente.
+
+## LLaMEA: selección de strong priors
+
+La configuración acepta `strong_priors` como rutas relativas seguras al
+directorio de configuración. El runner valida y guarda los operadores como
+artefactos content-addressed, evalúa el candidato inicial y los priors en una
+sola cohorte compartida y elige de forma determinista el menor score. El
+artefacto `events/strong-prior-screening.json` registra snapshot, fingerprints,
+scores, selección y evaluaciones objetivo consumidas. El seleccionado se vuelve
+a evaluar como `llamea:initial`; ese costo queda separado y no se reutiliza el
+score de prior como si perteneciera a la ejecución de búsqueda.
+
+Validación del screening inicial: 140 pruebas enfocadas aprobadas,
+Ruff/formato, Mypy en 239 módulos fuente, `git diff --check` y
+`mohh search llamea validate` para el ejemplo de configuración.
+
+### Recuperación del screening
+
+`mohh search llamea resume RUN_DIR --configuration CONFIG --output-dir OUTPUT`
+acepta solo runs `failed`/`interrupted` durante `prior-screening`, valida la
+identidad de configuración/procedencia y los hashes de los artefactos, crea un
+run nuevo con lineage y reevalúa la cohorte completa. No reutiliza scores
+parciales y no modifica el run fuente. Los runs con screening completado o
+interrupción en otra etapa se rechazan. `KeyboardInterrupt` queda registrado
+como `interrupted`; una terminación abrupta que deje el estado `running` no se
+considera recuperable.
+
+Validación focalizada: 102 pruebas LLaMEA/CLI/persistencia aprobadas; Ruff,
+formato, Mypy en 240 módulos fuente y `git diff --check` pasan. La suite
+completa no se repitió. Estrategias `create/refine`, reanálisis por candidato y
+filtraciones indirectas siguen pendientes; el roadmap formal permanece en 0/26.
+
+## Artefactos GE/LLaMEA en evaluación final
+
+GE ahora publica sus representantes `Best`, `Middle` y `Worst` como artefactos
+JSON content-addressed, ligados al hash de la composición de primitivas. El
+verificador del run valida la correspondencia representante/candidato/hash y
+rechaza archivos no indexados, enlaces simbólicos y contenido alterado. La CLI
+`evaluate final run` acepta `--operator-artifact-dir` repetible: resuelve
+composiciones GE mediante el intérprete de primitivas confiables y resuelve
+fuentes LLaMEA como artefactos inertes para ejecutarlas con el adaptador
+aislado, nunca en el coordinador. El almacén rechaza IDs o contenido
+inconsistentes y rutas de artefactos que escapen del directorio registrado.
+
+La identidad de candidato se mantiene separada de la identidad del artefacto;
+candidatos distintos pueden referirse al mismo contenido. La matriz final
+requiere IDs de candidato únicos. Validación dirigida: 121 pruebas de
+configuración, artefactos, verificación GE, resolvedor, CLI y continuidad
+parcial aprobadas; Ruff, formato, Mypy en 10 módulos fuente y
+`git diff --check` pasan. Esto conecta los artefactos con la ruta de evaluación,
+pero no demuestra todavía la comparación experimental completa contra Morales
+ni el ciclo LLaMEA de producción.
+
+## Reanudación de evaluación final parcial
+
+Se implementó `mohh evaluate final resume RUN_DIR --output-dir OUTPUT_DIR`.
+El comando carga la configuración y evidencia persistidas, admite los
+directorios de artefactos GE/LLaMEA y crea un run nuevo, sin alterar el origen.
+Solo reutiliza celdas completas, identificadas por candidato, configuración del
+evaluador, instancia, repetición y semilla. Cada celda incompleta se vuelve a
+ejecutar completa con la semilla original; sus observaciones previas no se
+mezclan con el intento nuevo. Los intentos y la procedencia quedan conservados,
+y el run reanudado publica su propio estado y lineage. También se aceptan runs
+legacy cuyo primer intento no registraba un número explícito, y runs parciales
+sin observaciones capturadas.
+
+La reanudación no continúa el estado interno del MOEA: una celda incompleta
+comienza de nuevo con su semilla original. No se afirma equivalencia
+experimental completa contra Morales.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas focalizadas de evaluación, CLI y lector de observaciones | PASS: 25 pruebas |
+| CLI run/resume con run parcial real y ejecutor de sandbox determinista de prueba | PASS: 1 celda reintentada, 3 reutilizadas |
+| Ruff check y formato en los módulos afectados | PASS |
+| `mypy src/mohh` | PASS: 238 módulos fuente |
+| `git diff --check` | PASS |
+
+La prueba CLI ejercita la persistencia, resolución de artefactos, reanudación y
+lineage; usa un doble determinista para el ejecutor aislado y no certifica
+Bubblewrap. No se repitió la suite completa en este incremento. El roadmap
+formal permanece en 0/26 incrementos aceptados: todavía faltan la comparación
+integral con Morales y la ejecución de producción de GE/LLaMEA.
+
+## GE: inválidos, duplicados y límites de reintento
+
+En el commit oficial, `Rvd` rechaza mappings inválidos y fenotipos repetidos
+durante la inicialización, con un límite de `population_size * 30` intentos.
+Durante la generación, `hyperheuristic.py` rechaza hijos inválidos y fenotipos
+que ya estaban en la población parental; no agrega los fenotipos de hijos
+aceptados a ese conjunto, por lo que dos hermanos iguales pueden sobrevivir.
+La comprobación funcional del operador ocurre después de esos filtros.
+
+La implementación actual reproduce esas reglas si
+`reject_duplicate_phenotypes=True`, y sus pruebas cubren el rechazo de inválidos,
+duplicados parentales y duplicados entre hermanos. No reproduce todavía la
+trayectoria: Morales muestrea codones con `random.randint` de Python y el ciclo
+local usa `numpy.random.Generator`; además, Morales no limita los intentos de
+offspring mientras que el código local falla explícitamente tras el límite
+configurado. Los defaults locales (`population_size=6`, `genome_length=16`)
+tampoco son los del original (`50`, `100`). Se conserva el límite local para
+evitar un bucle sin progreso, pero esas diferencias deben permanecer visibles y
+separadas del perfil de fidelidad hasta completar pruebas diferenciales.
+
+## LLaMEA: fallos durante evaluación
+
+Si el evaluador de una cohorte falla, `LLaMEAEvaluationError` conserva los IDs
+afectados y el tipo de la causa, sin serializar mensajes potencialmente
+sensibles. La búsqueda propaga el error sin producir scores ni decisiones de
+aceptación; el último checkpoint completo conserva el incumbent válido. La
+ejecución configurada publica estado `failed` con etapa `evaluation` e IDs, y no
+crea un resultado de fitness. Los fallos MOEA no se reintentan automáticamente:
+la política de recuperación queda pendiente de clasificar qué errores son
+transitorios y de verificar los efectos parciales del evaluador.
+
 # Validación actual — HEAD `2216cdb` (2026-12-05)
 
 Se añadió un caso de uso de producción configurable para una búsqueda LLaMEA
