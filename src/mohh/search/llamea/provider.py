@@ -11,6 +11,11 @@ from mohh.infrastructure.llm_replay import (
 )
 from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.generator_checkpoint import (
+    record_context,
+    restore_generator_state,
+    snapshot_generator_state,
+)
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
@@ -106,84 +111,35 @@ class LlmProposalGenerator:
             raise ValueError(
                 "LLM checkpoint requires an explicit configuration identity"
             )
-        snapshot = getattr(self._provider, "snapshot_state", None)
-        provider_state = snapshot() if callable(snapshot) else None
-        if provider_state is not None and not isinstance(provider_state, Mapping):
-            raise ValueError("LLM provider checkpoint must be an object")
-        return {
-            "schema": "llm-proposal-generator-3",
-            "configuration_id": self._configuration_id,
-            "model": self._model,
-            "request_id_prefix": self._request_id_prefix,
-            "max_requests": self._max_requests,
-            "parameters": self._parameters,
-            "ordinal": self._ordinal,
-            "provider_state": provider_state,
-            "proposal_contexts": tuple(
-                context.to_payload() for context in self._proposal_contexts
-            ),
-        }
+        return snapshot_generator_state(
+            self._provider,
+            configuration_id=self._configuration_id,
+            model=self._model,
+            request_id_prefix=self._request_id_prefix,
+            max_requests=self._max_requests,
+            parameters=self._parameters,
+            ordinal=self._ordinal,
+            proposal_contexts=tuple(self._proposal_contexts),
+        )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore request sequencing only for an identical generator setup."""
-        legacy_keys = {
-            "schema",
-            "configuration_id",
-            "model",
-            "request_id_prefix",
-            "max_requests",
-            "parameters",
-            "ordinal",
-            "provider_state",
-        }
-        if set(state) not in (legacy_keys, legacy_keys | {"proposal_contexts"}):
-            raise ValueError("LLM generator checkpoint has an invalid structure")
-        ordinal = state.get("ordinal")
-        provider_state = state.get("provider_state")
-        schema = state.get("schema")
-        contexts = _read_contexts(state.get("proposal_contexts", ()))
-        if (
-            schema not in ("llm-proposal-generator-2", "llm-proposal-generator-3")
-            or (schema == "llm-proposal-generator-2" and "proposal_contexts" in state)
-            or (
-                schema == "llm-proposal-generator-3"
-                and "proposal_contexts" not in state
-            )
-            or self._configuration_id is None
-            or state.get("configuration_id") != self._configuration_id
-            or state.get("model") != self._model
-            or state.get("request_id_prefix") != self._request_id_prefix
-            or state.get("max_requests") != self._max_requests
-            or state.get("parameters") != self._parameters
-            or type(ordinal) is not int
-            or ordinal < 0
-            or (self._max_requests is not None and ordinal > self._max_requests)
-            or (provider_state is not None and not isinstance(provider_state, Mapping))
-        ):
-            raise ValueError("LLM generator checkpoint does not match configuration")
-        restore = getattr(self._provider, "restore_state", None)
-        snapshot = getattr(self._provider, "snapshot_state", None)
-        if provider_state is not None:
-            if not callable(restore):
-                raise ValueError("LLM provider cannot restore checkpoint state")
-            restore(provider_state)
-        elif callable(snapshot):
-            raise ValueError("LLM checkpoint is missing provider state")
+        ordinal, contexts = restore_generator_state(
+            state,
+            self._provider,
+            configuration_id=self._configuration_id,
+            model=self._model,
+            request_id_prefix=self._request_id_prefix,
+            max_requests=self._max_requests,
+            parameters=self._parameters,
+        )
         self._ordinal = ordinal
         self._proposal_contexts = list(contexts)
 
     def _record_context(self, context: ProposalStrategyContext) -> None:
-        if self._proposal_contexts:
-            previous = self._proposal_contexts[-1]
-            if context.iteration == previous.iteration:
-                if context != previous:
-                    raise ValueError("proposal retry changed its strategy context")
-                return
-            if context.iteration != previous.iteration + 1:
-                raise ValueError("proposal strategy history is not contiguous")
-        elif context.iteration != 0:
-            raise ValueError("proposal strategy history must start at iteration zero")
-        self._proposal_contexts.append(context)
+        self._proposal_contexts = list(
+            record_context(tuple(self._proposal_contexts), context)
+        )
 
     def _complete(self, prompt: str) -> object:
         if self._max_requests is not None and self._ordinal >= self._max_requests:
@@ -273,35 +229,3 @@ def _validate_effective_response(request: LlmRequest, response: LlmResponse) -> 
     if response.model != request.model:
         raise ValueError("response model does not match request")
     validate_response_identity(request, response, "provider")
-
-
-def _read_contexts(value: object) -> tuple[ProposalStrategyContext, ...]:
-    if not isinstance(value, (tuple, list)):
-        raise ValueError("LLM generator proposal contexts must be a sequence")
-    contexts: list[ProposalStrategyContext] = []
-    for item in value:
-        if not isinstance(item, Mapping) or set(item) != {
-            "iteration",
-            "strategy",
-            "prompt_source_candidate_id",
-            "prompt_source_fingerprint",
-            "compared_incumbent_id",
-            "compared_incumbent_fingerprint",
-        }:
-            raise ValueError("LLM generator proposal context is invalid")
-        strategy = item["strategy"]
-        if strategy not in ("create", "refine"):
-            raise ValueError("LLM generator proposal strategy is invalid")
-        contexts.append(
-            ProposalStrategyContext(
-                item["iteration"],
-                strategy,
-                item["prompt_source_candidate_id"],
-                item["prompt_source_fingerprint"],
-                item["compared_incumbent_id"],
-                item["compared_incumbent_fingerprint"],
-            )
-        )
-    if any(item.iteration != index for index, item in enumerate(contexts)):
-        raise ValueError("LLM generator proposal contexts are not contiguous")
-    return tuple(contexts)
