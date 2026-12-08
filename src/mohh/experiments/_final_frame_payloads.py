@@ -1,0 +1,59 @@
+"""Stable JSON payload for one final budget/frame result snapshot."""
+
+from typing import Any
+
+from mohh.evaluation.final import FinalFrameResult
+from mohh.evaluation.final_contracts import FinalMedianFront, FinalScore
+
+
+def final_frame_payload(
+    frame: FinalFrameResult, raw_sha256: str
+) -> dict[str, Any]:
+    """Serialize one budget- and frame-specific result snapshot."""
+    objectives = frame.observations[0].front.shape[1]
+    return {
+        "schema": "final-frame-result-3",
+        "snapshot_id": frame.snapshot_id,
+        **({"plan_id": frame.plan_id} if frame.plan_id is not None else {}),
+        "frame_id": frame.frame_id,
+        "protocol_version": frame.protocol_version,
+        "dataset_split": frame.dataset_split,
+        "evaluator_moea_ids": list(frame.evaluator_moea_ids),
+        "budget_id": frame.budget_id,
+        "candidate_ids": list(frame.candidate_ids),
+        "raw_observations_sha256": raw_sha256,
+        "instance_bounds": {
+            key: {"minimum": low, "maximum": high}
+            for key, (low, high) in frame.instance_bounds.items()
+        },
+        "instance_diagnostics": dict(frame.instance_diagnostics),
+        "consolidated_fronts": {
+            key: value.tolist() for key, value in frame.consolidated_fronts.items()
+        },
+        "normalized_consolidated_fronts": {
+            key: value.tolist()
+            for key, value in frame.normalized_consolidated_fronts.items()
+        },
+        "reference_point": [1.1] * objectives,
+        "scores": [_score_payload(item) for item in frame.scores],
+        "median_fronts": [_median_payload(item) for item in frame.median_fronts],
+    }
+
+
+def _score_payload(item: FinalScore | FinalMedianFront) -> dict[str, Any]:
+    return {
+        "candidate_id": item.candidate_id,
+        "evaluator_moea_id": item.evaluator_moea_id,
+        "evaluation_configuration_id": item.evaluation_configuration_id,
+        "instance_id": item.instance_id,
+        "repetition": item.repetition,
+        "hypervolume": item.hypervolume,
+    }
+
+
+def _median_payload(item: FinalMedianFront) -> dict[str, Any]:
+    return {
+        **_score_payload(item),
+        "raw_front": item.raw_front.tolist(),
+        "normalized_front": item.normalized_front.tolist(),
+    }
