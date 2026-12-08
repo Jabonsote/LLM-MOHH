@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import cast
 
 from mohh.evaluation import EvaluationContext
 from mohh.search.ge._evaluator_checkpoint_restore import _matches_context
@@ -14,13 +15,13 @@ _LEGACY_COMPACT_SCHEMA = "ge-historical-evaluator-6"
 
 @dataclass(frozen=True)
 class EvaluatorPayload:
-    archives: Mapping[str, object]
-    genomes: Mapping[str, object]
-    evaluations: Mapping[str, object]
+    archives: Mapping[object, object]
+    genomes: Mapping[object, object]
+    evaluations: Mapping[object, object]
     evaluation_count: int
     active_cohort: list[object] | tuple[object, ...]
-    instance_results: Mapping[str, object]
-    initial_populations: Mapping[str, object]
+    instance_results: Mapping[object, object]
+    initial_populations: Mapping[object, object]
     legacy_verification: bool
     legacy_compact: bool
 
@@ -48,16 +49,18 @@ def read_payload(
         raise ValueError("historical evaluator context does not match")
     raw = _raw_fields(state)
     count = raw["evaluation_count"]
-    if type(count) is not int or count < 0:
+    if type(count) is not int:
+        raise ValueError("historical evaluator evaluation count is invalid")
+    if count < 0:
         raise ValueError("historical evaluator evaluation count is invalid")
     return EvaluatorPayload(
-        raw["archives"],
-        raw["genomes"],
-        raw["evaluations_by_candidate"],
+        cast(Mapping[object, object], raw["archives"]),
+        cast(Mapping[object, object], raw["genomes"]),
+        cast(Mapping[object, object], raw["evaluations_by_candidate"]),
         count,
-        raw["active_cohort"],
-        raw["candidate_instance_results"],
-        raw["initial_populations"],
+        cast(list[object] | tuple[object, ...], raw["active_cohort"]),
+        cast(Mapping[object, object], raw["candidate_instance_results"]),
+        cast(Mapping[object, object], raw["initial_populations"]),
         legacy_verification,
         legacy_compact,
     )
