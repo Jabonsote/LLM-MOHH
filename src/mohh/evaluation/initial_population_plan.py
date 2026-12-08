@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+
+from mohh.evaluation._initial_population_hashing import cohort_hash, plan_hash
+from mohh.evaluation._initial_population_validation import (
+    decode_cohort_fields,
+    immutable_decisions,
+    nonnegative_int,
+    payload_value,
+    required_text,
+    validate_optional_hash,
+    validate_plan_payload,
+    validate_sha256,
+)
 
 SCHEMA_VERSION = 1
 
@@ -25,11 +34,11 @@ class InitialPopulationCohort:
     content_sha256: str = ""
 
     def __post_init__(self) -> None:
-        _required_text(self.instance_id, "instance_id")
-        _validate_sha256(self.instance_sha256, "instance_sha256")
-        decisions = _immutable_decisions(self.decisions)
-        digest = _cohort_hash(self.instance_id, self.instance_sha256, decisions)
-        _validate_optional_hash(self.content_sha256, digest, "cohort")
+        required_text(self.instance_id, "instance_id")
+        validate_sha256(self.instance_sha256, "instance_sha256")
+        decisions = immutable_decisions(self.decisions)
+        digest = cohort_hash(self.instance_id, self.instance_sha256, decisions)
+        validate_optional_hash(self.content_sha256, digest, "cohort")
         object.__setattr__(self, "decisions", decisions)
         object.__setattr__(self, "content_sha256", digest)
 
@@ -54,11 +63,11 @@ class InitialPopulationPlan:
     plan_id: str = ""
 
     def __post_init__(self) -> None:
-        _required_text(self.split, "split")
+        required_text(self.split, "split")
         for name in ("design_id", "sampler_id", "sampling_config_id"):
-            _required_text(getattr(self, name), name)
-        _nonnegative_int(self.repetition, "repetition")
-        _nonnegative_int(self.seed, "seed")
+            required_text(getattr(self, name), name)
+        nonnegative_int(self.repetition, "repetition")
+        nonnegative_int(self.seed, "seed")
         if not isinstance(self.cohorts, Mapping) or not self.cohorts:
             raise ValueError("cohorts must be a nonempty mapping")
         cohorts = dict(self.cohorts)
@@ -70,8 +79,8 @@ class InitialPopulationPlan:
         ):
             raise ValueError("cohort keys must match their instance identities")
         frozen = MappingProxyType(dict(sorted(cohorts.items())))
-        digest = _plan_hash(self._identity_payload(frozen))
-        _validate_optional_hash(self.plan_id, digest, "plan")
+        digest = plan_hash(self._identity_payload(frozen))
+        validate_optional_hash(self.plan_id, digest, "plan")
         object.__setattr__(self, "cohorts", frozen)
         object.__setattr__(self, "plan_id", digest)
 
@@ -83,26 +92,7 @@ class InitialPopulationPlan:
     @classmethod
     def from_payload(cls, payload: Mapping[str, object]) -> InitialPopulationPlan:
         """Restore a plan while rejecting unknown, missing, or altered fields."""
-        expected = {
-            "schema_version",
-            "split",
-            "repetition",
-            "design_id",
-            "sampler_id",
-            "sampling_config_id",
-            "seed",
-            "cohorts",
-            "plan_id",
-        }
-        if not isinstance(payload, Mapping) or set(payload) != expected:
-            raise ValueError("initial population plan payload fields are invalid")
-        if type(payload["schema_version"]) is not int or (
-            payload["schema_version"] != SCHEMA_VERSION
-        ):
-            raise ValueError("initial population plan schema version is unsupported")
-        raw_cohorts = payload["cohorts"]
-        if not isinstance(raw_cohorts, Mapping) or not raw_cohorts:
-            raise ValueError("initial population plan cohorts are invalid")
+        raw_cohorts = validate_plan_payload(payload, SCHEMA_VERSION)
         cohorts = {
             key: _cohort_from_payload(key, value)
             for key, value in raw_cohorts.items()
@@ -111,14 +101,14 @@ class InitialPopulationPlan:
         if len(cohorts) != len(raw_cohorts):
             raise ValueError("initial population plan instance identity is invalid")
         return cls(
-            split=_payload_value(payload, "split", str),
-            repetition=_payload_value(payload, "repetition", int),
-            design_id=_payload_value(payload, "design_id", str),
-            sampler_id=_payload_value(payload, "sampler_id", str),
-            sampling_config_id=_payload_value(payload, "sampling_config_id", str),
-            seed=_payload_value(payload, "seed", int),
+            split=payload_value(payload, "split", str),
+            repetition=payload_value(payload, "repetition", int),
+            design_id=payload_value(payload, "design_id", str),
+            sampler_id=payload_value(payload, "sampler_id", str),
+            sampling_config_id=payload_value(payload, "sampling_config_id", str),
+            seed=payload_value(payload, "seed", int),
             cohorts=cohorts,
-            plan_id=_payload_value(payload, "plan_id", str),
+            plan_id=payload_value(payload, "plan_id", str),
         )
 
     def _identity_payload(
@@ -137,29 +127,12 @@ class InitialPopulationPlan:
 
 
 def _cohort_from_payload(instance_id: str, raw: object) -> InitialPopulationCohort:
-    expected = {"instance_sha256", "decisions", "dtype", "shape", "content_sha256"}
-    if not isinstance(raw, Mapping) or set(raw) != expected:
-        raise ValueError("initial population cohort payload fields are invalid")
-    dtype, shape, values = raw["dtype"], raw["shape"], raw["decisions"]
-    if not isinstance(dtype, str) or not isinstance(shape, list):
-        raise ValueError("initial population cohort metadata is invalid")
-    if any(type(size) is not int or size < 1 for size in shape):
-        raise ValueError("initial population cohort shape is invalid")
-    try:
-        requested_dtype = np.dtype(dtype)
-        source = np.asarray(values)
-        array = np.asarray(values, dtype=requested_dtype)
-    except (TypeError, ValueError) as error:
-        raise ValueError("initial population decisions are invalid") from error
-    if array.shape != tuple(shape):
-        raise ValueError("initial population decision shape does not match")
-    if source.dtype.kind not in {"i", "u", "f"} or not np.array_equal(source, array):
-        raise ValueError("initial population decisions lose information in decoding")
+    instance_sha256, decisions, content_sha256 = decode_cohort_fields(raw)
     return InitialPopulationCohort(
         instance_id=instance_id,
-        instance_sha256=_payload_value(raw, "instance_sha256", str),
-        decisions=array,
-        content_sha256=_payload_value(raw, "content_sha256", str),
+        instance_sha256=instance_sha256,
+        decisions=decisions,
+        content_sha256=content_sha256,
     )
 
 
@@ -171,82 +144,3 @@ def _cohort_payload(cohort: InitialPopulationCohort) -> dict[str, object]:
         "shape": list(cohort.decisions.shape),
         "content_sha256": cohort.content_sha256,
     }
-
-
-def _immutable_decisions(value: NDArray[np.generic]) -> NDArray[np.generic]:
-    decisions = np.ascontiguousarray(value)
-    if decisions.ndim != 2 or min(decisions.shape, default=0) < 1:
-        raise ValueError("initial decisions must be a nonempty matrix")
-    if decisions.dtype.kind not in {"i", "u", "f"}:
-        raise ValueError("initial decisions must have a numeric dtype")
-    if not np.isfinite(decisions).all():
-        raise ValueError("initial decisions must be finite")
-    frozen = np.frombuffer(decisions.tobytes(order="C"), dtype=decisions.dtype)
-    frozen = frozen.reshape(decisions.shape)
-    frozen.setflags(write=False)
-    return frozen
-
-
-def _cohort_hash(
-    instance_id: str, instance_sha256: str, decisions: NDArray[np.generic]
-) -> str:
-    digest = hashlib.sha256()
-    digest.update(
-        _canonical_json(
-            {
-                "instance_id": instance_id,
-                "instance_sha256": instance_sha256,
-                "dtype": decisions.dtype.str,
-                "shape": list(decisions.shape),
-            }
-        )
-    )
-    digest.update(decisions.tobytes(order="C"))
-    return digest.hexdigest()
-
-
-def _plan_hash(payload: Mapping[str, object]) -> str:
-    return hashlib.sha256(_canonical_json(payload)).hexdigest()
-
-
-def _canonical_json(payload: Mapping[str, object]) -> bytes:
-    return json.dumps(
-        payload,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
-
-
-def _required_text(value: object, name: str) -> None:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name} must be a nonempty string")
-
-
-def _nonnegative_int(value: object, name: str) -> None:
-    if type(value) is not int or value < 0:
-        raise ValueError(f"{name} must be a non-negative integer")
-
-
-def _validate_sha256(value: str, name: str) -> None:
-    if (
-        not isinstance(value, str)
-        or len(value) != 64
-        or any(char not in "0123456789abcdef" for char in value)
-    ):
-        raise ValueError(f"{name} must be a lowercase SHA-256 digest")
-
-
-def _validate_optional_hash(value: str, expected: str, name: str) -> None:
-    if value and value != expected:
-        raise ValueError(f"initial population {name} identity does not match")
-
-
-def _payload_value(payload: Mapping[str, Any], key: str, expected: type) -> Any:
-    value = payload[key]
-    if expected is int and type(value) is not int:
-        raise ValueError(f"initial population {key} has an invalid type")
-    if expected is str and not isinstance(value, str):
-        raise ValueError(f"initial population {key} has an invalid type")
-    return value
