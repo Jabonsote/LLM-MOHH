@@ -4,6 +4,8 @@ import argparse
 from pathlib import Path
 from typing import Any
 
+from mohh._cli_evaluation_commands import add_evaluation_commands
+from mohh._cli_search_commands import add_search_commands
 from mohh.operators.permutation import available_operators
 
 
@@ -36,71 +38,9 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--experiment-id", required=True)
     report.add_argument("--commit", required=True)
     _add_grammar_commands(commands)
-    _add_search_commands(commands)
-    _add_evaluation_commands(commands)
+    add_search_commands(commands)
+    add_evaluation_commands(commands)
     return parser
-
-
-def _add_search_commands(commands: Any) -> None:
-    search = commands.add_parser("search", help="run configured scientific search")
-    methods = search.add_subparsers(dest="search_method", required=True)
-    ge = methods.add_parser("ge", help="run grammatical evolution")
-    actions = ge.add_subparsers(dest="search_action", required=True)
-    for name in ("validate", "run"):
-        command = actions.add_parser(name)
-        command.add_argument("configuration", type=Path)
-        if name == "run":
-            command.add_argument("--output-dir", type=Path, required=True)
-    resume = actions.add_parser("resume", help="continue an interrupted GE run")
-    resume.add_argument("run_dir", type=Path)
-    resume.add_argument("--output-dir", type=Path, required=True)
-    verify = actions.add_parser("verify")
-    verify.add_argument("run_dir", type=Path)
-
-    llamea = methods.add_parser("llamea", help="run LLaMEA operator search")
-    llamea_actions = llamea.add_subparsers(dest="llamea_action", required=True)
-    validate = llamea_actions.add_parser(
-        "validate", help="validate a LLaMEA experiment configuration"
-    )
-    validate.add_argument("configuration", type=Path)
-    run = llamea_actions.add_parser("run", help="execute a LLaMEA experiment")
-    run.add_argument("configuration", type=Path)
-    run.add_argument("--output-dir", type=Path, required=True)
-    resume = llamea_actions.add_parser(
-        "resume", help="restart an interrupted strong-prior screening"
-    )
-    resume.add_argument("run_dir", type=Path)
-    resume.add_argument("--configuration", type=Path, required=True)
-    resume.add_argument("--output-dir", type=Path, required=True)
-
-
-def _add_evaluation_commands(commands: Any) -> None:
-    evaluate = commands.add_parser("evaluate", help="run scientific evaluations")
-    evaluation_types = evaluate.add_subparsers(dest="evaluation_type", required=True)
-    final = evaluation_types.add_parser("final", help="run final evaluation")
-    actions = final.add_subparsers(dest="final_action", required=True)
-    validate = actions.add_parser("validate", help="validate final evaluation config")
-    validate.add_argument("configuration", type=Path)
-    run = actions.add_parser("run", help="execute final evaluation")
-    run.add_argument("configuration", type=Path)
-    run.add_argument("--output-dir", type=Path, required=True)
-    run.add_argument(
-        "--operator-artifact-dir",
-        type=Path,
-        action="append",
-        default=[],
-        help="GE/LLaMEA run directory containing content-addressed operators",
-    )
-    resume = actions.add_parser("resume", help="resume a partial final evaluation")
-    resume.add_argument("run_dir", type=Path)
-    resume.add_argument("--output-dir", type=Path, required=True)
-    resume.add_argument(
-        "--operator-artifact-dir",
-        type=Path,
-        action="append",
-        default=[],
-        help="GE/LLaMEA run directory containing content-addressed operators",
-    )
 
 
 def _add_grammar_commands(commands: Any) -> None:
