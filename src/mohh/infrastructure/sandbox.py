@@ -7,6 +7,7 @@ from math import isfinite
 from resource import RLIMIT_AS, RLIMIT_CPU, RLIMIT_FSIZE, setrlimit
 from typing import Protocol
 
+from mohh.infrastructure._bubblewrap_command import bubblewrap_command
 from mohh.infrastructure.code_validation import validate_source
 from mohh.infrastructure.sandbox_runtime import OutputLimitError, run_bounded
 
@@ -103,8 +104,8 @@ class BubblewrapSandbox:
         _validate_execution_inputs(source, policy)
         validate_source(source)
         try:
-            completed, stdout, stderr = run_bounded(
-                self._command(source),
+            completed, stdout, stderr =             run_bounded(
+                bubblewrap_command(self._executable or "bwrap", source),
                 timeout=policy.max_seconds,
                 max_output_bytes=policy.max_output_bytes,
                 preexec=lambda: _set_limits(policy),
@@ -118,39 +119,6 @@ class BubblewrapSandbox:
         if len(stdout) + len(stderr) > policy.max_output_bytes:
             raise SandboxUnavailable("sandbox output limit exceeded")
         return SandboxResult(stdout, stderr, completed.returncode)
-
-    def _command(self, source: str) -> list[str]:
-        return [
-            self._executable or "bwrap",
-            "--die-with-parent",
-            "--unshare-all",
-            "--ro-bind",
-            "/usr",
-            "/usr",
-            "--ro-bind",
-            "/bin",
-            "/bin",
-            "--ro-bind",
-            "/lib",
-            "/lib",
-            "--ro-bind",
-            "/lib64",
-            "/lib64",
-            "--proc",
-            "/proc",
-            "--dev",
-            "/dev",
-            "--tmpfs",
-            "/tmp",
-            "--chdir",
-            "/tmp",
-            "/usr/bin/python3",
-            "-I",
-            "-S",
-            "-c",
-            source,
-        ]
-
 
 def _set_limits(policy: SandboxPolicy) -> None:
     cpu_seconds = max(1, int(policy.max_seconds))
