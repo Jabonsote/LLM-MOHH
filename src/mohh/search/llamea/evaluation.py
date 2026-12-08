@@ -4,14 +4,11 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Generic, TypeVar
 
-import numpy as np
-
 from mohh.evaluation import (
     EvaluationContext,
     EvaluationResult,
     EvaluationSubject,
     HistoricalRankingLedger,
-    InitialPopulationCohort,
     InitialPopulationSnapshot,
 )
 from mohh.evaluation.permutation import (
@@ -25,6 +22,10 @@ from mohh.search.llamea.evaluation_state import (
     restore_evaluator_state,
     snapshot_evaluator_state,
     validate_search_checkpoint,
+)
+from mohh.search.llamea.initial_population_validation import (
+    validate_initial_populations,
+    validate_plan_snapshots,
 )
 
 Candidate = TypeVar("Candidate")
@@ -99,36 +100,13 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     def _validate_initial_populations(
         self, results: tuple[EvaluationResult, ...]
     ) -> dict[str, InitialPopulationSnapshot]:
-        prepared: dict[str, InitialPopulationSnapshot] = {}
-        for result in results:
-            snapshots = result.initial_populations
-            if snapshots is None or set(snapshots) != set(self._context.instance_ids):
-                raise ValueError("LLaMEA initial populations are incomplete")
-            for instance, snapshot in snapshots.items():
-                if self._population_plan is not None:
-                    planned = self._population_plan.cohorts[instance].decisions
-                    if not np.array_equal(snapshot.population, planned):
-                        raise ValueError(
-                            "MOEA initial population differs from plan for "
-                            f"{instance!r}"
-                        )
-                existing = self._initial_populations.get(instance)
-                pending = prepared.setdefault(instance, snapshot)
-                if pending.content_sha256 != snapshot.content_sha256:
-                    raise ValueError(
-                        f"candidates disagree on initial population for {instance!r}"
-                    )
-                if (
-                    not self._legacy_initial_population_evidence_unavailable
-                    and existing is not None
-                    and existing.content_sha256 != snapshot.content_sha256
-                ):
-                    raise ValueError(
-                        f"initial population changed for instance {instance!r}"
-                    )
-        if results and set(prepared) != set(self._context.instance_ids):
-            raise ValueError("LLaMEA initial populations are incomplete")
-        return prepared
+        return validate_initial_populations(
+            results,
+            self._context.instance_ids,
+            self._population_plan,
+            self._initial_populations,
+            self._legacy_initial_population_evidence_unavailable,
+        )
 
     def _validate_fingerprints(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
@@ -183,7 +161,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         ):
             raise ValueError("LLaMEA checkpoint population plan does not match")
         if self._population_plan is not None:
-            _validate_plan_snapshots(
+            validate_plan_snapshots(
                 self._population_plan.cohorts,
                 restored.initial_populations,
             )
@@ -212,7 +190,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         ):
             raise ValueError("LLaMEA checkpoint population plan does not match")
         if self._population_plan is not None:
-            _validate_plan_snapshots(
+            validate_plan_snapshots(
                 self._population_plan.cohorts,
                 restored.initial_populations,
             )
@@ -233,14 +211,3 @@ def permutation_cohort_evaluator(
 ) -> PermutationCohortEvaluator[Candidate]:
     """Build the stateful evaluator used by LLaMEA and other cohort searches."""
     return PermutationCohortEvaluator(parse, instances, context, run_moea)
-
-
-def _validate_plan_snapshots(
-    plan_cohorts: Mapping[str, InitialPopulationCohort],
-    snapshots: Mapping[str, InitialPopulationSnapshot],
-) -> None:
-    if set(plan_cohorts) != set(snapshots):
-        raise ValueError("checkpoint initial populations do not match the plan")
-    for instance_id, cohort in plan_cohorts.items():
-        if not np.array_equal(snapshots[instance_id].population, cohort.decisions):
-            raise ValueError("checkpoint initial population plan identity changed")
