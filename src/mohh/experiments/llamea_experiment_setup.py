@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import platform
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,9 +9,12 @@ from typing import Any
 
 from mohh.configuration_llamea import LLaMEAExperimentConfig
 from mohh.experiments.llamea_context import (
-    instance_identities,
     resolve_problems,
     validate_permutation_problems,
+)
+from mohh.experiments.llamea_provenance import (
+    _effective_provenance,
+    _resolved_configuration,
 )
 from mohh.experiments.llamea_resume import load_interrupted_prior_screening
 from mohh.experiments.store import ExperimentRun, ExperimentStore
@@ -110,43 +112,6 @@ def _read_sources(
     if len(set(source_hashes)) != len(source_hashes):
         raise ValueError("initial and strong prior sources must have unique content")
     return initial_source, prior_sources
-
-
-def _resolved_configuration(
-    config: LLaMEAExperimentConfig,
-    initial_source: PermutationSourceArtifact,
-    prior_sources: tuple[PermutationSourceArtifact, ...],
-) -> dict[str, Any]:
-    resolved = config.to_mapping()
-    resolved["initial_source_sha256"] = initial_source.source_sha256
-    resolved["strong_prior_source_sha256"] = [
-        source.source_sha256 for source in prior_sources
-    ]
-    resolved["llm_ledger_policy"] = (
-        "run-local" if config.generation.ledger_path is None else "configured-path"
-    )
-    return resolved
-
-
-def _effective_provenance(
-    config: LLaMEAExperimentConfig,
-    problems: Mapping[str, Problem],
-    initial_source: PermutationSourceArtifact,
-    prior_sources: tuple[PermutationSourceArtifact, ...],
-    resolved_configuration: Mapping[str, Any],
-    provenance: Mapping[str, Any] | None,
-) -> dict[str, Any]:
-    return {
-        **dict(provenance or {}),
-        "framework": "LLM-MOHH",
-        "python": platform.python_version(),
-        "initial_source_sha256": initial_source.source_sha256,
-        "strong_prior_source_sha256": [
-            source.source_sha256 for source in prior_sources
-        ],
-        "llm_ledger_policy": resolved_configuration["llm_ledger_policy"],
-        "instances": instance_identities(config, problems),
-    }
 
 
 def _validated_resume_source(
