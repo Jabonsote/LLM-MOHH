@@ -1,7 +1,6 @@
 """Adapt LLaMEA candidates to shared historical cohort evaluation."""
 
 from collections.abc import Callable, Mapping
-from types import MappingProxyType
 from typing import Generic, TypeVar
 
 from mohh.evaluation import (
@@ -18,17 +17,13 @@ from mohh.evaluation.permutation import (
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
+from mohh.search.llamea._evaluation_caches import CohortCaches, snapshot_cohort_state
 from mohh.search.llamea._evaluation_checkpoint import (
     restore_validated_state,
     validate_cohort_population_plan,
+    validate_search_checkpoint_state,
 )
-from mohh.search.llamea.evaluation_state import (
-    snapshot_evaluator_state,
-    validate_search_checkpoint,
-)
-from mohh.search.llamea.initial_population_validation import (
-    validate_initial_populations,
-)
+from mohh.search.llamea._evaluation_publish import publish_cohort
 
 Candidate = TypeVar("Candidate")
 OperatorParser = Callable[[Candidate], PairOperator]
@@ -53,58 +48,34 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._population_plan = getattr(run_moea, "population_plan", None)
         validate_cohort_population_plan(self._population_plan, run_moea, context)
         self._ledger = HistoricalRankingLedger(context)
+        self._caches = CohortCaches()
         self._ranking_snapshot: RankingSnapshot | None = None
-        self._candidate_fingerprints: dict[str, str] = {}
-        self._active_cohort: tuple[str, ...] = ()
-        self._evaluations_by_candidate: dict[str, int] = {}
-        self._initial_populations: dict[str, InitialPopulationSnapshot] = {}
-        self._legacy_initial_population_evidence_unavailable = False
 
     def __call__(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
     ) -> tuple[float, ...]:
         if not cohort:
             raise ValueError("candidate cohort must not be empty")
-        ids = tuple(subject.candidate_id for subject in cohort)
-        if len(set(ids)) != len(ids):
+        candidate_ids = tuple(subject.candidate_id for subject in cohort)
+        if len(set(candidate_ids)) != len(candidate_ids):
             raise ValueError("candidate identities must be unique in a cohort")
-        self._validate_fingerprints(cohort)
+        self._caches.validate_fingerprints(cohort)
         results = tuple(
             self._evaluate(subject)
             for subject in cohort
             if not self._ledger.contains(subject.candidate_id)
         )
-        prepared_initial = self._validate_initial_populations(results)
-        snapshot = self._ledger.publish(results, ids)
-        self._candidate_fingerprints.update(
-            {subject.candidate_id: subject.candidate_fingerprint for subject in cohort}
-        )
-        self._evaluations_by_candidate.update(
-            {result.candidate_id: result.evaluations for result in results}
-        )
-        self._initial_populations.update(prepared_initial)
-        self._ranking_snapshot = snapshot
-        self._active_cohort = ids
-        return tuple(snapshot.fitness[candidate_id] for candidate_id in ids)
-
-    def _validate_initial_populations(
-        self, results: tuple[EvaluationResult, ...]
-    ) -> dict[str, InitialPopulationSnapshot]:
-        return validate_initial_populations(
+        snapshot = publish_cohort(
+            self._ledger,
+            cohort,
             results,
-            self._context.instance_ids,
+            candidate_ids,
+            self._context,
             self._population_plan,
-            self._initial_populations,
-            self._legacy_initial_population_evidence_unavailable,
+            self._caches,
         )
-
-    def _validate_fingerprints(
-        self, cohort: tuple[EvaluationSubject[Candidate], ...]
-    ) -> None:
-        for subject in cohort:
-            previous = self._candidate_fingerprints.get(subject.candidate_id)
-            if previous is not None and previous != subject.candidate_fingerprint:
-                raise ValueError("candidate identity was reused for different content")
+        self._ranking_snapshot = snapshot
+        return tuple(snapshot.fitness[candidate_id] for candidate_id in candidate_ids)
 
     def _evaluate(self, subject: EvaluationSubject[Candidate]) -> EvaluationResult:
         return evaluate_permutation_operator(
@@ -123,23 +94,19 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     @property
     def objective_evaluations(self) -> int:
         """Number of objective evaluations reported by all completed MOEAs."""
-        return sum(self._evaluations_by_candidate.values())
+        return sum(self._caches.evaluations.values())
 
     @property
     def initial_populations(self) -> Mapping[str, InitialPopulationSnapshot]:
         """Return immutable snapshots known for each evaluation instance."""
-        return MappingProxyType(dict(self._initial_populations))
+        return self._caches.initial_views()
 
     def snapshot_state(self) -> Mapping[str, object]:
         """Return archive fronts for checkpoint/replay without executable objects."""
-        return snapshot_evaluator_state(
+        return snapshot_cohort_state(
             self._context,
             self._ledger,
-            self._candidate_fingerprints,
-            self._active_cohort,
-            self._evaluations_by_candidate,
-            self._initial_populations,
-            self._legacy_initial_population_evidence_unavailable,
+            self._caches,
             getattr(self._run_moea, "population_plan_id", None),
         )
 
@@ -149,14 +116,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             self._context, state, self._run_moea, self._population_plan
         )
         self._ledger = restored.ledger
-        self._candidate_fingerprints = restored.fingerprints
-        self._active_cohort = restored.active_cohort
+        self._caches.apply_restored(restored)
         self._ranking_snapshot = restored.ranking_snapshot
-        self._evaluations_by_candidate = restored.evaluations_by_candidate
-        self._initial_populations = restored.initial_populations
-        self._legacy_initial_population_evidence_unavailable = (
-            restored.legacy_initial_population_evidence_unavailable
-        )
 
     def validate_search_checkpoint(
         self,
@@ -167,11 +128,11 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         incumbent_score: float,
     ) -> None:
         """Validate cross-component checkpoint invariants without mutation."""
-        restored = restore_validated_state(
-            self._context, state, self._run_moea, self._population_plan
-        )
-        validate_search_checkpoint(
-            restored,
+        validate_search_checkpoint_state(
+            self._context,
+            self._run_moea,
+            self._population_plan,
+            state,
             candidate_fingerprints,
             active_cohort,
             incumbent_id,
