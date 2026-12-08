@@ -1,6 +1,5 @@
 """Historical nondominated archive scoped to one scientific context."""
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -8,7 +7,10 @@ from typing import Any, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.fronts import nadir, update_front
+from mohh.fronts import nadir
+from mohh.ranking._archive_arrays import consolidate, validate_derived_values
+from mohh.ranking._archive_arrays import front as _front
+from mohh.ranking.models import readonly as _readonly
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,7 @@ class ArchiveState:
             raise ValueError("archive objective counts must match")
         consolidated = np.asarray(self.consolidated, dtype=np.float64)
         reference = np.asarray(self.nadir, dtype=np.float64)
-        _validate_derived_values(validated, consolidated, reference)
+        validate_derived_values(validated, consolidated, reference)
         object.__setattr__(
             self,
             "fronts",
@@ -68,10 +70,10 @@ class ArchiveState:
             if list(payload["consolidated"]) != [] or list(payload["nadir"]) != []:
                 raise ValueError("empty archive derived values are inconsistent")
             return restored
-        for candidate_id, front in fronts.items():
+        for candidate_id, candidate_front in fronts.items():
             if not isinstance(candidate_id, str) or not candidate_id.strip():
                 raise ValueError("archive candidate identity is invalid")
-            restored = add_front(restored, candidate_id, np.asarray(front))
+            restored = add_front(restored, candidate_id, np.asarray(candidate_front))
         if not np.array_equal(
             restored.consolidated, np.asarray(payload["consolidated"])
         ):
@@ -100,64 +102,23 @@ def empty_archive(context_id: str) -> ArchiveState:
 def add_front(
     archive: ArchiveState,
     candidate_id: str,
-    front: NDArray[np.float64],
+    candidate_front: NDArray[np.float64],
 ) -> ArchiveState:
     """Return a new archive with one candidate front consolidated."""
     if not isinstance(candidate_id, str) or not candidate_id.strip():
         raise ValueError("candidate_id must not be empty")
-    incoming = _front(front)
+    incoming = _front(candidate_front)
     if archive.fronts and any(
         value.shape[1] != incoming.shape[1] for value in archive.fronts.values()
     ):
         raise ValueError("archive objective counts must match")
     fronts = dict(archive.fronts)
     fronts[candidate_id] = _readonly(incoming)
-    consolidated = _consolidate(fronts.values())
+    consolidated = _readonly(consolidate(fronts.values()))
     reference = _readonly(nadir(consolidated))
     return ArchiveState(
         archive.context_id,
         MappingProxyType(fronts),
-        _readonly(consolidated),
+        consolidated,
         reference,
     )
-
-
-def _consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:
-    values = list(fronts)
-    if not values:
-        raise ValueError("archive must contain at least one front")
-    combined = np.vstack(values)
-    return update_front(combined[:1], combined[1:]) if len(combined) > 1 else combined
-
-
-def _validate_derived_values(
-    fronts: Mapping[str, NDArray[np.float64]],
-    consolidated: NDArray[np.float64],
-    reference: NDArray[np.float64],
-) -> None:
-    if not fronts:
-        if consolidated.shape != (0, 0) or reference.shape != (0,):
-            raise ValueError("empty archive derived values are inconsistent")
-        return
-    if consolidated.ndim != 2 or consolidated.shape[0] == 0:
-        raise ValueError("archive consolidated front is invalid")
-    if reference.ndim != 1 or reference.shape[0] != consolidated.shape[1]:
-        raise ValueError("archive nadir shape is invalid")
-    expected = _consolidate(fronts.values())
-    if not np.array_equal(consolidated, expected):
-        raise ValueError("archive consolidated front is inconsistent")
-    if not np.array_equal(reference, nadir(expected)):
-        raise ValueError("archive nadir is inconsistent")
-
-
-def _front(values: NDArray[np.float64]) -> NDArray[np.float64]:
-    front = np.asarray(values, dtype=np.float64)
-    if front.ndim != 2 or front.shape[0] == 0 or not np.isfinite(front).all():
-        raise ValueError("front must be a nonempty finite matrix")
-    return front
-
-
-def _readonly(values: NDArray[np.float64]) -> NDArray[np.float64]:
-    result = np.array(values, dtype=np.float64, copy=True)
-    result.setflags(write=False)
-    return result
