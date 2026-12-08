@@ -18,6 +18,7 @@ from mohh.grammar.mapping_morales import map_genome_morales
 from tests.reference.morales_source import load_morales_mapper
 
 REFERENCE_ROOT = os.getenv("MORALES_REFERENCE_ROOT")
+REFERENCE_AVAILABLE = REFERENCE_ROOT is not None and Path(REFERENCE_ROOT).is_dir()
 GRAMMAR = "<start> ::= <a> <b>\n<a> ::= x | <a> y\n<b> ::= z | <b> w\n"
 GENOMES = (
     (0, 1, 2, 3),
@@ -71,7 +72,9 @@ def _morales_mapping(reference, grammar, genome, max_depth, max_wraps):
     return phenotype, bool(invalid), used
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 @pytest.mark.parametrize("max_wraps", [0, 1, 2])
 @pytest.mark.parametrize("max_depth", [10, 90])
 @pytest.mark.parametrize("genome", GENOMES)
@@ -93,7 +96,9 @@ def test_successful_morales_mappings_match_bounded_mapper(genome, max_depth, max
     assert result.used_codons == used
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 def test_equivalence_domain_is_exercised():
     grammar = parse_bnf(GRAMMAR)
     reference = load_morales_mapper(Path(REFERENCE_ROOT))
@@ -105,7 +110,9 @@ def test_equivalence_domain_is_exercised():
     assert valid, "no genome maps successfully; the equivalence check would be empty"
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 @pytest.mark.parametrize("max_wraps", [0, 1, 2])
 @pytest.mark.parametrize("max_depth", [0, 10, 90])
 @pytest.mark.parametrize("genome", GENOMES)

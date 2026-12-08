@@ -13,15 +13,20 @@ from tests.reference.morales_source import load_morales_final_functions
 from tests.test_final_evaluation import _multi_evaluator_observations
 
 REFERENCE_ROOT = os.getenv("MORALES_REFERENCE_ROOT")
+REFERENCE_AVAILABLE = REFERENCE_ROOT is not None and Path(REFERENCE_ROOT).is_dir()
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 @pytest.mark.parametrize("objective_count,run_count", [(2, 3), (2, 4), (3, 3), (4, 4)])
 def test_final_frames_match_pinned_morales_procedure(objective_count, run_count):
     _assert_matches_reference(objective_count, run_count)
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 def test_final_median_ties_match_reference_in_experiment_order():
     _assert_matches_reference(2, 4, tied_runs=True)
 

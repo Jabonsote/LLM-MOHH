@@ -16,6 +16,9 @@ from tests.reference.morales_source import (
 )
 
 MORALES_REFERENCE_ROOT = os.getenv("MORALES_REFERENCE_ROOT")
+REFERENCE_AVAILABLE = (
+    MORALES_REFERENCE_ROOT is not None and Path(MORALES_REFERENCE_ROOT).is_dir()
+)
 
 
 def test_seeded_random_key_sampler_matches_legacy_numpy_stream():
@@ -33,7 +36,7 @@ def test_seeded_random_key_sampler_matches_legacy_numpy_stream():
 
 
 @pytest.mark.skipif(
-    not MORALES_REFERENCE_ROOT,
+    not REFERENCE_AVAILABLE,
     reason=(
         "set MORALES_REFERENCE_ROOT to a clean checkout of "
         f"{REFERENCE_REPOSITORY}@{REFERENCE_COMMIT}"

@@ -19,9 +19,12 @@ from mohh.search.ge.morales_variation import bit_flip_mutation, k_point_crossove
 from tests.reference.morales_source import load_morales_ge_variation_functions
 
 REFERENCE_ROOT = os.getenv("MORALES_REFERENCE_ROOT")
+REFERENCE_AVAILABLE = REFERENCE_ROOT is not None and Path(REFERENCE_ROOT).is_dir()
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 @pytest.mark.parametrize("seed", [0, 7, 42])
 @pytest.mark.parametrize("k_points", [1, 2, 3])
 def test_k_point_crossover_matches_pinned_morales(seed, k_points):
@@ -44,7 +47,9 @@ def test_k_point_crossover_matches_pinned_morales(seed, k_points):
     assert tuple(source_second) == ours_second
 
 
-@pytest.mark.skipif(not REFERENCE_ROOT, reason="pinned Morales checkout not set")
+@pytest.mark.skipif(
+    not REFERENCE_AVAILABLE, reason="pinned Morales checkout unavailable"
+)
 @pytest.mark.parametrize("seed", [0, 3, 42])
 @pytest.mark.parametrize("probability", [0.0, 0.3, 1.0])
 def test_bit_flip_mutation_matches_pinned_morales(seed, probability):
