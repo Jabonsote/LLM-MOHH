@@ -51,6 +51,7 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 - 2026-12-06 · refactor prompt LLaMEA · `search/llamea/provider.py` 231→204 líneas; render de feedback y contexto de reparación a `prompt.py` (41); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
 - 2026-12-06 · refactor persistencia LLaMEA · `experiments/llamea_persistence.py` 214→141 líneas; resultado final y traza de contextos a `llamea_result_persistence.py` (82); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
 - 2026-12-06 · refactor estado LLaMEA · `search/llamea/state.py` 205→173 líneas; `ProposalGenerationFailure` a `failure.py` (36) con re-export; suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
+- 2026-12-06 · refactor codec estado de evaluación LLaMEA · `search/llamea/evaluation_state.py` 201→137 líneas; lectores de campos a `evaluation_state_readers.py` (77); suite `1517 passed, 122 skipped`; ruff/format/mypy pasan.
 
 ## Bloqueos / Decisiones
 - Bubblewrap no puede inicializar namespaces en este host (`loopback: Failed RTM_NEWADDR`). El smoke LLaMEA/final usó un adaptador Docker local no certificado; no se presenta como backend de producción.
