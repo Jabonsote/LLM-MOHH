@@ -18,14 +18,16 @@ from mohh.evaluation.permutation import (
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
+from mohh.search.llamea._evaluation_checkpoint import (
+    restore_validated_state,
+    validate_cohort_population_plan,
+)
 from mohh.search.llamea.evaluation_state import (
-    restore_evaluator_state,
     snapshot_evaluator_state,
     validate_search_checkpoint,
 )
 from mohh.search.llamea.initial_population_validation import (
     validate_initial_populations,
-    validate_plan_snapshots,
 )
 
 Candidate = TypeVar("Candidate")
@@ -49,19 +51,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._context = context
         self._run_moea = run_moea
         self._population_plan = getattr(run_moea, "population_plan", None)
-        if self._population_plan is not None:
-            if (
-                self._population_plan.split not in {"train", "synthetic"}
-                or getattr(run_moea, "search_split", None)
-                != self._population_plan.split
-            ):
-                raise ValueError("LLaMEA population plan must match the training split")
-            if self._population_plan.seed != context.seed or set(
-                self._population_plan.cohorts
-            ) != set(context.instance_ids):
-                raise ValueError(
-                    "initial population plan does not match LLaMEA context"
-                )
+        validate_cohort_population_plan(self._population_plan, run_moea, context)
         self._ledger = HistoricalRankingLedger(context)
         self._ranking_snapshot: RankingSnapshot | None = None
         self._candidate_fingerprints: dict[str, str] = {}
@@ -155,16 +145,9 @@ class PermutationCohortEvaluator(Generic[Candidate]):
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore archives only when their context and schema are exact."""
-        restored = restore_evaluator_state(self._context, state)
-        if restored.population_plan_id != getattr(
-            self._run_moea, "population_plan_id", None
-        ):
-            raise ValueError("LLaMEA checkpoint population plan does not match")
-        if self._population_plan is not None:
-            validate_plan_snapshots(
-                self._population_plan.cohorts,
-                restored.initial_populations,
-            )
+        restored = restore_validated_state(
+            self._context, state, self._run_moea, self._population_plan
+        )
         self._ledger = restored.ledger
         self._candidate_fingerprints = restored.fingerprints
         self._active_cohort = restored.active_cohort
@@ -184,16 +167,9 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         incumbent_score: float,
     ) -> None:
         """Validate cross-component checkpoint invariants without mutation."""
-        restored = restore_evaluator_state(self._context, state)
-        if restored.population_plan_id != getattr(
-            self._run_moea, "population_plan_id", None
-        ):
-            raise ValueError("LLaMEA checkpoint population plan does not match")
-        if self._population_plan is not None:
-            validate_plan_snapshots(
-                self._population_plan.cohorts,
-                restored.initial_populations,
-            )
+        restored = restore_validated_state(
+            self._context, state, self._run_moea, self._population_plan
+        )
         validate_search_checkpoint(
             restored,
             candidate_fingerprints,
