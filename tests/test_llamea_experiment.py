@@ -543,7 +543,7 @@ def test_generated_source_cannot_use_an_unapproved_executor(tmp_path):
     (config_dir / "initial.py").write_text(INITIAL_SOURCE, encoding="utf-8")
     config = _config()
 
-    with pytest.raises(TypeError, match="Bubblewrap sandbox"):
+    with pytest.raises(TypeError, match="approved isolation sandbox"):
         run_llamea_experiment(
             config,
             configuration_directory=config_dir,

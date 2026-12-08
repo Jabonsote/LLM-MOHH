@@ -14,6 +14,7 @@ from mohh.configuration_llamea import (
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
+from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 
 
 def run_llamea_command(args: argparse.Namespace) -> None:
@@ -30,6 +31,7 @@ def run_llamea_command(args: argparse.Namespace) -> None:
         config,
         configuration_directory=configuration_directory,
         output_root=args.output_dir,
+        sandbox=sandbox_from_environment(),
         resume_from=args.run_dir if args.llamea_action == "resume" else None,
     )
     summary = {

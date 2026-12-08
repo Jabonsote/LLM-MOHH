@@ -38,13 +38,16 @@ from mohh.experiments.llamea_result_persistence import persist_result
 from mohh.experiments.llamea_resume import persist_resume_lineage
 from mohh.experiments.llamea_run_status import publish_failed, publish_interrupted
 from mohh.experiments.store import ExperimentRun
+from mohh.infrastructure.docker_sandbox import DockerSandbox
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.infrastructure.sandbox import BubblewrapSandbox
+from mohh.infrastructure.sandbox import BubblewrapSandbox, SandboxExecutor
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.registry import ProblemRegistry
 from mohh.search.llamea.models import LLaMEAResult
+
+_APPROVED_SANDBOXES = (BubblewrapSandbox, DockerSandbox)
 
 __all__ = [
     "run_llamea_experiment",
@@ -63,7 +66,7 @@ def run_llamea_experiment(
     problem_registry: ProblemRegistry | None = None,
     moea_registry: MoeaRegistry | None = None,
     provider_factories: ProviderFactories | None = None,
-    sandbox: BubblewrapSandbox | None = None,
+    sandbox: SandboxExecutor | None = None,
     provenance: Mapping[str, Any] | None = None,
     resume_from: Path | None = None,
 ) -> LLaMEAResult[PermutationSourceArtifact]:
@@ -86,8 +89,8 @@ def run_llamea_experiment(
         for source in setup.prior_sources:
             persist_operator(run, source)
         run.publish_status("running", {"dataset_split": config.dataset_split})
-        if sandbox is not None and not isinstance(sandbox, BubblewrapSandbox):
-            raise TypeError("generated source requires the Bubblewrap sandbox")
+        if sandbox is not None and not isinstance(sandbox, _APPROVED_SANDBOXES):
+            raise TypeError("generated source requires an approved isolation sandbox")
         active_sandbox = sandbox if sandbox is not None else BubblewrapSandbox()
         evaluator = build_search_evaluator(
             config, setup.problems, moea_registry, active_sandbox

@@ -16,11 +16,11 @@ from mohh.experiments.final_run_config import FinalRunConfig, parse_final_run_co
 from mohh.experiments.final_run_resume import load_partial_final_run
 from mohh.experiments.final_run_setup import resolve_final_design
 from mohh.infrastructure.sandbox import (
-    BubblewrapSandbox,
     SandboxPolicy,
     SandboxUnavailable,
     probe_sandbox,
 )
+from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 from mohh.operators.permutation import available_operators, permutation_pair
 
 
@@ -43,7 +43,7 @@ def run_final_command(args: argparse.Namespace) -> None:
 
     artifact_roots = getattr(args, "operator_artifact_dir", [])
     has_llamea = any(item.method == "llamea" for item in config.candidates)
-    sandbox = BubblewrapSandbox() if has_llamea else None
+    sandbox = sandbox_from_environment() if has_llamea else None
     policy = SandboxPolicy() if has_llamea else None
     operator_resolver = build_final_operator_resolver(
         config.candidates,

@@ -4,7 +4,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass
 from resource import RLIMIT_AS, RLIMIT_CPU, RLIMIT_FSIZE, setrlimit
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from mohh.infrastructure._bubblewrap_command import bubblewrap_command
 from mohh.infrastructure._execution_inputs import validate_execution_inputs
@@ -13,6 +13,7 @@ from mohh.infrastructure.code_validation import validate_source
 from mohh.infrastructure.sandbox_runtime import OutputLimitError, run_bounded
 
 
+@runtime_checkable
 class SandboxExecutor(Protocol):
     def execute(self, source: str, policy: SandboxPolicy) -> object: ...
 

@@ -12,7 +12,7 @@ from mohh.identity import config_id
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.infrastructure.sandbox import BubblewrapSandbox
+from mohh.infrastructure.sandbox import SandboxExecutor
 from mohh.infrastructure.sandboxed_permutation import (
     sandboxed_permutation_crossover,
 )
@@ -107,7 +107,7 @@ def build_permutation_evaluator(
     problems: Mapping[str, Problem],
     context: EvaluationContext,
     runner: ConfiguredMoeaRunner,
-    sandbox: BubblewrapSandbox,
+    sandbox: SandboxExecutor,
 ) -> PermutationCohortEvaluator[PermutationSourceArtifact]:
     """Compose the source parser and shared evaluator for permutation operators."""
     from mohh.search.llamea.evaluation import permutation_cohort_evaluator

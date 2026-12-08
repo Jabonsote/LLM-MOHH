@@ -27,7 +27,7 @@ from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.infrastructure.sandbox import BubblewrapSandbox
+from mohh.infrastructure.sandbox import SandboxExecutor
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.contracts import Problem
 from mohh.search.llamea.contracts import (
@@ -46,7 +46,7 @@ def build_search_evaluator(
     config: LLaMEAExperimentConfig,
     problems: dict[str, Problem],
     moea_registry: MoeaRegistry | None,
-    sandbox: BubblewrapSandbox,
+    sandbox: SandboxExecutor,
 ) -> PermutationCohortEvaluator[PermutationSourceArtifact]:
     """Compose the shared MOEA runner and sandboxed source parser."""
     runner = build_configured_moea_runner(config.moea, registry=moea_registry)

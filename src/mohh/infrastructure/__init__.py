@@ -15,11 +15,13 @@ from mohh.infrastructure.sandbox import (
     BubblewrapSandbox,
     RejectingSandbox,
     SandboxCapability,
+    SandboxExecutor,
     SandboxPolicy,
     SandboxResult,
     SandboxUnavailable,
     probe_sandbox,
 )
+from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 from mohh.infrastructure.sandboxed_permutation import (
     SandboxedOperatorError,
     SandboxedPermutationCrossover,
@@ -33,8 +35,9 @@ __all__ = [
     "BubblewrapSandbox",
     "DockerSandbox",
     "RejectingSandbox",
-    "SandboxPolicy",
     "SandboxCapability",
+    "SandboxExecutor",
+    "SandboxPolicy",
     "SandboxUnavailable",
     "SandboxResult",
     "SandboxedOperatorError",
@@ -43,5 +46,6 @@ __all__ = [
     "extract_source",
     "validate_source",
     "probe_sandbox",
+    "sandbox_from_environment",
     "sandboxed_permutation_crossover",
 ]
