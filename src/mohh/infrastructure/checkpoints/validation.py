@@ -4,14 +4,10 @@ from typing import Any
 
 from mohh.search.ge.models import GESearchConfig, GEVariationEvent
 
-from .checkpoint_field_validation import (
-    _nonnegative_int,
-    _read_search_config,
-    _tasks,
-    _validate_rng_state,
-)
+from .checkpoint_field_validation import _read_search_config, _validate_rng_state
 from .individuals import read_event, read_individual
 from .models import CheckpointIdentity, CheckpointState
+from .values import nonnegative_int, strings
 
 _STATE_FIELDS = {
     "generation",
@@ -78,7 +74,7 @@ def _read_counters(value: dict[str, Any]) -> tuple[int, int]:
     ):
         raise ValueError("checkpoint generation is invalid")
     evaluations = value["evaluations"]
-    if not _nonnegative_int(evaluations):
+    if not nonnegative_int(evaluations):
         raise ValueError("checkpoint evaluations are invalid")
     return generation, evaluations
 
@@ -114,7 +110,7 @@ def _read_sequences(
     tasks = (value["completed_tasks"], value["pending_tasks"])
     events = value["variation_events"]
     if (
-        not all(_tasks(items) for items in tasks)
+        not all(strings(items) for items in tasks)
         or not isinstance(value["rng_state"], dict)
         or not isinstance(events, list)
     ):

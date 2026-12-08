@@ -49,3 +49,21 @@ def finite_float(value: object) -> float:
     if not isfinite(result):
         raise ValueError("checkpoint score must be finite")
     return result
+
+
+def ints(value: object) -> bool:
+    return isinstance(value, list) and all(
+        isinstance(item, int) and not isinstance(item, bool) for item in value
+    )
+
+
+def strings(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def nonnegative_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def genomes(value: object) -> bool:
+    return isinstance(value, list) and all(ints(genome) for genome in value)

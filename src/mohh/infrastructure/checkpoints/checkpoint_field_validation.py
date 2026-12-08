@@ -31,14 +31,6 @@ def _read_search_config(value: Any) -> GESearchConfig | None:
         raise ValueError("checkpoint search configuration is invalid") from error
 
 
-def _tasks(value: Any) -> bool:
-    return isinstance(value, list) and all(isinstance(item, str) for item in value)
-
-
-def _nonnegative_int(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
-
-
 def _validate_rng_state(state: dict[str, Any]) -> None:
     try:
         np.random.default_rng().bit_generator.state = state
