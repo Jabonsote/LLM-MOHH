@@ -17,16 +17,15 @@ from mohh.search.ge._evaluator_checkpoint_candidates import (
     _restore_instance_results,
     _validate_instance_results,
 )
+from mohh.search.ge._evaluator_checkpoint_payload import SCHEMA, read_payload
 from mohh.search.ge._evaluator_checkpoint_restore import (
-    _matches_context,
     _restore_active_cohort,
     _restore_archives,
     _restore_evaluations,
     _restore_genomes,
 )
 
-_SCHEMA = "ge-historical-evaluator-8"
-_PREVIOUS_SCHEMA = "ge-historical-evaluator-7"
+_SCHEMA = SCHEMA
 
 
 def encode_state(
@@ -78,58 +77,23 @@ def decode_state(
     RankingSnapshot | None,
 ]:
     """Validate a state document and reconstruct its ranking snapshot."""
-    schema = state.get("schema")
-    legacy_verification = (
-        allow_legacy_verification and schema == "ge-historical-evaluator-5"
+    payload = read_payload(state, context, allow_legacy_verification)
+    archives = _restore_archives(payload.archives, context)
+    genomes = _restore_genomes(payload.genomes)
+    evaluations = _restore_evaluations(payload.evaluations)
+    instance_results = _restore_instance_results(payload.instance_results, context)
+    initial_populations = restore_initial_populations(
+        payload.initial_populations, context
     )
-    legacy_v6 = allow_legacy_verification and schema == "ge-historical-evaluator-6"
+    active_cohort = _restore_active_cohort(payload.active_cohort, genomes)
+    _require_archive_agreement(archives, genomes)
+    _require_count_agreement(evaluations, genomes, payload.evaluation_count)
+    _validate_instance_results(
+        instance_results, genomes, archives, payload.legacy_verification
+    )
     if (
-        schema not in {_SCHEMA, _PREVIOUS_SCHEMA}
-        and not legacy_verification
-        and not legacy_v6
-    ):
-        raise ValueError("unsupported historical evaluator state")
-    if schema == _SCHEMA:
-        plan_id = state.get("population_plan_id")
-        if plan_id is not None and (
-            not isinstance(plan_id, str) or not plan_id.strip()
-        ):
-            raise ValueError("historical evaluator population plan identity is invalid")
-    if not _matches_context(state.get("context"), context):
-        raise ValueError("historical evaluator context does not match")
-    raw_archives = state.get("archives")
-    raw_genomes = state.get("genomes")
-    raw_evaluations = state.get("evaluations_by_candidate")
-    count = state.get("evaluation_count")
-    raw_cohort = state.get("active_cohort")
-    raw_instance_results = state.get("candidate_instance_results", {})
-    raw_initial_populations = state.get("initial_populations", {})
-    if (
-        not isinstance(raw_archives, Mapping)
-        or not isinstance(raw_genomes, Mapping)
-        or not isinstance(raw_evaluations, Mapping)
-        or not isinstance(raw_instance_results, Mapping)
-        or not isinstance(raw_initial_populations, Mapping)
-        or not isinstance(raw_cohort, (list, tuple))
-    ):
-        raise ValueError("historical evaluator state is incomplete")
-    if type(count) is not int or count < 0:
-        raise ValueError("historical evaluator evaluation count is invalid")
-    archives = _restore_archives(raw_archives, context)
-    genomes = _restore_genomes(raw_genomes)
-    evaluations = _restore_evaluations(raw_evaluations)
-    instance_results = _restore_instance_results(raw_instance_results, context)
-    initial_populations = restore_initial_populations(raw_initial_populations, context)
-    active_cohort = _restore_active_cohort(raw_cohort, genomes)
-    cohorts = {frozenset(archive.fronts) for archive in archives.values()}
-    if len(cohorts) != 1 or next(iter(cohorts)) != set(genomes):
-        raise ValueError("historical evaluator archives and genomes disagree")
-    if set(evaluations) != set(genomes) or sum(evaluations.values()) != count:
-        raise ValueError("historical evaluator counts and candidates disagree")
-    _validate_instance_results(instance_results, genomes, archives, legacy_verification)
-    if (
-        not legacy_verification
-        and not legacy_v6
+        not payload.legacy_verification
+        and not payload.legacy_compact
         and genomes
         and set(initial_populations) != set(context.instance_ids)
     ):
@@ -144,3 +108,18 @@ def decode_state(
         active_cohort,
         ranking,
     )
+
+
+def _require_archive_agreement(
+    archives: Mapping[str, ArchiveState], genomes: Mapping[str, tuple[int, ...]]
+) -> None:
+    cohorts = {frozenset(archive.fronts) for archive in archives.values()}
+    if len(cohorts) != 1 or next(iter(cohorts)) != set(genomes):
+        raise ValueError("historical evaluator archives and genomes disagree")
+
+
+def _require_count_agreement(
+    evaluations: Mapping[str, int], genomes: Mapping[str, tuple[int, ...]], count: int
+) -> None:
+    if set(evaluations) != set(genomes) or sum(evaluations.values()) != count:
+        raise ValueError("historical evaluator counts and candidates disagree")

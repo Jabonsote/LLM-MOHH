@@ -11,10 +11,9 @@ from mohh.evaluation.contracts import (
 )
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.ranking import ArchiveState, RankingSnapshot
+from mohh.search.ge._evaluator_checkpoint_payload import SCHEMA
 from mohh.search.ge._evaluator_plan_validation import validate_restored_population_plan
 from mohh.search.ge.evaluator_checkpoint import decode_state, encode_state
-
-_STATE_SCHEMA = "ge-historical-evaluator-8"
 
 
 @dataclass
@@ -87,9 +86,7 @@ def restore_evaluator_state(
 ) -> RestoredEvaluatorState:
     """Reject mismatched plans before rebuilding checkpointed evaluator state."""
     recorded_plan_id = (
-        state.get("population_plan_id")
-        if state.get("schema") == _STATE_SCHEMA
-        else None
+        state.get("population_plan_id") if state.get("schema") == SCHEMA else None
     )
     if recorded_plan_id != expected_population_plan_id:
         raise ValueError("historical evaluator population plan does not match")

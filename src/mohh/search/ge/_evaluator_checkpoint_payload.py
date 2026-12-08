@@ -1,0 +1,91 @@
+"""Payload reading and schema validation for GE evaluator checkpoints."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from mohh.evaluation import EvaluationContext
+from mohh.search.ge._evaluator_checkpoint_restore import _matches_context
+
+SCHEMA = "ge-historical-evaluator-8"
+_PREVIOUS_SCHEMA = "ge-historical-evaluator-7"
+_LEGACY_VERIFICATION_SCHEMA = "ge-historical-evaluator-5"
+_LEGACY_COMPACT_SCHEMA = "ge-historical-evaluator-6"
+
+
+@dataclass(frozen=True)
+class EvaluatorPayload:
+    archives: Mapping[str, object]
+    genomes: Mapping[str, object]
+    evaluations: Mapping[str, object]
+    evaluation_count: int
+    active_cohort: list[object] | tuple[object, ...]
+    instance_results: Mapping[str, object]
+    initial_populations: Mapping[str, object]
+    legacy_verification: bool
+    legacy_compact: bool
+
+
+def read_payload(
+    state: Mapping[str, object],
+    context: EvaluationContext,
+    allow_legacy_verification: bool,
+) -> EvaluatorPayload:
+    """Validate schema and context, then return the raw checkpoint fields."""
+    schema = state.get("schema")
+    legacy_verification = (
+        allow_legacy_verification and schema == _LEGACY_VERIFICATION_SCHEMA
+    )
+    legacy_compact = allow_legacy_verification and schema == _LEGACY_COMPACT_SCHEMA
+    if (
+        schema not in {SCHEMA, _PREVIOUS_SCHEMA}
+        and not legacy_verification
+        and not legacy_compact
+    ):
+        raise ValueError("unsupported historical evaluator state")
+    if schema == SCHEMA:
+        validate_plan_identity(state.get("population_plan_id"))
+    if not _matches_context(state.get("context"), context):
+        raise ValueError("historical evaluator context does not match")
+    raw = _raw_fields(state)
+    count = raw["evaluation_count"]
+    if type(count) is not int or count < 0:
+        raise ValueError("historical evaluator evaluation count is invalid")
+    return EvaluatorPayload(
+        raw["archives"],
+        raw["genomes"],
+        raw["evaluations_by_candidate"],
+        count,
+        raw["active_cohort"],
+        raw["candidate_instance_results"],
+        raw["initial_populations"],
+        legacy_verification,
+        legacy_compact,
+    )
+
+
+def validate_plan_identity(plan_id: object) -> None:
+    """Accept only a nonblank population plan identifier."""
+    if plan_id is not None and (not isinstance(plan_id, str) or not plan_id.strip()):
+        raise ValueError("historical evaluator population plan identity is invalid")
+
+
+def _raw_fields(state: Mapping[str, object]) -> dict[str, object]:
+    raw = {
+        "archives": state.get("archives"),
+        "genomes": state.get("genomes"),
+        "evaluations_by_candidate": state.get("evaluations_by_candidate"),
+        "evaluation_count": state.get("evaluation_count"),
+        "active_cohort": state.get("active_cohort"),
+        "candidate_instance_results": state.get("candidate_instance_results", {}),
+        "initial_populations": state.get("initial_populations", {}),
+    }
+    if (
+        not isinstance(raw["archives"], Mapping)
+        or not isinstance(raw["genomes"], Mapping)
+        or not isinstance(raw["evaluations_by_candidate"], Mapping)
+        or not isinstance(raw["candidate_instance_results"], Mapping)
+        or not isinstance(raw["initial_populations"], Mapping)
+        or not isinstance(raw["active_cohort"], (list, tuple))
+    ):
+        raise ValueError("historical evaluator state is incomplete")
+    return raw
