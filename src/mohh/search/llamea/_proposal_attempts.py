@@ -1,0 +1,95 @@
+"""Retry-bounded proposal generation with repair feedback."""
+
+from collections.abc import Callable
+
+from mohh.search.llamea.contracts import (
+    Candidate,
+    EvaluateCohort,
+    Generate,
+    GenerateWithContext,
+    GenerateWithFeedback,
+)
+from mohh.search.llamea.errors import InvalidProposalError
+from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
+from mohh.search.llamea.generation import create_proposal
+from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.strategy import ProposalStrategyContext
+from mohh.search.llamea.transitions import record_generation_failure
+
+CheckpointObserver = Callable[[LLaMEASearchState[Candidate]], None]
+
+
+def ensure_retry_budget(
+    state: LLaMEASearchState[Candidate], iteration: int, config: LLaMEAConfig
+) -> None:
+    """Stop before an iteration whose failures cannot be retried."""
+    failures = [
+        failure
+        for failure in state.generation_failures
+        if failure.iteration == iteration
+    ]
+    if any(failure.retryable is False for failure in failures):
+        raise RuntimeError("proposal generation failure is not retryable")
+    if len(failures) > config.generation_retries:
+        raise RuntimeError("proposal generation retry budget is exhausted")
+
+
+def generate_proposal_with_retries(
+    state: LLaMEASearchState[Candidate],
+    evaluate: EvaluateCohort[Candidate],
+    iteration: int,
+    artifact: FeedbackArtifact,
+    config: LLaMEAConfig,
+    generate: Generate[Candidate],
+    generate_with_feedback: GenerateWithFeedback[Candidate] | None,
+    generate_with_context: GenerateWithContext[Candidate] | None,
+    context: ProposalStrategyContext | None,
+    observer: CheckpointObserver[Candidate] | None,
+) -> tuple[LLaMEASearchState[Candidate], Candidate, FeedbackArtifact]:
+    """Generate one proposal, repairing feedback after each invalid attempt."""
+    failures = sum(
+        failure.iteration == iteration for failure in state.generation_failures
+    )
+    while True:
+        try:
+            proposal = create_proposal(
+                generate,
+                generate_with_feedback,
+                generate_with_context,
+                state.incumbent,
+                iteration,
+                artifact,
+                context,
+            )
+            return state, proposal, artifact
+        except InvalidProposalError as error:
+            state = record_generation_failure(
+                state,
+                evaluate,
+                error.stage,
+                error.cause_type,
+                generate_with_context or generate_with_feedback or generate,
+                error.request_id,
+                error.response_received,
+                error.retryable,
+            )
+            artifact = add_repair_context(
+                artifact,
+                error.stage,
+                error.cause_type,
+                response_received=error.response_received,
+            )
+            notify_checkpoint(observer, state)
+            failures += 1
+            if error.retryable is False or failures > config.generation_retries:
+                raise
+
+
+def notify_checkpoint(
+    observer: CheckpointObserver[Candidate] | None,
+    state: LLaMEASearchState[Candidate],
+) -> None:
+    """Publish a checkpoint snapshot when an observer is configured."""
+    if observer is not None:
+        observer(state)
