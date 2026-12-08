@@ -3,9 +3,8 @@
 from types import MappingProxyType
 from typing import Mapping
 
-import numpy as np
-from numpy.typing import NDArray
-
+from mohh.evaluation._final_scaling import instance_scales, normalize_fronts
+from mohh.evaluation._final_scoring import FINAL_REFERENCE, score_observation
 from mohh.evaluation.final_budget_evidence import validate_final_budget_evidence
 from mohh.evaluation.final_contracts import (
     FRAME_METHODS,
@@ -14,7 +13,6 @@ from mohh.evaluation.final_contracts import (
     FinalObservation,
     FinalScore,
 )
-from mohh.evaluation.final_fronts import reference_hv_frame
 from mohh.evaluation.final_identity import frame_snapshot_id
 from mohh.evaluation.final_medians import select_median_fronts
 from mohh.evaluation.final_plan import FinalEvaluationCell, FinalEvaluationPlan
@@ -22,9 +20,7 @@ from mohh.evaluation.final_validation import (
     validate_frame_balance,
     validate_observations,
 )
-from mohh.indicators import hypervolume
 
-FINAL_REFERENCE = 1.1
 __all__ = [
     "FRAME_METHODS",
     "FinalFrameResult",
@@ -33,6 +29,7 @@ __all__ = [
     "FinalScore",
     "FinalEvaluationPlan",
     "FinalEvaluationCell",
+    "FINAL_REFERENCE",
     "evaluate_final_frame",
     "evaluate_final_frames",
     "evaluate_final_budget_series",
@@ -98,10 +95,10 @@ def _evaluate_frame(
     plan: FinalEvaluationPlan | None = None,
 ) -> FinalFrameResult:
     validate_frame_balance(frame_id, observations)
-    bounds, fronts, diagnostics = _instance_scales(frame_id, observations)
-    normalized_fronts = _normalize_fronts(bounds, fronts)
+    bounds, fronts, diagnostics = instance_scales(frame_id, observations)
+    normalized_fronts = normalize_fronts(bounds, fronts)
     scores = tuple(
-        _score(item, bounds[item.instance_id])
+        score_observation(item, bounds[item.instance_id])
         for item in observations
         if item.instance_id in bounds
     )
@@ -127,62 +124,3 @@ def _evaluate_frame(
         median_fronts=medians,
         plan_id=plan.plan_id if plan is not None else None,
     )
-
-
-def _instance_scales(
-    frame_id: str, observations: tuple[FinalObservation, ...]
-) -> tuple[
-    dict[str, tuple[tuple[float, ...], tuple[float, ...]]],
-    dict[str, NDArray[np.float64]],
-    dict[str, str],
-]:
-    bounds = {}
-    fronts = {}
-    diagnostics = {}
-    instance_ids = sorted({item.instance_id for item in observations})
-    for instance_id in instance_ids:
-        points = np.vstack(
-            [item.front for item in observations if item.instance_id == instance_id]
-        )
-        frame = reference_hv_frame(points)
-        low, high = frame.min(axis=0), frame.max(axis=0)
-        zero_width = np.flatnonzero(high == low).tolist()
-        if zero_width:
-            diagnostics[instance_id] = (
-                f"invalid_zero_width_scale: objective_indices={zero_width}"
-            )
-            continue
-        bounds[instance_id] = (tuple(low.tolist()), tuple(high.tolist()))
-        frame.setflags(write=False)
-        fronts[instance_id] = frame
-    return bounds, fronts, diagnostics
-
-
-def _score(
-    item: FinalObservation,
-    bounds: tuple[tuple[float, ...], tuple[float, ...]],
-) -> FinalScore:
-    low, high = (np.asarray(values, dtype=np.float64) for values in bounds)
-    normalized = (item.front - low) / (high - low)
-    value = hypervolume(normalized, np.full(normalized.shape[1], FINAL_REFERENCE))
-    return FinalScore(
-        item.candidate_id,
-        item.evaluator_moea_id,
-        item.evaluation_configuration_id,
-        item.instance_id,
-        item.repetition,
-        value,
-    )
-
-
-def _normalize_fronts(
-    bounds: dict[str, tuple[tuple[float, ...], tuple[float, ...]]],
-    fronts: dict[str, NDArray[np.float64]],
-) -> dict[str, NDArray[np.float64]]:
-    normalized = {}
-    for instance_id, front in fronts.items():
-        low, high = (np.asarray(values) for values in bounds[instance_id])
-        values = (front - low) / (high - low)
-        values.setflags(write=False)
-        normalized[instance_id] = values
-    return normalized
