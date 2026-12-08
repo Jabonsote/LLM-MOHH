@@ -3,38 +3,14 @@
 import shutil
 import subprocess
 from dataclasses import dataclass
-from math import isfinite
 from resource import RLIMIT_AS, RLIMIT_CPU, RLIMIT_FSIZE, setrlimit
 from typing import Protocol
 
 from mohh.infrastructure._bubblewrap_command import bubblewrap_command
+from mohh.infrastructure._execution_inputs import validate_execution_inputs
+from mohh.infrastructure._sandbox_policy import SandboxPolicy as SandboxPolicy
 from mohh.infrastructure.code_validation import validate_source
 from mohh.infrastructure.sandbox_runtime import OutputLimitError, run_bounded
-
-
-@dataclass(frozen=True)
-class SandboxPolicy:
-    network: bool = False
-    max_seconds: float = 1.0
-    max_output_bytes: int = 1_000_000
-    max_memory_bytes: int = 256_000_000
-
-    def __post_init__(self) -> None:
-        if (
-            type(self.network) is not bool
-            or isinstance(self.max_seconds, bool)
-            or not isinstance(self.max_seconds, (int, float))
-            or not isfinite(float(self.max_seconds))
-            or isinstance(self.max_output_bytes, bool)
-            or not isinstance(self.max_output_bytes, int)
-            or isinstance(self.max_memory_bytes, bool)
-            or not isinstance(self.max_memory_bytes, int)
-            or self.network
-            or self.max_seconds <= 0
-            or self.max_output_bytes < 1
-            or self.max_memory_bytes < 1
-        ):
-            raise ValueError("sandbox policy must deny network and use positive limits")
 
 
 class SandboxExecutor(Protocol):
@@ -49,7 +25,7 @@ class RejectingSandbox:
     """Safe default that never evaluates generated source in-process."""
 
     def execute(self, source: str, policy: SandboxPolicy) -> object:
-        _validate_execution_inputs(source, policy)
+        validate_execution_inputs(source, policy)
         raise SandboxUnavailable("validated sandbox backend is not configured")
 
 
@@ -101,7 +77,7 @@ class BubblewrapSandbox:
             raise SandboxUnavailable("bubblewrap is not installed")
 
     def execute(self, source: str, policy: SandboxPolicy) -> SandboxResult:
-        _validate_execution_inputs(source, policy)
+        validate_execution_inputs(source, policy)
         validate_source(source)
         try:
             completed, stdout, stderr = run_bounded(
@@ -126,10 +102,3 @@ def _set_limits(policy: SandboxPolicy) -> None:
     setrlimit(RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     setrlimit(RLIMIT_AS, (policy.max_memory_bytes, policy.max_memory_bytes))
     setrlimit(RLIMIT_FSIZE, (policy.max_output_bytes, policy.max_output_bytes))
-
-
-def _validate_execution_inputs(source: str, policy: SandboxPolicy) -> None:
-    if not isinstance(source, str):
-        raise TypeError("sandbox source must be text")
-    if not isinstance(policy, SandboxPolicy):
-        raise TypeError("sandbox policy must be a SandboxPolicy")

@@ -5,6 +5,7 @@ from mohh.infrastructure.code_validation import (
     extract_source,
     validate_source,
 )
+from mohh.infrastructure.docker_sandbox import DockerSandbox
 from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.infrastructure.operator_artifact_store import OperatorArtifactStore
 from mohh.infrastructure.permutation_source_artifact import (
@@ -30,6 +31,7 @@ __all__ = [
     "GEPermutationArtifact",
     "OperatorArtifactStore",
     "BubblewrapSandbox",
+    "DockerSandbox",
     "RejectingSandbox",
     "SandboxPolicy",
     "SandboxCapability",
