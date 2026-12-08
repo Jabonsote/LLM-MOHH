@@ -11,8 +11,14 @@ observability events.
 """
 
 from collections import deque
-from collections.abc import Sequence
 
+from mohh.grammar._mapping_morales_result import build_result
+from mohh.grammar._mapping_morales_rules import (
+    depth_exceeded,
+    expand_production,
+    is_nonterminal,
+    should_wrap,
+)
 from mohh.grammar.mapping_engine import validate_limits
 from mohh.grammar.mapping_support import MappingResult
 from mohh.grammar.parser import Grammar
@@ -33,112 +39,73 @@ def map_genome_morales(
     """
     validate_limits(max_wraps, max_depth)
     if not genome:
-        return _build(genome, None, 0, 1, 0, 0, True, "EMPTY_GENOME")
+        return build_result(genome, None, 0, 1, 0, 0, True, "EMPTY_GENOME")
     n_input = len(genome)
     used, nodes, wraps, seen_depth = 0, 1, -1, 1
     output: list[str] = []
     pending: deque[tuple[str, int]] = deque([(f"<{grammar.start}>", 1)])
     depth_exhausted = False
     while wraps < max_wraps and pending:
-        if _depth_exceeded(max_depth, seen_depth):
+        if depth_exceeded(max_depth, seen_depth):
             depth_exhausted = True
             break
-        if _should_wrap(used, n_input, pending):
+        if should_wrap(used, n_input, pending):
             wraps += 1
         token, current_depth = pending.popleft()
         seen_depth = max(seen_depth, current_depth)
-        if not _is_nonterminal(token):
+        if not is_nonterminal(token):
             output.append(token)
             continue
-        choices = grammar.productions.get(token[1:-1])
-        if choices is None:
-            return _build(
-                genome,
-                None,
-                used,
-                nodes,
-                wraps + 1,
-                seen_depth,
-                True,
-                "UNDEFINED_SYMBOL",
-            )
-        if not choices:
-            return _build(
-                genome,
-                None,
-                used,
-                nodes,
-                wraps + 1,
-                seen_depth,
-                True,
-                "NONPRODUCTIVE_RULE",
-            )
-        nt_count = _expand(choices, genome, used, pending, current_depth)
+        failure = _production_failure(
+            grammar, token, genome, used, nodes, wraps, seen_depth
+        )
+        if failure is not None:
+            return failure
+        nt_count = expand_production(
+            grammar.productions[token[1:-1]], genome, used, pending, current_depth
+        )
         used += 1
         nodes += nt_count if nt_count else 1
     if pending:
         reason = "DEPTH_LIMIT" if depth_exhausted else "WRAP_LIMIT"
-        return _build(genome, None, used, nodes, wraps + 1, seen_depth, True, reason)
-    return _build(
+        return build_result(
+            genome, None, used, nodes, wraps + 1, seen_depth, True, reason
+        )
+    return build_result(
         genome, tuple(output), used, nodes, wraps + 1, seen_depth, False, None
     )
 
 
-def _expand(
-    choices: Sequence[tuple[str, ...]],
+def _production_failure(
+    grammar: Grammar,
+    token: str,
     genome: tuple[int, ...],
-    used: int,
-    pending: deque[tuple[str, int]],
-    current_depth: int,
-) -> int:
-    production = choices[genome[used % len(genome)] % len(choices)]
-    nt_count = 0
-    for child in reversed(production):
-        pending.appendleft((child, current_depth + 1))
-        if _is_nonterminal(child):
-            nt_count += 1
-    return nt_count
-
-
-def _depth_exceeded(max_depth: int, seen_depth: int) -> bool:
-    return bool(max_depth) and seen_depth > max_depth
-
-
-def _should_wrap(used: int, n_input: int, pending: deque[tuple[str, int]]) -> bool:
-    return (
-        used % n_input == 0
-        and used > 0
-        and any(_is_nonterminal(token) for token, _ in pending)
-    )
-
-
-def _is_nonterminal(token: str) -> bool:
-    return token.startswith("<") and token.endswith(">")
-
-
-def _build(
-    genome: tuple[int, ...],
-    phenotype: tuple[str, ...] | None,
     used: int,
     nodes: int,
     wraps: int,
-    depth: int,
-    invalid: bool,
-    reason: str | None,
-) -> MappingResult:
-    n_input = len(genome)
-    cursor = used % n_input if n_input else 0
-    positions = tuple(sorted({index % n_input for index in range(used)}))
-    return MappingResult(
-        phenotype=phenotype,
-        genome=genome,
-        used_codons=used,
-        codon_cursor=cursor,
-        unique_codon_positions_used=positions,
-        expansions=used,
-        nodes=nodes,
-        wraps=wraps,
-        depth=depth,
-        invalid=invalid,
-        failure_reason=reason,
-    )
+    seen_depth: int,
+) -> MappingResult | None:
+    name = token[1:-1]
+    if name not in grammar.productions:
+        return build_result(
+            genome,
+            None,
+            used,
+            nodes,
+            wraps + 1,
+            seen_depth,
+            True,
+            "UNDEFINED_SYMBOL",
+        )
+    if not grammar.productions[name]:
+        return build_result(
+            genome,
+            None,
+            used,
+            nodes,
+            wraps + 1,
+            seen_depth,
+            True,
+            "NONPRODUCTIVE_RULE",
+        )
+    return None
