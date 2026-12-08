@@ -8,15 +8,14 @@ from time import perf_counter_ns
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.evaluation.final import FinalObservation
-from mohh.experiments.final_checkpoints import (
-    FinalCheckpointStatus,
-    checkpoint_batch_from_results,
+from mohh.experiments._final_cell_evidence import (
+    FinalCellKey,
+    final_cell_key,
+    missing_checkpoint_record,
+    resolve_attempt_number,
 )
-from mohh.experiments.final_run_config import (
-    FinalRunCandidate,
-    FinalRunConfig,
-    FinalRunRepetition,
-)
+from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
+from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
 from mohh.experiments.final_run_observation import observation_template
 from mohh.experiments.final_run_sampling import (
@@ -25,15 +24,12 @@ from mohh.experiments.final_run_sampling import (
     initial_population,
     make_mutation,
 )
-from mohh.experiments.final_run_setup import (
-    ResolvedFinalDesign,
-    ResolvedFinalEvaluator,
-)
+from mohh.experiments.final_run_setup import ResolvedFinalDesign
 from mohh.experiments.store import ExperimentRun
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
 
-FinalCellKey = tuple[str, str, str, int, int]
+__all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]
 
 
 @dataclass(frozen=True)
@@ -69,16 +65,9 @@ def evaluate_final_cells(
                     )
                     if cell_key in completed_cell_keys:
                         continue
-                    if next_attempt_numbers is None:
-                        attempt_number = 1
-                    else:
-                        try:
-                            attempt_number = next_attempt_numbers[cell_key]
-                        except KeyError as error:
-                            raise ValueError(
-                                "incomplete final cell is missing its next attempt "
-                                "number"
-                            ) from error
+                    attempt_number = resolve_attempt_number(
+                        cell_key, next_attempt_numbers
+                    )
                     sample, group_id, sampling_seed = initial_population(
                         config,
                         cache,
@@ -127,7 +116,7 @@ def evaluate_final_cells(
                     )
                     observations.extend(batch.observations)
                     missing_checkpoints.extend(
-                        _missing_checkpoint_record(
+                        missing_checkpoint_record(
                             candidate,
                             evaluator,
                             instance_id,
@@ -140,39 +129,3 @@ def evaluate_final_cells(
     return FinalCellBatch(tuple(observations), tuple(missing_checkpoints))
 
 
-def final_cell_key(
-    candidate: FinalRunCandidate,
-    evaluator: ResolvedFinalEvaluator,
-    instance_id: str,
-    repetition: FinalRunRepetition,
-) -> FinalCellKey:
-    """Return the stable identity for one full solver execution cell."""
-    return (
-        candidate.candidate_id,
-        evaluator.configuration_id,
-        instance_id,
-        repetition.repetition,
-        repetition.seed,
-    )
-
-
-def _missing_checkpoint_record(
-    candidate: FinalRunCandidate,
-    evaluator: ResolvedFinalEvaluator,
-    instance_id: str,
-    repetition: FinalRunRepetition,
-    budget_id: str,
-    requested_evaluations: int,
-) -> dict[str, object]:
-    return {
-        "candidate_id": candidate.candidate_id,
-        "operator_artifact_id": candidate.operator_artifact_id,
-        "evaluator_moea_id": evaluator.definition.evaluator_moea_id,
-        "evaluation_configuration_id": evaluator.configuration_id,
-        "instance_id": instance_id,
-        "repetition": repetition.repetition,
-        "seed": repetition.seed,
-        "budget_id": budget_id,
-        "requested_evaluations": requested_evaluations,
-        "status": FinalCheckpointStatus.NOT_CAPTURED.value,
-    }
