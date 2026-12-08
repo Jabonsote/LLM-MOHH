@@ -7,7 +7,14 @@ import numpy as np
 from numpy.typing import NDArray
 from pymoo.core.callback import Callback  # type: ignore[import-untyped]
 
-from mohh.arrays import immutable_copy
+from mohh.moea._checkpoint_front import unique_front
+from mohh.moea._checkpoint_validation import (
+    normalized_arrays,
+    validate_budgets,
+    validate_counters,
+    validate_requested,
+    validate_uncaptured,
+)
 
 
 @dataclass(frozen=True)
@@ -23,47 +30,25 @@ class MoeaCheckpoint:
     solutions: NDArray[Any] | None
 
     def __post_init__(self) -> None:
-        if (
-            type(self.requested_evaluations) is not int
-            or self.requested_evaluations < 1
-        ):
-            raise ValueError("checkpoint budget must be a positive integer")
-        counters = (
+        validate_requested(self.requested_evaluations)
+        if self.actual_evaluations is None:
+            validate_uncaptured(
+                (
+                    self.generation,
+                    self.completed_generations,
+                    self.population_size,
+                    self.front,
+                    self.solutions,
+                )
+            )
+            return
+        validate_counters(
             self.actual_evaluations,
             self.generation,
             self.completed_generations,
             self.population_size,
         )
-        if self.actual_evaluations is None:
-            if any(value is not None for value in counters[1:]) or any(
-                value is not None for value in (self.front, self.solutions)
-            ):
-                raise ValueError("uncaptured checkpoints cannot contain result data")
-            return
-        if any(type(value) is not int or value < 0 for value in counters):
-            raise ValueError(
-                "captured checkpoint counters must be non-negative integers"
-            )
-        if self.population_size == 0 or self.generation == 0:
-            raise ValueError("captured checkpoints require a generation and population")
-        if self.actual_evaluations == 0:
-            raise ValueError("captured checkpoints require an evaluation")
-        generation = self.generation
-        completed_generations = self.completed_generations
-        if generation is None or completed_generations is None:
-            raise ValueError("captured checkpoints require generation counters")
-        if completed_generations != generation - 1:
-            raise ValueError("checkpoint generation counters are inconsistent")
-        front = immutable_copy(self.front, dtype=np.float64)
-        solutions = immutable_copy(self.solutions)
-        if (
-            front.ndim != 2
-            or not front.shape[0]
-            or not np.isfinite(front).all()
-            or solutions.ndim != 2
-            or len(front) != len(solutions)
-        ):
-            raise ValueError("checkpoint front and solutions must be compatible")
+        front, solutions = normalized_arrays(self.front, self.solutions)
         object.__setattr__(self, "front", front)
         object.__setattr__(self, "solutions", solutions)
 
@@ -88,10 +73,7 @@ class EvaluationBudgetRecorder(Callback):  # type: ignore[misc]
 
     def __init__(self, budgets: tuple[int, ...], population_size: int) -> None:
         super().__init__()
-        if not budgets or any(type(value) is not int or value < 1 for value in budgets):
-            raise ValueError("evaluation budgets must be positive integers")
-        if tuple(sorted(set(budgets))) != budgets:
-            raise ValueError("evaluation budgets must be sorted and unique")
+        validate_budgets(budgets)
         if type(population_size) is not int or population_size < 1:
             raise ValueError("population size must be a positive integer")
         self._budgets_by_generation: dict[int, list[int]] = {}
@@ -107,20 +89,10 @@ class EvaluationBudgetRecorder(Callback):  # type: ignore[misc]
         if not budgets:
             return
         result = algorithm.result()
-        front, solutions = _unique_front(result.F, result.X)
-        evaluations = int(algorithm.evaluator.n_eval)
-        completed_generations = max(0, generation - 1)
-        population_size = int(len(algorithm.pop))
+        front, solutions = unique_front(result.F, result.X)
+        counters = _algorithm_counters(algorithm, generation)
         for budget in budgets:
-            self._captured[budget] = MoeaCheckpoint(
-                budget,
-                evaluations,
-                generation,
-                completed_generations,
-                population_size,
-                front,
-                solutions,
-            )
+            self._captured[budget] = MoeaCheckpoint(budget, *counters, front, solutions)
 
     def results(self) -> tuple[MoeaCheckpoint, ...]:
         """Return every requested budget, marking unobserved budgets explicitly."""
@@ -132,16 +104,11 @@ class EvaluationBudgetRecorder(Callback):  # type: ignore[misc]
         )
 
 
-def _unique_front(
-    front: Any, solutions: Any
-) -> tuple[NDArray[np.float64], NDArray[Any]]:
-    values = np.asarray(front, dtype=np.float64)
-    decisions = np.asarray(solutions)
-    seen: set[tuple[float, ...]] = set()
-    indices = []
-    for index, row in enumerate(values):
-        key = tuple(row)
-        if key not in seen:
-            seen.add(key)
-            indices.append(index)
-    return values[indices], decisions[indices]
+def _algorithm_counters(algorithm: Any, generation: int) -> tuple[int, int, int, int]:
+    """Read the authoritative evaluation and generation counters from pymoo."""
+    return (
+        int(algorithm.evaluator.n_eval),
+        generation,
+        max(0, generation - 1),
+        int(len(algorithm.pop)),
+    )
