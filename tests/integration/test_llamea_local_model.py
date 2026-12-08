@@ -14,8 +14,10 @@ from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.evaluation import EvaluationContext
 from mohh.infrastructure import (
     BubblewrapSandbox,
+    DockerSandbox,
     PermutationSourceArtifact,
     SandboxPolicy,
+    SandboxUnavailable,
     sandboxed_permutation_crossover,
 )
 from mohh.infrastructure.checkpoints import (
@@ -86,7 +88,14 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
         )
 
     context = EvaluationContext("ollama-smoke", ("synthetic",), "moead", 42, "g1")
-    sandbox = BubblewrapSandbox()
+    try:
+        sandbox = (
+            DockerSandbox()
+            if os.getenv("MOHH_SANDBOX_BACKEND") == "docker"
+            else BubblewrapSandbox()
+        )
+    except SandboxUnavailable as error:
+        pytest.skip(str(error))
     policy = SandboxPolicy(max_seconds=2.0, max_output_bytes=16_384)
 
     def resolve_operator(candidate):
