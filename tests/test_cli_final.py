@@ -163,7 +163,7 @@ def test_final_run_resolves_ge_and_llamea_artifacts_before_dispatch(
         def execute(self, *_args):
             raise AssertionError("sandbox probe is stubbed for this CLI test")
 
-    monkeypatch.setattr(cli_final, "BubblewrapSandbox", UnusedSandbox)
+    monkeypatch.setattr(cli_final, "sandbox_from_environment", lambda: UnusedSandbox())
     monkeypatch.setattr(
         cli_final, "probe_sandbox", lambda *_args: SandboxCapability(True, "test")
     )
@@ -211,7 +211,7 @@ def test_final_resume_cli_uses_persisted_config_and_artifact_roots(
         pass
 
     monkeypatch.setattr(cli_final, "load_partial_final_run", lambda path: resume_state)
-    monkeypatch.setattr(cli_final, "BubblewrapSandbox", UnusedSandbox)
+    monkeypatch.setattr(cli_final, "sandbox_from_environment", lambda: UnusedSandbox())
     monkeypatch.setattr(
         cli_final, "probe_sandbox", lambda *_args: SandboxCapability(True, "test")
     )
