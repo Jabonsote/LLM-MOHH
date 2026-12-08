@@ -3,8 +3,6 @@
 from collections.abc import Mapping
 from types import MappingProxyType
 
-import numpy as np
-
 from mohh.evaluation import EvaluationContext
 from mohh.evaluation.contracts import (
     CandidateInstanceResult,
@@ -12,11 +10,13 @@ from mohh.evaluation.contracts import (
     InitialPopulationSnapshot,
 )
 from mohh.evaluation.history import HistoricalRankingLedger
-from mohh.evaluation.permutation import MoeaRunner, evaluate_permutation_operator
-from mohh.grammar import interpret_permutation
+from mohh.evaluation.permutation import MoeaRunner
 from mohh.operators.primitives import PrimitiveRegistry
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
+from mohh.search.ge._evaluator_candidates import pending_results, validate_population
+from mohh.search.ge._evaluator_plan_validation import validate_restored_population_plan
+from mohh.search.ge._evaluator_results import prepare_published_results
 from mohh.search.ge.core import Individual
 from mohh.search.ge.evaluator_checkpoint import decode_state, encode_state
 
@@ -51,7 +51,7 @@ class HistoricalPermutationEvaluator:
 
     def __call__(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
         """Evaluate unseen individuals, then return current historical ranks."""
-        self._validate_population(population)
+        validate_population(population)
         pending, identities = self._pending_results(population)
         if pending:
             self._publish(
@@ -65,20 +65,6 @@ class HistoricalPermutationEvaluator:
         """Recompute ranks for a requested cohort without repeating evaluations."""
         self._rank_active(tuple(item.candidate_id for item in population))
         return self._fitness_values(population)
-
-    def _fitness_values(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
-        """Return scores from the ranking already published for this cohort."""
-        try:
-            return tuple(self._fitness(item) for item in population)
-        except KeyError as error:
-            raise ValueError("population contains an unevaluated candidate") from error
-
-    def _fitness(self, item: Individual) -> float:
-        if self._genomes.get(item.candidate_id) != item.genome:
-            raise ValueError("candidate identity was reused for another genome")
-        if self._ranking is None:
-            raise ValueError("historical evaluator has no ranked candidates")
-        return self._ranking.fitness[item.candidate_id]
 
     @property
     def evaluation_count(self) -> int:
@@ -145,14 +131,9 @@ class HistoricalPermutationEvaluator:
             active_cohort,
             ranking,
         ) = decode_state(state, self._context)
-        if self._population_plan is not None and genomes:
-            if set(initial_populations) != set(self._population_plan.cohorts):
-                raise ValueError("checkpoint initial populations do not match plan")
-            for instance_id, cohort in self._population_plan.cohorts.items():
-                if not np.array_equal(
-                    initial_populations[instance_id].population, cohort.decisions
-                ):
-                    raise ValueError("checkpoint initial population plan changed")
+        validate_restored_population_plan(
+            initial_populations, self._population_plan, genomes
+        )
         self._ledger.restore(archives)
         self._genomes = genomes
         self._evaluations_by_candidate = evaluations
@@ -161,49 +142,31 @@ class HistoricalPermutationEvaluator:
         self._active_cohort = active_cohort
         self._ranking = ranking
 
-    def _validate_population(self, population: tuple[Individual, ...]) -> None:
-        if not population:
-            raise ValueError("GE population must not be empty")
-        identities = tuple(item.candidate_id for item in population)
-        if len(set(identities)) != len(identities):
-            raise ValueError("candidate identities must be unique in a cohort")
-        invalid = sorted(
-            {
-                item.mapping.failure_reason or "UNKNOWN"
-                for item in population
-                if item.mapping.invalid
-            }
-        )
-        if invalid:
-            raise ValueError(
-                f"GE cohort contains invalid mappings: {', '.join(invalid)}"
-            )
+    def _fitness_values(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
+        """Return scores from the ranking already published for this cohort."""
+        try:
+            return tuple(self._fitness(item) for item in population)
+        except KeyError as error:
+            raise ValueError("population contains an unevaluated candidate") from error
+
+    def _fitness(self, item: Individual) -> float:
+        if self._genomes.get(item.candidate_id) != item.genome:
+            raise ValueError("candidate identity was reused for another genome")
+        if self._ranking is None:
+            raise ValueError("historical evaluator has no ranked candidates")
+        return self._ranking.fitness[item.candidate_id]
 
     def _pending_results(
         self, population: tuple[Individual, ...]
     ) -> tuple[list[EvaluationResult], dict[str, tuple[int, ...]]]:
-        pending = []
-        identities: dict[str, tuple[int, ...]] = {}
-        for item in population:
-            candidate_id = item.candidate_id
-            if candidate_id in self._genomes:
-                if self._genomes[candidate_id] != item.genome:
-                    raise ValueError("candidate identity was reused for another genome")
-                continue
-            operator = interpret_permutation(
-                item.mapping.phenotype, self._registry
-            ).implementation
-            pending.append(
-                evaluate_permutation_operator(
-                    candidate_id,
-                    operator,
-                    self._instances,
-                    self._context,
-                    self._run_moea,
-                )
-            )
-            identities[candidate_id] = item.genome
-        return pending, identities
+        return pending_results(
+            population,
+            self._genomes,
+            self._instances,
+            self._context,
+            self._run_moea,
+            self._registry,
+        )
 
     def _publish(
         self,
@@ -211,34 +174,9 @@ class HistoricalPermutationEvaluator:
         identities: Mapping[str, tuple[int, ...]],
         active_cohort: tuple[str, ...],
     ) -> None:
-        prepared_results = {}
-        prepared_initial: dict[str, InitialPopulationSnapshot] = {}
-        for result in pending:
-            if result.instance_results is None:
-                raise ValueError("GE evaluations must retain per-instance results")
-            if set(result.instance_results) != set(self._context.instance_ids):
-                raise ValueError("GE evaluation instance results are incomplete")
-            if result.initial_populations is None or set(
-                result.initial_populations
-            ) != set(self._context.instance_ids):
-                raise ValueError("GE initial populations are incomplete")
-            prepared_results[result.candidate_id] = dict(result.instance_results)
-            for instance, snapshot in result.initial_populations.items():
-                existing = self._initial_populations.get(instance)
-                pending_snapshot = prepared_initial.setdefault(instance, snapshot)
-                if (
-                    existing is not None
-                    and existing.content_sha256 != snapshot.content_sha256
-                ):
-                    raise ValueError(
-                        f"initial population changed for instance {instance!r}"
-                    )
-                if pending_snapshot.content_sha256 != snapshot.content_sha256:
-                    raise ValueError(
-                        f"candidates disagree on initial population for {instance!r}"
-                    )
-        if set(prepared_initial) != set(self._context.instance_ids):
-            raise ValueError("GE initial populations are incomplete")
+        prepared_results, prepared_initial = prepare_published_results(
+            pending, self._context, self._initial_populations
+        )
         ranking = self._ledger.publish(tuple(pending), active_cohort)
         self._genomes.update(identities)
         self._evaluations_by_candidate.update(
