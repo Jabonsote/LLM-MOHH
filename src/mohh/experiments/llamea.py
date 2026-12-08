@@ -33,8 +33,8 @@ from mohh.experiments.llamea_persistence import (
     persist_configured_provenance,
     persist_llm_ledger,
     persist_operator,
-    persist_result,
 )
+from mohh.experiments.llamea_result_persistence import persist_result
 from mohh.experiments.llamea_resume import persist_resume_lineage
 from mohh.experiments.llamea_run_status import publish_failed, publish_interrupted
 from mohh.experiments.store import ExperimentRun
