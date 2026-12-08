@@ -7,22 +7,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from mohh._llamea_experiment_parsing import (
+    parse_experiment_fields,
+    validate_experiment_fields,
+)
 from mohh.configuration_llamea_instances import (
     LLaMEAInstanceConfig as LLaMEAInstanceConfig,
 )
-from mohh.configuration_llamea_instances import (
-    _build_instances,
-    _validate_instances,
-)
-from mohh.configuration_llamea_json import mapping as _mapping
-from mohh.configuration_llamea_json import require_keys as _require_keys
-from mohh.configuration_llamea_parsing import build_component as _build_component
-from mohh.configuration_llamea_parsing import build_generation as _build_generation
-from mohh.configuration_llamea_parsing import build_sandbox as _build_sandbox
-from mohh.configuration_llamea_parsing import build_search as _build_search
-from mohh.configuration_llamea_parsing import (
-    build_strong_priors as _build_strong_priors,
-)
+from mohh.configuration_llamea_instances import _validate_instances
 from mohh.configuration_llamea_parsing import (
     component_mapping as _component_mapping,
 )
@@ -87,48 +79,9 @@ class LLaMEAExperimentConfig:
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> LLaMEAExperimentConfig:
         """Parse a strict JSON object and reject unsupported settings."""
-        expected = {
-            "schema_version",
-            "search",
-            "generation",
-            "instances",
-            "moea",
-            "evaluation",
-            "initial_source",
-            "seed",
-            "feedback",
-            "sandbox",
-        }
-        if not isinstance(value, Mapping):
-            raise ValueError("LLaMEA experiment configuration must be an object")
-        if (
-            set(value) not in (expected, expected | {"strong_priors"})
-            or value.get("schema_version") != SCHEMA
-        ):
-            raise ValueError("LLaMEA experiment configuration schema is invalid")
+        validate_experiment_fields(value)
         try:
-            search = _build_search(value["search"])
-            generation = _build_generation(value["generation"])
-            instances = _build_instances(value["instances"])
-            moea = _build_component(value["moea"], "moea")
-            evaluation = _mapping(value["evaluation"], "evaluation")
-            _require_keys(evaluation, {"context_id", "dataset_split"}, "evaluation")
-            feedback = _mapping(value["feedback"], "feedback")
-            _require_keys(feedback, {"policy"}, "feedback")
-            sandbox = _build_sandbox(value["sandbox"])
-            return cls(
-                search=search,
-                generation=generation,
-                instances=instances,
-                moea=moea,
-                context_id=evaluation["context_id"],
-                initial_source_path=value["initial_source"],
-                dataset_split=evaluation["dataset_split"],
-                seed=value["seed"],
-                feedback_policy=feedback["policy"],
-                sandbox=sandbox,
-                strong_priors=_build_strong_priors(value.get("strong_priors", [])),
-            )
+            return cls(**parse_experiment_fields(value))
         except TypeError as error:
             raise ValueError(
                 "LLaMEA experiment configuration values are invalid"
