@@ -1,7 +1,7 @@
 """Adapt LLaMEA candidates to shared historical cohort evaluation."""
 
-from collections.abc import Callable, Mapping
-from typing import Generic, TypeVar
+from collections.abc import Mapping
+from typing import Generic
 
 from mohh.evaluation import (
     EvaluationContext,
@@ -10,11 +10,7 @@ from mohh.evaluation import (
     HistoricalRankingLedger,
     InitialPopulationSnapshot,
 )
-from mohh.evaluation.permutation import (
-    MoeaRunner,
-    evaluate_permutation_operator,
-)
-from mohh.operators.permutation import PairOperator
+from mohh.evaluation.permutation import MoeaRunner
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
 from mohh.search.llamea._evaluation_caches import CohortCaches, snapshot_cohort_state
@@ -23,10 +19,12 @@ from mohh.search.llamea._evaluation_checkpoint import (
     validate_cohort_population_plan,
     validate_search_checkpoint_state,
 )
+from mohh.search.llamea._evaluation_cohort_validation import validated_candidate_ids
 from mohh.search.llamea._evaluation_publish import publish_cohort
+from mohh.search.llamea._evaluation_runner import evaluate_subject
+from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
 
-Candidate = TypeVar("Candidate")
-OperatorParser = Callable[[Candidate], PairOperator]
+__all__ = ["PermutationCohortEvaluator", "permutation_cohort_evaluator"]
 
 
 class PermutationCohortEvaluator(Generic[Candidate]):
@@ -54,11 +52,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     def __call__(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
     ) -> tuple[float, ...]:
-        if not cohort:
-            raise ValueError("candidate cohort must not be empty")
-        candidate_ids = tuple(subject.candidate_id for subject in cohort)
-        if len(set(candidate_ids)) != len(candidate_ids):
-            raise ValueError("candidate identities must be unique in a cohort")
+        candidate_ids = validated_candidate_ids(cohort)
         self._caches.validate_fingerprints(cohort)
         results = tuple(
             self._evaluate(subject)
@@ -78,12 +72,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         return tuple(snapshot.fitness[candidate_id] for candidate_id in candidate_ids)
 
     def _evaluate(self, subject: EvaluationSubject[Candidate]) -> EvaluationResult:
-        return evaluate_permutation_operator(
-            subject.candidate_id,
-            self._parse(subject.candidate),
-            self._instances,
-            self._context,
-            self._run_moea,
+        return evaluate_subject(
+            subject, self._parse, self._instances, self._context, self._run_moea
         )
 
     @property
