@@ -2,13 +2,10 @@
 
 from collections.abc import Callable, Mapping
 
-from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
-from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest, LlmResponse
-from mohh.infrastructure.llm_replay import (
-    LlmProviderError,
-    validate_response_identity,
-)
-from mohh.search.llamea.errors import InvalidProposalError
+from mohh.infrastructure.llm_contract_validation import Parameter
+from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
+from mohh.search.llamea._proposal_dispatch import dispatch_request
+from mohh.search.llamea._proposal_setup import validate_generator_setup
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generator_checkpoint import (
     record_context,
@@ -35,21 +32,9 @@ class LlmProposalGenerator:
         configuration_id: str | None = None,
         parameters: tuple[Parameter, ...] = (),
     ) -> None:
-        if not model:
-            raise ValueError("model is required")
-        if not request_id_prefix:
-            raise ValueError("request id prefix is required")
-        if max_requests is not None and (
-            type(max_requests) is not int or max_requests < 1
-        ):
-            raise ValueError("max requests must be a positive integer")
-        if configuration_id is not None and (
-            not isinstance(configuration_id, str) or not configuration_id.strip()
-        ):
-            raise ValueError("configuration identity must be a nonempty string")
-        if not isinstance(parameters, tuple):
-            raise ValueError("LLM generation parameters must be a tuple")
-        validate_parameters(parameters)
+        validate_generator_setup(
+            model, request_id_prefix, max_requests, configuration_id, parameters
+        )
         self._provider = provider
         self._model = model
         self._render = render
@@ -151,54 +136,9 @@ class LlmProposalGenerator:
             parameters=self._parameters,
         )
         self._ordinal += 1
-        try:
-            response = self._provider.complete(request)
-        except LlmProviderError as error:
-            raise InvalidProposalError(
-                "provider",
-                error.error.code,
-                request.request_id,
-                response_received=error.response_received,
-                retryable=error.error.retryable,
-            ) from error
-        try:
-            _validate_effective_response(request, response)
-        except ValueError as error:
-            raise InvalidProposalError(
-                "provider",
-                f"ResponseIdentityMismatch: {error}",
-                request.request_id,
-                response_received=True,
-                retryable=False,
-            ) from error
-        if self._validate is not None:
-            try:
-                self._validate(response.text)
-            except (ValueError, SyntaxError) as error:
-                raise InvalidProposalError(
-                    "validation",
-                    type(error).__name__,
-                    request.request_id,
-                    response_received=True,
-                ) from error
-        try:
-            return self._parse(response.text)
-        except (ValueError, SyntaxError) as error:
-            raise InvalidProposalError(
-                "parsing",
-                type(error).__name__,
-                request.request_id,
-                response_received=True,
-            ) from error
+        return dispatch_request(request, self._provider, self._validate, self._parse)
 
     def _render_with_feedback(
         self, candidate: object | None, feedback: FeedbackArtifact
     ) -> str:
         return render_with_feedback(self._render, candidate, feedback)
-
-
-def _validate_effective_response(request: LlmRequest, response: LlmResponse) -> None:
-    """Reject response identity fields that conflict with the effective request."""
-    if response.model != request.model:
-        raise ValueError("response model does not match request")
-    validate_response_identity(request, response, "provider")
