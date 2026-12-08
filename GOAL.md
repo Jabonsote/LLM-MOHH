@@ -16,6 +16,10 @@ Completar LLM-MOHH incrementalmente para ejecutar GE y LLaMEA y evaluar sus oper
 4. Registrar cada ejecución con su comando, artefactos, límites y resultado.
 
 ## Progreso
+- 2026-12-07 · refactorGE/LLM (10 commits) · `historical_evaluator` 258→196, `initial_population_plan` 252→146, `final_validation` 243→62, `configured_final_evaluation` 236→99, `final_observation_validation` 223→55, `llamea/evaluation` 213→189 (sin duplicación de restore), `final_run_resume` 189→86, `evaluation/final` 188→126, `final_plan_validation` 186→54, `llamea/provider` 204→144; suite cada commit `1517 passed, 122 skipped`; ruff/mypy limpios. Commits `32d4478`, `e4827a3`, `e7f4062`, `34716b5`, `6690294`, `12d1ba7`, `79abf9a`, `c473660`, `a9fd487`, `af0f50a`.
+- 2026-12-07 · verificación GE real · `mohh search ge validate/run/verify configs/ge-smoke.json`; `verify OK`; artefacto `eff1ec31…61639` idéntico al registrado; fenotipo `["cx","pmx"]`.
+- 2026-12-07 · diferenciales Morales habilitados · checkout fijado `e68afe1` disponible en `/tmp/opencode/mohh-reference`; `MORALES_REFERENCE_ROOT=... pytest` → variación GE y mapper `95 passed, 14 skipped`, final `5 passed`; suite completa con referencia `1620 passed, 19 skipped` (frente a `1517/122` sin ella). Evidencia fuerte de que operadores y mapper coinciden con Morales.
+- 2026-12-07 · LLaMEA real bloqueado por sandbox · Ollama y Docker disponibles, pero `BubblewrapSandbox` con `--unshare-all` falla (`SandboxUnavailable`) en este host; se mantiene la decisión de no presentar Docker como backend de producción. La búsqueda LLaMEA con proveedor simulado cubre 66 pruebas verdes.
 - 2026-12-06 · línea base · 3 fallos de sandbox corregidos; suite completa `1514 passed, 13 skipped`; commit `a4f3be6`.
 - 2026-12-06 · refactor `configuration_llamea` · de 386 a módulos de 17–224 líneas; suite completa verde; commit `d279527`.
 - 2026-12-06 · guard LLaMEA · se exige `generations >= 2` para que el operador generado sea ejercitado; commit `964402f`.
