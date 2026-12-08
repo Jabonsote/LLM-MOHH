@@ -17,8 +17,10 @@ SOURCE_FILES = (
     "src/mohh/core/utilities/algorithm/MO.py",
     "src/mohh/evaluation/experiment.py",
     "src/mohh/evaluation/params.py",
+    "src/mohh/generation/algorithm/hyperheuristic.py",
     "src/mohh/generation/operators/crossover.py",
     "src/mohh/generation/operators/mutation.py",
+    "src/mohh/generation/operators/selection.py",
     "src/mohh/generation/params.py",
 )
 
@@ -113,6 +115,26 @@ def load_morales_mapper(root: Path):
     namespace = {"np": np, "deque": deque}
     _compile_definition(tree, "map_ind_from_genome", namespace)
     return namespace["map_ind_from_genome"]
+
+
+def load_morales_tournament_run(root: Path):
+    """Compile original Tournament.run with injectable random.sample."""
+    _validate_checkout(root)
+    tree = _parse(root / "src/mohh/generation/operators/selection.py")
+    namespace = {"random": random}
+    _compile_class_method(tree, "Tournament", "run", "tournament_run", namespace)
+    return namespace
+
+
+def load_morales_replacement_step(root: Path):
+    """Compile original HyperHeuristic.replace_step for elitism comparison."""
+    _validate_checkout(root)
+    tree = _parse(root / "src/mohh/generation/algorithm/hyperheuristic.py")
+    namespace: dict[str, object] = {}
+    _compile_class_method(
+        tree, "HyperHeuristic", "replace_step", "replace_step", namespace
+    )
+    return namespace["replace_step"]
 
 
 def _compile_class_method(tree, class_name, method_name, alias, namespace):
