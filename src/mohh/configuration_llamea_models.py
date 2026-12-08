@@ -7,9 +7,15 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from mohh.configuration_llamea_instances import (
+    LLaMEAInstanceConfig as LLaMEAInstanceConfig,
+)
+from mohh.configuration_llamea_instances import (
+    _build_instances,
+    _validate_instances,
+)
 from mohh.configuration_llamea_json import mapping as _mapping
 from mohh.configuration_llamea_json import require_keys as _require_keys
-from mohh.configuration_llamea_json import required_text as _required_text
 from mohh.configuration_llamea_parsing import build_component as _build_component
 from mohh.configuration_llamea_parsing import build_generation as _build_generation
 from mohh.configuration_llamea_parsing import build_sandbox as _build_sandbox
@@ -20,6 +26,7 @@ from mohh.configuration_llamea_parsing import (
 from mohh.configuration_llamea_parsing import (
     component_mapping as _component_mapping,
 )
+from mohh.configuration_llamea_sources import read_source_file
 from mohh.configuration_llamea_validation import (
     validate_execution as _validate_execution,
 )
@@ -46,15 +53,6 @@ from mohh.search.llamea.models import LLaMEAConfig
 FeedbackPolicy = Literal["disabled", "ranking"]
 DatasetSplit = Literal["train", "synthetic"]
 SCHEMA = "llamea-experiment-1"
-MAX_INITIAL_SOURCE_BYTES = 1_048_576
-
-
-@dataclass(frozen=True)
-class LLaMEAInstanceConfig:
-    """Registered problem instance reference in the training split."""
-
-    instance_id: str
-    problem: ComponentConfig
 
 
 @dataclass(frozen=True)
@@ -138,7 +136,7 @@ class LLaMEAExperimentConfig:
 
     def read_initial_source(self, configuration_directory: Path) -> bytes:
         """Read the initial operator source without allowing path traversal."""
-        return _read_source_file(
+        return read_source_file(
             self.initial_source_path, configuration_directory, "initial operator"
         )
 
@@ -147,7 +145,7 @@ class LLaMEAExperimentConfig:
     ) -> tuple[bytes, ...]:
         """Read optional prior sources under the configuration directory."""
         return tuple(
-            _read_source_file(path, configuration_directory, "strong prior")
+            read_source_file(path, configuration_directory, "strong prior")
             for path in self.strong_priors
         )
 
@@ -179,50 +177,3 @@ class LLaMEAExperimentConfig:
                 "max_memory_bytes": self.sandbox.max_memory_bytes,
             },
         }
-
-
-def _read_source_file(
-    relative_path: str, configuration_directory: Path, label: str
-) -> bytes:
-    root = configuration_directory.resolve()
-    source = (root / relative_path).resolve()
-    if not source.is_relative_to(root):
-        raise ValueError(f"{label} path escapes the configuration directory")
-    if not source.is_file():
-        raise ValueError(f"{label} source must be a regular file")
-    if source.stat().st_size > MAX_INITIAL_SOURCE_BYTES:
-        raise ValueError(f"{label} source exceeds the 1 MiB limit")
-    content = source.read_bytes()
-    if not content.strip():
-        raise ValueError(f"{label} source must not be empty")
-    return content
-
-
-def _build_instances(value: object) -> tuple[LLaMEAInstanceConfig, ...]:
-    if not isinstance(value, list) or not value:
-        raise ValueError("instances must be a nonempty array")
-    instances: list[LLaMEAInstanceConfig] = []
-    for entry in value:
-        item = _mapping(entry, "instance")
-        _require_keys(item, {"id", "problem"}, "instance")
-        instances.append(
-            LLaMEAInstanceConfig(
-                _required_text(item["id"], "instance id"),
-                _build_component(item["problem"], "problem"),
-            )
-        )
-    return tuple(instances)
-
-
-def _validate_instances(instances: tuple[LLaMEAInstanceConfig, ...]) -> None:
-    if not instances or any(
-        not isinstance(item, LLaMEAInstanceConfig) for item in instances
-    ):
-        raise ValueError("at least one configured training instance is required")
-    ids = tuple(item.instance_id for item in instances)
-    if any(not isinstance(value, str) or not value.strip() for value in ids) or len(
-        set(ids)
-    ) != len(ids):
-        raise ValueError("training instance identities must be unique and nonempty")
-    if any(not isinstance(item.problem, ComponentConfig) for item in instances):
-        raise ValueError("training instances require registered problem components")
