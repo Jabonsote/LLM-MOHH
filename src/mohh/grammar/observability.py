@@ -33,3 +33,36 @@ class MappingObserver(Protocol):
     """Consumer of mapper events; it must not influence mapping decisions."""
 
     def __call__(self, event: MappingEvent) -> None: ...
+
+
+def selection_event(
+    token: str,
+    codon: int,
+    choice_index: int,
+    alternative_count: int,
+    production: tuple[str, ...],
+    pending: int,
+    *,
+    step: int,
+    consumed: int,
+    codon_cursor: int,
+    wraps: int,
+    depth: int,
+    nodes: int,
+) -> MappingEvent:
+    """Build the deterministic event emitted after one production selection."""
+    return MappingEvent(
+        kind="production_selected",
+        step=step,
+        token=token,
+        codon=codon,
+        choice_index=choice_index,
+        pending=pending,
+        consumed=consumed,
+        codon_cursor=codon_cursor,
+        wraps=wraps,
+        depth=depth,
+        nodes=nodes,
+        alternative_count=alternative_count,
+        production=production,
+    )

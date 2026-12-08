@@ -3,7 +3,8 @@
 from collections import deque
 from collections.abc import Callable
 
-from mohh.grammar.mapping_engine import MappingState, select_production, validate_limits
+from mohh.grammar._mapping_state import MappingState
+from mohh.grammar.mapping_engine import select_production, validate_limits
 from mohh.grammar.mapping_identity import (
     identified_observer,
     identify_phenotype,
