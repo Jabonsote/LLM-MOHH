@@ -55,9 +55,7 @@ def validate_summary(summary: dict[str, object], attempts: int) -> None:
         raise ValueError("sampling failure counts are inconsistent")
 
 
-def validate_observation(
-    observation: dict[str, object], genome_length: int
-) -> None:
+def validate_observation(observation: dict[str, object], genome_length: int) -> None:
     """Validate one grammar-sampling observation record."""
     genome = observation["genome"]
     positions = observation["unique_codon_positions_used"]

@@ -45,6 +45,8 @@ def validate_codon_values(codon_values: int) -> None:
 
 def is_finite_number(value: object) -> bool:
     """Reject booleans and non-finite numeric values."""
-    return not isinstance(value, bool) and isinstance(value, (int, float)) and isfinite(
-        value
+    return (
+        not isinstance(value, bool)
+        and isinstance(value, (int, float))
+        and isfinite(value)
     )

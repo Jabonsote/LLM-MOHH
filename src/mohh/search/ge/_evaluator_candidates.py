@@ -28,9 +28,7 @@ def validate_population(population: tuple[Individual, ...]) -> None:
         }
     )
     if invalid:
-        raise ValueError(
-            f"GE cohort contains invalid mappings: {', '.join(invalid)}"
-        )
+        raise ValueError(f"GE cohort contains invalid mappings: {', '.join(invalid)}")
 
 
 def pending_results(

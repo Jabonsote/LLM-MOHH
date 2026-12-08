@@ -7,9 +7,7 @@ from mohh.experiments.final_run_resume import FinalRunResumeState
 from mohh.experiments.store import ExperimentRun
 
 
-def validate_resume_output_root(
-    state: FinalRunResumeState, output_root: Path
-) -> None:
+def validate_resume_output_root(state: FinalRunResumeState, output_root: Path) -> None:
     """Reject a resume target placed inside the source experiment."""
     source_directory = state.source_run.directory.resolve()
     source_experiment = state.source_run.directory.parent.parent.resolve()

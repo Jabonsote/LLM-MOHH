@@ -15,9 +15,7 @@ def validate_generator_setup(
         raise ValueError("model is required")
     if not request_id_prefix:
         raise ValueError("request id prefix is required")
-    if max_requests is not None and (
-        type(max_requests) is not int or max_requests < 1
-    ):
+    if max_requests is not None and (type(max_requests) is not int or max_requests < 1):
         raise ValueError("max requests must be a positive integer")
     if configuration_id is not None and (
         not isinstance(configuration_id, str) or not configuration_id.strip()

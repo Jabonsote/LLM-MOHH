@@ -104,7 +104,7 @@ class BubblewrapSandbox:
         _validate_execution_inputs(source, policy)
         validate_source(source)
         try:
-            completed, stdout, stderr =             run_bounded(
+            completed, stdout, stderr = run_bounded(
                 bubblewrap_command(self._executable or "bwrap", source),
                 timeout=policy.max_seconds,
                 max_output_bytes=policy.max_output_bytes,
@@ -119,6 +119,7 @@ class BubblewrapSandbox:
         if len(stdout) + len(stderr) > policy.max_output_bytes:
             raise SandboxUnavailable("sandbox output limit exceeded")
         return SandboxResult(stdout, stderr, completed.returncode)
+
 
 def _set_limits(policy: SandboxPolicy) -> None:
     cpu_seconds = max(1, int(policy.max_seconds))

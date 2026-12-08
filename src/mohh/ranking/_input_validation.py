@@ -21,9 +21,7 @@ def candidate_ids(
         raise ValueError("candidate cohort must not be empty")
     identities = tuple(candidate_fronts)
     validate_candidate_ids(identities)
-    if any(
-        not isinstance(candidate, str) or not candidate for candidate in identities
-    ):
+    if any(not isinstance(candidate, str) or not candidate for candidate in identities):
         raise ValueError("candidate identities must be nonempty strings")
     return identities
 

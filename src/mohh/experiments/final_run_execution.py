@@ -127,5 +127,3 @@ def evaluate_final_cells(
                         for item in batch.missing
                     )
     return FinalCellBatch(tuple(observations), tuple(missing_checkpoints))
-
-

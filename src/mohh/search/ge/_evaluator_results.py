@@ -51,6 +51,4 @@ def _check_snapshot(
     if existing is not None and existing.content_sha256 != snapshot.content_sha256:
         raise ValueError(f"initial population changed for instance {instance!r}")
     if pending_snapshot.content_sha256 != snapshot.content_sha256:
-        raise ValueError(
-            f"candidates disagree on initial population for {instance!r}"
-        )
+        raise ValueError(f"candidates disagree on initial population for {instance!r}")

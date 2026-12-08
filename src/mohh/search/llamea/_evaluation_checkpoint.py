@@ -37,9 +37,7 @@ def restore_validated_state(
 ) -> RestoredEvaluationState:
     """Restore state only when plan identity and snapshots still agree."""
     restored = restore_evaluator_state(context, state)
-    if restored.population_plan_id != getattr(
-        run_moea, "population_plan_id", None
-    ):
+    if restored.population_plan_id != getattr(run_moea, "population_plan_id", None):
         raise ValueError("LLaMEA checkpoint population plan does not match")
     if plan is not None:
         validate_plan_snapshots(plan.cohorts, restored.initial_populations)

@@ -6,9 +6,7 @@ from mohh.evaluation.final import FinalFrameResult
 from mohh.evaluation.final_contracts import FinalMedianFront, FinalScore
 
 
-def final_frame_payload(
-    frame: FinalFrameResult, raw_sha256: str
-) -> dict[str, Any]:
+def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
     """Serialize one budget- and frame-specific result snapshot."""
     objectives = frame.observations[0].front.shape[1]
     return {
