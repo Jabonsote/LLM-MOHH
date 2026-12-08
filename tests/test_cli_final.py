@@ -296,7 +296,9 @@ def test_final_resume_cli_completes_a_real_partial_run(tmp_path, capsys, monkeyp
             stdout = f"{RESULT_MARKER}{children!r}\n".encode()
             return SimpleNamespace(returncode=0, stdout=stdout, stderr=b"")
 
-    monkeypatch.setattr(cli_final, "BubblewrapSandbox", DeterministicSandbox)
+    monkeypatch.setattr(
+        cli_final, "sandbox_from_environment", lambda: DeterministicSandbox()
+    )
     monkeypatch.setattr(
         cli_final, "probe_sandbox", lambda *_args: SandboxCapability(True, "test")
     )
