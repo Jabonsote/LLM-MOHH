@@ -36,6 +36,7 @@ from mohh.experiments.llamea_persistence import (
     persist_result,
 )
 from mohh.experiments.llamea_resume import persist_resume_lineage
+from mohh.experiments.llamea_run_status import publish_failed, publish_interrupted
 from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
@@ -43,7 +44,6 @@ from mohh.infrastructure.permutation_source_artifact import (
 from mohh.infrastructure.sandbox import BubblewrapSandbox
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.registry import ProblemRegistry
-from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.models import LLaMEAResult
 
 __all__ = [
@@ -124,29 +124,10 @@ def run_llamea_experiment(
         run.verify()
         return result
     except KeyboardInterrupt as error:
-        persist_llm_ledger(run, ledger_path_value)
-        run.publish_status(
-            "interrupted",
-            {
-                "error_type": type(error).__name__,
-                "experiment_stage": experiment_stage,
-            },
-        )
+        publish_interrupted(run, ledger_path_value, experiment_stage, error)
         raise
     except Exception as error:
-        persist_llm_ledger(run, ledger_path_value)
-        details: dict[str, object] = {
-            "error_type": type(error).__name__,
-            "experiment_stage": experiment_stage,
-        }
-        if isinstance(error, LLaMEAEvaluationError):
-            details = {
-                "candidate_ids": list(error.candidate_ids),
-                "error_type": error.cause_type,
-                "failure_stage": "evaluation",
-                "experiment_stage": experiment_stage,
-            }
-        run.publish_status("failed", details)
+        publish_failed(run, ledger_path_value, experiment_stage, error)
         raise
 
 
