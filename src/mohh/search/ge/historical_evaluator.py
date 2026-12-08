@@ -50,7 +50,14 @@ class HistoricalPermutationEvaluator:
     def __call__(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
         """Evaluate unseen individuals, then return current historical ranks."""
         validate_population(population)
-        pending, identities = self._pending_results(population)
+        pending, identities = pending_results(
+            population,
+            self._caches.genomes,
+            self._instances,
+            self._context,
+            self._run_moea,
+            self._registry,
+        )
         cohort = tuple(item.candidate_id for item in population)
         if pending:
             self._publish(pending, identities, cohort)
@@ -112,18 +119,6 @@ class HistoricalPermutationEvaluator:
     def _fitness_values(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
         """Return scores from the ranking already published for this cohort."""
         return cohort_fitness(self._caches.genomes, self._ranking, population)
-
-    def _pending_results(
-        self, population: tuple[Individual, ...]
-    ) -> tuple[list[EvaluationResult], dict[str, tuple[int, ...]]]:
-        return pending_results(
-            population,
-            self._caches.genomes,
-            self._instances,
-            self._context,
-            self._run_moea,
-            self._registry,
-        )
 
     def _publish(
         self,
