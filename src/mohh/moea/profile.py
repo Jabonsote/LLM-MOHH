@@ -56,9 +56,7 @@ def moead_profile_payload() -> dict[str, Any]:
             "seeds": list(FINAL_EXPERIMENT_SEEDS),
         },
         "final_budgets": {
-            "nominal-evaluations-5k": 5_000,
-            "nominal-evaluations-15k": 15_000,
-            "nominal-evaluations-25k": 25_000,
+            "nominal-evaluations-50k": 52_500,
         },
         "search_defaults": {
             "ge": {
