@@ -59,7 +59,7 @@ def test_ge_experiment_identity_uses_effective_moea_defaults():
     implicit["moea"]["parameters"] = {}
     explicit = _mapping()
     explicit["moea"]["parameters"] = {
-        "population_size": 50,
+        "population_size": 105,
         "direction_method": "energy",
         "generations": 300,
         "neighbors": 10,

@@ -21,13 +21,11 @@ def test_profile_payload_locks_canonical_moead_values():
     payload = moead_profile_payload()
 
     assert payload["profile_id"] == "moead-riesz-energy-v1"
-    assert payload["population_size"] == 50
-    assert payload["mu"] == 50
-    assert payload["lambda"] == 50
+    assert payload["population_size"] == 105
     assert payload["elite_size"] == 15
     assert payload["generations"] == 300
     assert payload["reference_directions"]["method"] == "riesz_energy"
-    assert payload["reference_directions"]["cardinality"] == 50
+    assert payload["reference_directions"]["cardinality"] == 105
     assert payload["crossover_probability"] == 1.0
     assert payload["mutation"]["enabled"] is False
     assert payload["mutation"]["probability"] == 0.0
@@ -47,7 +45,7 @@ def test_external_profile_json_matches_canonical_seeds():
     )
 
     assert profile["profile_id"] == "moead-riesz-energy-v1"
-    assert profile["population_size"] == 50
+    assert profile["population_size"] == 105
     assert profile["final_experiment"]["seeds"] == list(FINAL_EXPERIMENT_SEEDS)
     assert profile["search_defaults"] == moead_profile_payload()["search_defaults"]
 
@@ -75,7 +73,7 @@ def test_default_moead_run_config_is_canonical():
     config = MoeadRunConfig()
 
     assert config.direction_method == "energy"
-    assert config.population_size == 50
+    assert config.population_size == 105
     assert config.generations == 300
     assert config.neighbors == 10
     assert config.prob_neighbor_mating == 0.9

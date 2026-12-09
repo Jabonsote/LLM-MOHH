@@ -331,7 +331,7 @@ def test_moea_budget_identity_uses_effective_defaults():
         ComponentConfig(
             "moead",
             {
-                "population_size": 50,
+                "population_size": 105,
                 "direction_method": "energy",
                 "generations": 300,
                 "neighbors": 10,

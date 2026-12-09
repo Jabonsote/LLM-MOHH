@@ -90,7 +90,7 @@ def test_moead_run_config_defaults_to_canonical_profile():
     config = MoeadRunConfig()
 
     assert config.direction_method == "energy"
-    assert config.population_size == 50
+    assert config.population_size == 105
     assert config.generations == 300
 
 

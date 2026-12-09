@@ -3,9 +3,7 @@
 from typing import Any
 
 MOEAD_PROFILE_ID = "moead-riesz-energy-v1"
-MOEAD_POPULATION_SIZE = 50
-MOEAD_PARENT_POPULATION_SIZE = 50
-MOEAD_OFFSPRING_POPULATION_SIZE = 50
+MOEAD_POPULATION_SIZE = 105
 MOEAD_ELITE_SIZE = 15
 MOEAD_GENERATIONS = 300
 MOEAD_NEIGHBORS = 10
@@ -29,8 +27,6 @@ def moead_profile_payload() -> dict[str, Any]:
         "profile_id": MOEAD_PROFILE_ID,
         "algorithm": "moead",
         "population_size": MOEAD_POPULATION_SIZE,
-        "mu": MOEAD_PARENT_POPULATION_SIZE,
-        "lambda": MOEAD_OFFSPRING_POPULATION_SIZE,
         "elite_size": MOEAD_ELITE_SIZE,
         "generations": MOEAD_GENERATIONS,
         "reference_directions": {

@@ -2,14 +2,12 @@
   "schema_version": "moead-profile-1",
   "profile_id": "moead-riesz-energy-v1",
   "algorithm": "moead",
-  "population_size": 50,
-  "mu": 50,
-  "lambda": 50,
+  "population_size": 105,
   "elite_size": 15,
   "generations": 300,
   "reference_directions": {
     "method": "riesz_energy",
-    "cardinality": 50,
+    "cardinality": 105,
     "seed": 1,
     "energy_dimension_rule": "s = 2 * n_obj",
     "zero_weight_epsilon": 1e-6
