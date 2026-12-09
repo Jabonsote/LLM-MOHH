@@ -10,8 +10,8 @@ from mohh.problems.mqap import MQAP
 
 _HEADER = re.compile(
     r"^facilities\s*[:=]\s*(\d+)\s+objectives\s*[:=]\s*(\d+)"
-    r"(?:\s+[A-Za-z][A-Za-z0-9_]*(?:\s+[A-Za-z][A-Za-z0-9_]*)?"
-    r"\s*[:=]\s*\S+)*$"
+    r"(?:\s+[A-Za-z][A-Za-z0-9_]*(?:\s+[A-Za-z][A-Za-z0-9_]*)?\s*[:=]?\s*"
+    r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)*$"
 )
 _OBJECTIVE_MARKER = re.compile(r"^k\s*=\s*(\d+)$")
 _TRAILING_METADATA = re.compile(
