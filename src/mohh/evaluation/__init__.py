@@ -10,14 +10,17 @@ from mohh.evaluation.contracts import (
 )
 from mohh.evaluation.cooperative import CooperativeEvaluation, evaluate_cooperative
 from mohh.evaluation.final import (
+    FINAL_FRAME_SPECS,
     FRAME_METHODS,
     FinalFrameResult,
+    FinalFrameSpec,
     FinalMedianFront,
     FinalObservation,
     FinalScore,
     evaluate_final_budget_series,
     evaluate_final_frame,
     evaluate_final_frames,
+    final_frame,
 )
 from mohh.evaluation.final_plan import (
     FinalEvaluationCell,
@@ -44,13 +47,16 @@ __all__ = [
     "InitialPopulationCohort",
     "InitialPopulationPlan",
     "FRAME_METHODS",
+    "FINAL_FRAME_SPECS",
     "FinalFrameResult",
+    "FinalFrameSpec",
     "FinalMedianFront",
     "FinalObservation",
     "FinalScore",
     "FinalEvaluationPlan",
     "FinalEvaluationCell",
     "PlannedEvaluator",
+    "final_frame",
     "validate_result",
     "HistoricalRankingLedger",
     "evaluate_pending",

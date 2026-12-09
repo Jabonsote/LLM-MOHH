@@ -12,18 +12,37 @@ from mohh.evaluation.final_observation import FinalObservation
 
 FINAL_PROTOCOL_VERSION = "final-hv-v3"
 
-FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(
+
+@dataclass(frozen=True)
+class FinalFrameSpec:
+    """Immutable final-comparison frame declaration."""
+
+    frame_id: str
+    methods: tuple[str, ...]
+    mutation_id: str = "none"
+    mutation_probability: float = 0.0
+    crossover_probability: float = 1.0
+
+
+FINAL_FRAME_SPECS: Mapping[str, FinalFrameSpec] = MappingProxyType(
     {
-        "ge_vs_classics": frozenset({"ge", "cx", "pmx"}),
-        "llamea_vs_classics": frozenset({"llamea", "cx", "pmx"}),
-        "llamea_vs_ge": frozenset({"llamea", "ge"}),
-        "all": frozenset({"ge", "llamea", "cx", "pmx"}),
+        "ge_vs_classics": FinalFrameSpec("ge_vs_classics", ("ge", "cx", "pmx")),
+        "llamea_vs_classics": FinalFrameSpec(
+            "llamea_vs_classics", ("llamea", "cx", "pmx")
+        ),
+        "llamea_vs_ge": FinalFrameSpec("llamea_vs_ge", ("llamea", "ge")),
+        "all": FinalFrameSpec("all", ("ge", "llamea", "cx", "pmx")),
     }
 )
+FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(
+    {frame_id: frozenset(spec.methods) for frame_id, spec in FINAL_FRAME_SPECS.items()}
+)
 __all__ = [
+    "FINAL_FRAME_SPECS",
     "FRAME_METHODS",
     "FINAL_PROTOCOL_VERSION",
     "FinalFrameResult",
+    "FinalFrameSpec",
     "FinalMedianFront",
     "FinalObservation",
     "FinalScore",

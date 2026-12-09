@@ -17,6 +17,7 @@ from mohh.evaluation.final import (
     evaluate_final_budget_series,
     evaluate_final_frame,
     evaluate_final_frames,
+    final_frame,
 )
 from mohh.evaluation.final_plan import FinalEvaluationPlan
 from mohh.evaluation.final_plan_contracts import FinalEvaluationCell, PlannedEvaluator
@@ -651,6 +652,18 @@ def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
     assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx"}
     with pytest.raises(TypeError):
         FRAME_METHODS["new"] = frozenset({"ge"})
+
+
+def test_final_frame_specs_declare_final_variation_defaults():
+    assert final_frame("ge_vs_classics").mutation_id == "none"
+    assert final_frame("ge_vs_classics").mutation_probability == 0.0
+    assert final_frame("ge_vs_classics").crossover_probability == 1.0
+    assert final_frame("llamea_vs_ge").methods == ("llamea", "ge")
+    assert final_frame("all").methods == ("ge", "llamea", "cx", "pmx")
+    assert final_frame("all").mutation_id == "none"
+    assert final_frame("all").crossover_probability == 1.0
+    with pytest.raises(ValueError, match="unknown final comparison frame"):
+        final_frame("unknown")
 
 
 def test_raw_payload_reuses_exact_arrays_across_candidates_and_budgets():

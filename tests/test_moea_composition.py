@@ -2,9 +2,10 @@
 
 import numpy as np
 import pytest
+from pymoo.operators.sampling.rnd import PermutationRandomSampling
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.moea import MoeadRunConfig, default_moea_registry
+from mohh.moea import MoeadRunConfig, NSGA3Config, RVEARunConfig, default_moea_registry
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
@@ -14,10 +15,12 @@ from mohh.problems.mqap import MQAP
 
 def test_default_registry_composes_independent_adapters():
     registry = default_moea_registry()
-    assert registry.names() == ("moead", "nsga2", "smsemoa")
+    assert registry.names() == ("moead", "nsga2", "nsga3", "smsemoa", "rvea")
     assert registry.capabilities("moead").name == "moead"
     assert registry.capabilities("nsga2").name == "nsga2"
+    assert registry.capabilities("nsga3").name == "nsga3"
     assert registry.capabilities("smsemoa").name == "smsemoa"
+    assert registry.capabilities("rvea").name == "rvea"
     assert all(
         registry.capabilities(name).supports_checkpoints for name in registry.names()
     )
@@ -42,6 +45,50 @@ def test_default_registry_builds_and_runs_moead():
         NoMutation(),
     )
     assert adapter.run(problem, seed=4).status == "completed"
+
+
+@pytest.mark.parametrize(
+    ("name", "config_factory", "expected_mutation_probability"),
+    [
+        (
+            "nsga3",
+            lambda: NSGA3Config(
+                reference_directions=((0.5, 0.5), (0.25, 0.75), (0.75, 0.25)),
+                population_size=3,
+                generations=1,
+            ),
+            NoMutation().prob,
+        ),
+        (
+            "rvea",
+            lambda: RVEARunConfig(
+                reference_directions=((0.5, 0.5), (0.25, 0.75), (0.75, 0.25)),
+                population_size=3,
+                generations=1,
+            ),
+            NoMutation().prob,
+        ),
+    ],
+)
+def test_default_registry_runs_new_final_evaluators_with_final_variation(
+    name, config_factory, expected_mutation_probability
+):
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    adapter = default_moea_registry().build(
+        name,
+        config_factory(),
+        PermutationCrossover(permutation_pair("ox"), prob=1.0),
+        NoMutation(),
+        PermutationRandomSampling(),
+    )
+    result = adapter.run(problem, seed=4)
+
+    assert result.status == "completed"
+    assert result.front.shape[0] > 0
+    assert np.isfinite(result.front).all()
 
 
 def test_default_registry_runs_all_registered_permutation_moeas():

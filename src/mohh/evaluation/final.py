@@ -7,8 +7,10 @@ from mohh.evaluation._final_scaling import instance_scales, normalize_fronts
 from mohh.evaluation._final_scoring import FINAL_REFERENCE, score_observation
 from mohh.evaluation.final_budget_evidence import validate_final_budget_evidence
 from mohh.evaluation.final_contracts import (
+    FINAL_FRAME_SPECS,
     FRAME_METHODS,
     FinalFrameResult,
+    FinalFrameSpec,
     FinalMedianFront,
     FinalObservation,
     FinalScore,
@@ -22,8 +24,10 @@ from mohh.evaluation.final_validation import (
 )
 
 __all__ = [
+    "FINAL_FRAME_SPECS",
     "FRAME_METHODS",
     "FinalFrameResult",
+    "FinalFrameSpec",
     "FinalMedianFront",
     "FinalObservation",
     "FinalScore",
@@ -33,7 +37,16 @@ __all__ = [
     "evaluate_final_frame",
     "evaluate_final_frames",
     "evaluate_final_budget_series",
+    "final_frame",
 ]
+
+
+def final_frame(frame_id: str) -> FinalFrameSpec:
+    """Resolve an immutable final-comparison frame declaration."""
+    try:
+        return FINAL_FRAME_SPECS[frame_id]
+    except KeyError as error:
+        raise ValueError(f"unknown final comparison frame: {frame_id}") from error
 
 
 def evaluate_final_frames(
@@ -73,9 +86,8 @@ def evaluate_final_frame(
     plan: FinalEvaluationPlan | None = None,
 ) -> FinalFrameResult:
     """Evaluate one frame; ``plan`` opts into strict declared-matrix checks."""
-    if frame_id not in FRAME_METHODS:
-        raise ValueError(f"unknown final comparison frame: {frame_id}")
-    methods = FRAME_METHODS[frame_id]
+    frame = final_frame(frame_id)
+    methods = frozenset(frame.methods)
     selected = tuple(item for item in observations if item.method in methods)
     missing = methods - {item.method for item in selected}
     if missing:

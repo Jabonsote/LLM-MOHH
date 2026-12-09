@@ -4,7 +4,7 @@ Prototipo inicial de una plataforma experimental de operadores multiobjetivo.
 El incremento 01 de caracterización contra Morales continúa bloqueado por
 permisos; el código actual **no demuestra equivalencia científica**.
 
-## Entorno y pruebas
+## Entorno, instalación y pruebas
 
 ```bash
 uv sync --locked --group dev
@@ -13,6 +13,9 @@ uv run ruff check src scripts tests
 uv run ruff format --check src scripts tests
 uv run mypy
 ```
+
+La instalación del paquete local y sus dependencias se realiza con `uv sync`; los
+comandos de prueba y calidad usan las mismas herramientas del proyecto.
 
 La suite incluye una comprobación estática de ciclos de imports y de que los
 módulos científicos actuales no dependan de la CLI; no detecta imports
@@ -28,6 +31,29 @@ JSON está en `configs/moead-profile.json`. Ese perfil fija `mu = lambda = 50`,
 finales reproducibles. También fija los defaults de búsqueda GE:
 `population_size = 50`, `generations = 30`, `offspring_size = 50` y hasta 15
 operadores aislados; para LLaMEA fija `iterations = 1500`.
+
+## Marcos finales y variación final
+
+`src/mohh/evaluation/final_contracts.py` define los marcos finales
+immutables:
+
+- `ge_vs_classics`: generador GE contra operadores clásicos `cx`/`pmx`.
+- `llamea_vs_classics`: generador LLaMEA contra operadores clásicos `cx`/`pmx`.
+- `llamea_vs_ge`: generador LLaMEA contra generador GE.
+- `all`: unión de los anteriores.
+
+Cada `FinalFrameSpec` declara además la variación final por defecto:
+`mutation_id = "none"`, `mutation_probability = 0.0` y
+`crossover_probability = 1.0`. Los operadores seleccionados se ejecutan sobre un
+MOEA con mutación apagada y cruce con probabilidad uno. El presupuesto, las
+semillas y la configuración se declaran por ejecución; el conjunto canónico de 31
+semillas se fija en `FINAL_EXPERIMENT_SEEDS`.
+
+## MOEAs disponibles
+
+El registro central incluye `moead`, `nsga2`, `nsga3`, `smsemoa` y `rvea`. NSGA-III
+y RVEA usan direcciones de referencia en `NSGA3Config`/`RVEARunConfig` y comparten
+el adaptador genérico de pymoo con cruce/mutación inyectados.
 
 ## Demostración sintética
 
@@ -99,3 +125,45 @@ del directorio y contenido idéntico entre splits; un mismo nombre histórico
 puede utilizarse para archivos distintos. Para comprobar los conteos del perfil
 actual, añadir `--train-count 80 --test-count 20` a `dataset-verify`. Los
 conteos y hashes no certifican la procedencia semántica de los datos.
+
+## Búsqueda LLaMEA
+
+```bash
+uv run mohh search llamea validate configs/validation/llamea-local-experiment.json
+MOHH_SANDBOX_BACKEND=docker uv run mohh search llamea run \
+  configs/validation/llamea-local-experiment.json --output-dir results/llamea-local
+```
+
+La configuración local usa proveedor `ollama`, modelo `qwen2.5-coder:7b-instruct`,
+endpoint `http://127.0.0.1:11434`, `iterations = 1`, `moea = nsga2` y sandbox
+Docker. A10 usa `gpt-oss:20b` o `qwen4:8b-q4_K_M` con ajustes de token
+`temperature = 0`, `num_predict = 1024` y ledger `llm-ledger.jsonl`.
+
+## Evaluación final y POFs
+
+```bash
+uv run mohh evaluate final validate configs/validation/final-full-smoke.json
+MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run \
+  configs/validation/final-full-smoke.json \
+  --operator-artifact-dir <dir-ge> --operator-artifact-dir <dir-llamea>
+uv run mohh evaluate final resume <run_dir> --output-dir <out> \
+  --operator-artifact-dir <dir-ge> --operator-artifact-dir <dir-llamea>
+```
+
+La evaluación final persiste frames por presupuesto y publica POFs en la
+categoría `results`. El formato sigue a Morales: header `# N M` y filas con
+`f"{num:1.6e}"`, junto a los frentes normalizados y medianos. La nomenclatura y
+la estructura de rutas son propias de LLM-MOHH, pero el contenido numérico del
+POF es compatible con la referencia.
+
+## Plantilla para nuevos marcos y operadores
+
+Para un nuevo marco MOEA o generador:
+
+1. Implementar el contrato común en `src/mohh/moea/contracts.py`.
+2. Registrar capacidades y builder en `src/mohh/moea/registry.py`.
+3. Registrar en `src/mohh/moea/composition.py` mediante `MoeaRegistration`.
+4. Añadir config/operadores con mutación apagada y cruce probabilidad uno en la
+   evaluación final.
+5. Añadir pruebas de budget/checkpoint y final-frame en los suites de MOEA/evaluación.
+6. Publicar POF con el mismo formato Morales y validar línea por línea contra JSON.

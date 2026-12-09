@@ -10,6 +10,12 @@ from mohh.moea.initial_population import (
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.moead_contract import MoeadContractAdapter, MoeadRunConfig
 from mohh.moea.nsga2 import NSGA2Config, nsga2_adapter, nsga2_registry
+from mohh.moea.nsga3 import (
+    NSGA3_CAPABILITIES,
+    NSGA3Config,
+    nsga3_adapter,
+    nsga3_registry,
+)
 from mohh.moea.profile import (
     FINAL_EXPERIMENT_SEEDS,
     canonical_moea_parameters,
@@ -22,6 +28,7 @@ from mohh.moea.pymoo_adapter import (
 )
 from mohh.moea.reference_directions import SafeASFDecomposition
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
+from mohh.moea.rvea import RVEA_CAPABILITIES, RVEARunConfig, rvea_adapter, rvea_registry
 from mohh.moea.sms import SMSEMOAConfig, smsemoa_adapter, smsemoa_registry
 
 MoeadResult = MoeaResult
@@ -51,7 +58,15 @@ __all__ = [
     "PymooRunConfig",
     "nsga2_adapter",
     "nsga2_registry",
+    "NSGA3_CAPABILITIES",
+    "NSGA3Config",
+    "nsga3_adapter",
+    "nsga3_registry",
     "SMSEMOAConfig",
     "smsemoa_adapter",
     "smsemoa_registry",
+    "RVEA_CAPABILITIES",
+    "RVEARunConfig",
+    "rvea_adapter",
+    "rvea_registry",
 ]
