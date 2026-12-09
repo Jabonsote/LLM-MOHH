@@ -8,31 +8,45 @@ from numpy.typing import NDArray
 
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.fronts import nadir, nondominated
-from mohh.indicators import hypervolume
+from mohh.indicators import hypervolume, riesz_energy
 from mohh.ranking._input_validation import (
     candidate_ids,
     validated_fronts,
     validated_results,
 )
 from mohh.ranking.models import RankingSnapshot, readonly
-from mohh.ranking.positions import descending_positions
+from mohh.ranking.positions import ascending_positions, descending_positions
+
+QUALITY_INDICATORS = ("hypervolume", "riesz")
 
 
 def rank_cohort(
     candidate_fronts: Mapping[str, NDArray[np.float64]],
+    indicator: str = "hypervolume",
 ) -> RankingSnapshot:
     """Rank all candidates against the same consolidated minimization front."""
     identities = candidate_ids(candidate_fronts)
     fronts = validated_fronts(candidate_fronts, identities)
     consolidated = nondominated(np.vstack(fronts))
     reference = nadir(consolidated)
-    values = {
-        candidate: hypervolume(candidate_front, reference)
-        for candidate, candidate_front in zip(identities, fronts, strict=True)
-    }
-    ranks_tuple = descending_positions(
-        tuple(values[candidate] for candidate in identities)
-    )
+    if indicator not in QUALITY_INDICATORS:
+        raise ValueError(f"unsupported ranking indicator: {indicator!r}")
+    if indicator == "riesz":
+        values = {
+            candidate: riesz_energy(candidate_front)
+            for candidate, candidate_front in zip(identities, fronts, strict=True)
+        }
+        ranks_tuple = ascending_positions(
+            tuple(values[candidate] for candidate in identities)
+        )
+    else:
+        values = {
+            candidate: hypervolume(candidate_front, reference)
+            for candidate, candidate_front in zip(identities, fronts, strict=True)
+        }
+        ranks_tuple = descending_positions(
+            tuple(values[candidate] for candidate in identities)
+        )
     ranks = dict(zip(identities, ranks_tuple, strict=True))
     fitness = dict(ranks)
     return RankingSnapshot(
@@ -42,6 +56,8 @@ def rank_cohort(
         MappingProxyType(values),
         MappingProxyType(ranks),
         MappingProxyType(fitness),
+        indicator=indicator,
+        indicator_values=MappingProxyType(values),
     )
 
 

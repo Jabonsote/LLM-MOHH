@@ -17,12 +17,22 @@ from mohh.ranking.models import RankingSnapshot
 class HistoricalRankingLedger:
     """Keep per-instance fronts and rank only an explicitly active cohort."""
 
-    def __init__(self, context: EvaluationContext) -> None:
+    def __init__(
+        self, context: EvaluationContext, indicator: str = "hypervolume"
+    ) -> None:
+        if indicator not in ("hypervolume", "riesz"):
+            raise ValueError(f"unsupported ranking indicator: {indicator!r}")
         self._context = context
+        self._indicator = indicator
         self._archives = {
             instance: empty_archive(context.archive_id(instance))
             for instance in context.instance_ids
         }
+
+    @property
+    def indicator(self) -> str:
+        """Quality indicator used to rank the active cohort."""
+        return self._indicator
 
     @property
     def archives(self) -> Mapping[str, ArchiveState]:
@@ -62,7 +72,7 @@ class HistoricalRankingLedger:
                         raise ValueError("candidate identity has conflicting results")
                     continue
                 updated[instance] = add_front(archive, result.candidate_id, front)
-        snapshot = rank_archives(self._context, updated, cohort_ids)
+        snapshot = rank_archives(self._context, updated, cohort_ids, self._indicator)
         self._archives = updated
         return snapshot
 
@@ -70,7 +80,7 @@ class HistoricalRankingLedger:
         """Refresh fitnesses for an ordered active cohort without new evaluations."""
         from mohh.ranking.historical import rank_archives
 
-        return rank_archives(self._context, self._archives, cohort_ids)
+        return rank_archives(self._context, self._archives, cohort_ids, self._indicator)
 
     def restore(self, archives: Mapping[str, ArchiveState]) -> None:
         """Replace state only after checking instance and context identities."""

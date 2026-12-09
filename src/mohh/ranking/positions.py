@@ -6,6 +6,15 @@ from collections.abc import Sequence
 
 def descending_positions(values: Sequence[float]) -> tuple[float, ...]:
     """Return one-based average ranks, with larger values ranked first."""
+    return _average_positions(values, reverse=True)
+
+
+def ascending_positions(values: Sequence[float]) -> tuple[float, ...]:
+    """Return one-based average ranks, with smaller values ranked first."""
+    return _average_positions(values, reverse=False)
+
+
+def _average_positions(values: Sequence[float], *, reverse: bool) -> tuple[float, ...]:
     if not values:
         raise ValueError("at least one value is required")
     if any(
@@ -15,7 +24,7 @@ def descending_positions(values: Sequence[float]) -> tuple[float, ...]:
         for value in values
     ):
         raise TypeError("ranking values must be numeric")
-    ordered = sorted(enumerate(values), key=lambda item: item[1], reverse=True)
+    ordered = sorted(enumerate(values), key=lambda item: item[1], reverse=reverse)
     ranks = [0.0] * len(values)
     index = 0
     while index < len(ordered):

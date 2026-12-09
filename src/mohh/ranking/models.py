@@ -31,6 +31,8 @@ class RankingSnapshot:
     instance_hypervolumes: Mapping[str, Mapping[str, float]] = MappingProxyType({})
     instance_nadirs: Mapping[str, NDArray[np.float64]] = MappingProxyType({})
     instance_archive_ids: Mapping[str, str] = MappingProxyType({})
+    indicator: str = "hypervolume"
+    indicator_values: Mapping[str, float] = MappingProxyType({})
 
     @property
     def snapshot_id(self) -> str:
@@ -47,6 +49,10 @@ class RankingSnapshot:
         ):
             if values and set(values) != candidate_ids:
                 raise ValueError(f"snapshot {name} keys must match candidates")
+        if not isinstance(self.indicator, str) or not self.indicator.strip():
+            raise ValueError("snapshot indicator must be a nonempty string")
+        if self.indicator_values and set(self.indicator_values) != candidate_ids:
+            raise ValueError("snapshot indicator values must match candidates")
         object.__setattr__(
             self, "consolidated_front", readonly(self.consolidated_front)
         )
@@ -71,6 +77,11 @@ class RankingSnapshot:
             self,
             "instance_archive_ids",
             MappingProxyType(dict(self.instance_archive_ids)),
+        )
+        object.__setattr__(
+            self,
+            "indicator_values",
+            MappingProxyType(dict(self.indicator_values)),
         )
 
 
@@ -107,6 +118,8 @@ def _snapshot_payload(snapshot: RankingSnapshot) -> dict[str, object]:
             key: value.tolist() for key, value in snapshot.instance_nadirs.items()
         },
         "instance_archive_ids": dict(snapshot.instance_archive_ids),
+        "indicator": snapshot.indicator,
+        "indicator_values": dict(snapshot.indicator_values),
     }
 
 

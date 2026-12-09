@@ -11,6 +11,7 @@ from mohh.evaluation.contracts import (
 )
 from mohh.evaluation.history import HistoricalRankingLedger
 from mohh.evaluation.permutation import MoeaRunner
+from mohh.evaluation.ranking_indicator import ranking_indicator as _ranking_indicator
 from mohh.operators.primitives import PrimitiveRegistry
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
@@ -43,7 +44,7 @@ class HistoricalPermutationEvaluator:
         self._population_plan_id = getattr(run_moea, "population_plan_id", None)
         self._population_plan = getattr(run_moea, "population_plan", None)
         self._registry = registry
-        self._ledger = HistoricalRankingLedger(context)
+        self._ledger = HistoricalRankingLedger(context, _ranking_indicator(run_moea))
         self._caches = EvaluatorCaches()
         self._ranking: RankingSnapshot | None = None
 

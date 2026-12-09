@@ -31,6 +31,7 @@ class MoeadRunConfig(PymooRunConfig):
     prob_neighbor_mating: float = MOEAD_PROB_NEIGHBOR_MATING
     mutation_enabled: bool = False
     mutation_probability: float = 0.0
+    ranking_indicator: str = "hypervolume"
 
     def __post_init__(self) -> None:
         if self.eliminate_duplicates is not None:
@@ -49,6 +50,8 @@ class MoeadRunConfig(PymooRunConfig):
         object.__setattr__(self, "direction_method", normalized.direction_method)
         object.__setattr__(self, "evaluation_budgets", normalized.evaluation_budgets)
         _validate_mutation_profile(self.mutation_enabled, self.mutation_probability)
+        if self.ranking_indicator not in ("hypervolume", "riesz"):
+            raise ValueError("ranking_indicator must be hypervolume or riesz")
 
     def validate_problem(self, problem: Problem) -> None:
         """Check neighbor count against the effective reference cardinality."""

@@ -12,16 +12,17 @@ from mohh.evaluation.contracts import (
     validate_result,
 )
 from mohh.identity import config_id
-from mohh.indicators import hypervolume
+from mohh.indicators import hypervolume, riesz_energy
 from mohh.ranking.archive import ArchiveState, add_front
 from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly
-from mohh.ranking.positions import descending_positions
+from mohh.ranking.positions import ascending_positions, descending_positions
 
 
 def rank_historical(
     results: tuple[EvaluationResult, ...],
     archives: Mapping[str, ArchiveState],
     cohort_ids: tuple[str, ...],
+    indicator: str = "hypervolume",
 ) -> RankingSnapshot:
     """Rank an explicit active cohort against updated historical archives."""
     context = _validate_inputs(results, archives)
@@ -29,25 +30,32 @@ def rank_historical(
         instance: _add_results(archives[instance], results, instance)
         for instance in context.instance_ids
     }
-    return rank_archives(context, updated, cohort_ids)
+    return rank_archives(context, updated, cohort_ids, indicator)
 
 
 def rank_archives(
     context: EvaluationContext,
     archives: Mapping[str, ArchiveState],
     cohort_ids: tuple[str, ...],
+    indicator: str = "hypervolume",
 ) -> RankingSnapshot:
     """Rank active candidates while all archived fronts define each nadir."""
     _validate_archives(context, archives, cohort_ids)
+    if indicator not in ("hypervolume", "riesz"):
+        raise ValueError(f"unsupported ranking indicator: {indicator!r}")
     candidates = cohort_ids
-    ranks, hypervolumes, nadirs = _per_instance_values(archives, candidates)
+    ranks, hypervolumes, nadirs = _per_instance_values(archives, candidates, indicator)
     fitness = {
         candidate: sum(ranks[instance][candidate] for instance in context.instance_ids)
         / len(context.instance_ids)
         for candidate in candidates
     }
-    global_ranks = descending_positions(
-        tuple(-fitness[candidate] for candidate in candidates)
+    global_ranks = (
+        ascending_positions(tuple(fitness[candidate] for candidate in candidates))
+        if indicator == "riesz"
+        else descending_positions(
+            tuple(-fitness[candidate] for candidate in candidates)
+        )
     )
     return RankingSnapshot(
         candidates,
@@ -63,6 +71,8 @@ def rank_archives(
         instance_archive_ids=MappingProxyType(
             {instance: _archive_id(archive) for instance, archive in archives.items()}
         ),
+        indicator=indicator,
+        indicator_values=MappingProxyType(fitness),
     )
 
 
@@ -115,6 +125,7 @@ def _add_results(
 def _per_instance_values(
     archives: Mapping[str, ArchiveState],
     cohort_ids: tuple[str, ...],
+    indicator: str = "hypervolume",
 ) -> tuple[
     dict[str, dict[str, float]],
     dict[str, dict[str, float]],
@@ -122,13 +133,19 @@ def _per_instance_values(
 ]:
     ranks, hypervolumes, nadirs = {}, {}, {}
     for instance, archive in archives.items():
-        values = {
-            candidate: hypervolume(archive.fronts[candidate], archive.nadir)
-            for candidate in cohort_ids
-        }
+        if indicator == "riesz":
+            values = {
+                candidate: riesz_energy(archive.fronts[candidate])
+                for candidate in cohort_ids
+            }
+            positions = ascending_positions(tuple(values.values()))
+        else:
+            values = {
+                candidate: hypervolume(archive.fronts[candidate], archive.nadir)
+                for candidate in cohort_ids
+            }
+            positions = descending_positions(tuple(values.values()))
         hypervolumes[instance] = values
-        ranks[instance] = dict(
-            zip(values, descending_positions(tuple(values.values())), strict=True)
-        )
+        ranks[instance] = dict(zip(values, positions, strict=True))
         nadirs[instance] = archive.nadir
     return ranks, hypervolumes, nadirs

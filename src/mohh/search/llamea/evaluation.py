@@ -11,6 +11,7 @@ from mohh.evaluation import (
     InitialPopulationSnapshot,
 )
 from mohh.evaluation.permutation import MoeaRunner
+from mohh.evaluation.ranking_indicator import ranking_indicator as _ranking_indicator
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
 from mohh.search.llamea._evaluation_caches import CohortCaches, snapshot_cohort_state
@@ -45,7 +46,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._run_moea = run_moea
         self._population_plan = getattr(run_moea, "population_plan", None)
         validate_cohort_population_plan(self._population_plan, run_moea, context)
-        self._ledger = HistoricalRankingLedger(context)
+        self._ledger = HistoricalRankingLedger(context, _ranking_indicator(run_moea))
         self._caches = CohortCaches()
         self._ranking_snapshot: RankingSnapshot | None = None
 
