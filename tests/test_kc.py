@@ -59,6 +59,8 @@ def test_kc_loader_rejects_mixed_or_misordered_objective_markers(
 
 def test_kc_loader_reads_every_original_test_instance_without_modifying_files():
     directory = Path("plan/ref-cluster/datasets/mqap_original/test")
+    if not directory.is_dir():
+        pytest.skip("reference cluster checkout is not available")
     files = sorted(directory.glob("*.txt"))
     before = {path: path.read_bytes() for path in files}
 

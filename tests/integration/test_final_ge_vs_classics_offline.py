@@ -13,6 +13,7 @@ import numpy as np
 from mohh.evaluation.final import evaluate_final_frame
 from mohh.problems.kc import load_kc
 from tests.integration.smoke_configuration import (
+    REFERENCE_CHECKOUT,
     TEST_DIRECTORY,
     selected_test_instances,
 )
@@ -43,6 +44,7 @@ def _cohorts_by_budget(observations: tuple) -> dict[str, tuple]:
     return {budget: tuple(items) for budget, items in cohorts.items()}
 
 
+@REFERENCE_CHECKOUT
 def test_offline_ge_vs_classics_frame_is_non_degenerate():
     observations = _observations()
     assert {item.method for item in observations} == {"ge", "cx", "pmx"}
@@ -61,6 +63,7 @@ def test_offline_ge_vs_classics_frame_is_non_degenerate():
         assert set(frame.candidate_ids) == {"cx", "ge", "pmx"}
 
 
+@REFERENCE_CHECKOUT
 def test_ge_and_classical_operators_diverge_on_test_instances():
     observations = _observations()
     fronts: dict[tuple, dict[str, bytes]] = {}

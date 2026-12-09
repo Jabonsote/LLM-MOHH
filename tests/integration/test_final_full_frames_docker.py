@@ -25,6 +25,7 @@ from tests.integration.test_llamea_local_model import _INITIAL_CX_SOURCE
 CONFIG_PATH = Path("configs/validation/final-full-smoke.json")
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_OBSERVATIONS = 48
+SCENARIO_AVAILABLE = Path("plan/ref-cluster/datasets/mqap_original/test").is_dir()
 
 
 def _docker_ready() -> bool:
@@ -51,7 +52,10 @@ def _write_artifact(artifact, tmp_path: Path) -> Path:
     return root
 
 
-@pytest.mark.skipif(not _docker_ready(), reason="docker daemon unavailable")
+@pytest.mark.skipif(
+    not _docker_ready() or not SCENARIO_AVAILABLE,
+    reason="docker daemon or reference dataset unavailable",
+)
 def test_final_full_frames_publish_llamea_candidate_under_docker(tmp_path):
     config = parse_final_run_config(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
     config = replace(config, dataset_root=str(REPOSITORY_ROOT))

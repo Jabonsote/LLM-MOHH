@@ -6,10 +6,16 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from mohh.search.llamea import LlmGenerationConfig
 from tests.integration.smoke_searches import MOEA
 
 TEST_DIRECTORY = Path("plan/ref-cluster/datasets/mqap_original/test")
+REFERENCE_CHECKOUT = pytest.mark.skipif(
+    not TEST_DIRECTORY.is_dir(),
+    reason="reference cluster checkout is not available",
+)
 DATASET_MANIFEST_PATH = Path("configs/validation/mqap-original-test-smoke.json")
 GRAMMAR_PATH = Path("configs/validation/ge-final-smoke.bnf")
 LLM_CONFIG_PATH = Path("configs/validation/llamea-local-smoke.json")
