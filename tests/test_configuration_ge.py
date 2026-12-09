@@ -54,9 +54,13 @@ def test_ge_experiment_identity_uses_effective_moea_defaults():
     implicit["moea"]["parameters"] = {}
     explicit = _mapping()
     explicit["moea"]["parameters"] = {
-        "partitions": 3,
-        "neighbors": 2,
-        "generations": 3,
+        "population_size": 50,
+        "direction_method": "energy",
+        "generations": 300,
+        "neighbors": 10,
+        "prob_neighbor_mating": 0.9,
+        "mutation_enabled": False,
+        "mutation_probability": 0.0,
     }
     provenance = {"code_sha256": "code", "lock_sha256": None}
 

@@ -87,8 +87,8 @@ def _validate_generator_identity(
         raise ValueError(f"{label} classical candidates cannot declare a generator")
     if method in {"cx", "pmx"} and operator_id != method:
         raise ValueError(f"{label}.operator_id must match classical method {method!r}")
-    if representative is not None and representative not in {"Best", "Middle", "Worst"}:
-        raise ValueError(f"{label}.representative must be Best, Middle, or Worst")
+    if representative is not None and representative != "Best":
+        raise ValueError(f"{label}.representative must be Best")
 
 
 def parse_evaluators(value: Any) -> tuple[FinalRunEvaluator, ...]:
@@ -107,6 +107,8 @@ def parse_evaluators(value: Any) -> tuple[FinalRunEvaluator, ...]:
         if mutation == "none" and mutation_probability != 0:
             raise ValueError(f"{label}.mutation_probability must be 0 for no mutation")
         crossover_probability = probability(entry, "crossover_probability", label)
+        if identifier == "moead" and crossover_probability != 1.0:
+            raise ValueError(f"{label}.crossover_probability must be 1.0 for MOEA/D")
         combination = (
             identifier,
             config_id({"parameters": thaw_json(parameters)}),

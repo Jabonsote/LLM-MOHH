@@ -1,0 +1,37 @@
+{
+  "schema_version": "moead-profile-1",
+  "profile_id": "moead-riesz-energy-v1",
+  "algorithm": "moead",
+  "population_size": 50,
+  "mu": 50,
+  "lambda": 50,
+  "elite_size": 15,
+  "generations": 300,
+  "reference_directions": {
+    "method": "riesz_energy",
+    "cardinality": 50,
+    "seed": 1,
+    "energy_dimension_rule": "s = 2 * n_obj",
+    "zero_weight_epsilon": 1e-6
+  },
+  "decomposition": {
+    "method": "asf",
+    "zero_weight_epsilon": 1e-6
+  },
+  "neighbors": 10,
+  "prob_neighbor_mating": 0.9,
+  "crossover_probability": 1.0,
+  "mutation": {
+    "enabled": false,
+    "probability": 0.0
+  },
+  "final_experiment": {
+    "n_experiments": 31,
+    "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+  },
+  "final_budgets": {
+    "nominal-evaluations-5k": 5000,
+    "nominal-evaluations-15k": 15000,
+    "nominal-evaluations-25k": 25000
+  }
+}

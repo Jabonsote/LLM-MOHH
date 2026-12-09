@@ -4,7 +4,7 @@ from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration_models import ComponentConfig
 from mohh.moea.contracts import Moea
 from mohh.moea.moead_contract import MoeadRunConfig, moead_adapter
-from mohh.moea.mutation import NoMutation
+from mohh.moea.mutation import profile_mutation
 from mohh.moea.nsga2 import NSGA2_CAPABILITIES, nsga2_adapter
 from mohh.moea.pymoo_adapter import MoeaCapabilities
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
@@ -46,9 +46,14 @@ def build_moea(
     )
     registry = moea_registry if moea_registry is not None else default_moea_registry()
     crossover = PermutationCrossover(operators.pair(operator.name))
+    parameters = moea.parameters or {}
+    mutation = profile_mutation(
+        parameters.get("mutation_enabled", False),
+        parameters.get("mutation_probability", 0.0),
+    )
     return registry.build_from_parameters(
         moea.name,
-        moea.parameters or {},
+        parameters,
         crossover,
-        NoMutation(),
+        mutation,
     )

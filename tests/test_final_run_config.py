@@ -288,6 +288,20 @@ def test_repetition_and_budget_numbers_are_strict(
         parse_final_run_config(values)
 
 
+def test_moead_evaluator_requires_cross_probability_one() -> None:
+    values = _mapping()
+    values["evaluators"][1]["crossover_probability"] = 0.5
+    with pytest.raises(ValueError, match="MOEA/D"):
+        parse_final_run_config(values)
+
+
+def test_final_candidates_reject_non_best_representatives() -> None:
+    values = _mapping()
+    values["candidates"][0]["representative"] = "Middle"
+    with pytest.raises(ValueError, match="representative must be Best"):
+        parse_final_run_config(values)
+
+
 def test_json_objects_reject_non_json_values() -> None:
     values = _mapping()
     values["provenance"]["unsupported"] = object()

@@ -21,6 +21,12 @@ dinámicos ni sustituye pruebas de arquitectura en ejecución.
 `numpy` representa datos numéricos y `pymoo` proporciona MOEA/D. El lockfile
 fija las dependencias para este prototipo, no para experimentos históricos.
 
+El perfil MOEA/D canónico está documentado en `docs/moead-profile.md` y su
+JSON está en `configs/moead-profile.json`. Ese perfil fija `mu = lambda = 50`,
+`N = |w| = 50`, `generations = 300`, `elite_size = 15`, `crossover_probability
+= 1`, mutación apagada por defecto, pesos Riesz energy y las 31 semillas
+finales reproducibles.
+
 ## Demostración sintética
 
 Con un directorio de salida existente:

@@ -324,7 +324,18 @@ def test_configured_ge_resume_rejects_a_different_population_plan():
 def test_moea_budget_identity_uses_effective_defaults():
     defaults = moea_budget_id(ComponentConfig("moead", {}))
     explicit = moea_budget_id(
-        ComponentConfig("moead", {"partitions": 3, "neighbors": 2, "generations": 3})
+        ComponentConfig(
+            "moead",
+            {
+                "population_size": 50,
+                "direction_method": "energy",
+                "generations": 300,
+                "neighbors": 10,
+                "prob_neighbor_mating": 0.9,
+                "mutation_enabled": False,
+                "mutation_probability": 0.0,
+            },
+        )
     )
 
     assert defaults == explicit

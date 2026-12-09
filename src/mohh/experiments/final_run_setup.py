@@ -22,6 +22,7 @@ from mohh.experiments.final_run_setup_validation import (
     validate_paired_populations,
 )
 from mohh.moea.composition import default_moea_registry
+from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
 from mohh.moea.registry import MoeaRegistry
 
 __all__ = [
@@ -78,6 +79,8 @@ def _resolved_configuration(
         "budgets": [asdict(item) for item in config.budgets],
         "sampling_configuration_id": config.sampling_configuration_id,
         "paired_initial_population": config.paired_initial_population,
+        "moead_profile": moead_profile_payload(),
+        "canonical_final_experiment_seeds": list(FINAL_EXPERIMENT_SEEDS),
         "provenance": {
             key: thaw_json(value) for key, value in config.provenance.items()
         },

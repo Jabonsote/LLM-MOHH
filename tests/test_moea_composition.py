@@ -187,8 +187,8 @@ def test_registry_validates_config_type_before_building():
         )
 
 
-def test_registry_rejects_population_size_for_moead_configuration():
-    with pytest.raises(ValueError, match="derived from reference directions"):
+def test_registry_rejects_conflicting_moead_cardinality_parameters():
+    with pytest.raises(ValueError, match="either partitions or population_size"):
         default_moea_registry().build_from_parameters(
             "moead",
             {"population_size": 99, "partitions": 3, "neighbors": 2},

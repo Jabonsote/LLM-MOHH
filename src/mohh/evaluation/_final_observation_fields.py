@@ -4,7 +4,7 @@ from typing import Any
 
 METHODS = {"ge", "llamea", "cx", "pmx", "ox"}
 DATASET_SPLITS = {"test", "synthetic"}
-REPRESENTATIVES = {"Best", "Middle", "Worst"}
+REPRESENTATIVES = {"Best"}
 
 
 def validate_identity(item: Any) -> None:

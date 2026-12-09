@@ -1,8 +1,8 @@
-"""Common-contract adapter for the existing MOEA/D implementation."""
+"""Common-contract adapter for profile-aware MOEA/D runs."""
 
 from dataclasses import dataclass
-from math import comb
 
+import numpy as np
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
@@ -10,48 +10,52 @@ from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
+from mohh.moea.profile import (
+    MOEAD_GENERATIONS,
+    MOEAD_NEIGHBORS,
+    MOEAD_PROB_NEIGHBOR_MATING,
+)
 from mohh.moea.pymoo_adapter import PymooRunConfig
+from mohh.moea.reference_directions import direction_count
 from mohh.problems.contracts import Problem
 
 
 @dataclass(frozen=True)
 class MoeadRunConfig(PymooRunConfig):
-    population_size: None = None  # type: ignore[assignment]
+    population_size: int | None = None  # type: ignore[assignment]
+    generations: int = MOEAD_GENERATIONS
     eliminate_duplicates: None = None  # type: ignore[assignment]
-    partitions: int = 3
-    neighbors: int = 2
+    partitions: int | None = None
+    neighbors: int = MOEAD_NEIGHBORS
+    direction_method: str | None = None
+    prob_neighbor_mating: float = MOEAD_PROB_NEIGHBOR_MATING
+    mutation_enabled: bool = False
+    mutation_probability: float = 0.0
 
     def __post_init__(self) -> None:
-        if not isinstance(self.evaluation_budgets, (list, tuple)):
-            raise ValueError("evaluation budgets must be a sequence")
-        budgets = tuple(self.evaluation_budgets)
-        object.__setattr__(self, "evaluation_budgets", budgets)
-        if self.population_size is not None:
-            raise ValueError(
-                "MOEA/D population_size is derived from reference directions; "
-                "configure partitions instead"
-            )
         if self.eliminate_duplicates is not None:
             raise ValueError("MOEA/D does not expose eliminate_duplicates")
-        PymooRunConfig(
-            population_size=2,
+        normalized = MoeadConfig(
+            partitions=self.partitions,
+            population_size=self.population_size,
+            direction_method=self.direction_method,
+            neighbors=self.neighbors,
             generations=self.generations,
-            evaluation_budgets=budgets,
+            prob_neighbor_mating=self.prob_neighbor_mating,
+            evaluation_budgets=self.evaluation_budgets,
         )
-        MoeadConfig(
-            self.partitions,
-            self.neighbors,
-            self.generations,
-            budgets,
-        )
+        object.__setattr__(self, "partitions", normalized.partitions)
+        object.__setattr__(self, "population_size", normalized.population_size)
+        object.__setattr__(self, "direction_method", normalized.direction_method)
+        object.__setattr__(self, "evaluation_budgets", normalized.evaluation_budgets)
+        _validate_mutation_profile(self.mutation_enabled, self.mutation_probability)
 
     def validate_problem(self, problem: Problem) -> None:
-        """Check neighbor count against Das-Dennis directions for this K."""
-        direction_count = comb(self.partitions + problem.n_obj - 1, problem.n_obj - 1)
-        if self.neighbors > direction_count:
+        """Check neighbor count against the effective reference cardinality."""
+        count = direction_count(problem.n_obj, self.partitions, self.population_size)
+        if self.neighbors > count:
             raise ValueError(
-                "neighbors cannot exceed the number of reference directions "
-                f"({direction_count})"
+                f"neighbors cannot exceed the number of reference directions ({count})"
             )
 
 
@@ -71,8 +75,11 @@ class MoeadContractAdapter:
     def run(self, problem: Problem, seed: int) -> MoeaResult:
         config = MoeadConfig(
             partitions=self.config.partitions,
+            population_size=self.config.population_size,
+            direction_method=self.config.direction_method,
             neighbors=self.config.neighbors,
             generations=self.config.generations,
+            prob_neighbor_mating=self.config.prob_neighbor_mating,
             evaluation_budgets=self.config.evaluation_budgets,
         )
         return self._adapter.run(PymooProblem(problem), config, seed)
@@ -88,3 +95,14 @@ def moead_adapter(
     if not isinstance(config, MoeadRunConfig):
         raise TypeError("MOEA/D requires MoeadRunConfig")
     return MoeadContractAdapter(config, crossover, mutation, sampling)
+
+
+def _validate_mutation_profile(enabled: object, probability: object) -> None:
+    if type(enabled) is not bool:
+        raise ValueError("mutation_enabled must be a boolean")
+    if isinstance(probability, bool) or not isinstance(probability, (int, float)):
+        raise ValueError("mutation_probability must be between 0 and 1")
+    if not np.isfinite(probability) or not 0 <= probability <= 1:
+        raise ValueError("mutation_probability must be between 0 and 1")
+    if not enabled and probability != 0:
+        raise ValueError("disabled mutation probability must be 0")

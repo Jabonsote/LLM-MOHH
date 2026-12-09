@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from mohh.configuration_models import ComponentConfig
 from mohh.identity import config_id
+from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
 from mohh.search.ge import GESearchConfig
 
 if TYPE_CHECKING:
@@ -83,7 +84,7 @@ class GEExperimentConfig:
             effective_parameters["evaluation_budgets"] = list(
                 effective_parameters["evaluation_budgets"]
             )
-        return {
+        resolved = {
             "schema_version": "ge-experiment-config-1",
             "grammar_sha256": grammar_sha256,
             "search": asdict(self.search),
@@ -98,6 +99,10 @@ class GEExperimentConfig:
             "evaluation": {"context_id": self.context_id},
             "seed": self.seed,
         }
+        if self.moea.name == "moead":
+            resolved["moead_profile"] = moead_profile_payload()
+            resolved["canonical_final_experiment_seeds"] = list(FINAL_EXPERIMENT_SEEDS)
+        return resolved
 
     def experiment_id(
         self,

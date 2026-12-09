@@ -1,6 +1,5 @@
-"""MOEA/D adapter with a small, explicit experiment contract."""
+"""MOEA/D adapter with an explicit profile and zero-safe ASF."""
 
-from dataclasses import dataclass
 from time import perf_counter_ns
 from typing import Any
 
@@ -11,40 +10,17 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
-from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-untyped]
 
 from mohh.moea.checkpoints import EvaluationBudgetRecorder
 from mohh.moea.contracts import MoeaResult, validate_seed
 from mohh.moea.initial_population import record_initial_evaluation
+from mohh.moea.moead_config import MoeadConfig
+from mohh.moea.reference_directions import (
+    SafeASFDecomposition,
+    effective_reference_directions,
+)
 
-
-@dataclass(frozen=True)
-class MoeadConfig:
-    partitions: int = 3
-    neighbors: int = 2
-    generations: int = 3
-    evaluation_budgets: tuple[int, ...] = ()
-
-    def __post_init__(self) -> None:
-        values = (self.partitions, self.neighbors, self.generations)
-        if any(
-            not isinstance(value, int) or isinstance(value, bool) for value in values
-        ):
-            raise ValueError("MOEA/D configuration values must be integers")
-        if self.partitions < 1:
-            raise ValueError("partitions must be positive")
-        if self.neighbors < 2:
-            raise ValueError("neighbors must be at least 2")
-        if self.generations < 1:
-            raise ValueError("generations must be positive")
-        if not isinstance(self.evaluation_budgets, (list, tuple)):
-            raise ValueError("evaluation budgets must be a sequence")
-        budgets = tuple(self.evaluation_budgets)
-        if any(type(value) is not int or value < 1 for value in budgets):
-            raise ValueError("evaluation budgets must be positive integers")
-        if tuple(sorted(set(budgets))) != budgets:
-            raise ValueError("evaluation budgets must be sorted and unique")
-        object.__setattr__(self, "evaluation_budgets", budgets)
+__all__ = ["MoeadAdapter", "MoeadConfig"]
 
 
 class MoeadAdapter:
@@ -62,8 +38,11 @@ class MoeadAdapter:
     def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
         validate_seed(seed)
         setup_started = perf_counter_ns()
-        directions = get_reference_directions(
-            "das-dennis", problem.n_obj, n_partitions=config.partitions
+        directions = effective_reference_directions(
+            config.direction_method,
+            problem.n_obj,
+            config.partitions,
+            config.population_size,
         )
         if config.neighbors > len(directions):
             raise ValueError(
@@ -73,6 +52,8 @@ class MoeadAdapter:
         algorithm = MOEAD(
             ref_dirs=directions,
             n_neighbors=config.neighbors,
+            prob_neighbor_mating=config.prob_neighbor_mating,
+            decomposition=SafeASFDecomposition(),
             sampling=self.sampling,
             crossover=self.crossover,
             mutation=self.mutation,

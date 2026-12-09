@@ -70,9 +70,9 @@ def test_moead_contract_population_is_derived_for_objective_count(
     assert result.front.shape[1] == objectives
 
 
-def test_moead_run_config_rejects_explicit_population_size():
-    with pytest.raises(ValueError, match="derived from reference directions"):
-        MoeadRunConfig(population_size=99)
+def test_moead_run_config_rejects_conflicting_cardinality():
+    with pytest.raises(ValueError, match="either partitions or population_size"):
+        MoeadRunConfig(population_size=99, partitions=3)
 
 
 def test_moead_validates_neighbor_count_for_problem_objective_dimension():
@@ -86,11 +86,12 @@ def test_moead_validates_neighbor_count_for_problem_objective_dimension():
         config.validate_problem(problem)
 
 
-def test_moead_run_config_defaults_to_reference_direction_population():
+def test_moead_run_config_defaults_to_canonical_profile():
     config = MoeadRunConfig()
 
-    assert config.population_size is None
-    assert config.partitions == 3
+    assert config.direction_method == "energy"
+    assert config.population_size == 50
+    assert config.generations == 300
 
 
 def test_moead_json_budget_lists_are_normalized_to_immutable_tuples():

@@ -7,7 +7,7 @@ from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration_models import ComponentConfig
 from mohh.moea.contracts import MoeaResult
-from mohh.moea.mutation import NoMutation
+from mohh.moea.mutation import profile_mutation
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
@@ -49,11 +49,16 @@ def execute_moea(
     seed: int,
 ) -> MoeaResult:
     """Build the configured adapter and execute one problem instance."""
+    parameters = config.parameters or {}
+    mutation = profile_mutation(
+        parameters.get("mutation_enabled", False),
+        parameters.get("mutation_probability", 0.0),
+    )
     adapter = registry.build_from_parameters(
         config.name,
-        config.parameters or {},
+        parameters,
         PermutationCrossover(operator),
-        NoMutation(),
+        mutation,
         sampling,
     )
     return adapter.run(problem, seed)

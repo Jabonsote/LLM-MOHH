@@ -18,8 +18,12 @@ RESOLVED_FIELDS = {
     "budgets",
     "sampling_configuration_id",
     "paired_initial_population",
+    "moead_profile",
+    "canonical_final_experiment_seeds",
     "provenance",
 }
+
+RESOLVED_ONLY_FIELDS = {"moead_profile", "canonical_final_experiment_seeds"}
 
 EVALUATOR_FIELDS = {
     "evaluator_moea_id",
@@ -48,7 +52,7 @@ def config_from_resolved(value: dict[str, Any]) -> FinalRunConfig:
     evaluators = [_resolve_evaluator(item) for item in value["evaluators"]]
     declared = {
         key: value[key]
-        for key in RESOLVED_FIELDS
+        for key in RESOLVED_FIELDS - RESOLVED_ONLY_FIELDS
         if key not in {"schema_version", "manifest_path_base", "evaluators"}
     }
     declared["evaluators"] = evaluators

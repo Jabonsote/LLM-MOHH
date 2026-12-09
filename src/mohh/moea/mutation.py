@@ -31,3 +31,24 @@ class SwapMutation(Mutation):  # type: ignore[misc]
             left, right = random_state.choice(result.shape[-1], 2, replace=False)
             row[left], row[right] = row[right], row[left]
         return result
+
+
+def profile_mutation(enabled: object, probability: object) -> Mutation:
+    """Build the default disabled mutation profile unless explicitly enabled."""
+    if type(enabled) is not bool:
+        raise ValueError("mutation_enabled must be a boolean")
+    probability_value = _validated_probability(probability, "mutation_probability")
+    if enabled:
+        return SwapMutation(probability_value)
+    if probability_value != 0:
+        raise ValueError("disabled mutation probability must be 0")
+    return NoMutation()
+
+
+def _validated_probability(value: object, label: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{label} must be between 0 and 1")
+    probability = float(value)
+    if not np.isfinite(probability) or not 0 <= probability <= 1:
+        raise ValueError(f"{label} must be between 0 and 1")
+    return probability

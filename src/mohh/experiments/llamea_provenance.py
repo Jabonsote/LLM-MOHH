@@ -7,6 +7,7 @@ from typing import Any
 from mohh.configuration_llamea import LLaMEAExperimentConfig
 from mohh.experiments.llamea_context import instance_identities
 from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
+from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
 from mohh.problems.contracts import Problem
 
 
@@ -23,6 +24,9 @@ def _resolved_configuration(
     resolved["llm_ledger_policy"] = (
         "run-local" if config.generation.ledger_path is None else "configured-path"
     )
+    if config.moea.name == "moead":
+        resolved["moead_profile"] = moead_profile_payload()
+        resolved["canonical_final_experiment_seeds"] = list(FINAL_EXPERIMENT_SEEDS)
     return resolved
 
 
