@@ -46,9 +46,8 @@
     }
   ],
   "moea": {
-    "name": "nsga2",
+    "name": "moead",
     "parameters": {
-      "population_size": 6,
       "generations": 2
     }
   },
