@@ -129,11 +129,13 @@ slurm-*.err
 
 # Documentación y planes de trabajo no funcionales
 /docs/
-# /plan/
+/plan/
 /plan/.uv-cache/
 /plan/ref-cluster/
 /plan/ref-llamea-1.4.0/
 /avance/
+/GOAL.md
+/AGENTS.md
 *.draft.md
 *_notes.md
 
