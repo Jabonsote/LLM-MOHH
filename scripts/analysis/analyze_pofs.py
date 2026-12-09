@@ -5,7 +5,7 @@ HV parameters from https://github.com/CibrianA04/moeas-BenchMarkApp
 Riesz Energy parameters from https://github.com/jguillermofc
 
 Usage:
-    uv run python scripts/analyze_pofs.py <pof_root> [options]
+    uv run python scripts/analysis/analyze_pofs.py <pof_root> [options]
 """
 
 from __future__ import annotations
