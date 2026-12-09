@@ -49,6 +49,22 @@ def test_nsga2_uses_generic_adapter_and_common_result() -> None:
     assert all(sorted(solution.tolist()) == [0, 1, 2] for solution in result.solutions)
 
 
+def test_nsga2_records_budget_checkpoints() -> None:
+    adapter = nsga2_adapter(
+        NSGA2Config(
+            population_size=6,
+            generations=2,
+            evaluation_budgets=(6, 12, 100),
+        ),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+    result = adapter.run(mqap(), seed=42)
+
+    assert [item.requested_evaluations for item in result.checkpoints] == [6, 12, 100]
+    assert [item.captured for item in result.checkpoints] == [True, True, False]
+
+
 def test_nsga2_registry_is_isolated_and_explicit() -> None:
     registry = nsga2_registry()
     assert registry.names() == ("nsga2",)

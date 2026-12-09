@@ -201,6 +201,8 @@ def test_plan_rejects_missing_or_changed_declared_identity(field, replacement_ki
 def _changed_value(field):
     if field in {"crossover_probability", "mutation_probability"}:
         return 0.5
+    if field == "representative":
+        return None
     return "changed"
 
 

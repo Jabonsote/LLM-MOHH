@@ -35,6 +35,8 @@ def validate_identity(item: Any) -> None:
         raise ValueError("method must be ge, llamea, cx, pmx, or ox")
     if item.dataset_split not in DATASET_SPLITS:
         raise ValueError("final evaluation accepts only test or synthetic data")
+    if item.representative is not None and item.representative not in REPRESENTATIVES:
+        raise ValueError("representative must be Best")
     if item.dataset_split == "test" and item.paired_initial_population is False:
         raise ValueError("test evaluation requires paired initial populations")
     optional_identities = (

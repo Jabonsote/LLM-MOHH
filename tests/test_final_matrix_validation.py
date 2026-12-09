@@ -1,6 +1,6 @@
 """Regression tests for final frame coverage and candidate identity."""
 
-from dataclasses import replace
+from dataclasses import asdict, replace
 from hashlib import sha256
 from itertools import product
 
@@ -139,7 +139,7 @@ def test_candidate_specific_coverage_cannot_be_inferred_from_default(observation
     [
         ("operator_artifact_id", "another-operator", "null-mutation"),
         ("operator_artifact_id", "another-operator", "nsga2-null-mutation"),
-        ("representative", "Middle", "nsga2-null-mutation"),
+        ("representative", None, "nsga2-null-mutation"),
         ("generator_moea_id", "sms-emoa", "nsga2-null-mutation"),
         ("generator_model_id", "another-model", "nsga2-null-mutation"),
     ],
@@ -162,3 +162,13 @@ def test_candidate_identity_cannot_change_with_evaluator(
 
     with pytest.raises(ValueError, match="candidate identity.*generator or operator"):
         evaluate_final_frame(conflicting, FRAME)
+
+
+def test_final_observation_rejects_non_best_representative(
+    observations,
+):
+    values = asdict(observations[0])
+    values["representative"] = "Middle"
+
+    with pytest.raises(ValueError, match="representative must be Best"):
+        FinalObservation(**values)

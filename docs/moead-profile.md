@@ -55,6 +55,27 @@ $$w_i \leftarrow \max(w_i, 10^{-6})$$
 
 Esto evita divisiones por cero y mantiene estable la actualización vecinal.
 
+## Adaptabilidad y malas prácticas originales
+
+El código Morales revisado tenía estos puntos estructurales:
+
+- `Params` era un singleton global con hipervelores fijos; no permitía inyectar
+  una configuración por experimento.
+- `evaluation/experiment.py` generaba semillas finales desde `time.time()` y
+  incrementos aleatorios, por lo que las 11 corridas no eran reproducibles.
+- `algorithms.py` usaba direcciones `uniform` con particiones atadas a `n_obj`,
+  lo que impedía fijar una cardinalidad arbitraria `|w|`.
+- La mutación quedaba apagada con `MO_MUTATION_BOOL=False`, pero había una
+  probabilidad `0.05` separada y difícil de auditar.
+- La matriz final podía usar representantes `Best`, `Middle` y `Worst`; eso
+  mezclaba el protocolo final con evidencia interna de búsqueda.
+- Los parámetros MOEA/D estaban dispersos entre generación, evaluación y
+  callbacks, sin un perfil persistente en los artefactos.
+
+El marco actual evita esas prácticas con un perfil centralizado, un registry de
+MOEAs sin ciclos de import, `profile_mutation`, `effective_reference_directions`
+y persistencia de `moead_profile` en JSON.
+
 ## Semillas finales
 
 Las 31 semillas canónicas son:

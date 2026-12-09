@@ -176,7 +176,7 @@ def test_shared_run_rejects_changed_evidence(changes, message):
     "field, value",
     [
         ("operator_artifact_id", "operator-sha256-2"),
-        ("representative", "Middle"),
+        ("representative", None),
         ("generator_model_id", "local-model-v2"),
         ("generator_moea_id", "nsga2"),
         ("mutation_id", "inversion"),
@@ -190,6 +190,11 @@ def test_shared_run_rejects_operator_or_generation_identity_changes(field, value
 
     with pytest.raises(ValueError, match="conflicting execution settings"):
         validate_final_budget_evidence((first, later))
+
+
+def test_final_observation_rejects_non_best_representative():
+    with pytest.raises(ValueError, match="representative must be Best"):
+        replace(_observation(), representative="Middle")
 
 
 def test_shared_run_accepts_valid_evidence_in_either_order():
