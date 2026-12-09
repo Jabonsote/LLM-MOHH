@@ -53,7 +53,7 @@ def _plan_inputs():
             generator_model_id=("local-model" if method == "llamea" else None),
             representative=("Best" if method == "ge" else None),
             mutation_id="none",
-            crossover_probability=0.0,
+            crossover_probability=1.0,
             mutation_probability=0.0,
         )
         for method in methods
@@ -80,7 +80,7 @@ def _plan_inputs():
             evaluation_configuration_id=cell.evaluation_configuration_id,
             operator_artifact_id=f"operator-{cell.method}",
             mutation_id="none",
-            crossover_probability=0.0,
+            crossover_probability=1.0,
             mutation_probability=0.0,
             generator_moea_id=("moead" if cell.method in {"ge", "llamea"} else None),
             generator_model_id=("local-model" if cell.method == "llamea" else None),

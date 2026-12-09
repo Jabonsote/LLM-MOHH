@@ -345,8 +345,8 @@ def _multi_evaluator_observations():
                         if evaluator == "nsga2"
                         else item.front
                     ),
-                    mutation_id="null",
-                    crossover_probability=0.9,
+                    mutation_id="none",
+                    crossover_probability=1.0,
                     mutation_probability=0.0,
                 )
             )
