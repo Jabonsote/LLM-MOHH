@@ -32,7 +32,7 @@ def resolve_problems(
         item.instance_id: selected.build(
             item.problem.name, **dict(item.problem.parameters or {})
         )
-        for item in config.instances
+        for item in config.selected_instances
     }
 
 
@@ -56,7 +56,7 @@ def instance_identities(
 ) -> list[dict[str, Any]]:
     """Create stable provenance records for each resolved problem instance."""
     identities: list[dict[str, Any]] = []
-    configured = {item.instance_id: item.problem for item in config.instances}
+    configured = {item.instance_id: item.problem for item in config.selected_instances}
     for instance_id, problem in problems.items():
         configured_problem = configured[instance_id]
         content_hash = getattr(problem, "content_sha256", None)
@@ -95,7 +95,7 @@ def evaluation_context(config: LLaMEAExperimentConfig) -> EvaluationContext:
     )
     return EvaluationContext(
         context_id=f"{config.dataset_split}:{config.context_id}",
-        instance_ids=tuple(item.instance_id for item in config.instances),
+        instance_ids=tuple(item.instance_id for item in config.selected_instances),
         moea_id=config.moea.name,
         seed=config.seed,
         budget_id=budget_id,

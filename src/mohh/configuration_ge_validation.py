@@ -5,6 +5,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
 from mohh.configuration_models import ComponentConfig
+from mohh.dataset_sampling import DatasetSelection
 from mohh.search.ge import GESearchConfig
 
 
@@ -17,9 +18,10 @@ def parse_configuration(
     ComponentConfig,
     str,
     int,
+    DatasetSelection,
 ]:
     required = {"grammar", "search", "instances", "moea", "evaluation"}
-    if not isinstance(value, Mapping) or set(value) - required - {"seed"}:
+    if not isinstance(value, Mapping) or set(value) - required - {"seed", "dataset"}:
         raise ValueError("GE configuration fields are invalid")
     if required - set(value):
         raise ValueError("GE configuration is missing required fields")
@@ -34,9 +36,23 @@ def parse_configuration(
             _component(value["moea"], "moea"),
             _nonempty(evaluation["context_id"], "context_id"),
             _seed(value.get("seed", 42)),
+            _dataset_selection(value.get("dataset")),
         )
     except TypeError as error:
         raise ValueError("GE configuration values are invalid") from error
+
+
+def _dataset_selection(value: Any) -> DatasetSelection:
+    if value is None:
+        return DatasetSelection()
+    item = _mapping(value, "dataset")
+    if set(item) - {"mode", "fraction", "seed"}:
+        raise ValueError("dataset selection fields are invalid")
+    return DatasetSelection(
+        mode=item.get("mode", "all"),
+        fraction=item.get("fraction", 1.0),
+        seed=item.get("seed", 0),
+    )
 
 
 def _instances(value: Any) -> tuple[tuple[str, ComponentConfig], ...]:

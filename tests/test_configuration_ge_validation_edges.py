@@ -100,9 +100,12 @@ def test_successful_parse_is_canonical_and_does_not_mutate_nested_input():
     config = _valid_mapping()
     original = deepcopy(config)
 
-    grammar, search, instances, moea, context, seed = parse_configuration(config)
+    grammar, search, instances, moea, context, seed, selection = parse_configuration(
+        config
+    )
 
     assert (grammar, context, seed) == ("grammars/valid.bnf", "smoke", 42)
+    assert selection.mode == "all"
     assert search.population_size == 4
     assert instances[0][0] == "train-a"
     assert moea.parameters["neighbors"] == 2

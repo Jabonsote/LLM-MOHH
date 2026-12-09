@@ -13,6 +13,7 @@ from mohh.configuration_llamea_parsing import build_search as _build_search
 from mohh.configuration_llamea_parsing import (
     build_strong_priors as _build_strong_priors,
 )
+from mohh.dataset_sampling import DatasetSelection
 
 EXPECTED_FIELDS = {
     "schema_version",
@@ -26,6 +27,7 @@ EXPECTED_FIELDS = {
     "feedback",
     "sandbox",
 }
+OPTIONAL_FIELDS = {"strong_priors", "dataset"}
 SCHEMA = "llamea-experiment-1"
 
 
@@ -34,10 +36,23 @@ def validate_experiment_fields(value: Mapping[str, Any]) -> None:
     if not isinstance(value, Mapping):
         raise ValueError("LLaMEA experiment configuration must be an object")
     if (
-        set(value) not in (EXPECTED_FIELDS, EXPECTED_FIELDS | {"strong_priors"})
+        set(value) - OPTIONAL_FIELDS != EXPECTED_FIELDS
         or value.get("schema_version") != SCHEMA
     ):
         raise ValueError("LLaMEA experiment configuration schema is invalid")
+
+
+def _build_dataset_selection(value: Any) -> DatasetSelection:
+    if value is None:
+        return DatasetSelection()
+    item = _mapping(value, "dataset")
+    if set(item) - {"mode", "fraction", "seed"}:
+        raise ValueError("dataset selection fields are invalid")
+    return DatasetSelection(
+        mode=item.get("mode", "all"),
+        fraction=item.get("fraction", 1.0),
+        seed=item.get("seed", 0),
+    )
 
 
 def parse_experiment_fields(value: Mapping[str, Any]) -> dict[str, Any]:
@@ -63,4 +78,5 @@ def parse_experiment_fields(value: Mapping[str, Any]) -> dict[str, Any]:
         "feedback_policy": feedback["policy"],
         "sandbox": sandbox,
         "strong_priors": _build_strong_priors(value.get("strong_priors", [])),
+        "dataset_selection": _build_dataset_selection(value.get("dataset")),
     }

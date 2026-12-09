@@ -56,7 +56,7 @@ def _build_instances(config: GEExperimentConfig) -> dict[str, Problem]:
         item.instance_id: registry.build(
             item.problem.name, **dict(item.problem.parameters or {})
         )
-        for item in config.instances
+        for item in config.selected_instances
     }
 
 

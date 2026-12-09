@@ -38,6 +38,7 @@ from mohh.configuration_llamea_validation import (
     validate_strong_priors as _validate_strong_priors,
 )
 from mohh.configuration_models import ComponentConfig
+from mohh.dataset_sampling import DatasetSelection, select_instances
 from mohh.infrastructure.sandbox import SandboxPolicy
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig
@@ -62,6 +63,7 @@ class LLaMEAExperimentConfig:
     feedback_policy: FeedbackPolicy = "disabled"
     sandbox: SandboxPolicy = SandboxPolicy()
     strong_priors: tuple[str, ...] = ()
+    dataset_selection: DatasetSelection = DatasetSelection()
 
     def __post_init__(self) -> None:
         if not isinstance(self.search, LLaMEAConfig):
@@ -69,6 +71,8 @@ class LLaMEAExperimentConfig:
         if not isinstance(self.generation, LlmGenerationConfig):
             raise ValueError("LLM generation settings are required")
         _validate_instances(self.instances)
+        if not isinstance(self.dataset_selection, DatasetSelection):
+            raise ValueError("dataset selection must be a DatasetSelection")
         _validate_execution(self.moea, self.context_id, self.dataset_split, self.seed)
         _validate_moea_exercises_operator(self.moea)
         _validate_policies(self.feedback_policy, self.sandbox)
@@ -92,6 +96,11 @@ class LLaMEAExperimentConfig:
         return read_source_file(
             self.initial_source_path, configuration_directory, "initial operator"
         )
+
+    @property
+    def selected_instances(self) -> tuple[LLaMEAInstanceConfig, ...]:
+        """Instances after applying the declared dataset selection policy."""
+        return select_instances(self.instances, self.dataset_selection)
 
     def read_strong_prior_sources(
         self, configuration_directory: Path
@@ -122,6 +131,7 @@ class LLaMEAExperimentConfig:
             },
             "initial_source": self.initial_source_path,
             "strong_priors": list(self.strong_priors),
+            "dataset": self.dataset_selection.to_mapping(),
             "seed": self.seed,
             "feedback": {"policy": self.feedback_policy},
             "sandbox": {

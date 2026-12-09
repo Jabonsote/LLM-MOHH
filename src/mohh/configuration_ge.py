@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from mohh.configuration_models import ComponentConfig
+from mohh.dataset_sampling import DatasetSelection, select_instances
 from mohh.identity import config_id
 from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
 from mohh.search.ge import GESearchConfig
@@ -27,12 +28,26 @@ class GEExperimentConfig:
     moea: ComponentConfig
     context_id: str
     seed: int = 42
+    dataset_selection: DatasetSelection = DatasetSelection()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.dataset_selection, DatasetSelection):
+            raise ValueError("dataset selection must be a DatasetSelection")
+        if not isinstance(self.instances, tuple) or not self.instances:
+            raise ValueError("instances must be a nonempty tuple")
+
+    @property
+    def selected_instances(self) -> tuple[GEInstanceConfig, ...]:
+        """Instances after applying the declared dataset selection policy."""
+        return select_instances(self.instances, self.dataset_selection)
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "GEExperimentConfig":
         from mohh.configuration_ge_validation import parse_configuration
 
-        grammar, search, instances, moea, context_id, seed = parse_configuration(value)
+        grammar, search, instances, moea, context_id, seed, selection = (
+            parse_configuration(value)
+        )
         return cls(
             grammar,
             search,
@@ -40,6 +55,7 @@ class GEExperimentConfig:
             moea,
             context_id,
             seed,
+            selection,
         )
 
     @classmethod
@@ -95,6 +111,7 @@ class GEExperimentConfig:
                 }
                 for item in self.instances
             ],
+            "dataset_selection": self.dataset_selection.to_mapping(),
             "moea": {"name": self.moea.name, "parameters": effective_parameters},
             "evaluation": {"context_id": self.context_id},
             "seed": self.seed,
