@@ -10,7 +10,12 @@ from mohh.configuration_ge_validation import parse_configuration
 def _valid_mapping():
     return {
         "grammar": "grammars/valid.bnf",
-        "search": {"population_size": 4, "genome_length": 8, "generations": 2},
+        "search": {
+            "population_size": 4,
+            "genome_length": 8,
+            "generations": 2,
+            "offspring_size": 2,
+        },
         "instances": [{"id": "train-a", "problem": {"name": "mqap", "parameters": {}}}],
         "moea": {"name": "moead", "parameters": {"neighbors": 2}},
         "evaluation": {"context_id": "smoke"},

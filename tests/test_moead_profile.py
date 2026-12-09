@@ -32,6 +32,13 @@ def test_profile_payload_locks_canonical_moead_values():
     assert payload["mutation"]["enabled"] is False
     assert payload["mutation"]["probability"] == 0.0
     assert len(payload["final_experiment"]["seeds"]) == 31
+    assert payload["search_defaults"]["ge"] == {
+        "population_size": 50,
+        "generations": 30,
+        "offspring_size": 50,
+        "elite_size": 15,
+    }
+    assert payload["search_defaults"]["llamea"] == {"iterations": 1500}
 
 
 def test_external_profile_json_matches_canonical_seeds():
@@ -42,6 +49,7 @@ def test_external_profile_json_matches_canonical_seeds():
     assert profile["profile_id"] == "moead-riesz-energy-v1"
     assert profile["population_size"] == 50
     assert profile["final_experiment"]["seeds"] == list(FINAL_EXPERIMENT_SEEDS)
+    assert profile["search_defaults"] == moead_profile_payload()["search_defaults"]
 
 
 def test_safe_asf_clips_zero_weights():

@@ -56,6 +56,7 @@ def generate_ge_candidate(grammar_source: str) -> tuple[object, dict[str, object
         population_size=4,
         genome_length=8,
         generations=1,
+        offspring_size=2,
         reject_duplicate_phenotypes=False,
     )
     experiment = run_configured_ge(

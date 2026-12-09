@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Generic
 
+from mohh.moea.profile import LLM_ITERATIONS
 from mohh.search.llamea.contracts import Candidate, validated_score
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
@@ -10,7 +11,7 @@ from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailur
 
 @dataclass(frozen=True)
 class LLaMEAConfig:
-    iterations: int = 1
+    iterations: int = LLM_ITERATIONS
     accept_equal: bool = False
     generation_retries: int = 0
 

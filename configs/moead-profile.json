@@ -33,5 +33,16 @@
     "nominal-evaluations-5k": 5000,
     "nominal-evaluations-15k": 15000,
     "nominal-evaluations-25k": 25000
+  },
+  "search_defaults": {
+    "ge": {
+      "population_size": 50,
+      "generations": 30,
+      "offspring_size": 50,
+      "elite_size": 15
+    },
+    "llamea": {
+      "iterations": 1500
+    }
   }
 }

@@ -3,16 +3,24 @@
 import math
 from dataclasses import dataclass
 
+from mohh.moea.profile import (
+    GE_GENERATIONS,
+    GE_OFFSPRING_SIZE,
+    GE_POPULATION_SIZE,
+    MOEAD_ELITE_SIZE,
+)
+
 VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
 
 
 @dataclass(frozen=True)
 class GESearchConfig:
-    population_size: int = 6
+    population_size: int = GE_POPULATION_SIZE
     genome_length: int = 16
-    generations: int = 2
+    generations: int = GE_GENERATIONS
     tournament_size: int = 2
-    offspring_size: int = 2
+    offspring_size: int = GE_OFFSPRING_SIZE
+    elite_size: int | None = None
     crossover_probability: float = 1.0
     mutation_probability: float = 0.05
     codon_values: int = 256
@@ -24,6 +32,14 @@ class GESearchConfig:
         _validate_dimensions(self)
         _validate_probabilities(self)
         _validate_selection(self)
+
+    def effective_elite_size(self) -> int:
+        """Return the representative elite size for this configuration."""
+        if self.elite_size is not None:
+            return self.elite_size
+        if self.offspring_size == self.population_size:
+            return min(self.population_size, MOEAD_ELITE_SIZE)
+        return self.population_size - self.offspring_size
 
 
 def _validate_dimensions(config: GESearchConfig) -> None:
@@ -41,6 +57,11 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         or not 1 <= config.offspring_size <= config.population_size
     ):
         raise ValueError("offspring size must fit the population")
+    if config.elite_size is not None and (
+        type(config.elite_size) is not int
+        or not 1 <= config.elite_size <= config.population_size
+    ):
+        raise ValueError("elite size must fit the population")
     if type(config.codon_values) is not int or config.codon_values < 1:
         raise ValueError("codon values must be positive")
     if (

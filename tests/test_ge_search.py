@@ -27,6 +27,10 @@ from mohh.search.ge.variation import make_children
 
 
 def _search_config(**values):
+    values.setdefault("population_size", 6)
+    values.setdefault("genome_length", 16)
+    values.setdefault("generations", 2)
+    values.setdefault("offspring_size", 2)
     values.setdefault("reject_duplicate_phenotypes", False)
     return GESearchConfig(**values)
 
@@ -956,6 +960,39 @@ def test_ge_rejects_invalid_rejection_attempt_factor(factor):
 def test_ge_rejects_non_boolean_duplicate_policy(policy):
     with pytest.raises(ValueError, match="duplicate phenotype policy"):
         _search_config(reject_duplicate_phenotypes=policy)
+
+
+def test_ge_default_config_is_canonical():
+    config = GESearchConfig()
+
+    assert config.population_size == 50
+    assert config.generations == 30
+    assert config.offspring_size == 50
+    assert config.effective_elite_size() == 15
+
+
+def test_ge_explicit_elite_size_controls_representatives():
+    config = GESearchConfig(
+        population_size=50,
+        genome_length=16,
+        generations=1,
+        offspring_size=50,
+        elite_size=10,
+    )
+
+    assert config.effective_elite_size() == 10
+
+
+@pytest.mark.parametrize("elite_size", [0, True, 60])
+def test_ge_rejects_invalid_explicit_elite_size(elite_size):
+    with pytest.raises(ValueError, match="elite size"):
+        GESearchConfig(
+            population_size=50,
+            genome_length=16,
+            generations=1,
+            offspring_size=50,
+            elite_size=elite_size,
+        )
 
 
 @pytest.mark.parametrize("field", ["population_size", "genome_length", "generations"])

@@ -19,6 +19,19 @@ equivalente está en `configs/moead-profile.json`.
 | `final_experiment.n_experiments` | 31 | número de semillas finales |
 | `final_experiment.seeds` | 0..30 | mismas 31 semillas reproducibles |
 
+## Defaults de GE y LLM
+
+| Parámetro | Valor | Significado |
+|---|---:|---|
+| `search_defaults.ge.population_size` | 50 | población GE por defecto |
+| `search_defaults.ge.generations` | 30 | generaciones GE por defecto |
+| `search_defaults.ge.offspring_size` | 50 | descendientes nuevos por generación |
+| `search_defaults.ge.elite_size` | 15 | mejores operadores aislados para representación |
+| `search_defaults.llamea.iterations` | 1500 | generaciones LLM por defecto |
+
+Cuando `offspring_size == population_size`, los representantes no quedan en
+cero: se aísla una élite de hasta 15 operadores de la población final.
+
 ## cardinalidad de pesos y Riesz energy
 
 En MOEA/D cada individuo pertenece a un subproblema asociado a un vector de

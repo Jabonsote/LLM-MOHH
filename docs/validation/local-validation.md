@@ -423,7 +423,8 @@ Fecha: 2026-12-04. Rama: `desarrollo/caracterizacion-01`. Python 3.12.2.
 
 La salida GE usa ahora el esquema `ge-run-2` e identifica Best/Middle/Worst
 mediante los índices explícitos de la élite: `0`, `(elite_size - 1)//2` y
-`elite_size - 1`; `elite_size` se deriva de población menos descendientes. El
+`elite_size - 1`; `elite_size` puede ser explícito o derivarse de población
+menos descendientes, con un máximo de 15 si los descendientes llenan la población. El
 verificador recalcula esos identificadores desde la población verificada y el
 config efectivo. Se conserva lectura compatible de `ge-run-1`. El cálculo de
 índices está centralizado y los módulos modificados permanecen bajo 150 líneas.
@@ -2745,3 +2746,30 @@ marco común.
 Quedan pendientes la fidelidad completa de trayectoria GE (RNG, población
 histórica, regeneración), la certificación de un sandbox de producción, el gate
 de cobertura de ramas `>=85%` y la aceptación formal del roadmap.
+
+## Defaults GE y LLM canónicos — 2026-12-08
+
+Se fijaron defaults de búsqueda en el perfil compartido y en los contratos de
+config:
+
+| Parámetro | Valor |
+|---|---:|
+| `ge.population_size` | 50 |
+| `ge.generations` | 30 |
+| `ge.offspring_size` | 50 |
+| `ge.elite_size` aislada | 15 |
+| `llamea.iterations` | 1500 |
+
+Cuando los descendientes llenan la población (`offspring_size ==
+population_size`), los representantes de élite usan hasta 15 operadores en
+lugar de cero. Las pruebas y configs de smoke conservan valores pequeños
+explícitos para evitar regresiones lentas.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest -q` | PASS: `1742` aprobadas, `129` omitidas |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS |
+| `uv run mypy` | PASS |
+| `mohh search ge run configs/ge-smoke.json` y `verify` | PASS en `/tmp/opencode/ge-default-smoke` |
+| Cobertura registrada | `92.90%` líneas, `81.03%` ramas en `/tmp/opencode/coverage-defaults.json` |

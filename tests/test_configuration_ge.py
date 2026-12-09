@@ -8,7 +8,12 @@ from mohh.configuration_ge import GEExperimentConfig
 def _mapping():
     return {
         "grammar": "grammars/test.bnf",
-        "search": {"population_size": 4, "genome_length": 8, "generations": 2},
+        "search": {
+            "population_size": 4,
+            "genome_length": 8,
+            "generations": 2,
+            "offspring_size": 2,
+        },
         "instances": [
             {
                 "id": "train-1",

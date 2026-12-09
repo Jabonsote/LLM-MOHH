@@ -721,7 +721,7 @@ def test_llamea_rejects_invalid_resume_iteration_limit(limit):
     with pytest.raises(ValueError, match="positive integer"):
         run_llamea(
             1,
-            LLaMEAConfig(),
+            LLaMEAConfig(iterations=1),
             generate=lambda candidate, _iteration: candidate,
             evaluate_cohort=_candidate_scores,
             candidate_fingerprint=repr,
@@ -767,7 +767,7 @@ def test_checkpoint_json_codec_rejects_non_string_keys_and_key_collisions():
 def test_llamea_checkpoint_state_rejects_inconsistent_fields(changes, message):
     state = run_llamea(
         2,
-        LLaMEAConfig(),
+        LLaMEAConfig(iterations=1),
         generate=lambda candidate, _iteration: candidate,
         evaluate_cohort=_candidate_scores,
         candidate_fingerprint=repr,
@@ -1257,7 +1257,7 @@ def test_invalid_generated_proposal_is_persisted_before_retry_budget_error():
 def test_llamea_uses_disabled_feedback_when_no_feedback_generator_is_given():
     result = run_llamea(
         1,
-        LLaMEAConfig(),
+        LLaMEAConfig(iterations=1),
         generate=lambda _candidate, _iteration: 0,
         evaluate_cohort=_candidate_scores,
         candidate_fingerprint=lambda candidate: repr(candidate),
@@ -1369,7 +1369,7 @@ def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite numeric score"):
         run_llamea(
             1,
-            LLaMEAConfig(),
+            LLaMEAConfig(iterations=1),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: ("bad",),
             candidate_fingerprint=lambda candidate: repr(candidate),
@@ -1378,7 +1378,7 @@ def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="numeric score"):
         run_llamea(
             1,
-            LLaMEAConfig(),
+            LLaMEAConfig(iterations=1),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: ("1",),
             candidate_fingerprint=lambda candidate: repr(candidate),
@@ -1389,7 +1389,7 @@ def test_llamea_rejects_cohort_with_wrong_number_of_scores():
     with pytest.raises(ValueError, match="one score per candidate"):
         run_llamea(
             1,
-            LLaMEAConfig(),
+            LLaMEAConfig(iterations=1),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: (1.0,),
             candidate_fingerprint=lambda candidate: repr(candidate),

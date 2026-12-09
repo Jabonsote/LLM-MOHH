@@ -25,7 +25,9 @@ El perfil MOEA/D canónico está documentado en `docs/moead-profile.md` y su
 JSON está en `configs/moead-profile.json`. Ese perfil fija `mu = lambda = 50`,
 `N = |w| = 50`, `generations = 300`, `elite_size = 15`, `crossover_probability
 = 1`, mutación apagada por defecto, pesos Riesz energy y las 31 semillas
-finales reproducibles.
+finales reproducibles. También fija los defaults de búsqueda GE:
+`population_size = 50`, `generations = 30`, `offspring_size = 50` y hasta 15
+operadores aislados; para LLaMEA fija `iterations = 1500`.
 
 ## Demostración sintética
 

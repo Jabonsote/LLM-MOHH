@@ -35,6 +35,10 @@ from mohh.search.ge import (
 
 
 def _search_config(**values):
+    values.setdefault("population_size", 6)
+    values.setdefault("genome_length", 16)
+    values.setdefault("generations", 2)
+    values.setdefault("offspring_size", 2)
     values.setdefault("reject_duplicate_phenotypes", False)
     return GESearchConfig(**values)
 

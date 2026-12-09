@@ -15,6 +15,10 @@ MOEAD_MUTATION_ENABLED = False
 MOEAD_MUTATION_PROBABILITY = 0.0
 MOEAD_WEIGHT_EPSILON = 1e-6
 MOEAD_ENERGY_SEED = 1
+GE_POPULATION_SIZE = 50
+GE_GENERATIONS = 30
+GE_OFFSPRING_SIZE = 50
+LLM_ITERATIONS = 1500
 FINAL_EXPERIMENT_SEEDS = tuple(range(31))
 
 
@@ -54,6 +58,17 @@ def moead_profile_payload() -> dict[str, Any]:
             "nominal-evaluations-5k": 5_000,
             "nominal-evaluations-15k": 15_000,
             "nominal-evaluations-25k": 25_000,
+        },
+        "search_defaults": {
+            "ge": {
+                "population_size": GE_POPULATION_SIZE,
+                "generations": GE_GENERATIONS,
+                "offspring_size": GE_OFFSPRING_SIZE,
+                "elite_size": MOEAD_ELITE_SIZE,
+            },
+            "llamea": {
+                "iterations": LLM_ITERATIONS,
+            },
         },
     }
 

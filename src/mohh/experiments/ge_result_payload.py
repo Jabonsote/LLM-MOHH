@@ -6,6 +6,7 @@ from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge import GESearchExperimentResult
 from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.ranking import RankingSnapshot
+from mohh.search.ge.configuration import GESearchConfig
 from mohh.search.ge.core import Individual
 
 
@@ -22,9 +23,7 @@ def result_payload(
     context = ranking.evaluation_context
     if context is None:
         raise ValueError("ranking snapshot is missing its evaluation context")
-    elite_size = (
-        config["search"]["population_size"] - config["search"]["offspring_size"]
-    )
+    elite_size = GESearchConfig(**config["search"]).effective_elite_size()
     best, middle, worst = search.elite_representatives(elite_size)
     representatives = {"Best": best, "Middle": middle, "Worst": worst}
     return {
