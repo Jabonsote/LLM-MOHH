@@ -200,3 +200,33 @@ Para un nuevo marco MOEA o generador:
 5. Añadir pruebas de budget/checkpoint y final-frame en los suites de
    MOEA/evaluación.
 6. Publicar POF con el mismo formato y validar línea por línea contra JSON.
+
+## Scripts
+
+Los scripts son interfaces delgadas: solo parsean argumentos y presentan
+resultados; la lógica científica vive en `src/mohh`.
+
+```bash
+# Generar un dataset mQAP sintético (familias uni y rl, muestreo LHS sobre
+# n en [10, 100], m en [2, 5] y rho en [-1, 1]).
+uv run python scripts/datasets/make_qap_dataset.py \
+  --samples-per-type 50 --seed 23453464 --outdir data/mqap
+
+# Construir el manifiesto de un split de instancias.
+uv run python scripts/datasets/build_manifest.py --help  # ver argumentos
+
+# Tablas de indicadores (hipervolumen y energía de Riesz) desde frentes .pof.
+uv run python scripts/analysis/analyze_pofs.py <pof_root> --out <dir>
+
+# Gates de calidad usados por CI.
+uv run python scripts/quality/check_code_size.py src/mohh --check
+uv run python scripts/quality/check_branch_coverage.py coverage.json --minimum 85
+
+# Caracterización contra el checkout de referencia.
+uv run python scripts/characterization/capture_rank.py --help
+```
+
+`make_qap_dataset.py` escribe una instancia por combinación muestreada con el
+mismo layout que los generadores C++ (`makeQAPuni.cc` / `makeQAPrl.cc`) más un
+`metadata.csv` con los parámetros LHS de cada archivo. No requiere dependencias
+nuevas: usa `numpy` y el `scipy` ya fijado por el lockfile.
