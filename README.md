@@ -63,19 +63,43 @@ object with `evaluate`, `n_var`, `n_obj` and `representation` can be registered.
 
 ### Dataset
 
-The bundled dataset (`data/mqap/mqap/`) contains KC instances split into
-`train/` and `test/`. Each family is parameterized by the number of facilities
-`n`, the number of objectives `K`, and the flow correlation (`rl` = real-like
-correlated, `un` = uniform). A split manifest is built with
-
-```bash
-uv run python scripts/datasets/build_manifest.py data/mqap/mqap out/manifest.json
-uv run mohh dataset-manifest out/manifest.json --root data/mqap/mqap
-uv run mohh dataset-verify out/manifest.json --root data/mqap/mqap
+```
+data/mqap/
+  kc/original/          22 original Knowles-Corne instances
+  generated/
+    train/              100 synthetic instances for training
+    test/               22 synthetic instances for final testing
+    test/hard/          4 scaled variants (K = 4, 5, 8, 10) of the hard case
 ```
 
-Synthetic instances can be generated with the LHS sampler described in
-Section 11.
+- **Original KC (22)**: 8 instances with `n = 10, K = 2`, 8 with `n = 20, K = 2`
+  and 6 with `n = 30, K = 3`, mixing the `uni` and `rl` families. These are the
+  public instances always used for testing.
+- **Generated train (100)**: drawn by Latin hypercube sampling over
+  `n in [10, 100]`, `K in [2, 5]` and `rho in [-1, 1]` (families `uni`/`rl`),
+  with deterministic seeds; 20 instances were moved from the old test split.
+- **Generated test (22)**: 10 instances with `K = 2`, 10 with `K = 3` (five
+  `uni` and five `rl` each) and 2 base instances of the hard configuration
+  (`n = 10`). The hard configuration, the smallest `n` with the largest flow
+  complexity, is scaled to `K = 4, 5, 8, 10` in `test/hard/`.
+
+`data/mqap/generated/README.md` documents the generator parameters, seeds and
+family equivalences in full. Manifests are built and verified with
+
+```bash
+uv run python scripts/datasets/build_manifest.py data/mqap/generated out/manifest.json
+uv run mohh dataset-manifest out/manifest.json --root data/mqap/generated
+uv run mohh dataset-verify out/manifest.json --root data/mqap/generated
+```
+
+Instances are consumed through `mohh.dataset_sampling`: by default 100% of the
+declared list, or a reproducible subset (`random` mini-batch of
+`round(fraction * N)`, or `incremental` nested prefixes) declared in the
+optional `dataset` block of any generator configuration:
+
+```json
+"dataset": {"mode": "random", "fraction": 0.5, "seed": 7}
+```
 
 ## 3. Architecture
 
@@ -280,9 +304,13 @@ The final evaluation can be resumed with
   mahalanobis and minkowski (with `p`).
 - **Inverted generational distance (IGD)**: distance from a reference front to
   the approximation (lower is better).
-- **Ranking**: per instance, hypervolume values are ordered descending and
-  ties receive the average rank (`ranking/positions.py`); the fitness of a
-  candidate is the mean rank across instances.
+- **Ranking**: per instance, indicator values are ordered (descending for HV,
+  ascending for Riesz) and ties receive the average rank
+  (`ranking/positions.py`); the fitness of a candidate is the mean rank across
+  instances. The fitness indicator is selectable through the MOEA
+  configuration key `ranking_indicator` (`hypervolume` by default, `riesz`
+  optional), and the choice is recorded in the ranking snapshot. The final
+  evaluation always reports both HV and Riesz energy.
 
 ## 11. Statistical analysis
 
@@ -300,14 +328,19 @@ The final evaluation can be resumed with
 
 ## 12. Extending the platform
 
-To add a new generator or MOEA:
+To add a new problem, generator or MOEA:
 
-1. Implement the MOEA contract in `moea/contracts.py` and declare capabilities
-   in `moea/pymoo_contracts.py` (or `moea/moead_contract.py` for a custom
-   algorithm).
-2. Register the adapter in `moea/composition.py` through `MoeaRegistration`.
-3. For a generator, implement the proposal loop under `search/<name>/` reusing
-   `evaluation/permutation.py` and `experiments/moea_runner.py`.
+1. **Problem**: implement the `Problem` contract (`problems/contracts.py`:
+   `n_var`, `n_obj`, `representation`, `evaluate`) and register the builder in
+   `problems/registry.py`. Readers for new file formats live under
+   `problems/` and return a registered problem.
+2. **MOEA**: implement the contract in `moea/contracts.py`, declare
+   capabilities in `moea/pymoo_contracts.py` (or a dedicated contract such as
+   `moea/moead_contract.py`) and register the adapter in
+   `moea/composition.py` through `MoeaRegistration`.
+3. **Generator**: implement the proposal loop under `search/<name>/` reusing
+   `evaluation/permutation.py`, `experiments/moea_runner.py` and
+   `dataset_sampling.py` for instance selection.
 4. Persist operators through the artifact store (`infrastructure/`), with a
    documented schema and content-addressed identity.
 5. Add validation, checkpoint and final-frame tests; publish POFs with the
@@ -337,6 +370,7 @@ uv run python scripts/quality/check_code_size.py src/mohh --check
 uv run python scripts/quality/check_branch_coverage.py coverage.json --minimum 85
 ```
 
-Integration tests that require the reference KC checkout are skipped when it is
-not available; tests requiring Docker are skipped when the daemon is not
-reachable.
+Integration tests that require the original KC instances are skipped when the
+dataset folder is not available; tests requiring Docker are skipped when the
+daemon is not reachable. See `DEVELOPMENT.md` for the architecture, extension
+guide, seeds and commit conventions.
