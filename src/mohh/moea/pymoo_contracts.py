@@ -12,18 +12,24 @@ from mohh.problems.contracts import Problem
 
 @dataclass(frozen=True)
 class PymooRunConfig:
-    """Common budget and population settings accepted by the adapter."""
+    """Common budget and population settings accepted by the adapter.
 
-    population_size: int = 100
+    ``population_size`` defaults to ``None`` so each pymoo algorithm keeps its
+    own default population (or derives it from its reference directions).
+    """
+
+    population_size: int | None = None
     generations: int = 3
     eliminate_duplicates: bool = True
     evaluation_budgets: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
-        if not _is_integer(self.population_size) or not _is_integer(self.generations):
-            raise ValueError("population_size and generations must be integers")
-        if self.population_size < 2:
-            raise ValueError("population_size must be at least 2")
+        if self.population_size is not None and (
+            not _is_integer(self.population_size) or self.population_size < 2
+        ):
+            raise ValueError("population_size must be an integer of at least 2")
+        if not _is_integer(self.generations):
+            raise ValueError("generations must be an integer")
         if self.generations < 1:
             raise ValueError("generations must be positive")
         if type(self.eliminate_duplicates) is not bool:

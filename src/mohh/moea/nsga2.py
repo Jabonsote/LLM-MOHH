@@ -41,12 +41,15 @@ def _build_nsga2(
     crossover: Crossover,
     mutation: Mutation,
 ) -> NSGA2:
+    options = {}
+    if config.population_size is not None:
+        options["pop_size"] = config.population_size
     return NSGA2(
-        pop_size=config.population_size,
         sampling=sampling,
         crossover=crossover,
         mutation=mutation,
         eliminate_duplicates=config.eliminate_duplicates,
+        **options,
     )
 
 

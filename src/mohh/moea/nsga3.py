@@ -47,13 +47,16 @@ def _build_nsga3(
     directions = np.asarray(typed.reference_directions, dtype=np.float64)
     if not len(directions):
         raise ValueError("NSGA-III requires reference directions")
+    options = {}
+    if config.population_size is not None:
+        options["pop_size"] = config.population_size
     return NSGA3(
         ref_dirs=directions,
-        pop_size=config.population_size,
         sampling=sampling,
         crossover=crossover,
         mutation=mutation,
         eliminate_duplicates=config.eliminate_duplicates,
+        **options,
     )
 
 

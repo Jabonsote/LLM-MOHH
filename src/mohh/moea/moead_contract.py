@@ -22,7 +22,7 @@ from mohh.problems.contracts import Problem
 
 @dataclass(frozen=True)
 class MoeadRunConfig(PymooRunConfig):
-    population_size: int | None = None  # type: ignore[assignment]
+    population_size: int | None = None
     generations: int = MOEAD_GENERATIONS
     eliminate_duplicates: None = None  # type: ignore[assignment]
     partitions: int | None = None

@@ -49,15 +49,18 @@ def _build_rvea(
     directions = np.asarray(typed.reference_directions, dtype=np.float64)
     if not len(directions):
         raise ValueError("RVEA requires reference directions")
+    options = {}
+    if config.population_size is not None:
+        options["pop_size"] = config.population_size
     return RVEA(
         ref_dirs=directions,
         alpha=typed.alpha,
         adapt_freq=typed.adapt_freq,
-        pop_size=config.population_size,
         sampling=sampling,
         crossover=crossover,
         mutation=mutation,
         eliminate_duplicates=config.eliminate_duplicates,
+        **options,
     )
 
 

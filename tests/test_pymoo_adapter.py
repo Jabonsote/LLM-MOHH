@@ -121,8 +121,8 @@ def test_run_rejects_ambiguous_seed(seed):
     [
         ({"population_size": 1}, "at least 2"),
         ({"generations": 0}, "positive"),
-        ({"population_size": 2.0}, "integers"),
-        ({"generations": True}, "integers"),
+        ({"population_size": 2.0}, "integer of at least 2"),
+        ({"generations": True}, "integer"),
         ({"eliminate_duplicates": 1}, "boolean"),
     ],
 )

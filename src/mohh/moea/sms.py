@@ -34,11 +34,14 @@ def _build_smsemoa(
     crossover: Crossover,
     mutation: Mutation,
 ) -> SMSEMOA:
+    options = {}
+    if config.population_size is not None:
+        options["pop_size"] = config.population_size
     return SMSEMOA(
-        pop_size=config.population_size,
         sampling=sampling,
         crossover=crossover,
         mutation=mutation,
+        **options,
     )
 
 

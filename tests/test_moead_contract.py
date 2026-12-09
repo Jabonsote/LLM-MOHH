@@ -274,7 +274,7 @@ def test_common_moea_result_rejects_boolean_counters_and_seed():
     for field in ("evaluations", "requested_generations", "seed"):
         invalid = dict(values)
         invalid[field] = True
-        with pytest.raises(ValueError, match="integers"):
+        with pytest.raises(ValueError, match="integer"):
             MoeaResult(**invalid)
 
 
@@ -347,7 +347,7 @@ def test_common_moea_result_rejects_non_numeric_or_non_finite_solutions(solution
 def test_pymoo_run_config_rejects_boolean_budgets(field):
     values = {"population_size": 2, "generations": 1}
     values[field] = True
-    with pytest.raises(ValueError, match="integers"):
+    with pytest.raises(ValueError, match="integer"):
         PymooRunConfig(**values)
 
 

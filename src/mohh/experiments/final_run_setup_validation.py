@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from math import comb
 
+from pymoo.operators.crossover.ox import OrderCrossover  # type: ignore[import-untyped]
+from pymoo.operators.mutation.inversion import InversionMutation  # type: ignore[import-untyped]
+
 from mohh.experiments.final_run_config import FinalRunConfig
 from mohh.experiments.final_run_setup_contracts import ResolvedFinalEvaluator
 from mohh.moea.pymoo_contracts import PymooRunConfig
@@ -53,11 +56,37 @@ def validate_paired_populations(
 
 
 def evaluator_population_size(config: PymooRunConfig, objective_count: int) -> int:
-    """Return explicit or reference-direction-derived population size."""
+    """Return the declared population or the evaluator's own default size."""
     size = config.population_size
     if size is not None:
         return size
     partitions = getattr(config, "partitions", None)
-    if type(partitions) is not int:
+    if type(partitions) is int:
+        return comb(partitions + objective_count - 1, objective_count - 1)
+    reference_directions = getattr(config, "reference_directions", ())
+    if reference_directions:
+        return len(reference_directions)
+    return _default_population(_registered_adapter(config), objective_count)
+
+
+def _registered_adapter(config: PymooRunConfig) -> object:
+    from mohh.moea.composition import default_moea_registry
+
+    registry = default_moea_registry()
+    for name in registry.names():
+        try:
+            return registry.build(name, config, OrderCrossover(), InversionMutation())
+        except TypeError:
+            continue
+    raise ValueError("cannot determine evaluator population size")
+
+
+def _default_population(algorithm: object, objective_count: int) -> int:
+    builder = getattr(algorithm, "_build_algorithm", None)
+    if not callable(builder):
         raise ValueError("cannot determine evaluator population size")
-    return comb(partitions + objective_count - 1, objective_count - 1)
+    resolved = builder()
+    size = getattr(resolved, "pop_size", None)
+    if type(size) is not int or size < 1:
+        raise ValueError("cannot determine evaluator population size")
+    return size

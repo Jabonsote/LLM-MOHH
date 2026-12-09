@@ -61,7 +61,7 @@ class PymooMoeaAdapter:
         solve_started = perf_counter_ns()
         checkpoint_recorder = (
             EvaluationBudgetRecorder(
-                self.config.evaluation_budgets, self.config.population_size
+                self.config.evaluation_budgets, _effective_population(algorithm)
             )
             if self.config.evaluation_budgets
             else None
@@ -90,6 +90,14 @@ class PymooMoeaAdapter:
     def _build_algorithm(self) -> Any:
         """Build the configured pymoo algorithm with the injected operators."""
         return self.factory(self.config, self.sampling, self.crossover, self.mutation)
+
+
+def _effective_population(algorithm: Any) -> int:
+    """Read the population size pymoo resolved, including its own defaults."""
+    size = getattr(algorithm, "pop_size", None)
+    if isinstance(size, bool) or not isinstance(size, Integral) or size < 1:
+        raise RuntimeError("pymoo returned an invalid population size")
+    return int(size)
 
 
 def _translate_result(
