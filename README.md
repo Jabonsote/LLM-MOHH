@@ -1,11 +1,331 @@
 # LLM-MOHH
 
-Plataforma experimental de operadores multiobjetivo. Dos generadores (GE con
-gramática BNF y LLaMEA con un LLM) producen operadores de cruce que se evalúan
-con un marco común: mismo fitness, mismo ranking, mismos MOEAs y mismas tablas
-de evaluación final.
+Experimental platform for the automated design and evaluation of multiobjective
+crossover operators. Two independent generators propose permutation crossover
+operators, which are then evaluated under a single shared protocol: the same
+fitness, the same ranking, the same MOEA adapters and the same final-evaluation
+tables.
 
-## Instalación y pruebas
+| Item | Value |
+|---|---|
+| Package | `llm-mohh` 0.1.0 |
+| Python | `>=3.11,<3.14` |
+| Runtime dependencies | `numpy>=2,<2.3`, `pymoo>=0.6.2,<0.7`, `rfc8785>=0.1.4,<1` |
+| CLI entry point | `mohh = mohh.cli:main` |
+| Test suite | `pytest`, branch coverage with a 90% line gate |
+
+## 1. Scientific scope
+
+The platform studies **crossover operators for permutation problems**. A
+candidate operator is a function
+
+```
+crossover(parent_a, parent_b, random_seed) -> (child_a, child_b)
+```
+
+that maps two parent permutations of the same length to two children, each a
+permutation of the same values. Every candidate is evaluated by embedding it in
+a multiobjective evolutionary algorithm (MOEA) and measuring the quality of the
+resulting Pareto front on a set of problem instances.
+
+Two generators produce candidates:
+
+- **GE (grammatical evolution)**: an evolutionary search over integer genomes
+  that a BNF grammar maps to a composition of trusted permutation primitives.
+- **LLaMEA (large language model evolutionary algorithm)**: an LLM proposes
+  Python source code for the operator, which is executed in a sandbox.
+
+Both generators persist their operators with content-addressed identity and
+submit them to the same final evaluation. The pipeline is summarized in
+Section 9.
+
+## 2. The multiobjective quadratic assignment problem (mQAP)
+
+The benchmark problem is the multiobjective quadratic assignment problem
+([Knowles and Corne](https://doi.org/10.1162/106365601750190398)). Given `n`
+facilities assigned to `n` locations by a permutation `π`, `K` flow matrices
+`F_k` and one distance matrix `D`, the objective vector is
+
+```
+f_k(π) = Σ_{i=1..n} Σ_{j=1..n} F_k[i, j] · D[π(i), π(j)],    k = 1..K
+```
+
+and the problem is to minimize all `K` objectives simultaneously
+(`src/mohh/problems/mqap.py`). A solution is valid only if `π` is a permutation
+of `{0, ..., n-1}`; objectives are computed in signed 64-bit integer arithmetic
+and the constructor rejects instances whose objective may overflow.
+
+Instances are read from Knowles–Corne text files (`src/mohh/problems/kc.py`):
+a header `facilities = n objectives = K ...`, the distance matrix, and one flow
+matrix per objective. The problem is exposed through the registry
+`default_problem_registry()` under the name `mqap`; any builder returning an
+object with `evaluate`, `n_var`, `n_obj` and `representation` can be registered.
+
+### Dataset
+
+The bundled dataset (`data/mqap/mqap/`) contains KC instances split into
+`train/` and `test/`. Each family is parameterized by the number of facilities
+`n`, the number of objectives `K`, and the flow correlation (`rl` = real-like
+correlated, `un` = uniform). A split manifest is built with
+
+```bash
+uv run python scripts/datasets/build_manifest.py data/mqap/mqap out/manifest.json
+uv run mohh dataset-manifest out/manifest.json --root data/mqap/mqap
+uv run mohh dataset-verify out/manifest.json --root data/mqap/mqap
+```
+
+Synthetic instances can be generated with the LHS sampler described in
+Section 11.
+
+## 3. Architecture
+
+The code follows a layered, dependency-inverted design: scientific logic lives
+in `src/mohh`, adapters wrap third-party libraries, and the CLI is a thin
+facade. A static test enforces an acyclic import graph and forbids scientific
+modules from importing the CLI.
+
+```
+src/mohh/
+  problems/        mQAP and KC reader, problem registry
+  operators/       permutation primitives (cx, pmx, ox) and registries
+  grammar/         BNF parsing, genome mapping, phenotype interpretation
+  moea/            MOEA adapters (MOEA/D, NSGA-II, NSGA-III, SMS-EMOA, RVEA)
+  ranking/         hypervolume ranking, historical archives, snapshots
+  evaluation/      shared evaluation contracts and final-frame protocol
+  experiments/     configured GE/LLaMEA runs and final evaluation orchestration
+  search/ge/       grammatical-evolution search scheme
+  search/llamea/   LLM-driven search scheme (prompts, proposals, feedback)
+  infrastructure/  LLM providers, sandbox, checkpoints, artifact stores
+  analysis/        descriptive statistics, bootstrap inference, POF indicators
+  indicators/      hypervolume and IGD
+  characterization/ operator characterization
+  telemetry/       immutable, ordered scientific events
+  adapters/        pymoo problem and operator adapters
+  cli*.py          command-line interface
+scripts/
+  analysis/        POF indicator tables
+  datasets/        mQAP dataset generator and split manifest
+  quality/         code-size and branch-coverage gates
+  characterization/ reference rank capture
+```
+
+## 4. Generators
+
+### 4.1 GE
+
+Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
+
+| Field | Canonical default | Source |
+|---|---|---|
+| `population_size` | 50 | `moea/profile.py` |
+| `generations` | 30 | `moea/profile.py` |
+| `offspring_size` | 50 | `moea/profile.py` |
+| `elite_size` | 15 | `moea/profile.py` |
+| `genome_length` | 16 | `search/ge/configuration.py` |
+| `tournament_size` | 2 | `search/ge/configuration.py` |
+| `crossover_probability` | 1.0 | `search/ge/configuration.py` |
+| `mutation_probability` | 0.05 | `search/ge/configuration.py` |
+| `codon_values` | 256 | `search/ge/configuration.py` |
+| `reject_duplicate_phenotypes` | true | `search/ge/configuration.py` |
+| `variation_profile` | `modern` | `search/ge/configuration.py` |
+
+The grammar is a BNF file (for example `configs/grammars/ge-smoke.bnf`). Each
+mapped phenotype is a tuple of primitive names interpreted by
+`interpret_permutation`, which produces the Python implementation used by the
+shared evaluator. GE persists its population, ranking, representatives
+(`Best`, `Middle`, `Worst`) and content-addressed operator artifacts, plus a
+versioned checkpoint per generation that supports resume.
+
+### 4.2 LLaMEA
+
+Configuration (`configs/fast-medium-llamea.json`,
+`configs/validation/llamea-local-experiment.json`):
+
+| Field | Canonical default | Notes |
+|---|---|---|
+| `iterations` | 1500 | `moea/profile.py` |
+| `accept_equal` | false | |
+| `generation_retries` | 0 | local configs use 2 |
+| `provider` | `ollama` | endpoint `http://127.0.0.1:11434` |
+| `model` | (config) | e.g. `qwen2.5-coder:7b-instruct`, `gpt-oss:20b` |
+| `temperature` | (config) | typically 0 |
+| `num_predict` | (config) | 512–4096 |
+| `think` | (config) | optional reasoning capture |
+| `max_requests` | (config) | provider request budget |
+| `feedback.policy` | `ranking` | |
+| `sandbox.max_seconds` | (config) | Docker or bubblewrap |
+
+The generator renders a strategy prompt (create or refine), calls the LLM, parses
+the returned Python source, and validates it before sandboxed execution. The
+provider ledger records every request, attempt and response; when the model
+emits reasoning text it is stored in the `thinking` field of the response
+artifact. The incumbent operator is persisted as a
+`llamea-permutation-source-1` artifact, and checkpoints allow resume.
+
+## 5. MOEAs
+
+`moead` is the default search MOEA. The registry (`moea/composition.py`,
+`moea/registry.py`) is injectable and any compatible pymoo algorithm can be
+registered without changing the core.
+
+| MOEA | Population | Key parameters | Reference |
+|---|---|---|---|
+| `moead` | 105 | Riesz-energy reference directions, ASF decomposition, `generations = 300`, `neighbors = 10`, `prob_neighbor_mating = 0.9`, mutation off, crossover probability 1.0, `elite_size = 15` | MOEA/D |
+| `nsga2` | pymoo default (100) | `generations`, `eliminate_duplicates` | NSGA-II |
+| `nsga3` | derived from `ref_dirs` | requires `reference_directions` | NSGA-III |
+| `smsemoa` | pymoo default (100) | `generations` | SMS-EMOA |
+| `rvea` | derived from `ref_dirs` | requires `reference_directions`, `alpha = 2.0`, `adapt_freq = 0.1` | RVEA |
+
+Non-MOEA/D adapters keep pymoo's own defaults for population size and options;
+only crossover and mutation are injected. Mutation is disabled by default and
+crossover probability is one for every MOEA in the final evaluation
+(`moea/profile.py`, `moea/pymoo_contracts.py`).
+
+## 6. Search schemes
+
+A search scheme is a generator plus an evaluator. Both schemes share the
+evaluator contract in `evaluation/permutation.py`
+(`evaluate_permutation_operator`, `evaluate_permutation_cohort`) and the
+configured MOEA runner in `experiments/moea_runner.py`.
+
+- **GE** (`mohh search ge`): generational loop over a population of genomes.
+  The evaluator ranks candidates against a historical archive of consolidated
+  fronts per instance and returns hypervolume ranks.
+- **LLaMEA** (`mohh search llamea`): (1+1) loop that proposes, evaluates and
+  accepts or rejects a candidate. Feedback is rendered from the ranking
+  artifact for the next prompt.
+
+Both persist checkpoints, operands and operators, and can be resumed.
+
+## 7. Module configurations
+
+Configurations are JSON files validated by strict parsers. Examples are under
+`configs/`:
+
+- `ge-smoke.json`, `fast-medium-ge.json`: GE search configuration (grammar,
+  search block, instances, MOEA, seed).
+- `llamea-local-experiment.json`, `fast-medium-llamea.json`: LLaMEA experiment
+  configuration (schema `llamea-experiment-1`).
+- `validation/final-full-smoke.json`: final evaluation configuration.
+- `moead-profile.json`: the canonical MOEA/D profile.
+- `grammars/*.bnf`: grammars for GE.
+
+The final evaluation configuration declares `dataset_root`, `manifest_path`,
+`dataset_split`, `instance_ids`, `candidates`, `evaluators`, `repetitions`,
+`budgets`, `sampling_configuration_id`, `paired_initial_population` and
+`provenance`. Paths of the dataset are resolved relative to `dataset_root`, and
+`manifest_path` relative to that root.
+
+## 8. Final evaluation
+
+All candidates (`ge`, `llamea`, `cx`, `pmx`) pass through one plan, one fitness
+and one table module (`experiments/final_evaluation.py`,
+`evaluation/final.py`).
+
+- **Single budget**: 50k = 52 500 evaluations (105 individuals × 500
+  generations), identical for every MOEA. Smaller smoke budgets (8, 16, 24) are
+  used in validation configurations.
+- **Seeds**: 31 repetitions (`FINAL_EXPERIMENT_SEEDS = 0..30`) with a paired
+  initial population per seed.
+- **Variation**: mutation disabled, crossover probability one.
+- **Frames**: `ge_vs_classics` (ge, cx, pmx), `llamea_vs_classics` (llamea, cx,
+  pmx), `llamea_vs_ge` (llamea, ge) and `all`.
+- **Normalization**: per-instance reference front, min–max bounds and a fixed
+  hypervolume reference point `1.1`.
+- **Outputs**: one result per budget and frame, consolidated and median fronts as
+  `.pof` files (`# N M` header, `f"{value:1.6e}"` rows), and a JSON frame payload
+  with bounds, diagnostics, fronts, scores and medians.
+
+Operator resolution is the only method-dependent step
+(`experiments/final_operator_resolver.py`): GE artifacts are interpreted from
+their phenotype, LLaMEA artifacts are executed in the sandbox.
+
+## 9. Pipeline example
+
+```bash
+# 0. Environment
+uv sync --locked --group dev
+
+# 1. Generate candidate operators
+uv run mohh search ge validate configs/fast-medium-ge.json
+uv run mohh search ge run configs/fast-medium-ge.json --output-dir fast/ge/run1
+
+uv run mohh search llamea validate configs/fast-medium-llamea.json
+MOHH_SANDBOX_BACKEND=docker uv run mohh search llamea run \
+  configs/fast-medium-llamea.json --output-dir fast/llm/run1
+
+# 2. Final evaluation over all candidates
+MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final validate fast/final.json
+MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run fast/final.json \
+  --output-dir fast/final \
+  --operator-artifact-dir fast/ge/run1 \
+  --operator-artifact-dir fast/llm/run1/<run-id>
+
+# 3. Indicator tables from the published .pof fronts
+uv run python scripts/analysis/analyze_pofs.py fast/final --out fast/final/analysis
+```
+
+The final evaluation can be resumed with
+`uv run mohh evaluate final resume <run_dir> --output-dir <out> --operator-artifact-dir ...`.
+
+## 10. Quality indicators
+
+- **Hypervolume (HV)**: volume of the objective space dominated by a front with
+  respect to a reference point (`indicators/`, `analysis/pof/indicators.py`).
+  Reference-point modes are `nadir`, `nadir_x1.1` (nadir + 10% of the range, the
+  default) and `fijo` (user-supplied vector). Higher is better.
+- **Riesz s-energy**: `E_s = Σ_{i<j} 1 / ||x_i - x_j||^s` over the normalized
+  front; lower values indicate a more uniform distribution. Supported metrics:
+  euclidean, cityblock, chebyshev, cosine, correlation, canberra, braycurtis,
+  mahalanobis and minkowski (with `p`).
+- **Inverted generational distance (IGD)**: distance from a reference front to
+  the approximation (lower is better).
+- **Ranking**: per instance, hypervolume values are ordered descending and
+  ties receive the average rank (`ranking/positions.py`); the fitness of a
+  candidate is the mean rank across instances.
+
+## 11. Statistical analysis
+
+- **Descriptive statistics** (`analysis/descriptive.py`): count, missing values,
+  mean, median, standard deviation, minimum, maximum and inclusive quartiles;
+  missing values are never treated as zero.
+- **Inference** (`analysis/inference.py`): percentile bootstrap confidence
+  interval of the mean, with configurable confidence (default 0.95), resamples
+  (default 2000) and seed (default 0). The procedure uses its own generator and
+  does not alter the scientific RNG state.
+- **Comparative tables**: per (problem, dimension, budget, MOEA, indicator) the
+  benchmark reference aggregates mean and standard deviation across runs, ranks
+  MOEAs by the mean, and optionally applies a one-sided Wilcoxon rank-sum test
+  at α = 0.05 against the best MOEA.
+
+## 12. Extending the platform
+
+To add a new generator or MOEA:
+
+1. Implement the MOEA contract in `moea/contracts.py` and declare capabilities
+   in `moea/pymoo_contracts.py` (or `moea/moead_contract.py` for a custom
+   algorithm).
+2. Register the adapter in `moea/composition.py` through `MoeaRegistration`.
+3. For a generator, implement the proposal loop under `search/<name>/` reusing
+   `evaluation/permutation.py` and `experiments/moea_runner.py`.
+4. Persist operators through the artifact store (`infrastructure/`), with a
+   documented schema and content-addressed identity.
+5. Add validation, checkpoint and final-frame tests; publish POFs with the
+   shared format.
+6. Document the configuration in this README and add an example under
+   `configs/`.
+
+## 13. Reproducibility and provenance
+
+- Fully determined by configuration, seeds and the lockfile.
+- Artifacts are append-only and content-addressed; each experiment index record
+  binds path, size and SHA-256, and `verify` checks identities, files and
+  unindexed content (`experiments/artifacts.py`).
+- The MOEA/D profile, canonical seeds and budgets are exported by
+  `moea/profile.py` and mirrored in `configs/moead-profile.json`.
+- Code provenance is captured per run as `code_sha256` and `lock_sha256`.
+
+## 14. Development
 
 ```bash
 uv sync --locked --group dev
@@ -13,81 +333,10 @@ uv run pytest -q
 uv run ruff check src scripts tests
 uv run ruff format --check src scripts tests
 uv run mypy
-```
-
-Dependencias: `numpy` y `pymoo`. El lockfile fija el entorno del proyecto.
-
-## Generadores
-
-- **GE** (`mohh search ge`): evoluciona genomas que mapean a composiciones de
-  primitivas de permutación mediante una gramática BNF.
-- **LLaMEA** (`mohh search llamea`): un LLM propone el código fuente del
-  operador y se evalúa en sandbox.
-
-Ambos guardan sus operadores con identidad por contenido
-(`operators/<sha256>.json`), al mejor individuo y checkpoints. Al final, cada
-operador se transforma a Python (GE interpreta su fenotipo, LLaMEA guarda la
-fuente) y se consume por el mismo resolver de evaluación final.
-
-## MOEAs
-
-`moead` es el MOEA por defecto. Usa el perfil canónico de
-`src/mohh/moea/profile.py`: direcciones Riesz energy, descomposición ASF,
-`mu = lambda = 50`, `elite_size = 15`, mutación apagada y cruce con probabilidad
-uno. Los demás MOEAs (`nsga2`, `nsga3`, `smsemoa`, `rvea`) conservan la
-población y los defaults de pymoo; solo se inyectan cruce y mutación.
-
-## Evaluación final
-
-Todos los candidatos (`ge`, `llamea`, `cx`, `pmx`) pasan por el mismo plan,
-el mismo fitness y el mismo módulo de tablas.
-
-- **Presupuesto único:** 50k = 52 500 evaluaciones (105 individuos × 500
-  generaciones), igual para todos los MOEAs.
-- **Semillas:** 31 corridas (`FINAL_EXPERIMENT_SEEDS = 0..30`), con la misma
-  población inicial por semilla.
-- **Variación:** mutación apagada y cruce con probabilidad uno.
-- **Marcos:** `ge_vs_classics`, `llamea_vs_classics`, `llamea_vs_ge`, `all`.
-- **Salidas:** frames por presupuesto, frentes consolidados y medianos en `.pof`
-  (encabezado `# N M`, filas `f"{num:1.6e}"`) y tablas de indicadores.
-
-```bash
-uv run mohh evaluate final validate <config.json>
-MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run <config.json> \
-  --output-dir <out> --operator-artifact-dir <dir-ge> --operator-artifact-dir <dir-llamea>
-uv run mohh evaluate final resume <run_dir> --output-dir <out> \
-  --operator-artifact-dir <dir-ge> --operator-artifact-dir <dir-llamea>
-```
-
-## Scripts
-
-Interfaces delgadas: solo parsean argumentos y presentan resultados; la lógica
-vive en `src/mohh`.
-
-```bash
-# Dataset mQAP sintético (familias uni/rl, muestreo LHS sobre n, m y rho).
-uv run python scripts/datasets/make_qap_dataset.py \
-  --samples-per-type 50 --seed 23453464 --outdir data/mqap
-
-# Manifiesto de un split de instancias.
-uv run python scripts/datasets/build_manifest.py <root> <output>
-
-# Tablas de indicadores (HV + Riesz) desde frentes .pof.
-uv run python scripts/analysis/analyze_pofs.py <pof_root> --out <dir>
-
-# Gates de calidad usados por CI.
 uv run python scripts/quality/check_code_size.py src/mohh --check
 uv run python scripts/quality/check_branch_coverage.py coverage.json --minimum 85
 ```
 
-`make_qap_dataset.py` escribe una instancia por combinación muestreada con el
-mismo layout que los generadores C++ de mQAP, más un `metadata.csv` con los
-parámetros de cada archivo.
-
-## Referencia
-
-La lógica científica sigue a
-[MOHH-Specialized-Operators](https://github.com/AdrianMP1/MOHH-Specialized-Operators):
-ranking por hipervolumen, frente consolidado y formato `.pof` idénticos, con las
-mejoras de modularidad, más algoritmos y separación de generadores de este
-repositorio.
+Integration tests that require the reference KC checkout are skipped when it is
+not available; tests requiring Docker are skipped when the daemon is not
+reachable.
