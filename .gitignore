@@ -69,6 +69,15 @@ credentials/
 /experimentos/
 /benchmarks/
 
+# Experimentos rápidos locales (no versionar)
+/fast/
+
+# Cobertura y artefactos de herramientas
+/.artifacts/
+/coverage.json
+/coverage-current.json
+/coverage.xml
+
 # Datos locales o generados
 /data/
 /datasets/
