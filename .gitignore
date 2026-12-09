@@ -137,6 +137,21 @@ slurm-*.err
 *.draft.md
 *_notes.md
 
+# Transcripts de sesiones y planes locales de desarrollo
+/PROJECT.md
+/SESSION*.md
+transcript*.md
+*_transcript.md
+/.commandcode/
+/plan/local/
+*_plan.md
+
+# XML y reportes de cobertura generados
+coverage*.json
+coverage.xml
+/coverage*/
+junit*.xml
+
 # Herramientas y archivos locales de trabajo
 .DS_Store
 .cache/
