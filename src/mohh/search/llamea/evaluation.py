@@ -12,6 +12,7 @@ from mohh.evaluation import (
 )
 from mohh.evaluation.permutation import MoeaRunner
 from mohh.evaluation.ranking_indicator import ranking_indicator as _ranking_indicator
+from mohh.parallel import parallel_map
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
 from mohh.search.llamea._evaluation_caches import CohortCaches, snapshot_cohort_state
@@ -37,13 +38,17 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         instances: Mapping[str, Problem],
         context: EvaluationContext,
         run_moea: MoeaRunner,
+        workers: int = 1,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
+        if type(workers) is not int or workers < 1:
+            raise ValueError("workers must be a positive integer")
         self._parse = parse
         self._instances = dict(instances)
         self._context = context
         self._run_moea = run_moea
+        self._workers = workers
         self._population_plan = getattr(run_moea, "population_plan", None)
         validate_cohort_population_plan(self._population_plan, run_moea, context)
         self._ledger = HistoricalRankingLedger(context, _ranking_indicator(run_moea))
@@ -56,9 +61,15 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         candidate_ids = validated_candidate_ids(cohort)
         self._caches.validate_fingerprints(cohort)
         results = tuple(
-            self._evaluate(subject)
-            for subject in cohort
-            if not self._ledger.contains(subject.candidate_id)
+            parallel_map(
+                self._evaluate,
+                tuple(
+                    subject
+                    for subject in cohort
+                    if not self._ledger.contains(subject.candidate_id)
+                ),
+                workers=self._workers,
+            )
         )
         snapshot = publish_cohort(
             self._ledger,
@@ -136,6 +147,7 @@ def permutation_cohort_evaluator(
     instances: Mapping[str, Problem],
     context: EvaluationContext,
     run_moea: MoeaRunner,
+    workers: int = 1,
 ) -> PermutationCohortEvaluator[Candidate]:
     """Build the stateful evaluator used by LLaMEA and other cohort searches."""
-    return PermutationCohortEvaluator(parse, instances, context, run_moea)
+    return PermutationCohortEvaluator(parse, instances, context, run_moea, workers)

@@ -35,12 +35,16 @@ class HistoricalPermutationEvaluator:
         context: EvaluationContext,
         run_moea: MoeaRunner,
         registry: PrimitiveRegistry | None = None,
+        workers: int = 1,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
+        if type(workers) is not int or workers < 1:
+            raise ValueError("workers must be a positive integer")
         self._instances = dict(instances)
         self._context = context
         self._run_moea = run_moea
+        self._workers = workers
         self._population_plan_id = getattr(run_moea, "population_plan_id", None)
         self._population_plan = getattr(run_moea, "population_plan", None)
         self._registry = registry
@@ -58,6 +62,7 @@ class HistoricalPermutationEvaluator:
             self._context,
             self._run_moea,
             self._registry,
+            self._workers,
         )
         cohort = tuple(item.candidate_id for item in population)
         if pending:

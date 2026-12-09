@@ -58,6 +58,7 @@ def run_configured_ge(
         population_plan=population_plan,
         search_split=search_split,
         repetition=repetition,
+        workers=search.workers,
     )
     result = run_ge(
         grammar,
@@ -101,6 +102,7 @@ def resume_configured_ge(
         population_plan=population_plan,
         search_split=search_split,
         repetition=repetition,
+        workers=search.workers,
     )
     result = resume_ge(
         grammar,

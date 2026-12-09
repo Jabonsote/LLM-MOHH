@@ -120,7 +120,9 @@ def build_permutation_evaluator(
             function_name=candidate.function_name,
         )
 
-    return permutation_cohort_evaluator(parse, problems, context, runner)
+    return permutation_cohort_evaluator(
+        parse, problems, context, runner, config.search.workers
+    )
 
 
 def _is_sha256(value: object) -> bool:

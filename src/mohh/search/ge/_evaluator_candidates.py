@@ -1,12 +1,14 @@
 """Candidate validation and pending evaluation for the GE historical evaluator."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 from mohh.evaluation import EvaluationContext
 from mohh.evaluation.contracts import EvaluationResult
 from mohh.evaluation.permutation import MoeaRunner, evaluate_permutation_operator
 from mohh.grammar import interpret_permutation
+from mohh.operators.permutation import PairOperator
 from mohh.operators.primitives import PrimitiveRegistry
+from mohh.parallel import parallel_map
 from mohh.problems.contracts import Problem
 from mohh.search.ge.core import Individual
 
@@ -38,10 +40,29 @@ def pending_results(
     context: EvaluationContext,
     run_moea: MoeaRunner,
     registry: PrimitiveRegistry | None,
+    workers: int = 1,
 ) -> PendingResults:
     """Evaluate only candidates whose genome is not already cached."""
-    pending: list[EvaluationResult] = []
-    identities: dict[str, tuple[int, ...]] = {}
+    pending = [
+        (item, operator)
+        for item, operator in _pending_operators(population, genomes, registry)
+    ]
+    identities = {item.candidate_id: item.genome for item, _ in pending}
+    results = parallel_map(
+        lambda pair: evaluate_permutation_operator(
+            pair[0].candidate_id, pair[1], instances, context, run_moea
+        ),
+        pending,
+        workers=workers,
+    )
+    return list(results), identities
+
+
+def _pending_operators(
+    population: tuple[Individual, ...],
+    genomes: Mapping[str, tuple[int, ...]],
+    registry: PrimitiveRegistry | None,
+) -> Iterator[tuple[Individual, PairOperator]]:
     for item in population:
         candidate_id = item.candidate_id
         cached = genomes.get(candidate_id)
@@ -49,13 +70,7 @@ def pending_results(
             if cached != item.genome:
                 raise ValueError("candidate identity was reused for another genome")
             continue
-        operator = interpret_permutation(
-            item.mapping.phenotype, registry
-        ).implementation
-        pending.append(
-            evaluate_permutation_operator(
-                candidate_id, operator, instances, context, run_moea
-            )
+        yield (
+            item,
+            interpret_permutation(item.mapping.phenotype, registry).implementation,
         )
-        identities[candidate_id] = item.genome
-    return pending, identities

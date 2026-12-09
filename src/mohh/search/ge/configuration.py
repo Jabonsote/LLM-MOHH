@@ -27,6 +27,7 @@ class GESearchConfig:
     rejection_attempt_factor: int = 30
     reject_duplicate_phenotypes: bool = True
     variation_profile: str = "modern"
+    workers: int = 1
 
     def __post_init__(self) -> None:
         _validate_dimensions(self)
@@ -76,6 +77,8 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         or config.variation_profile not in VARIATION_PROFILES
     ):
         raise ValueError("GE variation profile is unsupported")
+    if type(config.workers) is not int or config.workers < 1:
+        raise ValueError("workers must be a positive integer")
 
 
 def _validate_probabilities(config: GESearchConfig) -> None:

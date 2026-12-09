@@ -39,6 +39,7 @@ _ROOT_KEYS = {
     "paired_initial_population",
     "provenance",
 }
+_OPTIONAL_ROOT_KEYS = {"workers"}
 _SAMPLERS = {
     "morales-random-keys-seeded-v1",
     "permutation-random-unique-v1",
@@ -49,7 +50,7 @@ def parse_final_run_config(value: Mapping[str, Any]) -> FinalRunConfig:
     """Parse fields and nested dimensions without reading external files."""
     require_object(value, "configuration")
     reject_secrets(value)
-    require_exact_keys(value, _ROOT_KEYS, set(), "configuration")
+    require_exact_keys(value, _ROOT_KEYS, _OPTIONAL_ROOT_KEYS, "configuration")
     split = required_string(value, "dataset_split", "configuration")
     if split not in {"test", "synthetic"}:
         raise ValueError("dataset_split must be 'test' or 'synthetic'")
@@ -63,6 +64,9 @@ def parse_final_run_config(value: Mapping[str, Any]) -> FinalRunConfig:
         raise ValueError(
             f"sampling_configuration_id must be one of {sorted(_SAMPLERS)}"
         )
+    workers = value.get("workers", 1)
+    if type(workers) is not int or workers < 1:
+        raise ValueError("workers must be a positive integer")
     return FinalRunConfig(
         dataset_root=required_string(value, "dataset_root", "configuration"),
         manifest_path=required_string(value, "manifest_path", "configuration"),
@@ -75,4 +79,5 @@ def parse_final_run_config(value: Mapping[str, Any]) -> FinalRunConfig:
         sampling_configuration_id=sampling_id,
         paired_initial_population=paired,
         provenance=freeze_object(value["provenance"], "provenance"),
+        workers=workers,
     )
