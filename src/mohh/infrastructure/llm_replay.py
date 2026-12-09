@@ -130,6 +130,7 @@ def _response_record(item: LlmResponse) -> dict[str, object]:
         "input_tokens": item.input_tokens,
         "output_tokens": item.output_tokens,
         "latency_ms": item.latency_ms,
+        "thinking": item.thinking,
         "cost": None
         if cost is None
         else {"amount": cost.amount, "currency": cost.currency, "basis": cost.basis},

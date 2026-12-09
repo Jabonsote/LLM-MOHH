@@ -48,6 +48,7 @@ def attempt_payloads(
         "response_id": response.response_id,
         "cost": _cost_payload(response.cost),
         "error": _error_payload(response.error),
+        "thinking": response.thinking,
     }
     return attempt, recorded_response
 

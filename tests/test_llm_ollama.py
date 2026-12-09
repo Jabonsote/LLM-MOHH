@@ -4,7 +4,12 @@ import json
 
 import pytest
 
-from mohh.infrastructure.llm import LlmProviderError, LlmRequest, OllamaProvider
+from mohh.infrastructure.llm import (
+    LlmProviderError,
+    LlmRequest,
+    LlmResponse,
+    OllamaProvider,
+)
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 
 
@@ -124,3 +129,47 @@ def test_ollama_adapter_records_server_failures(monkeypatch):
 
     assert provider.attempt_records[0].status == "error"
     assert provider.attempt_records[0].error is not None
+
+
+def test_ollama_adapter_captures_thinking_field(monkeypatch):
+    payload = {
+        "model": "small-local",
+        "response": "CX",
+        "thinking": "consider both parents",
+        "prompt_eval_count": 12,
+        "eval_count": 2,
+        "created_at": "local-response-2",
+    }
+
+    def fake_urlopen(request, timeout):
+        return _Response(payload)
+
+    monkeypatch.setattr("mohh.infrastructure.llm_ollama.urlopen", fake_urlopen)
+    provider = OllamaProvider("small-local")
+
+    response = provider.complete(LlmRequest("choose CX", "small-local", "think-1"))
+
+    assert response.thinking == "consider both parents"
+
+
+def test_ollama_adapter_treats_missing_thinking_as_none(monkeypatch):
+    payload = {
+        "model": "small-local",
+        "response": "CX",
+        "created_at": "local-response-3",
+    }
+
+    def fake_urlopen(request, timeout):
+        return _Response(payload)
+
+    monkeypatch.setattr("mohh.infrastructure.llm_ollama.urlopen", fake_urlopen)
+    provider = OllamaProvider("small-local")
+
+    response = provider.complete(LlmRequest("choose CX", "small-local", "think-2"))
+
+    assert response.thinking is None
+
+
+def test_llm_response_rejects_non_string_thinking():
+    with pytest.raises(ValueError, match="thinking"):
+        LlmResponse("text", "local-model", thinking=42)  # type: ignore[arg-type]

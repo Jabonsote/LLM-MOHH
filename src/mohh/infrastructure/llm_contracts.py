@@ -65,12 +65,15 @@ class LlmResponse:
     response_id: str | None = None
     error: LlmError | None = None
     cost: CostUsage | None = None
+    thinking: str | None = None
 
     def __post_init__(self) -> None:
         validate_response_header(self.text, self.model, self.tokens)
         TokenUsage(self.input_tokens, self.output_tokens)
         if self.parameters is not None:
             validate_parameters(self.parameters)
+        if self.thinking is not None and not isinstance(self.thinking, str):
+            raise ValueError("LLM response thinking must be a string")
         validate_response_identity_fields(
             self.request_id,
             self.prompt_sha256,

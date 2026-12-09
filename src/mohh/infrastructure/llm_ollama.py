@@ -93,6 +93,7 @@ class OllamaProvider(RecordingProvider):
             output_tokens=_optional_count(payload.get("eval_count")),
             latency_ms=(time.monotonic() - started) * 1000,
             response_id=str(payload.get("created_at", request.request_id)),
+            thinking=_optional_text(payload.get("thinking")),
         )
 
     def _failure(
@@ -112,3 +113,7 @@ class OllamaProvider(RecordingProvider):
 
 def _optional_count(value: object) -> int | None:
     return value if type(value) is int and value >= 0 else None
+
+
+def _optional_text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
