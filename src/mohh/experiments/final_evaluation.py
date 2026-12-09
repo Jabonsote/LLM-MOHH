@@ -1,6 +1,6 @@
 """Persistence adapters for immutable final-evaluation snapshots."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from hashlib import sha256
 from typing import Any
 
@@ -18,6 +18,7 @@ from mohh.experiments.final_artifact_payloads import (
     json_bytes,
     raw_observations_payload,
 )
+from mohh.experiments.final_pof import final_pof_artifacts
 from mohh.experiments.store import ExperimentRun
 
 
@@ -39,6 +40,7 @@ def publish_final_evaluation(
         "final-observations.json",
         json_bytes(raw_observations_payload(observations)),
     )
+    _publish_final_pof(run, frames.values())
     return tuple(
         run.write_artifact(
             "results",
@@ -73,6 +75,7 @@ def publish_final_evaluation_series(
         run.write_artifact(
             "raw", "final-evaluation-plan.json", json_bytes(final_plan_payload(plan))
         )
+    _publish_final_pof(run, frames.values())
     published = []
     for (budget_id, frame_id), frame in sorted(frames.items()):
         budget_hash = sha256(budget_id.encode()).hexdigest()[:12]
@@ -115,6 +118,12 @@ def publish_partial_final_evaluation(
         ),
     )
     return raw_record, plan_record, checkpoint_record
+
+
+def _publish_final_pof(run: ExperimentRun, frames: Iterable[FinalFrameResult]) -> None:
+    for frame in sorted(frames, key=lambda item: (item.frame_id, item.budget_id)):
+        for name, content in final_pof_artifacts(frame):
+            run.write_artifact("results", name, content)
 
 
 def _validate_frame_bindings(

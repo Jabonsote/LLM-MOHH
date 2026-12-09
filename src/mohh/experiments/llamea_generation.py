@@ -38,6 +38,9 @@ def build_provider_factories(
         "openai-compatible": lambda settings: OpenAICompatibleProvider(
             settings.endpoint or "http://127.0.0.1:8000/v1"
         ),
+        "strata": lambda settings: OpenAICompatibleProvider(
+            settings.endpoint or "http://127.0.0.1:8080/v1"
+        ),
         "vllm": lambda settings: OpenAICompatibleProvider(
             settings.endpoint or "http://127.0.0.1:8000/v1"
         ),
