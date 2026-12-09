@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from scripts.check_code_size import collect
+from scripts.quality.check_code_size import collect
 
 
 def test_collect_reports_modules_and_definitions(tmp_path: Path):

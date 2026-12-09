@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from mohh.problems.kc import load_kc
-from scripts.mqap.build_manifest import entries
+from scripts.datasets.build_manifest import entries
 
 
 def test_kc_loader_reads_realistic_header_and_matrices(tmp_path: Path):
