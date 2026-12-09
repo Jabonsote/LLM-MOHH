@@ -2715,3 +2715,33 @@ marcos `all`, `llamea_vs_classics` y `llamea_vs_ge` se publicaron; el marco
 `ge_vs_classics` quedó diagnosticado como `invalid_zero_width_scale` en ambos
 objetivos. El resultado no se declara aceptado: el adaptador Docker es evidencia
 local y el caso degenerado requiere revisión.
+
+## Perfil MOEA/D canónico — 2026-12-08
+
+Se consolidó un perfil común para `moead` en búsqueda y evaluación final:
+`N = |w| = 50`, `mu = lambda = 50`, `elite_size = 15`, `generations = 300`,
+`neighbors = 10`, `prob_neighbor_mating = 0.9`, `crossover_probability = 1.0`,
+mutación apagada por defecto y solo opcional. Los pesos usan Riesz energy con
+semilla canónica `1`, cardinalidad independiente del número de objetivos y
+proyección al símplex unitario. La ASF/Tchebycheff usa
+`max_i |f_i - z_i| / w_i` con `w_i = max(w_i, 10^{-6})`.
+
+La evaluación final dejó de aceptar representantes `Middle` y `Worst`; solo
+`Best` forma parte del protocolo final. Las 31 semillas canónicas `0..30` se
+persisten en JSON como `moead_profile` y `canonical_final_experiment_seeds`.
+NSGA-II y SMS-EMOA tienen pruebas de captura por presupuestos dentro del mismo
+marco común.
+
+| Comprobación | Resultado |
+|---|---|
+| `uv run pytest -q` | PASS: `1583` aprobadas, `129` omitidas |
+| `uv run ruff check src scripts tests` | PASS |
+| `uv run ruff format --check src scripts tests` | PASS |
+| `uv run mypy` | PASS |
+| `mohh search ge run configs/ge-smoke.json` y `verify` | PASS; artefacto GE con `moead_profile` |
+| `mohh evaluate final run configs/validation/final-full-smoke.json` con Docker | PASS: `completed`, `48` observaciones y `12` frames |
+| Cobertura registrada | `92.43%` líneas, `79.55%` ramas en `/tmp/opencode/coverage-profile2.json` |
+
+Quedan pendientes la fidelidad completa de trayectoria GE (RNG, población
+histórica, regeneración), la certificación de un sandbox de producción, el gate
+de cobertura de ramas `>=85%` y la aceptación formal del roadmap.
