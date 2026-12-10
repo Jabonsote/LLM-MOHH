@@ -78,9 +78,10 @@ def choose_proposal_strategy(
     digest = sha256(f"llamea-create-refine-v1:{seed}:{iteration}".encode()).digest()
     create = digest[0] & 1 == 1
     if decay and horizon:
-        exploration = 0.5 * (1.0 - float(decay)) + 0.5 * float(decay) * (
-            horizon - min(iteration, horizon)
-        ) / horizon
+        exploration = (
+            0.5 * (1.0 - float(decay))
+            + 0.5 * float(decay) * (horizon - min(iteration, horizon)) / horizon
+        )
         threshold = int(exploration * (2**32))
         create = int.from_bytes(digest[:4], "big") < threshold
     return "create" if create else "refine"
