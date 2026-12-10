@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from mohh.configuration_llamea import LLaMEAExperimentConfig
+from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.experiments.llamea_experiment_search import (
     build_search_evaluator,
     run_search,

@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 from mohh.experiments.ge_run_documents import contained_file, read_object
 from mohh.identity import config_id
 from mohh.infrastructure.checkpoints import CheckpointIdentity

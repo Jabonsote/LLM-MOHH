@@ -4,7 +4,7 @@ import platform
 from collections.abc import Mapping
 from typing import Any
 
-from mohh.configuration_llamea import LLaMEAExperimentConfig
+from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.experiments.llamea_context import instance_identities
 from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
 from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload

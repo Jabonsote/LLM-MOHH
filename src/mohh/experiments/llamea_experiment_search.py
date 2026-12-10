@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
-from mohh.configuration_llamea import LLaMEAExperimentConfig
+from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.experiments.llamea_context import (
     build_permutation_evaluator,
     evaluation_context,

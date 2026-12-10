@@ -5,7 +5,7 @@ from numpy.typing import NDArray
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.mutation import profile_mutation
 from mohh.moea.registry import MoeaRegistry

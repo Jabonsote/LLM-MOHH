@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping
 
-from mohh.configuration_llamea import LLaMEAExperimentConfig
+from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.infrastructure.llm_ollama import OllamaProvider
 from mohh.infrastructure.llm_openai_compatible import OpenAICompatibleProvider
 from mohh.infrastructure.model_management import (

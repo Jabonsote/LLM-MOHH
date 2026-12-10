@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.evaluation.contracts import EvaluationContext
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.experiments.ge_composition import moea_budget_id

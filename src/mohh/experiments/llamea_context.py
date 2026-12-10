@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from mohh.configuration_llamea import LLaMEAExperimentConfig
+from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.moea_runner import ConfiguredMoeaRunner
 from mohh.identity import config_id

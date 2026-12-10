@@ -3,14 +3,14 @@
 from collections.abc import Mapping
 from typing import Any
 
-from mohh.configuration_llamea_instances import _build_instances
-from mohh.configuration_llamea_json import mapping as _mapping
-from mohh.configuration_llamea_json import require_keys as _require_keys
-from mohh.configuration_llamea_parsing import build_component as _build_component
-from mohh.configuration_llamea_parsing import build_generation as _build_generation
-from mohh.configuration_llamea_parsing import build_sandbox as _build_sandbox
-from mohh.configuration_llamea_parsing import build_search as _build_search
-from mohh.configuration_llamea_parsing import (
+from mohh.configuration.llamea_instances import _build_instances
+from mohh.configuration.llamea_json import mapping as _mapping
+from mohh.configuration.llamea_json import require_keys as _require_keys
+from mohh.configuration.llamea_parsing import build_component as _build_component
+from mohh.configuration.llamea_parsing import build_generation as _build_generation
+from mohh.configuration.llamea_parsing import build_sandbox as _build_sandbox
+from mohh.configuration.llamea_parsing import build_search as _build_search
+from mohh.configuration.llamea_parsing import (
     build_strong_priors as _build_strong_priors,
 )
 from mohh.dataset_sampling import DatasetSelection

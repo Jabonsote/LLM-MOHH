@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 from mohh.experiments.ge_configuration import resolve_moea_configuration
 from mohh.experiments.ge_resume_checkpoint import latest_snapshot
 from mohh.grammar import Grammar, parse_bnf

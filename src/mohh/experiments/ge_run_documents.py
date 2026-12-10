@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 from mohh.identity import config_id
 from mohh.problems import default_problem_registry
 

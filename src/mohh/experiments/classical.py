@@ -9,7 +9,7 @@ import numpy as np
 
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration import DemoConfig
-from mohh.configuration_models import BudgetConfig, ComponentConfig, ExperimentConfig
+from mohh.configuration.models import BudgetConfig, ComponentConfig, ExperimentConfig
 from mohh.datasets_registry import load_verified_instance
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.identity import config_id, experiment_id

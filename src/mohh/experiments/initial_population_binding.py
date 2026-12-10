@@ -6,7 +6,7 @@ from math import comb
 import numpy as np
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.moea.initial_population import FixedPopulationSampling
 from mohh.moea.registry import MoeaRegistry

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 from mohh.experiments.ge_operator_artifacts import publish_ge_operator_artifacts
 from mohh.experiments.ge_verification import artifact_hash
 from mohh.infrastructure.checkpoints import (

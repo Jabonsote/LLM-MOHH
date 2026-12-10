@@ -1,7 +1,7 @@
 """Concrete MOEA composition kept outside the registry contract."""
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.moea.contracts import Moea
 from mohh.moea.moead_contract import MoeadRunConfig, moead_adapter
 from mohh.moea.mutation import profile_mutation

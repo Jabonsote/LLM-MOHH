@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 from mohh.storage import write_new_bytes, write_new_text
 
 

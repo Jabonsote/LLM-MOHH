@@ -6,9 +6,9 @@ from pathlib import Path
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.cli_io import load_json
-from mohh.configuration_ge import GEExperimentConfig
-from mohh.configuration_models import ComponentConfig
+from mohh.cli.io import load_json
+from mohh.configuration.ge import GEExperimentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.grammar import Grammar, parse_bnf
 from mohh.grammar.validation import validate_grammar
 from mohh.moea import default_moea_registry
