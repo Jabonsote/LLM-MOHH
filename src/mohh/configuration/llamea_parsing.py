@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from mohh.configuration_llamea_json import (
+from mohh.configuration.llamea_json import (
     freeze_json,
     mapping,
     require_keys,
     required_text,
     thaw_json,
 )
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.infrastructure.sandbox import SandboxPolicy
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig

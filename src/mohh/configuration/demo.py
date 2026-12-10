@@ -3,7 +3,7 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from mohh.configuration_models import (
+from mohh.configuration.models import (
     BudgetConfig,
     ComponentConfig,
     ExecutionConfig,

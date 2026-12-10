@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mohh.cli import main
+from mohh.cli.main import main
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge_verification import artifact_hash, verify_run
 from mohh.identity import config_id
@@ -236,7 +236,7 @@ def test_ge_cli_rejects_existing_output_directory(tmp_path):
 def test_ge_cli_persists_failed_status_without_accepting_partial_run(
     tmp_path, monkeypatch
 ):
-    import mohh.cli_ge as cli_ge
+    import mohh.cli.ge as cli_ge
 
     config = _configuration(tmp_path)
     output = tmp_path / "failed-run"

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from mohh.configuration_llamea import (
+from mohh.configuration.llamea import (
     LLaMEAExperimentConfig,
     load_llamea_experiment_config,
 )

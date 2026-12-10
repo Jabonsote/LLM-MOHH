@@ -11,33 +11,33 @@ from mohh._llamea_experiment_parsing import (
     parse_experiment_fields,
     validate_experiment_fields,
 )
-from mohh.configuration_llamea_instances import (
+from mohh.configuration.llamea_instances import (
     LLaMEAInstanceConfig as LLaMEAInstanceConfig,
 )
-from mohh.configuration_llamea_instances import _validate_instances
-from mohh.configuration_llamea_parsing import (
+from mohh.configuration.llamea_instances import _validate_instances
+from mohh.configuration.llamea_parsing import (
     component_mapping as _component_mapping,
 )
-from mohh.configuration_llamea_sources import read_source_file
-from mohh.configuration_llamea_validation import (
+from mohh.configuration.llamea_sources import read_source_file
+from mohh.configuration.llamea_validation import (
     validate_execution as _validate_execution,
 )
-from mohh.configuration_llamea_validation import (
+from mohh.configuration.llamea_validation import (
     validate_ledger_filename as _validate_ledger_filename,
 )
-from mohh.configuration_llamea_validation import (
+from mohh.configuration.llamea_validation import (
     validate_moea_exercises_operator as _validate_moea_exercises_operator,
 )
-from mohh.configuration_llamea_validation import (
+from mohh.configuration.llamea_validation import (
     validate_policies as _validate_policies,
 )
-from mohh.configuration_llamea_validation import (
+from mohh.configuration.llamea_validation import (
     validate_relative_source_path as _validate_relative_source_path,
 )
-from mohh.configuration_llamea_validation import (
+from mohh.configuration.llamea_validation import (
     validate_strong_priors as _validate_strong_priors,
 )
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.dataset_sampling import DatasetSelection, select_instances
 from mohh.infrastructure.sandbox import SandboxPolicy
 from mohh.search.llamea.generation_config import LlmGenerationConfig

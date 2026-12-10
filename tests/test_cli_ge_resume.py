@@ -6,14 +6,14 @@ import json
 import pytest
 from test_cli_ge import _configuration, _latest_checkpoint
 
-from mohh.cli import main
+from mohh.cli.main import main
 from mohh.experiments.ge_verification import verify_run
 from mohh.identity import config_id
 from mohh.infrastructure.checkpoints.codec import digest, encode
 
 
 def _interrupt_after_checkpoint(monkeypatch, checkpoint_generation=1):
-    from mohh import cli_ge
+    from mohh.cli import ge as cli_ge
 
     run = cli_ge.run_configured_ge
 

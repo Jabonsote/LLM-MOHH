@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any
 
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.dataset_sampling import DatasetSelection
 from mohh.search.ge import GESearchConfig
 

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.dataset_sampling import DatasetSelection, select_instances
 from mohh.identity import config_id
 from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
@@ -43,7 +43,7 @@ class GEExperimentConfig:
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> "GEExperimentConfig":
-        from mohh.configuration_ge_validation import parse_configuration
+        from mohh.configuration.ge_validation import parse_configuration
 
         grammar, search, instances, moea, context_id, seed, selection = (
             parse_configuration(value)
@@ -85,7 +85,7 @@ class GEExperimentConfig:
     def resolved(
         self, grammar_sha256: str, registry: "MoeaRegistry | None" = None
     ) -> dict[str, Any]:
-        from mohh.configuration_ge_validation import _component_dict
+        from mohh.configuration.ge_validation import _component_dict
 
         selected_registry = registry
         if selected_registry is None:

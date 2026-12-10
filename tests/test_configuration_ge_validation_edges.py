@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from mohh.configuration_ge_validation import parse_configuration
+from mohh.configuration.ge_validation import parse_configuration
 
 
 def _valid_mapping():

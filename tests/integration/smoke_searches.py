@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge import moea_budget_id, run_configured_ge
 from mohh.grammar import interpret_permutation, parse_bnf

@@ -142,7 +142,7 @@ def test_cli_writes_a_synthetic_manifest(tmp_path):
         [
             sys.executable,
             "-c",
-            "from mohh.cli import main; main()",
+            "from mohh.cli.main import main; main()",
             "demo",
             "--operator",
             "pmx",
@@ -163,7 +163,7 @@ def test_cli_writes_a_synthetic_manifest(tmp_path):
 def test_cli_validates_and_runs_config(tmp_path):
     config = tmp_path / "config.json"
     config.write_text('{"operator":"pmx","generations":2}', encoding="utf-8")
-    command = [sys.executable, "-c", "from mohh.cli import main; main()"]
+    command = [sys.executable, "-c", "from mohh.cli.main import main; main()"]
     validated = subprocess.run(
         [*command, "validate", str(config)], capture_output=True, text=True, check=True
     )

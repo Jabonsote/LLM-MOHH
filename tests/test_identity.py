@@ -2,7 +2,7 @@
 
 import pytest
 
-from mohh.cli import main
+from mohh.cli.main import main
 from mohh.identity import config_id, experiment_id
 
 

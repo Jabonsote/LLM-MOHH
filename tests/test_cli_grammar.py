@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from mohh.cli import main
+from mohh.cli.main import main
 
 
 def test_cli_inspects_grammar(tmp_path, capsys):

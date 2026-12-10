@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from mohh.cli import main
+from mohh.cli.main import main
 
 
 def test_cli_characterizes_operator_with_shared_semantic_benchmark(capsys):

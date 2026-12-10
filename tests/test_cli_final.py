@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from mohh.cli import main
+from mohh.cli.main import main
 from mohh.datasets import build_manifest
 from mohh.experiments.final_observation_reader import read_final_observations
 from mohh.experiments.final_run_config import parse_final_run_config
@@ -114,7 +114,7 @@ def test_final_validate_rejects_operator_id_mismatch(tmp_path, capsys):
 def test_final_run_requires_content_addressed_generated_artifacts(
     tmp_path, capsys, monkeypatch
 ):
-    import mohh.cli_final as cli_final
+    import mohh.cli.final as cli_final
 
     config_path = _write_config(tmp_path / "design" / "final.json")
     monkeypatch.setattr(
@@ -139,7 +139,7 @@ def test_final_run_requires_content_addressed_generated_artifacts(
 def test_final_run_resolves_ge_and_llamea_artifacts_before_dispatch(
     tmp_path, capsys, monkeypatch
 ):
-    import mohh.cli_final as cli_final
+    import mohh.cli.final as cli_final
 
     config_path = _write_config(tmp_path / "final.json")
     config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -198,7 +198,7 @@ def test_final_run_resolves_ge_and_llamea_artifacts_before_dispatch(
 def test_final_resume_cli_uses_persisted_config_and_artifact_roots(
     tmp_path, capsys, monkeypatch
 ):
-    import mohh.cli_final as cli_final
+    import mohh.cli.final as cli_final
 
     config = parse_final_run_config(_configuration())
     source = tmp_path / "source-run"
@@ -259,7 +259,7 @@ def test_final_resume_cli_uses_persisted_config_and_artifact_roots(
 
 
 def test_final_resume_cli_completes_a_real_partial_run(tmp_path, capsys, monkeypatch):
-    import mohh.cli_final as cli_final
+    import mohh.cli.final as cli_final
 
     config_path = _write_config(tmp_path / "final.json")
     config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -372,7 +372,7 @@ def test_final_resume_cli_completes_a_real_partial_run(tmp_path, capsys, monkeyp
 
 
 def test_final_run_rejects_unavailable_operator_before_running(tmp_path, monkeypatch):
-    import mohh.cli_final as cli_final
+    import mohh.cli.final as cli_final
 
     config_path = _write_config(tmp_path / "final.json", "not-registered")
     monkeypatch.setattr(

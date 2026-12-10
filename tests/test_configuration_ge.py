@@ -2,7 +2,7 @@
 
 import pytest
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 
 
 def _mapping():

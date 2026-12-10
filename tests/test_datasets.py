@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from mohh.cli import main
+from mohh.cli.main import main
 from mohh.datasets import build_manifest, matches_split_counts, verify_manifest
 
 

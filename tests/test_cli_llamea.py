@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from mohh.cli import main
-from mohh.cli_parser import build_parser
+from mohh.cli.main import main
+from mohh.cli.parser import build_parser
 
 
 def _configuration() -> dict[str, object]:

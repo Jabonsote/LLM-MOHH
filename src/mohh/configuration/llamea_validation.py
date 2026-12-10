@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.infrastructure.sandbox import SandboxPolicy
 
 

@@ -1,7 +1,7 @@
 """Public configuration API for reproducible LLaMEA experiments."""
 
-from mohh.configuration_llamea_loader import load_llamea_experiment_config
-from mohh.configuration_llamea_models import (
+from mohh.configuration.llamea_loader import load_llamea_experiment_config
+from mohh.configuration.llamea_models import (
     DatasetSplit,
     FeedbackPolicy,
     LLaMEAExperimentConfig,

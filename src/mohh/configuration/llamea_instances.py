@@ -2,11 +2,11 @@
 
 from dataclasses import dataclass
 
-from mohh.configuration_llamea_json import mapping as _mapping
-from mohh.configuration_llamea_json import require_keys as _require_keys
-from mohh.configuration_llamea_json import required_text as _required_text
-from mohh.configuration_llamea_parsing import build_component as _build_component
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.llamea_json import mapping as _mapping
+from mohh.configuration.llamea_json import require_keys as _require_keys
+from mohh.configuration.llamea_json import required_text as _required_text
+from mohh.configuration.llamea_parsing import build_component as _build_component
+from mohh.configuration.models import ComponentConfig
 
 
 @dataclass(frozen=True)

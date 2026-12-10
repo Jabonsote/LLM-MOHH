@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from mohh.configuration_llamea_json import (
+from mohh.configuration.llamea_json import (
     reject_duplicate_json_keys,
     reject_nonstandard_json_constant,
 )
-from mohh.configuration_llamea_models import LLaMEAExperimentConfig
+from mohh.configuration.llamea_models import LLaMEAExperimentConfig
 
 
 def load_llamea_experiment_config(

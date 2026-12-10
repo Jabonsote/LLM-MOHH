@@ -11,11 +11,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mohh.configuration_llamea import (
+from mohh.configuration.llamea import (
     LLaMEAExperimentConfig,
     LLaMEAInstanceConfig,
 )
-from mohh.configuration_models import ComponentConfig
+from mohh.configuration.models import ComponentConfig
 from mohh.experiments.llamea import run_llamea_experiment
 from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.infrastructure.llm_ollama import OllamaProvider

@@ -2,7 +2,7 @@
 
 import json
 
-from mohh.cli import main
+from mohh.cli.main import main
 
 
 def test_cli_builds_analysis_report_from_persisted_observations(tmp_path, capsys):
