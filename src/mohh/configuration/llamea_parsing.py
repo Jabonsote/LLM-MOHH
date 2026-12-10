@@ -17,6 +17,17 @@ from mohh.infrastructure.sandbox import SandboxPolicy
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig
 
+OPTIONAL_SEARCH_KEYS = {
+    "workers",
+    "diversity",
+    "operator_memory",
+    "patience",
+    "prior_every",
+    "exploration_decay",
+    "novelty_threshold",
+    "operator_ucb",
+}
+
 
 def build_search(value: object) -> LLaMEAConfig:
     """Parse search settings into their dataclass."""
@@ -27,18 +38,16 @@ def build_search(value: object) -> LLaMEAConfig:
         raise ValueError(
             f"search configuration is missing: {', '.join(sorted(missing))}"
         )
-    unknown = set(settings) - required - {"workers", "diversity"}
+    unknown = set(settings) - required - OPTIONAL_SEARCH_KEYS
     if unknown:
         raise ValueError(
             f"search has unknown configuration fields: {', '.join(sorted(unknown))}"
         )
-    return LLaMEAConfig(
-        iterations=settings["iterations"],
-        accept_equal=settings["accept_equal"],
-        generation_retries=settings["generation_retries"],
-        workers=settings.get("workers", 1),
-        diversity=settings.get("diversity", False),
-    )
+    values = {key: settings[key] for key in required}
+    for key in OPTIONAL_SEARCH_KEYS:
+        if key in settings:
+            values[key] = settings[key]
+    return LLaMEAConfig(**values)
 
 
 def build_generation(value: object) -> LlmGenerationConfig:

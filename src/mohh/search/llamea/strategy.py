@@ -56,13 +56,34 @@ class ProposalStrategyContext:
         }
 
 
-def choose_proposal_strategy(seed: int, iteration: int) -> ProposalStrategy:
+def choose_proposal_strategy(
+    seed: int, iteration: int, decay: float = 0.0, horizon: int = 0
+) -> ProposalStrategy:
+    """Choose create or refine; ``decay`` fades exploration over the horizon.
+
+    ``decay = 0`` keeps the historical 50/50 choice. With ``decay > 0`` the
+    probability of ``create`` shrinks linearly with the remaining budget, as in
+    MCTS-AHD (``lambda = lambda0 * (T - t) / T``).
+    """
     if type(seed) is not int or seed < 0:
         raise ValueError("proposal strategy seed must be non-negative")
     if type(iteration) is not int or iteration < 0:
         raise ValueError("proposal strategy iteration must be non-negative")
+    if isinstance(decay, bool) or not isinstance(decay, (int, float)):
+        raise ValueError("exploration decay must be a number")
+    if not 0.0 <= float(decay) <= 1.0:
+        raise ValueError("exploration decay must be between zero and one")
+    if type(horizon) is not int or horizon < 0:
+        raise ValueError("exploration horizon must be a non-negative integer")
     digest = sha256(f"llamea-create-refine-v1:{seed}:{iteration}".encode()).digest()
-    return "create" if digest[0] & 1 else "refine"
+    create = digest[0] & 1 == 1
+    if decay and horizon:
+        exploration = 0.5 * (1.0 - float(decay)) + 0.5 * float(decay) * (
+            horizon - min(iteration, horizon)
+        ) / horizon
+        threshold = int(exploration * (2**32))
+        create = int.from_bytes(digest[:4], "big") < threshold
+    return "create" if create else "refine"
 
 
 def build_proposal_context(
@@ -72,6 +93,8 @@ def build_proposal_context(
     incumbent: Candidate,
     fingerprint: Callable[[Candidate], str],
     family_history: tuple[str, ...] = (),
+    decay: float = 0.0,
+    horizon: int = 0,
 ) -> ProposalStrategyContext:
     from mohh.search.llamea.diversity import (
         least_used_family,
@@ -83,7 +106,7 @@ def build_proposal_context(
         raise ValueError("candidate fingerprint must be a nonempty string")
     if not isinstance(incumbent_id, str) or not incumbent_id.strip():
         raise ValueError("incumbent identity must be a nonempty string")
-    strategy = choose_proposal_strategy(seed, iteration)
+    strategy = choose_proposal_strategy(seed, iteration, decay, horizon)
     if family_history and repeated_incumbent(family_history):
         strategy = "create"
     source_id = incumbent_id if strategy == "refine" else None

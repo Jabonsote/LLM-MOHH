@@ -60,6 +60,8 @@ def run_iterations(
                 state.incumbent,
                 fingerprint,
                 state.operator_families if config.diversity else (),
+                config.exploration_decay,
+                stop_at,
             )
             if strategy_seed is not None
             else None

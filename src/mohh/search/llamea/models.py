@@ -16,6 +16,12 @@ class LLaMEAConfig:
     generation_retries: int = 0
     workers: int = 1
     diversity: bool = False
+    operator_memory: int = 0
+    patience: int = 0
+    prior_every: int = 0
+    exploration_decay: float = 0.0
+    novelty_threshold: float = 0.0
+    operator_ucb: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -30,6 +36,25 @@ class LLaMEAConfig:
             raise ValueError("workers must be a positive integer")
         if type(self.diversity) is not bool:
             raise ValueError("diversity must be a boolean")
+        _validate_options(self)
+
+
+def _validate_options(config: LLaMEAConfig) -> None:
+    """Validate the optional search mechanisms with neutral defaults."""
+    for name in ("operator_memory", "patience", "prior_every"):
+        value = getattr(config, name)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
+    for name in ("exploration_decay", "novelty_threshold"):
+        value = getattr(config, name)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not 0.0 <= float(value) <= 1.0
+        ):
+            raise ValueError(f"{name} must be between zero and one")
+    if type(config.operator_ucb) is not bool:
+        raise ValueError("operator UCB must be a boolean")
 
 
 @dataclass(frozen=True)
