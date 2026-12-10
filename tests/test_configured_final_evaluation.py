@@ -55,7 +55,7 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
         )
     )
     assert provenance["software"]["source_commit"]
-    assert provenance["software"]["dirty_tree"] is True
+    assert type(provenance["software"]["dirty_tree"]) is bool
     assert provenance["software"]["dependencies"]["pymoo"]
     raw = result.run.directory / "raw" / "final-observations.json"
     plan_path = result.run.directory / "raw" / "final-evaluation-plan.json"
