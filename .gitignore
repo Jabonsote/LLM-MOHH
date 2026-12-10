@@ -81,9 +81,7 @@ credentials/
 # Datos locales o generados
 /data/*
 !/data/mqap/
-!/data/operators/
 /data/mqap/**/__pycache__/
-/data/operators/**/__pycache__/
 /datasets/
 *.tsv
 *.jsonl
