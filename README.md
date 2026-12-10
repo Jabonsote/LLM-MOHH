@@ -139,6 +139,7 @@ src/mohh/
 deploy/slurm/      SLURM scripts for LLM search, GE search and final evaluation
 scripts/
   analysis/        POF indicator tables and code-diversity reports
+  campaigns/       GE, LLM and LLM-vs-GE campaign launchers
   datasets/        mQAP dataset generator and split manifest
   quality/         code-size and branch-coverage gates
   characterization/ reference rank capture
