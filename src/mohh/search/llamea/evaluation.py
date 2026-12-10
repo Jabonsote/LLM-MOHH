@@ -69,6 +69,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     if not self._ledger.contains(subject.candidate_id)
                 ),
                 workers=self._workers,
+                threads=True,
             )
         )
         snapshot = publish_cohort(

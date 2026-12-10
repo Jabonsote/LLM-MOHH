@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Sequence
-from concurrent.futures import Executor, ProcessPoolExecutor
+from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from typing import TypeVar
 
 T = TypeVar("T")
@@ -40,8 +40,13 @@ def parallel_map(
     *,
     workers: int = DEFAULT_WORKERS,
     executor: Executor | None = None,
+    threads: bool = False,
 ) -> tuple[R, ...]:
-    """Apply ``function`` to every task and return results in task order."""
+    """Apply ``function`` to every task and return results in task order.
+
+    Process workers require picklable tasks; ``threads`` selects a thread
+    pool instead, suited to I/O-bound work with closures.
+    """
     values = tuple(tasks)
     if not values:
         return ()
@@ -50,5 +55,8 @@ def parallel_map(
         return tuple(executor.map(function, values))
     if resolved == 1:
         return tuple(function(task) for task in values)
+    if threads:
+        with ThreadPoolExecutor(max_workers=resolved) as pool:
+            return tuple(pool.map(function, values))
     with ProcessPoolExecutor(max_workers=resolved) as pool:
         return tuple(pool.map(function, values))

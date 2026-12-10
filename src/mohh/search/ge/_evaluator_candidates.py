@@ -49,13 +49,30 @@ def pending_results(
     ]
     identities = {item.candidate_id: item.genome for item, _ in pending}
     results = parallel_map(
-        lambda pair: evaluate_permutation_operator(
-            pair[0].candidate_id, pair[1], instances, context, run_moea
+        _evaluate_pending,
+        tuple(
+            (item.candidate_id, operator, instances, context, run_moea)
+            for item, operator in pending
         ),
-        pending,
         workers=workers,
+        threads=True,
     )
     return list(results), identities
+
+
+def _evaluate_pending(
+    task: tuple[
+        str,
+        PairOperator,
+        Mapping[str, Problem],
+        EvaluationContext,
+        MoeaRunner,
+    ],
+) -> EvaluationResult:
+    candidate_id, operator, instances, context, run_moea = task
+    return evaluate_permutation_operator(
+        candidate_id, operator, instances, context, run_moea
+    )
 
 
 def _pending_operators(
