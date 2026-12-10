@@ -26,6 +26,7 @@ OPTIONAL_SEARCH_KEYS = {
     "exploration_decay",
     "novelty_threshold",
     "operator_ucb",
+    "reference_in_ranking",
 }
 
 
