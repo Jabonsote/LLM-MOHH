@@ -1,5 +1,6 @@
 """Generic adapter for compatible pymoo algorithms."""
 
+from collections.abc import Callable
 from numbers import Integral
 from time import perf_counter_ns
 from typing import Any
@@ -30,6 +31,8 @@ __all__ = [
     "PymooRunConfig",
 ]
 
+ConfigResolver = Callable[[PymooRunConfig, Problem], PymooRunConfig]
+
 
 class PymooMoeaAdapter:
     """Compose a pymoo algorithm without exposing pymoo to the domain."""
@@ -42,6 +45,7 @@ class PymooMoeaAdapter:
         crossover: Crossover,
         mutation: Mutation,
         sampling: Sampling,
+        resolve: ConfigResolver | None = None,
     ) -> None:
         self.capabilities = capabilities
         self.config = config
@@ -49,21 +53,23 @@ class PymooMoeaAdapter:
         self.crossover = crossover
         self.mutation = mutation
         self.sampling = sampling
+        self.resolve = resolve
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
         validate_seed(seed)
         self.capabilities.validate(problem)
+        config = self.resolve(self.config, problem) if self.resolve else self.config
         setup_started = perf_counter_ns()
         pymoo_problem = PymooProblem(problem)
-        algorithm = self._build_algorithm()
+        algorithm = self.factory(config, self.sampling, self.crossover, self.mutation)
         record_initial_evaluation(algorithm)
         adapter_setup_ns = perf_counter_ns() - setup_started
         solve_started = perf_counter_ns()
         checkpoint_recorder = (
             EvaluationBudgetRecorder(
-                self.config.evaluation_budgets, _effective_population(algorithm)
+                config.evaluation_budgets, _effective_population(algorithm)
             )
-            if self.config.evaluation_budgets
+            if config.evaluation_budgets
             else None
         )
         run_options = {"seed": seed, "verbose": False}
@@ -72,24 +78,20 @@ class PymooMoeaAdapter:
         result = minimize(
             pymoo_problem,
             algorithm,
-            ("n_gen", self.config.generations),
+            ("n_gen", config.generations),
             **run_options,
         )
         pymoo_run_ns = perf_counter_ns() - solve_started
         recorder = result.algorithm.evaluator.callback
         return _translate_result(
             result,
-            self.config,
+            config,
             seed,
             recorder,
             adapter_setup_ns,
             pymoo_run_ns,
             () if checkpoint_recorder is None else checkpoint_recorder.results(),
         )
-
-    def _build_algorithm(self) -> Any:
-        """Build the configured pymoo algorithm with the injected operators."""
-        return self.factory(self.config, self.sampling, self.crossover, self.mutation)
 
 
 def _effective_population(algorithm: Any) -> int:

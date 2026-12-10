@@ -66,6 +66,10 @@ def evaluator_population_size(config: PymooRunConfig, objective_count: int) -> i
     reference_directions = getattr(config, "reference_directions", ())
     if reference_directions:
         return len(reference_directions)
+    if hasattr(config, "reference_directions"):
+        from mohh.moea.profile import MOEAD_POPULATION_SIZE
+
+        return MOEAD_POPULATION_SIZE
     return _default_population(_registered_adapter(config), objective_count)
 
 
