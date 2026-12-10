@@ -48,3 +48,22 @@ def test_resolve_workers_normalizes_counts():
     assert 1 <= resolve_workers(1000) <= available_workers()
     with pytest.raises(ValueError, match="workers"):
         resolve_workers(-1)
+
+
+def test_resolve_workers_honors_environment_override(monkeypatch):
+    monkeypatch.setenv("MOHH_WORKERS", "2")
+    assert resolve_workers(0) == min(2, available_workers())
+
+
+def test_record_error_mode_keeps_order_and_reports_failures():
+    results = parallel_map(_fail_on_two, (1, 2, 3), workers=2, on_error="record")
+
+    assert results[0] == 1
+    assert results[1]["error"] == "ValueError: boom"
+    assert results[1]["index"] == 1
+    assert results[2] == 3
+
+
+def test_parallel_map_rejects_unknown_error_policy():
+    with pytest.raises(ValueError, match="on_error"):
+        parallel_map(_square, (1,), on_error="ignore")
