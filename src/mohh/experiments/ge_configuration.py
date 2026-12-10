@@ -46,8 +46,20 @@ def _validate_primitives(grammar: Grammar) -> None:
     for choices in grammar.productions.values():
         for alternative in choices:
             for token in alternative:
-                if not token.startswith("<"):
-                    registry.resolve(token)
+                if token.startswith("<"):
+                    continue
+                if token in registry.names():
+                    continue
+                if _is_expression_token(token):
+                    continue
+                registry.resolve(token)
+
+
+def _is_expression_token(token: str) -> bool:
+    """Accept Morales expression terminals resolved by the safe interpreter."""
+    return bool(token) and all(
+        character.isalnum() or character in "_()," for character in token
+    )
 
 
 def _build_instances(config: GEExperimentConfig) -> dict[str, Problem]:
