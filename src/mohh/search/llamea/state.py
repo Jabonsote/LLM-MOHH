@@ -43,6 +43,8 @@ class LLaMEASearchState(Generic[Candidate]):
     generation_failures: tuple[ProposalGenerationFailure, ...] = ()
     proposal_strategy_seed: int | None = None
     operator_families: tuple[str, ...] = ()
+    best_score: float = float("inf")
+    best_iteration: int = 0
 
     def __post_init__(self) -> None:
         validate_counts(self)
@@ -50,6 +52,14 @@ class LLaMEASearchState(Generic[Candidate]):
         validate_scores(self)
         validate_trace(self)
         validate_failures(self)
+        if (
+            isinstance(self.best_score, bool)
+            or not isinstance(self.best_score, (int, float))
+            or self.best_score < 0
+        ):
+            raise ValueError("best score must be a non-negative number")
+        if type(self.best_iteration) is not int or self.best_iteration < 0:
+            raise ValueError("best iteration must be a non-negative integer")
         if any(
             not isinstance(family, str) or not family.strip()
             for family in self.operator_families

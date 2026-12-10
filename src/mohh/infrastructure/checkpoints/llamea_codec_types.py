@@ -7,11 +7,12 @@ Candidate = TypeVar("Candidate")
 CandidateEncoder = Callable[[Candidate], object]
 CandidateDecoder = Callable[[object], Candidate]
 
-STATE_SCHEMA = "llamea-search-state-7"
-PREVIOUS_STATE_SCHEMA = "llamea-search-state-6"
-OLDER_STATE_SCHEMA = "llamea-search-state-5"
+STATE_SCHEMA = "llamea-search-state-8"
+PREVIOUS_STATE_SCHEMA = "llamea-search-state-7"
+OLDER_STATE_SCHEMA = "llamea-search-state-6"
 LEGACY_STATE_SCHEMA = "llamea-search-state-4"
 OLDEST_STATE_SCHEMA = "llamea-search-state-3"
+EARLIER_STATE_SCHEMA = "llamea-search-state-5"
 
 
 def validate_candidate_codec(codec: object) -> Any:

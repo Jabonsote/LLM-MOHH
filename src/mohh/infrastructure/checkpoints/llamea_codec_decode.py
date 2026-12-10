@@ -7,6 +7,7 @@ from mohh.infrastructure.checkpoints.llamea_codec_elements import (
     _read_feedback,
 )
 from mohh.infrastructure.checkpoints.llamea_codec_types import (
+    EARLIER_STATE_SCHEMA,
     LEGACY_STATE_SCHEMA,
     OLDER_STATE_SCHEMA,
     OLDEST_STATE_SCHEMA,
@@ -53,6 +54,7 @@ def decode_state_payload(
             if schema
             in (
                 LEGACY_STATE_SCHEMA,
+                EARLIER_STATE_SCHEMA,
                 OLDER_STATE_SCHEMA,
                 PREVIOUS_STATE_SCHEMA,
                 STATE_SCHEMA,
@@ -76,13 +78,26 @@ def decode_state_payload(
             evaluator_state,
             generation_state,
             read_int(payload, "generation_retries")
-            if schema in (OLDER_STATE_SCHEMA, PREVIOUS_STATE_SCHEMA, STATE_SCHEMA)
+            if schema
+            in (
+                EARLIER_STATE_SCHEMA,
+                OLDER_STATE_SCHEMA,
+                PREVIOUS_STATE_SCHEMA,
+                STATE_SCHEMA,
+            )
             else 0,
             failures,
             read_int(payload, "proposal_strategy_seed")
-            if schema == STATE_SCHEMA
+            if schema in (PREVIOUS_STATE_SCHEMA, STATE_SCHEMA)
             and payload.get("proposal_strategy_seed") is not None
             else None,
+            tuple(string(item) for item in read_list(payload, "operator_families"))
+            if schema == STATE_SCHEMA
+            else (),
+            read_float(payload, "best_score")
+            if schema == STATE_SCHEMA
+            else read_float(payload, "incumbent_score"),
+            read_int(payload, "best_iteration") if schema == STATE_SCHEMA else 0,
         )
     except (KeyError, TypeError) as error:
         raise ValueError("LLaMEA checkpoint state is incomplete") from error
@@ -108,13 +123,19 @@ def _validate_schema(payload: Mapping[str, object]) -> object:
         "generation_state",
     }
     retry_keys = base_keys | {"generation_retries", "generation_failures"}
-    current_keys = retry_keys | {"proposal_strategy_seed"}
+    seed_keys = retry_keys | {"proposal_strategy_seed"}
+    current_keys = seed_keys | {
+        "operator_families",
+        "best_score",
+        "best_iteration",
+    }
     schema = payload.get("schema")
     supported = {
         OLDEST_STATE_SCHEMA: base_keys,
         LEGACY_STATE_SCHEMA: retry_keys,
+        EARLIER_STATE_SCHEMA: retry_keys,
         OLDER_STATE_SCHEMA: retry_keys,
-        PREVIOUS_STATE_SCHEMA: retry_keys,
+        PREVIOUS_STATE_SCHEMA: seed_keys,
         STATE_SCHEMA: current_keys,
     }
     if schema not in supported or set(payload) != supported[schema]:

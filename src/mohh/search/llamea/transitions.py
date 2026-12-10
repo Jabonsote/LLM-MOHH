@@ -50,6 +50,9 @@ def initial_state(
         config.generation_retries,
         (),
         strategy_seed,
+        (),
+        score,
+        0,
     )
 
 
@@ -84,6 +87,13 @@ def advance_state(
         state.generation_retries,
         state.generation_failures,
         state.proposal_strategy_seed,
+        state.operator_families,
+        min(state.best_score, score),
+        (
+            state.completed_iterations
+            if score <= state.best_score
+            else state.best_iteration
+        ),
     )
 
 
@@ -130,4 +140,7 @@ def record_generation_failure(
         state.generation_retries,
         (*state.generation_failures, failure),
         state.proposal_strategy_seed,
+        state.operator_families,
+        state.best_score,
+        state.best_iteration,
     )

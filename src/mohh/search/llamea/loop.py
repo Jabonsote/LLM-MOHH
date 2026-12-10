@@ -38,6 +38,8 @@ def run_iterations(
     generate_with_context: GenerateWithContext[Candidate] | None = None,
 ) -> LLaMEASearchState[Candidate]:
     for iteration in range(state.completed_iterations, stop_at):
+        if config.patience and iteration - state.best_iteration >= config.patience:
+            break
         ensure_retry_budget(state, iteration, config)
         artifact = create_feedback(
             feedback_factory,

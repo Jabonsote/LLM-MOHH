@@ -173,6 +173,9 @@ def test_repair_schema_reads_previous_checkpoint_versions(
     payload = encode_state_payload(state, lambda candidate: candidate)
     payload["schema"] = schema
     payload.pop("proposal_strategy_seed")
+    payload.pop("operator_families")
+    payload.pop("best_score")
+    payload.pop("best_iteration")
     for item in payload["feedback"]:
         item.pop("repair_stage")
         item.pop("repair_cause_type")

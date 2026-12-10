@@ -58,4 +58,7 @@ def encode_state_payload(
             for item in state.generation_failures
         ],
         "proposal_strategy_seed": state.proposal_strategy_seed,
+        "operator_families": list(state.operator_families),
+        "best_score": state.best_score,
+        "best_iteration": state.best_iteration,
     }
