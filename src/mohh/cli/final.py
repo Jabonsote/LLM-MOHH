@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from mohh.experiments.final_operator_resolver import build_final_operator_resolv
 from mohh.experiments.final_run_config import FinalRunConfig, parse_final_run_config
 from mohh.experiments.final_run_resume import load_partial_final_run
 from mohh.experiments.final_run_setup import resolve_final_design
+from mohh.experiments.labels import catalog as catalog_map
 from mohh.infrastructure.sandbox import (
     SandboxPolicy,
     SandboxUnavailable,
@@ -41,7 +43,7 @@ def run_final_command(args: argparse.Namespace) -> None:
         print(json.dumps(_validation_summary(config), sort_keys=True))
         return
 
-    artifact_roots = getattr(args, "operator_artifact_dir", [])
+    artifact_roots = _artifact_roots(getattr(args, "operator_artifact_dir", []))
     has_llamea = any(item.method == "llamea" for item in config.candidates)
     sandbox = sandbox_from_environment() if has_llamea else None
     policy = SandboxPolicy() if has_llamea else None
@@ -70,6 +72,22 @@ def run_final_command(args: argparse.Namespace) -> None:
             resume_state=resume_state,
         )
     print(result.run.directory)
+
+
+def _artifact_roots(values: list[Path]) -> list[Path]:
+    """Expand catalog labels (GE1, LLM2, custom names) or literal directories."""
+    catalog = Path(os.environ.get("MOHH_RUN_CATALOG", "runs"))
+    known = catalog_map(catalog) if catalog.is_dir() else {}
+    roots: list[Path] = []
+    for value in values:
+        text = str(value).strip().upper()
+        if text in known:
+            entry = known[text]
+            print(f"{entry.label}: {entry.run_dir}")
+            roots.append(Path(entry.run_dir))
+        else:
+            roots.append(value)
+    return roots
 
 
 def _load_config(path: Path) -> FinalRunConfig:
