@@ -10,11 +10,11 @@ from mohh.core.manifest_validation import (
     valid_provenance,
     valid_results,
 )
-from mohh.demo import run_demo, save_run
+from mohh.demo.demo import run_demo, save_run
 
 
 def _payload() -> dict:
-    from mohh.demo import run_demo
+    from mohh.demo.demo import run_demo
 
     observation = run_demo("cx", 42)
     return {

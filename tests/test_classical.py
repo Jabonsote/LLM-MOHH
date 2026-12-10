@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.mqap import MQAP
 from mohh.operators.permutation import (
     available_operators,
     cycle_child,
@@ -12,6 +11,7 @@ from mohh.operators.permutation import (
     permutation_pair,
     pmx_child,
 )
+from mohh.problems.mqap import MQAP
 
 
 def test_mqap_manual_cost():

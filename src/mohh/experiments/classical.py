@@ -13,7 +13,7 @@ from mohh.configuration.models import BudgetConfig, ComponentConfig, ExperimentC
 from mohh.core.identity import config_id, experiment_id
 from mohh.core.provenance import experiment_provenance
 from mohh.data.datasets_registry import load_verified_instance
-from mohh.demo_data import synthetic_configuration, synthetic_mqap
+from mohh.demo.demo_data import synthetic_configuration, synthetic_mqap
 from mohh.moea import build_moea
 from mohh.moea.contracts import Moea, MoeaResult, validate_seed
 from mohh.problems import default_problem_registry

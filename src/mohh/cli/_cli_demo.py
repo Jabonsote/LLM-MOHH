@@ -24,14 +24,14 @@ def identify(args: argparse.Namespace) -> None:
 
 def demo(args: argparse.Namespace) -> None:
     """Run and persist the synthetic demo experiment."""
-    from mohh.demo import run_demo, save_run
+    from mohh.demo.demo import run_demo, save_run
 
     print(save_run(args.output_dir, run_demo(args.operator, args.seed)))
 
 
 def verify(args: argparse.Namespace) -> None:
     """Verify a persisted demo manifest."""
-    from mohh.demo import verify_run
+    from mohh.demo.demo import verify_run
 
     if not verify_run(args.manifest):
         raise ValueError("manifest integrity verification failed")
@@ -46,6 +46,6 @@ def run_configuration(args: argparse.Namespace) -> None:
     if args.command == "validate":
         print(json.dumps(settings.to_dict(), sort_keys=True))
         return
-    from mohh.demo import run_experiment, save_run
+    from mohh.demo.demo import run_experiment, save_run
 
     print(save_run(args.output_dir, run_experiment(settings)))
