@@ -71,7 +71,12 @@ def _proposal_contexts(
         "compared_incumbent_id",
         "compared_incumbent_fingerprint",
     }
-    if any(not isinstance(item, Mapping) or set(item) != expected for item in contexts):
+    if any(
+        not isinstance(item, Mapping)
+        or not expected <= set(item)
+        or set(item) - expected - {"targeting_family"}
+        for item in contexts
+    ):
         raise ValueError("LLaMEA proposal context trace is invalid")
     if (
         result.checkpoint_state is not None

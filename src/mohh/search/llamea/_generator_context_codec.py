@@ -46,7 +46,11 @@ def read_contexts(value: object) -> tuple[ProposalStrategyContext, ...]:
 
 
 def _decode_context(item: object) -> ProposalStrategyContext:
-    if not isinstance(item, Mapping) or set(item) != _CONTEXT_KEYS:
+    if (
+        not isinstance(item, Mapping)
+        or not _CONTEXT_KEYS <= set(item)
+        or set(item) - _CONTEXT_KEYS - {"targeting_family"}
+    ):
         raise ValueError("LLM generator proposal context is invalid")
     strategy = item["strategy"]
     if strategy not in _STRATEGIES:
@@ -58,4 +62,5 @@ def _decode_context(item: object) -> ProposalStrategyContext:
         item["prompt_source_fingerprint"],
         item["compared_incumbent_id"],
         item["compared_incumbent_fingerprint"],
+        item.get("targeting_family"),
     )

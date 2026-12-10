@@ -16,6 +16,7 @@ from mohh.search.llamea.contracts import (
     GenerateWithFeedback,
     score_incumbent_and_proposal,
 )
+from mohh.search.llamea.diversity import record_operator_family
 from mohh.search.llamea.generation import create_feedback, validate_feedback_snapshot
 from mohh.search.llamea.loop_helpers import _accept_or_reject, _restore_repair_context
 from mohh.search.llamea.models import LLaMEAConfig
@@ -58,6 +59,7 @@ def run_iterations(
                 state.incumbent_id,
                 state.incumbent,
                 fingerprint,
+                state.operator_families,
             )
             if strategy_seed is not None
             else None
@@ -74,6 +76,7 @@ def run_iterations(
             context,
             observer,
         )
+        state = record_operator_family(state, proposal)
         scores = score_incumbent_and_proposal(
             state.incumbent,
             state.incumbent_id,

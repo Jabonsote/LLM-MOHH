@@ -17,6 +17,7 @@ class ProposalStrategyContext:
     prompt_source_fingerprint: str | None
     compared_incumbent_id: str
     compared_incumbent_fingerprint: str
+    targeting_family: str | None = None
 
     def __post_init__(self) -> None:
         if type(self.iteration) is not int or self.iteration < 0:
@@ -51,6 +52,7 @@ class ProposalStrategyContext:
             "prompt_source_fingerprint": self.prompt_source_fingerprint,
             "compared_incumbent_id": self.compared_incumbent_id,
             "compared_incumbent_fingerprint": self.compared_incumbent_fingerprint,
+            "targeting_family": self.targeting_family,
         }
 
 
@@ -69,15 +71,24 @@ def build_proposal_context(
     incumbent_id: str,
     incumbent: Candidate,
     fingerprint: Callable[[Candidate], str],
+    family_history: tuple[str, ...] = (),
 ) -> ProposalStrategyContext:
+    from mohh.search.llamea.diversity import (
+        least_used_family,
+        repeated_incumbent,
+    )
+
     incumbent_fingerprint = fingerprint(incumbent)
     if not isinstance(incumbent_fingerprint, str) or not incumbent_fingerprint.strip():
         raise ValueError("candidate fingerprint must be a nonempty string")
     if not isinstance(incumbent_id, str) or not incumbent_id.strip():
         raise ValueError("incumbent identity must be a nonempty string")
     strategy = choose_proposal_strategy(seed, iteration)
+    if family_history and repeated_incumbent(family_history):
+        strategy = "create"
     source_id = incumbent_id if strategy == "refine" else None
     source_fingerprint = incumbent_fingerprint if strategy == "refine" else None
+    targeting = least_used_family(family_history) if family_history else None
     return ProposalStrategyContext(
         iteration,
         strategy,
@@ -85,4 +96,5 @@ def build_proposal_context(
         source_fingerprint,
         incumbent_id,
         incumbent_fingerprint,
+        targeting,
     )

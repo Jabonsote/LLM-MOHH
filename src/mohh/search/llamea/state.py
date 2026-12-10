@@ -42,6 +42,7 @@ class LLaMEASearchState(Generic[Candidate]):
     generation_retries: int = 0
     generation_failures: tuple[ProposalGenerationFailure, ...] = ()
     proposal_strategy_seed: int | None = None
+    operator_families: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         validate_counts(self)
@@ -49,6 +50,11 @@ class LLaMEASearchState(Generic[Candidate]):
         validate_scores(self)
         validate_trace(self)
         validate_failures(self)
+        if any(
+            not isinstance(family, str) or not family.strip()
+            for family in self.operator_families
+        ):
+            raise ValueError("operator families must be nonempty strings")
         if self.proposal_strategy_seed is not None and (
             type(self.proposal_strategy_seed) is not int
             or self.proposal_strategy_seed < 0
