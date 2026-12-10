@@ -373,9 +373,44 @@ uv run ruff format --check src scripts tests
 uv run mypy
 uv run python scripts/quality/check_code_size.py src/mohh --check
 uv run python scripts/quality/check_branch_coverage.py coverage.json --minimum 85
+
+# Complete campaigns (search + final evaluation).
+scripts/campaigns/run_ge_campaign.sh
+scripts/campaigns/run_llm_campaign.sh
+scripts/campaigns/run_llm_vs_ge_campaign.sh
 ```
 
 Integration tests that require the original KC instances are skipped when the
 dataset folder is not available; tests requiring Docker are skipped when the
 daemon is not reachable. See `DEVELOPMENT.md` for the architecture, extension
 guide, seeds and commit conventions.
+
+### Cluster (SLURM, optional)
+
+Worker count follows the allocation: an explicit `workers` value, then
+`MOHH_WORKERS`, then `SLURM_CPUS_PER_TASK` / `SLURM_CPUS_ON_NODE`, then the CPU
+count. A job only needs to export one BLAS thread per worker and launch the CLI:
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export MOHH_WORKERS="$SLURM_CPUS_PER_TASK"
+uv run mohh search ge run configs/fast-medium-ge.json --output-dir "runs/$SLURM_JOB_ID"
+```
+
+Job arrays per instance and `afterok` chaining of the final evaluation are the
+recommended pattern for large campaigns.
+
+## 15. References
+
+- [MOHH-Specialized-Operators](https://github.com/AdrianMP1/MOHH-Specialized-Operators):
+  reference scientific logic (hypervolume ranking, consolidated front, `.pof`
+  format, Morales grammar).
+- [moeas-BenchMarkApp](https://github.com/CibrianA04/moeas-BenchMarkApp):
+  quality indicators (HV and Riesz) and indicator tables.
+- [Chips-n-Salsa](https://github.com/cicirello/Chips-n-Salsa): official
+  permutation operators ported into the operator registry.
+- [Knowles and Corne, 2000](https://doi.org/10.1162/106365601750190398):
+  KC mQAP instances.
+
+This repository preserves that logic and adds modularity, more algorithms,
+separated generators, optional parallel execution and cluster support.
