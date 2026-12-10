@@ -54,11 +54,13 @@ def read_pof(path: str | Path) -> PofFile:
 
 
 def discover_pofs(root: str | Path, pattern: str = "*.pof") -> list[Path]:
-    """Recursively find .pof files under *root*, sorted by path."""
+    """Recursively find .pof files under *root* in semantic order."""
+    from mohh.analysis.pof.ordering import sort_pofs
+
     root_path = Path(root)
     if not root_path.is_dir():
         raise FileNotFoundError(f"Directory not found: {root}")
-    return sorted(root_path.rglob(pattern))
+    return sort_pofs(list(root_path.rglob(pattern)))
 
 
 def read_pof_directory(root: str | Path, pattern: str = "*.pof") -> list[PofFile]:

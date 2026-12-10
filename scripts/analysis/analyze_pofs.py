@@ -11,6 +11,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -89,6 +90,12 @@ def main() -> None:
         action="store_true",
         help="Do not filter dominated points before computing indicators.",
     )
+    parser.add_argument(
+        "--final-config",
+        type=Path,
+        default=None,
+        help="Final evaluation config: order tables by its declared budgets.",
+    )
 
     args = parser.parse_args()
 
@@ -99,6 +106,17 @@ def main() -> None:
     # Validate minkowski distance
     if args.riesz_distance == "minkowski" and args.riesz_p_minkowski is None:
         parser.error("--riesz-distance=minkowski requires --riesz-p-minkowski.")
+
+    if args.final_config is not None:
+        from mohh.analysis.pof.ordering import register_budgets
+
+        declared = json.loads(args.final_config.read_text(encoding="utf-8"))
+        register_budgets(
+            {
+                budget["budget_id"]: budget["evaluations"]
+                for budget in declared.get("budgets", [])
+            }
+        )
 
     pofs = read_pof_directory(args.pof_root)
     if not pofs:

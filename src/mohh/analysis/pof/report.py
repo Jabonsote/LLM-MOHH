@@ -66,17 +66,30 @@ def write_csv(rows: list[TableRow], path: str | Path) -> Path:
 
 
 def write_markdown(rows: list[TableRow], path: str | Path) -> Path:
-    """Write table rows to a Markdown file."""
+    """Write table rows to a Markdown file, one section per frame."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
-    lines = [
-        "| Label | HV | Riesz Energy | Points | Objs |",
-        "|---|---|---|---|---|",
-    ]
-    for r in rows:
-        lines.append(
-            f"| {r.label} | {r.hv:.6e} | {r.riesz_energy:.6e} "
-            f"| {r.n_points} | {r.n_obj} |"
-        )
+    lines = ["| Label | HV | Riesz Energy | Points | Objs |", "|---|---|---|---|---|"]
+    for frame, group in _by_frame(rows):
+        lines.append(f"\n### Frame `{frame}`\n")
+        lines.extend(_markdown_group(group))
     p.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return p
+
+
+def _by_frame(rows: list[TableRow]) -> list[tuple[str, list[TableRow]]]:
+    from mohh.analysis.pof.ordering import pof_order_key
+
+    groups: dict[str, list[TableRow]] = {}
+    for row in rows:
+        frame = pof_order_key(Path(row.source)).frame_id
+        groups.setdefault(frame, []).append(row)
+    return sorted(groups.items())
+
+
+def _markdown_group(rows: list[TableRow]) -> list[str]:
+    return [
+        f"| {row.label} | {row.hv:.6e} | {row.riesz_energy:.6e} "
+        f"| {row.n_points} | {row.n_obj} |"
+        for row in rows
+    ]
