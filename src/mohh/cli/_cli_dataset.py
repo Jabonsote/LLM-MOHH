@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.cli_io import load_json
+from mohh.cli.io import load_json
 
 
 def run_dataset(args: argparse.Namespace) -> None:

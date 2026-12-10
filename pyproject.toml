@@ -10,7 +10,7 @@ requires-python = ">=3.11,<3.14"
 dependencies = ["numpy>=2,<2.3", "pymoo>=0.6.2,<0.7", "rfc8785>=0.1.4,<1"]
 
 [project.scripts]
-mohh = "mohh.cli:main"
+mohh = "mohh.cli.main:main"
 
 [dependency-groups]
 dev = [

@@ -4,8 +4,8 @@ import argparse
 from pathlib import Path
 from typing import Any
 
-from mohh._cli_evaluation_commands import add_evaluation_commands
-from mohh._cli_search_commands import add_search_commands
+from mohh.cli._cli_evaluation_commands import add_evaluation_commands
+from mohh.cli._cli_search_commands import add_search_commands
 from mohh.operators.permutation import available_operators
 
 

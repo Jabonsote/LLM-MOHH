@@ -27,35 +27,35 @@ def dispatch(args: argparse.Namespace) -> None:
 
 
 def _analysis(args: argparse.Namespace) -> None:
-    from mohh.cli_analysis import run_analysis_report
+    from mohh.cli.analysis import run_analysis_report
 
     run_analysis_report(args)
 
 
 def _grammar(args: argparse.Namespace) -> None:
-    from mohh.cli_grammar import run_grammar_command
+    from mohh.cli.grammar import run_grammar_command
 
     run_grammar_command(args)
 
 
 def _operator(args: argparse.Namespace) -> None:
-    from mohh.cli_operator import run_operator_command
+    from mohh.cli.operator import run_operator_command
 
     run_operator_command(args)
 
 
 def _search(args: argparse.Namespace) -> None:
     if args.search_method == "llamea":
-        from mohh.cli_llamea import run_llamea_command
+        from mohh.cli.llamea import run_llamea_command
 
         run_llamea_command(args)
         return
-    from mohh.cli_ge import run_ge_command
+    from mohh.cli.ge import run_ge_command
 
     run_ge_command(args)
 
 
 def _evaluate(args: argparse.Namespace) -> None:
-    from mohh.cli_final import run_final_command
+    from mohh.cli.final import run_final_command
 
     run_final_command(args)

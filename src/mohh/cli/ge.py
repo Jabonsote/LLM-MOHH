@@ -8,7 +8,7 @@ from typing import Any
 
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 
-from mohh.configuration_ge import GEExperimentConfig
+from mohh.configuration.ge import GEExperimentConfig
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge import (
     GESearchExperimentResult,

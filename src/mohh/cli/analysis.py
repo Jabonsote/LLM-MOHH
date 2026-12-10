@@ -4,7 +4,7 @@ import argparse
 import json
 
 from mohh.analysis import build_report, summarize_numeric
-from mohh.cli_io import load_json
+from mohh.cli.io import load_json
 
 
 def run_analysis_report(args: argparse.Namespace) -> None:

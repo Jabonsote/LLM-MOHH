@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.cli_io import load_json
+from mohh.cli.io import load_json
 from mohh.experiments.configured_final_evaluation import (
     run_configured_final_evaluation,
 )
