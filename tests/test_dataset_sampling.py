@@ -2,7 +2,7 @@
 
 import pytest
 
-from mohh.dataset_sampling import (
+from mohh.data.dataset_sampling import (
     DatasetSelection,
     incremental_schedule,
     select_instances,

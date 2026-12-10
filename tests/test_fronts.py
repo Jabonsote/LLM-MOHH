@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from mohh.fronts import hypervolume, nadir, nondominated, update_front
+from mohh.core.fronts import hypervolume, nadir, nondominated, update_front
 
 
 def test_front_dominance_duplicates_and_nadir():

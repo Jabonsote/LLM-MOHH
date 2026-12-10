@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from mohh.storage import write_new_text
+from mohh.core.storage import write_new_text
 
 
 @dataclass(frozen=True)

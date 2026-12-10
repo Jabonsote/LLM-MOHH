@@ -12,7 +12,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from mohh.provenance import package_provenance
+from mohh.core.provenance import package_provenance
 
 
 def capture_final_software_provenance(repository: Path) -> dict[str, Any]:

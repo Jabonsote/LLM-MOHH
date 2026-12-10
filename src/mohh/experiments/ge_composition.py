@@ -4,8 +4,8 @@ from collections.abc import Mapping
 from dataclasses import asdict
 
 from mohh.configuration.models import ComponentConfig
+from mohh.core.identity import config_id
 from mohh.evaluation.contracts import EvaluationContext
-from mohh.identity import config_id
 from mohh.moea.composition import default_moea_registry
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.contracts import Problem

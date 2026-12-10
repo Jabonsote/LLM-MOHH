@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 import rfc8785
 
-from mohh.identity import config_id
+from mohh.core.identity import config_id
 
 
 @dataclass(frozen=True)

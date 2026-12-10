@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.arrays import immutable_copy
+from mohh.core.arrays import immutable_copy
 from mohh.moea.checkpoints import MoeaCheckpoint
 
 

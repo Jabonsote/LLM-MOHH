@@ -3,7 +3,7 @@
 import pytest
 
 from mohh.cli.main import main
-from mohh.identity import config_id, experiment_id
+from mohh.core.identity import config_id, experiment_id
 
 
 def test_key_order_is_irrelevant():

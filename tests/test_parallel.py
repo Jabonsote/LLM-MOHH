@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from mohh.parallel import available_workers, parallel_map, resolve_workers
+from mohh.core.parallel import available_workers, parallel_map, resolve_workers
 
 
 def _square(value: int) -> int:

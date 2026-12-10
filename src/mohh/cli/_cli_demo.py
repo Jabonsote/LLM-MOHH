@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from mohh.cli.io import load_json
-from mohh.identity import config_id
+from mohh.core.identity import config_id
 
 
 def configuration(path: Path) -> dict[str, Any]:

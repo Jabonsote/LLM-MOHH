@@ -3,8 +3,8 @@
 from typing import Any
 
 from mohh.configuration import DemoConfig
+from mohh.core.manifest import manifest_hash, save_run, verify_run
 from mohh.experiments.classical import run_classical
-from mohh.manifest import manifest_hash, save_run, verify_run
 
 
 def run_demo(method: str, seed: int) -> dict[str, Any]:

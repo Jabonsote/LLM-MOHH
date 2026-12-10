@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
+from mohh.core.identity import config_id
 from mohh.demo import manifest_hash, run_demo, save_run, verify_run
-from mohh.identity import config_id
 
 
 @pytest.mark.parametrize("operator", ["cx", "pmx"])

@@ -6,7 +6,7 @@ import pytest
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration.models import ComponentConfig, ExperimentConfig
-from mohh.datasets import build_manifest
+from mohh.data.datasets import build_manifest
 from mohh.experiments.classical import (
     run_configured_experiment,
     run_configured_instance,

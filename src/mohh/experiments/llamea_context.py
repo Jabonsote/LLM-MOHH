@@ -6,9 +6,9 @@ from collections.abc import Mapping
 from typing import Any
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
+from mohh.core.identity import config_id
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.moea_runner import ConfiguredMoeaRunner
-from mohh.identity import config_id
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )

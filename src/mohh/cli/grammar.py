@@ -12,11 +12,11 @@ from mohh.characterization.sampling import (
     sampling_payload,
     save_sampling,
 )
+from mohh.core.storage import write_new_text
 from mohh.grammar import parse_bnf
 from mohh.grammar.identity import identify_grammar
 from mohh.grammar.parser import Grammar
 from mohh.grammar.validation import validate_grammar
-from mohh.storage import write_new_text
 
 
 def run_grammar_command(args: argparse.Namespace) -> None:

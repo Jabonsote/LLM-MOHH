@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from mohh.datasets import build_manifest
+from mohh.data.datasets import build_manifest
 
 
 def entries(root: Path) -> list[dict[str, str]]:

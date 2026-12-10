@@ -3,10 +3,10 @@
 from collections.abc import Callable
 from dataclasses import replace
 
+from mohh.core.identity import config_id
 from mohh.grammar.identity import fingerprint_grammar
 from mohh.grammar.observability import MappingEvent
 from mohh.grammar.parser import Grammar
-from mohh.identity import config_id
 
 
 def validate_optional_identity(identity: str | None, label: str) -> None:

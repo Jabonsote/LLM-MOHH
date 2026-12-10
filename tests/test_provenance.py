@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from mohh.provenance import (
+from mohh.core.provenance import (
     _nearest_lockfile,
     experiment_provenance,
     package_provenance,

@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
+from mohh.core.parallel import parallel_map, resolve_workers
 from mohh.evaluation.final import FinalObservation
 from mohh.experiments._final_cell_evidence import (
     FinalCellKey,
@@ -38,7 +39,6 @@ from mohh.moea.composition import default_moea_registry
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
-from mohh.parallel import parallel_map, resolve_workers
 from mohh.problems.contracts import Problem
 
 __all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]

@@ -6,7 +6,7 @@ from pathlib import Path
 from mohh.characterization.sampling_generation import sample_genomes
 from mohh.characterization.sampling_models import MappingSample, SamplingSummary
 from mohh.characterization.sampling_validation import validate_payload
-from mohh.storage import write_new_text
+from mohh.core.storage import write_new_text
 
 __all__ = [
     "MappingSample",

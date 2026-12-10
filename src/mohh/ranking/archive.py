@@ -7,7 +7,7 @@ from typing import Any, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.fronts import nadir
+from mohh.core.fronts import nadir
 from mohh.ranking._archive_arrays import consolidate, validate_derived_values
 from mohh.ranking._archive_arrays import front as _front
 from mohh.ranking.models import readonly as _readonly

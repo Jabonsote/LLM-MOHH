@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from mohh.cli.main import main
-from mohh.datasets import build_manifest
+from mohh.data.datasets import build_manifest
 from mohh.experiments.final_observation_reader import read_final_observations
 from mohh.experiments.final_run_config import parse_final_run_config
 from mohh.experiments.store import ExperimentRun

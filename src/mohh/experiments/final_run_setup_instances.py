@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.datasets import verify_manifest
-from mohh.datasets_registry import load_verified_instance
+from mohh.data.datasets import verify_manifest
+from mohh.data.datasets_registry import load_verified_instance
 from mohh.experiments.final_run_config import FinalRunConfig
 from mohh.problems.contracts import Problem
 from mohh.problems.kc import load_kc

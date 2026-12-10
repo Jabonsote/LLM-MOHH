@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from mohh.configuration.ge import GEExperimentConfig
-from mohh.storage import write_new_bytes, write_new_text
+from mohh.core.storage import write_new_bytes, write_new_text
 
 
 def prepare_resume_output(

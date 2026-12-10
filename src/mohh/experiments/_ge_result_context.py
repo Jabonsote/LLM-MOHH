@@ -2,8 +2,8 @@
 
 from typing import Any
 
+from mohh.core.identity import config_id
 from mohh.evaluation import EvaluationContext
-from mohh.identity import config_id
 
 
 def evaluation_context(config: dict[str, Any]) -> EvaluationContext:

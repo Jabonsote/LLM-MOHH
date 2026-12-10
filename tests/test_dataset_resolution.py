@@ -2,8 +2,8 @@
 
 import pytest
 
-from mohh.datasets import build_manifest
-from mohh.datasets_registry import load_verified_instance, resolve_instance
+from mohh.data.datasets import build_manifest
+from mohh.data.datasets_registry import load_verified_instance, resolve_instance
 
 
 def test_resolve_instance_uses_manifest_identity_and_hash(tmp_path):

@@ -54,9 +54,7 @@ class MoeaRegistry:
         entries[registration.name] = registration
         return MoeaRegistry(entries)
 
-    def extend(
-        self, registrations: Mapping[str, MoeaRegistration]
-    ) -> "MoeaRegistry":
+    def extend(self, registrations: Mapping[str, MoeaRegistration]) -> "MoeaRegistry":
         """Return a registry with extra entries; existing names are rejected."""
         result: MoeaRegistry = self
         for name in registrations:

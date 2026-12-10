@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from mohh.core.storage import write_new_text
 from mohh.evaluation.contracts import (
     EvaluationContext,
     EvaluationResult,
@@ -23,7 +24,6 @@ from mohh.experiments.result_validation import (
     verify_result_payload,
 )
 from mohh.moea.contracts import MoeaResult
-from mohh.storage import write_new_text
 
 
 def save_result(

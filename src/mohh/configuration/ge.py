@@ -5,8 +5,8 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from mohh.configuration.models import ComponentConfig
-from mohh.dataset_sampling import DatasetSelection, select_instances
-from mohh.identity import config_id
+from mohh.core.identity import config_id
+from mohh.data.dataset_sampling import DatasetSelection, select_instances
 from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
 from mohh.search.ge import GESearchConfig
 

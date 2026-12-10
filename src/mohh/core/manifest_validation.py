@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from mohh.identity import config_id
+from mohh.core.identity import config_id
 
 _PAYLOAD_FIELDS = {
     "run_id",

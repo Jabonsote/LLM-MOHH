@@ -19,7 +19,7 @@ def run_dataset(args: argparse.Namespace) -> None:
 
 
 def _print_dataset_manifest(root: Path, document: Any) -> None:
-    from mohh.datasets import build_manifest
+    from mohh.data.datasets import build_manifest
 
     if not isinstance(document, list) or not all(
         isinstance(entry, dict) for entry in document
@@ -29,7 +29,7 @@ def _print_dataset_manifest(root: Path, document: Any) -> None:
 
 
 def _verify_dataset_manifest(args: argparse.Namespace, document: Any) -> None:
-    from mohh.datasets import matches_split_counts, verify_manifest
+    from mohh.data.datasets import matches_split_counts, verify_manifest
 
     if not isinstance(document, dict) or not verify_manifest(args.root, document):
         raise ValueError("dataset manifest verification failed")

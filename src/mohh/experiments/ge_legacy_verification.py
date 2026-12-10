@@ -5,8 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from mohh.configuration.ge import GEExperimentConfig
+from mohh.core.identity import config_id
 from mohh.experiments.ge_run_documents import contained_file, read_object
-from mohh.identity import config_id
 from mohh.infrastructure.checkpoints import CheckpointIdentity
 from mohh.infrastructure.checkpoints.ge import load_checkpoint_for_verification
 from mohh.problems import default_problem_registry

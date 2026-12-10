@@ -8,9 +8,9 @@ from typing import Any
 
 import rfc8785
 
-from mohh.identity import experiment_id
-from mohh.manifest_validation import valid_payload
-from mohh.storage import write_new_text
+from mohh.core.identity import experiment_id
+from mohh.core.manifest_validation import valid_payload
+from mohh.core.storage import write_new_text
 
 
 def save_run(directory: Path, observation: dict[str, Any]) -> Path:

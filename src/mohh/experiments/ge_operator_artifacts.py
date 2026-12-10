@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from mohh.core.storage import write_new_bytes
 from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
-from mohh.storage import write_new_bytes
 
 _REPRESENTATIVES = ("Best", "Middle", "Worst")
 

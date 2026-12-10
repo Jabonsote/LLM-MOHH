@@ -6,12 +6,12 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.core.identity import config_id
 from mohh.evaluation.contracts import (
     EvaluationContext,
     EvaluationResult,
     validate_result,
 )
-from mohh.identity import config_id
 from mohh.indicators import hypervolume, riesz_energy
 from mohh.ranking.archive import ArchiveState, add_front
 from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly

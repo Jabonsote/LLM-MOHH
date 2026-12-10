@@ -6,7 +6,7 @@ from typing import Any, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.arrays import immutable_copy
+from mohh.core.arrays import immutable_copy
 from mohh.moea._result_validation import (
     copy_initial_cohort,
     validate_checkpoints,

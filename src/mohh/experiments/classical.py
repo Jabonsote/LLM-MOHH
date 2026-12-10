@@ -10,15 +10,15 @@ import numpy as np
 from mohh.adapters.pymoo_problem import PymooProblem
 from mohh.configuration import DemoConfig
 from mohh.configuration.models import BudgetConfig, ComponentConfig, ExperimentConfig
-from mohh.datasets_registry import load_verified_instance
+from mohh.core.identity import config_id, experiment_id
+from mohh.core.provenance import experiment_provenance
+from mohh.data.datasets_registry import load_verified_instance
 from mohh.demo_data import synthetic_configuration, synthetic_mqap
-from mohh.identity import config_id, experiment_id
 from mohh.moea import build_moea
 from mohh.moea.contracts import Moea, MoeaResult, validate_seed
 from mohh.problems import default_problem_registry
 from mohh.problems.contracts import Problem
 from mohh.problems.mqap import MQAP
-from mohh.provenance import experiment_provenance
 
 
 def run_classical(settings: DemoConfig) -> dict[str, Any]:

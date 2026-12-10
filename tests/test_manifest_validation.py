@@ -4,13 +4,13 @@ from copy import deepcopy
 
 import pytest
 
-from mohh.demo import run_demo, save_run
-from mohh.manifest_validation import (
+from mohh.core.manifest_validation import (
     valid_dependencies,
     valid_payload,
     valid_provenance,
     valid_results,
 )
+from mohh.demo import run_demo, save_run
 
 
 def _payload() -> dict:

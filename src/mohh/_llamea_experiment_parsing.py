@@ -13,7 +13,7 @@ from mohh.configuration.llamea_parsing import build_search as _build_search
 from mohh.configuration.llamea_parsing import (
     build_strong_priors as _build_strong_priors,
 )
-from mohh.dataset_sampling import DatasetSelection
+from mohh.data.dataset_sampling import DatasetSelection
 
 EXPECTED_FIELDS = {
     "schema_version",

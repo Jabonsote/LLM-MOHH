@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from mohh.cli.main import main
+from mohh.core.identity import config_id
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.ge_verification import artifact_hash, verify_run
-from mohh.identity import config_id
 from mohh.infrastructure.checkpoints import CheckpointIdentity, load_checkpoint
 from mohh.infrastructure.checkpoints.codec import digest, encode
 from mohh.search.ge import resolve_candidate_instance_result, resolve_initial_population

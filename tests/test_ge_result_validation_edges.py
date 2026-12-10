@@ -8,8 +8,8 @@ from typing import Any, Callable, cast
 import pytest
 
 from mohh.cli.main import main
+from mohh.core.identity import config_id
 from mohh.experiments.ge_verification import artifact_hash, verify_run
-from mohh.identity import config_id
 from mohh.infrastructure.checkpoints.codec import digest, encode
 from mohh.infrastructure.checkpoints.ge import load_checkpoint
 from mohh.infrastructure.checkpoints.models import CheckpointIdentity

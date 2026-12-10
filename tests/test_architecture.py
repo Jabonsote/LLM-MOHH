@@ -65,7 +65,12 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
     _assert_package_does_not_import(graph, "mohh.operators", "pymoo", imports=imports)
     _assert_package_does_not_import(graph, "mohh.operators", "mohh.infrastructure")
     _assert_package_does_not_import(graph, "mohh.search", "mohh.cli.main")
-    for domain in ("mohh.mqap", "mohh.fronts", "mohh.classical", "mohh.identity"):
+    for domain in (
+        "mohh.mqap",
+        "mohh.core.fronts",
+        "mohh.classical",
+        "mohh.core.identity",
+    ):
         _assert_package_does_not_import(graph, domain, "mohh.cli.main")
 
 

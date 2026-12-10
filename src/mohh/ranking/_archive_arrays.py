@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.fronts import nadir, update_front
+from mohh.core.fronts import nadir, update_front
 
 
 def consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:

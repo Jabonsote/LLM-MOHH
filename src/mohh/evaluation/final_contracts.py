@@ -7,7 +7,7 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.arrays import immutable_copy
+from mohh.core.arrays import immutable_copy
 from mohh.evaluation.final_observation import FinalObservation
 
 FINAL_PROTOCOL_VERSION = "final-hv-v3"

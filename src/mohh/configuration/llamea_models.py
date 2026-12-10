@@ -38,7 +38,7 @@ from mohh.configuration.llamea_validation import (
     validate_strong_priors as _validate_strong_priors,
 )
 from mohh.configuration.models import ComponentConfig
-from mohh.dataset_sampling import DatasetSelection, select_instances
+from mohh.data.dataset_sampling import DatasetSelection, select_instances
 from mohh.infrastructure.sandbox import SandboxPolicy
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig

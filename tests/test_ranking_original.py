@@ -109,7 +109,7 @@ def test_historical_ranking_requires_the_same_cohort_per_instance():
 
 
 def test_historical_candidate_changes_nadir_without_entering_active_ranks():
-    from mohh.identity import config_id
+    from mohh.core.identity import config_id
 
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     archive = empty_archive(context.archive_id("i1"))

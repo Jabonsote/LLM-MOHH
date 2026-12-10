@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from mohh.storage import write_new_bytes, write_new_text
+from mohh.core.storage import write_new_bytes, write_new_text
 
 ARTIFACT_CATEGORIES = frozenset(
     {

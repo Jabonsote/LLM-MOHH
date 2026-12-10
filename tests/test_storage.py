@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from mohh.storage import write_new_text
+from mohh.core.storage import write_new_text
 
 
 def test_publication_never_replaces_existing_file(tmp_path):
@@ -36,7 +36,7 @@ def test_failed_publication_removes_temporary_file(monkeypatch, tmp_path):
     def fail(*args):
         raise OSError("simulated filesystem failure")
 
-    monkeypatch.setattr("mohh.storage.os.link", fail)
+    monkeypatch.setattr("mohh.core.storage.os.link", fail)
     with pytest.raises(OSError, match="simulated"):
         write_new_text(tmp_path / "result.json", "content")
     assert list(tmp_path.iterdir()) == []

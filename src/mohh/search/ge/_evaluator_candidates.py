@@ -2,13 +2,13 @@
 
 from collections.abc import Iterator, Mapping
 
+from mohh.core.parallel import parallel_map
 from mohh.evaluation import EvaluationContext
 from mohh.evaluation.contracts import EvaluationResult
 from mohh.evaluation.permutation import MoeaRunner, evaluate_permutation_operator
 from mohh.grammar import interpret_permutation
 from mohh.operators.permutation import PairOperator
 from mohh.operators.primitives import PrimitiveRegistry
-from mohh.parallel import parallel_map
 from mohh.problems.contracts import Problem
 from mohh.search.ge.core import Individual
 

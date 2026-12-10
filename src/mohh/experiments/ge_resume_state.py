@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from mohh.configuration.ge import GEExperimentConfig
+from mohh.core.identity import config_id
 from mohh.experiments.ge_configuration import resolve_moea_configuration
 from mohh.experiments.ge_resume_checkpoint import latest_snapshot
 from mohh.grammar import Grammar, parse_bnf
 from mohh.grammar.validation import validate_grammar
-from mohh.identity import config_id
 from mohh.problems import default_problem_registry
 from mohh.problems.contracts import Problem
 from mohh.search.ge.models import GEGenerationSnapshot

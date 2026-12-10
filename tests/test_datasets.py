@@ -5,7 +5,7 @@ import json
 import pytest
 
 from mohh.cli.main import main
-from mohh.datasets import build_manifest, matches_split_counts, verify_manifest
+from mohh.data.datasets import build_manifest, matches_split_counts, verify_manifest
 
 
 def test_distinct_files_with_same_historical_name_are_distinct(tmp_path):

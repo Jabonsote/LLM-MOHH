@@ -6,8 +6,8 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.core.fronts import nadir, nondominated
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
-from mohh.fronts import nadir, nondominated
 from mohh.indicators import hypervolume, riesz_energy
 from mohh.ranking._input_validation import (
     candidate_ids,

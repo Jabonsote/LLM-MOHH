@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Generic, TypeVar
 
-from mohh.identity import config_id
+from mohh.core.identity import config_id
 
 Candidate = TypeVar("Candidate")
 

@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Mapping
 
+from mohh.core.identity import config_id
 from mohh.evaluation.final_contracts import FRAME_METHODS, FinalObservation
 from mohh.evaluation.final_plan_contracts import FinalEvaluationCell, PlannedEvaluator
 from mohh.evaluation.final_plan_validation import (
@@ -11,7 +12,6 @@ from mohh.evaluation.final_plan_validation import (
     validate_plan,
     validated_instance_hashes,
 )
-from mohh.identity import config_id
 
 
 @dataclass(frozen=True)

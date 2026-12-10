@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.identity import config_id
+from mohh.core.identity import config_id
 
 if TYPE_CHECKING:
     from mohh.evaluation.contracts import EvaluationContext

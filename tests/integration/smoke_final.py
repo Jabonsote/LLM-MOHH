@@ -6,12 +6,12 @@ from pathlib import Path
 from time import perf_counter_ns
 from typing import Any
 
+from mohh.core.provenance import package_provenance
 from mohh.evaluation.final import evaluate_final_budget_series
 from mohh.experiments.final_evaluation import publish_final_evaluation_series
 from mohh.experiments.store import ExperimentStore
 from mohh.infrastructure.llm import OllamaProvider
 from mohh.problems.kc import load_kc
-from mohh.provenance import package_provenance
 from mohh.search.llamea import LlmGenerationConfig
 from tests.integration.smoke_configuration import (
     DATASET_MANIFEST_PATH,

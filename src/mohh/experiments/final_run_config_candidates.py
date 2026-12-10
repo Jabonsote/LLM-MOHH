@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from mohh.core.identity import config_id
 from mohh.experiments.final_run_config_fields import (
     object_list,
     optional_string,
@@ -14,7 +15,6 @@ from mohh.experiments.final_run_config_fields import (
 )
 from mohh.experiments.final_run_config_json import freeze_object, thaw_json
 from mohh.experiments.final_run_contracts import FinalRunCandidate, FinalRunEvaluator
-from mohh.identity import config_id
 
 _METHODS = {"ge", "llamea", "cx", "pmx"}
 _MUTATIONS = {"none", "swap"}

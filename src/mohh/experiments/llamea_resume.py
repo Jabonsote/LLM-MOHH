@@ -124,7 +124,7 @@ def _validate_status_history(run: ExperimentRun) -> None:
 
 
 def _experiment_id(configuration: dict[str, Any], provenance: dict[str, Any]) -> str:
-    from mohh.identity import config_id
+    from mohh.core.identity import config_id
 
     return config_id({"configuration": configuration, "provenance": provenance})
 

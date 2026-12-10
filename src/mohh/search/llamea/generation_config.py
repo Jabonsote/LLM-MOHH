@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-from mohh.identity import config_id
+from mohh.core.identity import config_id
 from mohh.infrastructure.llm_contract_validation import Parameter, validate_parameters
 
 

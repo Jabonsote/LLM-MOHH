@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Generic
 
+from mohh.core.parallel import parallel_map
 from mohh.evaluation import (
     EvaluationContext,
     EvaluationResult,
@@ -12,7 +13,6 @@ from mohh.evaluation import (
 )
 from mohh.evaluation.permutation import MoeaRunner
 from mohh.evaluation.ranking_indicator import ranking_indicator as _ranking_indicator
-from mohh.parallel import parallel_map
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
 from mohh.search.llamea._evaluation_caches import CohortCaches, snapshot_cohort_state

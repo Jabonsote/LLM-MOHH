@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mohh.datasets import build_manifest
+from mohh.data.datasets import build_manifest
 from mohh.experiments.configured_final_evaluation import (
     run_configured_final_evaluation,
 )

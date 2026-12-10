@@ -6,6 +6,7 @@ from hashlib import sha256
 import numpy as np
 import pytest
 
+from mohh.core.identity import config_id
 from mohh.evaluation import (
     FinalEvaluationCell,
     FinalEvaluationPlan,
@@ -25,7 +26,6 @@ from mohh.experiments.final_artifact_payloads import (
     raw_observations_payload,
 )
 from mohh.experiments.final_plan_reader import read_final_evaluation_plan
-from mohh.identity import config_id
 
 
 def _plan_inputs():

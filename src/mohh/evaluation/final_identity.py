@@ -5,8 +5,8 @@ from typing import Any
 
 from numpy.typing import NDArray
 
+from mohh.core.identity import config_id
 from mohh.evaluation.final_contracts import FINAL_PROTOCOL_VERSION, FinalObservation
-from mohh.identity import config_id
 
 
 def frame_snapshot_id(
