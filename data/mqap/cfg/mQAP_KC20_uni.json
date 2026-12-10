@@ -1,0 +1,20 @@
+{
+  "suite": "mQAP",
+  "instance": "instances/mqap/kc/data/kc/KC20-2fl-1uni.dat",
+  "problem": {},
+  "algorithm": {
+    "name": "NSGA-II",
+    "pop_size": 80
+  },
+  "operators": {
+    "sampling": "permutation",
+    "crossover": "pmx",
+    "mutation": "inversion"
+  },
+  "termination": {
+    "criterion": "n_eval",
+    "value": 3000
+  },
+  "seed": 42,
+  "outdir": "experiments/runs"
+}
