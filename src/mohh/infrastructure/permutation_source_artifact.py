@@ -9,7 +9,11 @@ from typing import Mapping
 
 import rfc8785
 
-from mohh.infrastructure.code_validation import extract_source, validate_source
+from mohh.infrastructure.code_validation import (
+    extract_source,
+    normalize_entrypoint,
+    validate_source,
+)
 from mohh.infrastructure.sandboxed_permutation_protocol import validate_entrypoint
 
 _SCHEMA = "llamea-permutation-source-1"
@@ -43,7 +47,7 @@ class PermutationSourceArtifact:
         cls, source: str, function_name: str = "crossover"
     ) -> PermutationSourceArtifact:
         """Create an artifact from source text without importing or executing it."""
-        normalized_source = extract_source(source)
+        normalized_source = normalize_entrypoint(extract_source(source), function_name)
         return cls(
             source=normalized_source,
             source_sha256=sha256(normalized_source.encode("utf-8")).hexdigest(),
