@@ -49,7 +49,7 @@ def _decode_context(item: object) -> ProposalStrategyContext:
     if (
         not isinstance(item, Mapping)
         or not _CONTEXT_KEYS <= set(item)
-        or set(item) - _CONTEXT_KEYS - {"targeting_family"}
+        or set(item) - _CONTEXT_KEYS - {"targeting_family", "prior_source"}
     ):
         raise ValueError("LLM generator proposal context is invalid")
     strategy = item["strategy"]
@@ -63,4 +63,5 @@ def _decode_context(item: object) -> ProposalStrategyContext:
         item["compared_incumbent_id"],
         item["compared_incumbent_fingerprint"],
         item.get("targeting_family"),
+        item.get("prior_source"),
     )

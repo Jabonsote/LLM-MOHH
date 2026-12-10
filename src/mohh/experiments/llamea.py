@@ -113,6 +113,10 @@ def run_llamea_experiment(
             search_initial,
             provider_factories,
             ledger_path_value,
+            tuple(
+                (f"llamea:prior:{index:04}", source.artifact_sha256)
+                for index, source in enumerate(setup.prior_sources, start=1)
+            ),
         )
         persist_operator(run, result.incumbent)
         persist_result(run, result)

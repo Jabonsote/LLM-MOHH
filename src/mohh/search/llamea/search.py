@@ -37,6 +37,7 @@ def run_llamea(
     resume_state: LLaMEASearchState[Candidate] | None = None,
     max_new_iterations: int | None = None,
     checkpoint_observer: CheckpointObserver[Candidate] | None = None,
+    prior_candidates: tuple[tuple[str, str], ...] = (),
 ) -> LLaMEAResult[Candidate]:
     """Run or resume search only at complete iteration boundaries."""
     validate_run_limit(max_new_iterations)
@@ -82,6 +83,7 @@ def run_llamea(
         checkpoint_observer,
         strategy_seed,
         generate_with_context,
+        prior_candidates,
     )
     return LLaMEAResult.from_state(state, config.iterations)
 

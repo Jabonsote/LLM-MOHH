@@ -24,6 +24,7 @@ class LLaMEAConfig:
     operator_ucb: bool = False
     reference_in_ranking: bool = False
     prompt_template: str = "cluster"
+    operator_policy: str = "cluster"
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -64,6 +65,11 @@ def _validate_options(config: LLaMEAConfig) -> None:
         or not config.prompt_template.strip()
     ):
         raise ValueError("prompt_template must be a nonempty string")
+    if (
+        not isinstance(config.operator_policy, str)
+        or not config.operator_policy.strip()
+    ):
+        raise ValueError("operator_policy must be a nonempty string")
 
 
 @dataclass(frozen=True)

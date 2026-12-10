@@ -85,6 +85,7 @@ def run_search(
     search_initial: PermutationSourceArtifact,
     provider_factories: ProviderFactories | None,
     ledger_path: Path,
+    prior_candidates: tuple[tuple[str, str], ...] = (),
 ) -> LLaMEAResult[PermutationSourceArtifact]:
     """Generate proposals and run the LLaMEA acceptance loop."""
     generation = replace(config.generation, ledger_path=str(ledger_path))
@@ -112,6 +113,7 @@ def run_search(
         evaluate_cohort=evaluator,
         candidate_fingerprint=lambda item: item.artifact_sha256,
         checkpoint_observer=checkpoint_writer,
+        prior_candidates=prior_candidates,
     )
 
 

@@ -18,6 +18,7 @@ class ProposalStrategyContext:
     compared_incumbent_id: str
     compared_incumbent_fingerprint: str
     targeting_family: str | None = None
+    prior_source: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.iteration) is not int or self.iteration < 0:
@@ -53,6 +54,7 @@ class ProposalStrategyContext:
             "compared_incumbent_id": self.compared_incumbent_id,
             "compared_incumbent_fingerprint": self.compared_incumbent_fingerprint,
             "targeting_family": self.targeting_family,
+            "prior_source": self.prior_source,
         }
 
 
@@ -96,6 +98,9 @@ def build_proposal_context(
     family_history: tuple[str, ...] = (),
     decay: float = 0.0,
     horizon: int = 0,
+    prior_every: int = 0,
+    prior_candidates: tuple[tuple[str, str], ...] = (),
+    operator_policy: str | None = None,
 ) -> ProposalStrategyContext:
     from mohh.search.llamea.diversity import (
         least_used_family,
@@ -113,6 +118,23 @@ def build_proposal_context(
     source_id = incumbent_id if strategy == "refine" else None
     source_fingerprint = incumbent_fingerprint if strategy == "refine" else None
     targeting = least_used_family(family_history) if family_history else None
+    prior_source: int | None = None
+    if (
+        prior_candidates
+        and prior_every > 0
+        and iteration > 0
+        and iteration % prior_every == 0
+    ):
+        prior_source = (iteration // prior_every - 1) % len(prior_candidates)
+        source_id, source_fingerprint = prior_candidates[prior_source]
+        strategy = "refine"
+    elif operator_policy == "cluster" and len(prior_candidates) >= 2:
+        from mohh.search.llamea.operator_policy import resolve_policy
+
+        if resolve_policy(operator_policy).choose(seed, iteration, True) == "combine":
+            prior_source = least_used_index(prior_candidates, family_history)
+            source_id, source_fingerprint = prior_candidates[prior_source]
+            strategy = "refine"
     return ProposalStrategyContext(
         iteration,
         strategy,
@@ -121,4 +143,16 @@ def build_proposal_context(
         incumbent_id,
         incumbent_fingerprint,
         targeting,
+        prior_source,
     )
+
+
+def least_used_index(
+    candidates: tuple[tuple[str, str], ...], family_history: tuple[str, ...]
+) -> int:
+    """Index of the prior whose label appeared least often in the family history."""
+    counts = [
+        (sum(family == label for family in family_history), index)
+        for index, (label, _) in enumerate(candidates)
+    ]
+    return min(counts)[1]

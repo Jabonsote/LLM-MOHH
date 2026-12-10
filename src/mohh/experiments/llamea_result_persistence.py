@@ -113,7 +113,7 @@ def _proposal_contexts(
     if any(
         not isinstance(item, Mapping)
         or not expected <= set(item)
-        or set(item) - expected - {"targeting_family"}
+        or set(item) - expected - {"targeting_family", "prior_source"}
         for item in contexts
     ):
         raise ValueError("LLaMEA proposal context trace is invalid")

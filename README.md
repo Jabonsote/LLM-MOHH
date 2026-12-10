@@ -203,10 +203,18 @@ register through `MOHH_PROMPT_MODULES`, the same way MOEAs extend their registry
 Optional mechanisms are grouped into named profiles
 (`search/llamea/mechanisms.py`): `cluster` (mechanism memory of 12, periodic
 prior refinement every 10 iterations) is the default and `minimal` keeps the
-historical behaviour. Weighted operator policies
-(`search/llamea/operator_policy.py`) mix `refine`/`redesign` 0.5/0.5, or
-`refine`/`redesign`/`combine` 0.35/0.35/0.30 when two parents are available.
-Individual `search.*` fields still override any profile inline.
+historical behaviour. Every `prior_every` iterations the loop refines a
+random prior (without replacement) instead of the incumbent, like the cluster
+loop. Weighted operator policies (`search/llamea/operator_policy.py`) mix
+`refine`/`redesign` 0.5/0.5, or `refine`/`redesign`/`combine` 0.35/0.35/0.30
+when two parents are available. Individual `search.*` fields still override
+any profile inline.
+
+Code-diversity statistics (CrystalBLEU, Eghbali & Pradel) are analysis only:
+they never enter the prompt, the ranking or the evaluator. The report is
+written every 10 codes by `scripts/analysis/code_diversity.py`, with the exact
+metric when `crystalbleu` and `nltk` are installed and a labelled n-gram
+approximation otherwise.
 
 ## 5. MOEAs
 

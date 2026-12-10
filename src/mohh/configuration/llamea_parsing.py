@@ -28,6 +28,7 @@ OPTIONAL_SEARCH_KEYS = {
     "operator_ucb",
     "reference_in_ranking",
     "prompt_template",
+    "operator_policy",
 }
 
 

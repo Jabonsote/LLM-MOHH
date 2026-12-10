@@ -38,6 +38,7 @@ def run_iterations(
     observer: CheckpointObserver[Candidate] | None,
     strategy_seed: int | None = None,
     generate_with_context: GenerateWithContext[Candidate] | None = None,
+    prior_candidates: tuple[tuple[str, str], ...] = (),
 ) -> LLaMEASearchState[Candidate]:
     from mohh.search.llamea.mechanism_memory import remember, reset
 
@@ -72,6 +73,9 @@ def run_iterations(
                 state.operator_families if config.diversity else (),
                 config.exploration_decay,
                 stop_at,
+                config.prior_every,
+                prior_candidates,
+                config.operator_policy,
             )
             if strategy_seed is not None
             else None
