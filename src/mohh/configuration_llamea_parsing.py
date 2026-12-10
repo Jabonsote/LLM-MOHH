@@ -27,7 +27,7 @@ def build_search(value: object) -> LLaMEAConfig:
         raise ValueError(
             f"search configuration is missing: {', '.join(sorted(missing))}"
         )
-    unknown = set(settings) - required - {"workers"}
+    unknown = set(settings) - required - {"workers", "diversity"}
     if unknown:
         raise ValueError(
             f"search has unknown configuration fields: {', '.join(sorted(unknown))}"
@@ -37,6 +37,7 @@ def build_search(value: object) -> LLaMEAConfig:
         accept_equal=settings["accept_equal"],
         generation_retries=settings["generation_retries"],
         workers=settings.get("workers", 1),
+        diversity=settings.get("diversity", False),
     )
 
 

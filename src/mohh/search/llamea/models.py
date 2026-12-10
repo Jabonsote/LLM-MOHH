@@ -15,6 +15,7 @@ class LLaMEAConfig:
     accept_equal: bool = False
     generation_retries: int = 0
     workers: int = 1
+    diversity: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -27,6 +28,8 @@ class LLaMEAConfig:
             raise ValueError("generation retries must be a non-negative integer")
         if type(self.workers) is not int or self.workers < 1:
             raise ValueError("workers must be a positive integer")
+        if type(self.diversity) is not bool:
+            raise ValueError("diversity must be a boolean")
 
 
 @dataclass(frozen=True)

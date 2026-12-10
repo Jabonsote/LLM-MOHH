@@ -59,7 +59,7 @@ def run_iterations(
                 state.incumbent_id,
                 state.incumbent,
                 fingerprint,
-                state.operator_families,
+                state.operator_families if config.diversity else (),
             )
             if strategy_seed is not None
             else None
@@ -76,7 +76,8 @@ def run_iterations(
             context,
             observer,
         )
-        state = record_operator_family(state, proposal)
+        if config.diversity:
+            state = record_operator_family(state, proposal)
         scores = score_incumbent_and_proposal(
             state.incumbent,
             state.incumbent_id,
