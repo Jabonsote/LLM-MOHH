@@ -21,10 +21,23 @@ from mohh.search.llamea.models import LLaMEAConfig
 def build_search(value: object) -> LLaMEAConfig:
     """Parse search settings into their dataclass."""
     settings = mapping(value, "search")
-    require_keys(
-        settings, {"iterations", "accept_equal", "generation_retries"}, "search"
+    required = {"iterations", "accept_equal", "generation_retries"}
+    missing = required - set(settings)
+    if missing:
+        raise ValueError(
+            f"search configuration is missing: {', '.join(sorted(missing))}"
+        )
+    unknown = set(settings) - required - {"workers"}
+    if unknown:
+        raise ValueError(
+            f"search has unknown configuration fields: {', '.join(sorted(unknown))}"
+        )
+    return LLaMEAConfig(
+        iterations=settings["iterations"],
+        accept_equal=settings["accept_equal"],
+        generation_retries=settings["generation_retries"],
+        workers=settings.get("workers", 1),
     )
-    return LLaMEAConfig(**settings)
 
 
 def build_generation(value: object) -> LlmGenerationConfig:

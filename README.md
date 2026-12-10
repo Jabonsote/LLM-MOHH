@@ -252,6 +252,11 @@ and one table module (`experiments/final_evaluation.py`,
 - **Seeds**: 31 repetitions (`FINAL_EXPERIMENT_SEEDS = 0..30`) with a paired
   initial population per seed.
 - **Variation**: mutation disabled, crossover probability one.
+- **Parallelism**: independent cells (candidate × evaluator × instance ×
+  repetition) can run concurrently with `"workers": N` in the configuration
+  (0 uses every available CPU). Results are returned in the declared order, so
+  the output is identical to a sequential run. `search.ge` and `search.llamea`
+  accept the same `workers` key for per-generation and per-cohort evaluation.
 - **Frames**: `ge_vs_classics` (ge, cx, pmx), `llamea_vs_classics` (llamea, cx,
   pmx), `llamea_vs_ge` (llamea, ge) and `all`.
 - **Normalization**: per-instance reference front, min–max bounds and a fixed
