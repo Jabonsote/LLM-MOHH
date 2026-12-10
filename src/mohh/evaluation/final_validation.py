@@ -13,11 +13,13 @@ from mohh.evaluation.final_contracts import FinalObservation
 
 
 def validate_observations(observations: tuple[FinalObservation, ...]) -> None:
-    """Reject empty, inconsistent or ambiguously identified cohorts."""
+    """Reject empty, inconsistent or ambiguously identified cohorts.
+
+    Instances may declare different objective counts (2..N) in the same run;
+    each instance is scored and normalized on its own front.
+    """
     if not observations:
         raise ValueError("at least one final observation is required")
-    if len({item.front.shape[1] for item in observations}) != 1:
-        raise ValueError("all final fronts must have the same objective count")
     identities = [
         (
             item.candidate_id,

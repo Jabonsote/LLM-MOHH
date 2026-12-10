@@ -181,7 +181,7 @@ def test_evaluator_rejects_failed_or_misidentified_moea_runs(
         )
 
 
-def test_evaluation_result_copies_fronts_and_rejects_dimension_mismatch():
+def test_evaluation_result_copies_fronts_and_accepts_per_instance_dimensions():
     context = EvaluationContext("ctx", ("a", "b"), "moead", 1, "budget")
     first = np.ones((1, 2), dtype=float)
     result = EvaluationResult(
@@ -189,9 +189,8 @@ def test_evaluation_result_copies_fronts_and_rejects_dimension_mismatch():
     )
     first[0, 0] = 99
     assert result.fronts["a"][0, 0] == 1
-    with pytest.raises(ValueError, match="objective"):
-        validate_result(
-            EvaluationResult(
-                "candidate", context, {"a": np.ones((1, 2)), "b": np.ones((1, 3))}, 1
-            )
+    validate_result(
+        EvaluationResult(
+            "candidate", context, {"a": np.ones((1, 2)), "b": np.ones((1, 3))}, 1
         )
+    )

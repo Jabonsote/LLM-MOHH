@@ -56,8 +56,8 @@ def test_evaluation_result_rejects_non_mapping_fronts():
     [
         ({"fronts": {"a": _front()}}, "exactly the declared instances"),
         (
-            {"fronts": {"a": _front(), "b": np.array([[1.0], [2.0]])}},
-            "same objective count",
+            {"fronts": {"a": _front(), "b": np.empty((0, 2))}},
+            "nonempty finite matrices",
         ),
         ({"evaluations": 0}, "positive evaluations"),
         ({"status": "failed"}, "only completed"),

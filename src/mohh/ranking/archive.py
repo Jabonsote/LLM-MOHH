@@ -30,8 +30,6 @@ class ArchiveState:
         validated = {key: _front(value) for key, value in self.fronts.items()}
         if any(not isinstance(key, str) or not key.strip() for key in validated):
             raise ValueError("archive candidate identity is invalid")
-        if validated and len({value.shape[1] for value in validated.values()}) != 1:
-            raise ValueError("archive objective counts must match")
         consolidated = np.asarray(self.consolidated, dtype=np.float64)
         reference = np.asarray(self.nadir, dtype=np.float64)
         validate_derived_values(validated, consolidated, reference)
@@ -108,10 +106,6 @@ def add_front(
     if not isinstance(candidate_id, str) or not candidate_id.strip():
         raise ValueError("candidate_id must not be empty")
     incoming = _front(candidate_front)
-    if archive.fronts and any(
-        value.shape[1] != incoming.shape[1] for value in archive.fronts.values()
-    ):
-        raise ValueError("archive objective counts must match")
     fronts = dict(archive.fronts)
     fronts[candidate_id] = _readonly(incoming)
     consolidated = _readonly(consolidate(fronts.values()))

@@ -113,7 +113,11 @@ def _freeze_initial_populations(
 
 
 def validate_result(result: EvaluationResult) -> None:
-    """Reject incomplete or dimensionally inconsistent scientific results."""
+    """Reject incomplete or dimensionally inconsistent scientific results.
+
+    Different instances may have different objective counts (2..N): ranking
+    and normalization are always computed per instance.
+    """
     if not isinstance(result.candidate_id, str) or not result.candidate_id:
         raise ValueError("candidate identity is required")
     if not result.context.context_id:
@@ -124,13 +128,9 @@ def validate_result(result: EvaluationResult) -> None:
         raise ValueError("evaluations cannot be negative")
     if not isinstance(result.status, str) or result.status != "completed":
         raise ValueError("only completed candidates can be ranked")
-    dimensions = set()
     for front in result.fronts.values():
         array = np.asarray(front, dtype=np.float64)
         if array.ndim != 2 or array.shape[0] == 0 or not np.isfinite(array).all():
             raise ValueError("fronts must be nonempty finite matrices")
-        dimensions.add(array.shape[1])
-    if len(dimensions) != 1:
-        raise ValueError("all instance fronts must have the same objective count")
     if result.evaluations <= 0:
         raise ValueError("completed results require positive evaluations")

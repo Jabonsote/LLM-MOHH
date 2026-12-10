@@ -20,10 +20,11 @@ def test_archive_consolidates_nondominated_fronts_without_mutating_previous_stat
     assert not first.nadir.flags.writeable
 
 
-def test_archive_rejects_incompatible_replacement():
+def test_archive_accepts_new_objective_counts_per_candidate():
     archive = add_front(empty_archive("context"), "a", np.ones((1, 2)))
-    with pytest.raises(ValueError):
-        add_front(archive, "a", np.ones((1, 3)))
+    replaced = add_front(archive, "a", np.ones((1, 3)))
+
+    assert replaced.fronts["a"].shape == (1, 3)
 
 
 @pytest.mark.parametrize("context_id", ["", " ", None, 1])
@@ -35,7 +36,7 @@ def test_empty_archive_requires_context_identity(context_id):
 def test_archive_state_validates_direct_construction():
     with pytest.raises(ValueError, match="context_id"):
         ArchiveState(" ", {}, np.empty((0, 0)), np.empty((0,)))
-    with pytest.raises(ValueError, match="objective counts"):
+    with pytest.raises(ValueError):
         ArchiveState(
             "ctx",
             {"a": np.ones((1, 2)), "b": np.ones((1, 3))},
