@@ -69,7 +69,7 @@ data/mqap/
   generated/
     train/              100 synthetic instances for training
     test/               22 synthetic instances for final testing
-    test/hard/          4 scaled variants (K = 4, 5, 8, 10) of the hard case
+    test/hard/          6 hard instances (dimension and size stress)
 ```
 
 - **Original KC (22)**: 8 instances with `n = 10, K = 2`, 8 with `n = 20, K = 2`
@@ -80,8 +80,13 @@ data/mqap/
   with deterministic seeds; 20 instances were moved from the old test split.
 - **Generated test (22)**: 10 instances with `K = 2`, 10 with `K = 3` (five
   `uni` and five `rl` each) and 2 base instances of the hard configuration
-  (`n = 10`). The hard configuration, the smallest `n` with the largest flow
-  complexity, is scaled to `K = 4, 5, 8, 10` in `test/hard/`.
+  (`n = 10`).
+- **Hard test (6)**: `n = 10` scaled to `K = 4, 5, 8, 10` (dimension stress)
+  plus `n = 200` with `K = 6, 7` (`rl`, `rho = -0.1609`, size stress), in
+  `test/hard/`.
+
+The test split is the union of the original KC and generated instances:
+**50 instances** (22 + 22 + 6).
 
 `data/mqap/generated/README.md` documents the generator parameters, seeds and
 family equivalences in full. Manifests are built and verified with
