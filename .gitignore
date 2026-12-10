@@ -136,6 +136,7 @@ slurm-*.err
 /avance/
 /GOAL.md
 /AGENTS.md
+/DEVELOPMENT.md
 *.draft.md
 *_notes.md
 
