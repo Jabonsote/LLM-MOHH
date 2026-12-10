@@ -45,14 +45,9 @@ def _operator(args: argparse.Namespace) -> None:
 
 
 def _search(args: argparse.Namespace) -> None:
-    if args.search_method == "llamea":
-        from mohh.cli.llamea import run_llamea_command
+    from .search_methods import search_method
 
-        run_llamea_command(args)
-        return
-    from mohh.cli.ge import run_ge_command
-
-    run_ge_command(args)
+    search_method(args.search_method).run(args)
 
 
 def _evaluate(args: argparse.Namespace) -> None:

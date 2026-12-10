@@ -1,17 +1,14 @@
-"""Search subcommands for the public CLI parser."""
+"""Search subcommands for the public CLI parser.
+
+Method names, help texts and handlers live in ``mohh.cli.search_methods``;
+this module only attaches each registered method's actions to its subparser.
+"""
 
 from pathlib import Path
 from typing import Any
 
 
-def add_search_commands(commands: Any) -> None:
-    search = commands.add_parser("search", help="run configured scientific search")
-    methods = search.add_subparsers(dest="search_method", required=True)
-    _add_ge_method(methods)
-    _add_llamea_method(methods)
-
-
-def _add_ge_method(methods: Any) -> None:
+def add_ge_method(methods: Any) -> None:
     ge = methods.add_parser("ge", help="run grammatical evolution")
     actions = ge.add_subparsers(dest="search_action", required=True)
     for name in ("validate", "run"):
@@ -26,7 +23,7 @@ def _add_ge_method(methods: Any) -> None:
     verify.add_argument("run_dir", type=Path)
 
 
-def _add_llamea_method(methods: Any) -> None:
+def add_llamea_method(methods: Any) -> None:
     llamea = methods.add_parser("llamea", help="run LLaMEA operator search")
     actions = llamea.add_subparsers(dest="llamea_action", required=True)
     validate = actions.add_parser(

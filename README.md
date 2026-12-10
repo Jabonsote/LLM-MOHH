@@ -385,7 +385,11 @@ To add a new problem, generator or MOEA:
    `moea/composition.py` through `MoeaRegistration`.
 3. **Generator**: implement the proposal loop under `search/<name>/` reusing
    `evaluation/permutation.py`, `experiments/moea_runner.py` and
-   `dataset_sampling.py` for instance selection.
+   `data/dataset_sampling.py` for instance selection. Then expose it in the CLI:
+   add its parser builder and handler to `cli/search_methods.py` (one
+   `SearchMethodRegistration` entry), implement the parser in
+   `cli/_cli_search_commands.py`, and add the handler under `cli/`. The search
+   dispatch is driven by that registry, so no `if` chain needs editing.
 4. Persist operators through the artifact store (`infrastructure/`), with a
    documented schema and content-addressed identity.
 5. Add validation, checkpoint and final-frame tests; publish POFs with the

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from mohh.cli._cli_evaluation_commands import add_evaluation_commands
-from mohh.cli._cli_search_commands import add_search_commands
+from mohh.cli.search_methods import add_search_commands
 from mohh.operators.permutation import available_operators
 
 
