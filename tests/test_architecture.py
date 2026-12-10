@@ -72,6 +72,17 @@ def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
         "mohh.core.identity",
     ):
         _assert_package_does_not_import(graph, domain, "mohh.cli.main")
+    root_modules = {
+        module
+        for module in graph
+        if module.startswith("mohh.")
+        and module.count(".") == 1
+        and files[module].name != "__init__.py"
+    }
+    allowed = {"mohh._llamea_experiment_parsing"}
+    assert root_modules <= allowed, (
+        f"unexpected flat modules at the package root: {sorted(root_modules - allowed)}"
+    )
 
 
 def _assert_package_does_not_import(graph, package, forbidden, *, imports=None):

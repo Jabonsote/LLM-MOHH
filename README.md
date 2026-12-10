@@ -115,6 +115,10 @@ modules from importing the CLI.
 
 ```
 src/mohh/
+  core/            shared primitives: arrays, identity, storage, parallel,
+                   provenance, fronts, manifests
+  data/            dataset loading, registries and sampling policies
+  demo/            synthetic demonstrations and bundled data
   problems/        mQAP and KC reader, problem registry
   operators/       permutation primitives (cx, pmx, ox) and registries
   grammar/         BNF parsing, genome mapping, phenotype interpretation
@@ -125,18 +129,23 @@ src/mohh/
   search/ge/       grammatical-evolution search scheme
   search/llamea/   LLM-driven search scheme (prompts, proposals, feedback)
   infrastructure/  LLM providers, sandbox, checkpoints, artifact stores
-  analysis/        descriptive statistics, bootstrap inference, POF indicators
+  analysis/        descriptive statistics, bootstrap inference, POF indicators,
+                   code-diversity statistics
   indicators/      hypervolume and IGD
   characterization/ operator characterization
   telemetry/       immutable, ordered scientific events
   adapters/        pymoo problem and operator adapters
   cli*.py          command-line interface
+deploy/slurm/      SLURM scripts for LLM search, GE search and final evaluation
 scripts/
-  analysis/        POF indicator tables
+  analysis/        POF indicator tables and code-diversity reports
   datasets/        mQAP dataset generator and split manifest
   quality/         code-size and branch-coverage gates
   characterization/ reference rank capture
 ```
+
+The package root only keeps `__init__.py` and the private LLaMEA experiment
+parser; the architecture test fails if a flat module reappears there.
 
 ## 4. Generators
 
