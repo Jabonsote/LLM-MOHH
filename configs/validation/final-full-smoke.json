@@ -1,0 +1,69 @@
+{
+  "dataset_root": "../../",
+  "manifest_path": "configs/validation/final-full-test-manifest.json",
+  "dataset_split": "test",
+  "instance_ids": ["KC10-2fl-3rl.txt", "KC10-2fl-4rl.txt"],
+  "candidates": [
+    {
+      "candidate_id": "ge",
+      "method": "ge",
+      "operator_id": "ge-smoke",
+      "operator_artifact_id": "eff1ec31cd64d95d09eeb472066bf05b91d38749c4e470e8728963fc62861639",
+      "generator_moea_id": "moead",
+      "representative": "Best"
+    },
+    {
+      "candidate_id": "llamea",
+      "method": "llamea",
+      "operator_id": "llamea-incumbent",
+      "operator_artifact_id": "27d1ad1a7c5e6e911429345ee74840590537bf7c0d7643d95ac2d9091106e5ae",
+      "generator_moea_id": "nsga2",
+      "generator_model_id": "qwen2.5-coder:7b-instruct"
+    },
+    {
+      "candidate_id": "cx",
+      "method": "cx",
+      "operator_id": "cx",
+      "operator_artifact_id": "trusted-classical-cx-v1"
+    },
+    {
+      "candidate_id": "pmx",
+      "method": "pmx",
+      "operator_id": "pmx",
+      "operator_artifact_id": "trusted-classical-pmx-v1"
+    }
+  ],
+  "evaluators": [
+    {
+      "evaluator_moea_id": "moead",
+      "parameters": {
+        "partitions": 7,
+        "neighbors": 2,
+        "generations": 3
+      },
+      "mutation_id": "none",
+      "mutation_probability": 0,
+      "crossover_probability": 1.0
+    }
+  ],
+  "repetitions": [
+    {"repetition": 0, "seed": 42},
+    {"repetition": 1, "seed": 43}
+  ],
+  "budgets": [
+    {"budget_id": "nominal-evaluations-8", "evaluations": 8},
+    {"budget_id": "nominal-evaluations-16", "evaluations": 16},
+    {"budget_id": "nominal-evaluations-24", "evaluations": 24}
+  ],
+  "sampling_configuration_id": "morales-random-keys-seeded-v1",
+  "paired_initial_population": true,
+  "provenance": {
+    "campaign": "final-full-smoke-2026-12-08",
+    "ge_generator": "moead partitions=7 neighbors=2 generations=2 grammar=grammars/ge-smoke.bnf",
+    "llamea_generator": "qwen2.5-coder:7b-instruct via ollama with docker sandbox backend",
+    "operator_artifacts": [
+      "eff1ec31cd64d95d09eeb472066bf05b91d38749c4e470e8728963fc62861639",
+      "27d1ad1a7c5e6e911429345ee74840590537bf7c0d7643d95ac2d9091106e5ae"
+    ]
+  }
+}

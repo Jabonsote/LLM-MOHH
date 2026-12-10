@@ -1,0 +1,50 @@
+{
+  "schema_version": "llamea-experiment-1",
+  "search": {
+    "iterations": 1,
+    "accept_equal": false,
+    "generation_retries": 1
+  },
+  "generation": {
+    "provider": "ollama",
+    "model": "gpt-oss:20b",
+    "parameters": {
+      "temperature": 0,
+      "num_predict": 1024
+    },
+    "max_requests": 3,
+    "endpoint": "http://127.0.0.1:11434",
+    "ledger_path": "llm-ledger.jsonl"
+  },
+  "instances": [
+    {
+      "id": "train-small",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "size": 4
+        }
+      }
+    }
+  ],
+  "moea": {
+    "name": "moead",
+    "parameters": {
+      "generations": 2
+    }
+  },
+  "evaluation": {
+    "context_id": "a10-gpt-oss-20b-smoke",
+    "dataset_split": "synthetic"
+  },
+  "initial_source": "initial.py",
+  "seed": 42,
+  "feedback": {
+    "policy": "disabled"
+  },
+  "sandbox": {
+    "max_seconds": 2,
+    "max_output_bytes": 16384,
+    "max_memory_bytes": 256000000
+  }
+}

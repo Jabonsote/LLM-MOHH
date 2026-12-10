@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Configuración del prototipo sintético",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "operator": {"type": "string", "enum": ["cx", "pmx"], "default": "cx"},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "default": 42},
+    "generations": {"type": "integer", "minimum": 1, "maximum": 50, "default": 3},
+    "partitions": {"type": "integer", "minimum": 1, "maximum": 49, "default": 3},
+    "neighbors": {"type": "integer", "minimum": 2, "maximum": 50, "default": 2}
+  }
+}

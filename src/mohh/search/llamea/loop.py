@@ -1,0 +1,147 @@
+"""Iteration loop and (1+1) acceptance transition for LLaMEA."""
+
+from mohh.search.llamea._proposal_attempts import (
+    CheckpointObserver,
+    ensure_retry_budget,
+    generate_proposal_with_retries,
+    notify_checkpoint,
+)
+from mohh.search.llamea.contracts import (
+    Candidate,
+    CandidateFingerprint,
+    EvaluateCohort,
+    FeedbackFactory,
+    Generate,
+    GenerateWithContext,
+    GenerateWithFeedback,
+    score_incumbent_and_proposal,
+)
+from mohh.search.llamea.diversity import record_operator_family
+from mohh.search.llamea.errors import LLaMEAEvaluationError
+from mohh.search.llamea.generation import create_feedback, validate_feedback_snapshot
+from mohh.search.llamea.loop_helpers import _accept_or_reject, _restore_repair_context
+from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.strategy import build_proposal_context
+from mohh.search.llamea.transitions import record_generation_failure
+
+
+def run_iterations(
+    state: LLaMEASearchState[Candidate],
+    stop_at: int,
+    config: LLaMEAConfig,
+    fingerprint: CandidateFingerprint[Candidate],
+    evaluate: EvaluateCohort[Candidate],
+    generate: Generate[Candidate],
+    generate_with_feedback: GenerateWithFeedback[Candidate] | None,
+    feedback_factory: FeedbackFactory[Candidate] | None,
+    observer: CheckpointObserver[Candidate] | None,
+    strategy_seed: int | None = None,
+    generate_with_context: GenerateWithContext[Candidate] | None = None,
+) -> LLaMEASearchState[Candidate]:
+    from mohh.search.llamea.mechanism_memory import remember, reset
+
+    if config.operator_memory:
+        reset(config.operator_memory)
+        for family in state.operator_families[-config.operator_memory :]:
+            remember(config.operator_memory, family)
+    for iteration in range(state.completed_iterations, stop_at):
+        if config.patience and iteration - state.best_iteration >= config.patience:
+            break
+        ensure_retry_budget(state, iteration, config)
+        artifact = create_feedback(
+            feedback_factory,
+            state.incumbent,
+            state.incumbent_score,
+            iteration,
+            comparison_available=state.completed_iterations > 0,
+        )
+        artifact = _restore_repair_context(artifact, state, iteration)
+        validate_feedback_snapshot(
+            artifact,
+            getattr(evaluate, "ranking_snapshot", None),
+            state.incumbent_id,
+        )
+        context = (
+            build_proposal_context(
+                strategy_seed,
+                iteration,
+                state.incumbent_id,
+                state.incumbent,
+                fingerprint,
+                state.operator_families if config.diversity else (),
+                config.exploration_decay,
+                stop_at,
+            )
+            if strategy_seed is not None
+            else None
+        )
+        state, proposal, artifact = generate_proposal_with_retries(
+            state,
+            evaluate,
+            iteration,
+            artifact,
+            config,
+            generate,
+            generate_with_feedback,
+            generate_with_context,
+            context,
+            observer,
+        )
+        if config.diversity or config.operator_memory:
+            state = record_operator_family(state, proposal)
+        if config.operator_memory:
+            from mohh.search.llamea.mechanism_memory import remember
+
+            remember(config.operator_memory, state.operator_families[-1])
+        if config.novelty_threshold and _repeated_source(state, proposal):
+            from mohh.search.llamea.errors import InvalidProposalError
+
+            raise InvalidProposalError(
+                "validation", "DuplicateProposal", retryable=True
+            )
+        try:
+            scores = score_incumbent_and_proposal(
+                state.incumbent,
+                state.incumbent_id,
+                proposal,
+                f"llamea:proposal:{iteration + 1}",
+                fingerprint,
+                evaluate,
+            )
+        except LLaMEAEvaluationError:
+            if config.generation_retries < 1:
+                raise
+            state = record_generation_failure(
+                state,
+                evaluate,
+                "validation",
+                "EvaluationError",
+                generate_with_context or generate_with_feedback or generate,
+                None,
+                True,
+                True,
+            )
+            notify_checkpoint(observer, state)
+            continue
+        state = _accept_or_reject(
+            state,
+            proposal,
+            f"llamea:proposal:{iteration + 1}",
+            artifact,
+            scores,
+            config,
+            fingerprint,
+            evaluate,
+            generate_with_context or generate_with_feedback or generate,
+        )
+        notify_checkpoint(observer, state)
+    return state
+
+
+def _repeated_source(state: LLaMEASearchState[Candidate], proposal: Candidate) -> bool:
+    """Whether the proposal repeats an already generated operator source."""
+    source = getattr(proposal, "source", None)
+    if not isinstance(source, str):
+        return False
+    return any(getattr(item, "source", None) == source for item in state.proposals)

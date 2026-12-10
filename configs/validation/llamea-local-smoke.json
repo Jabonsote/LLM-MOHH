@@ -1,0 +1,10 @@
+{
+  "provider": "ollama",
+  "model": "qwen2.5-coder:7b-instruct",
+  "endpoint": "http://127.0.0.1:11434",
+  "parameters": {
+    "temperature": 0,
+    "num_predict": 512
+  },
+  "max_requests": 1
+}

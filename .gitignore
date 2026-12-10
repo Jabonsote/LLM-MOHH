@@ -69,10 +69,22 @@ credentials/
 /experimentos/
 /benchmarks/
 
+# Experimentos rápidos locales (no versionar)
+/fast/
+
+# Cobertura y artefactos de herramientas
+/.artifacts/
+/coverage.json
+/coverage-current.json
+/coverage.xml
+
 # Datos locales o generados
-/data/
+/data/*
+!/data/mqap/
+!/data/operators/
+/data/mqap/**/__pycache__/
+/data/operators/**/__pycache__/
 /datasets/
-*.csv
 *.tsv
 *.jsonl
 *.parquet
@@ -120,13 +132,31 @@ slurm-*.err
 
 # Documentación y planes de trabajo no funcionales
 /docs/
-# /plan/
+/plan/
 /plan/.uv-cache/
 /plan/ref-cluster/
 /plan/ref-llamea-1.4.0/
 /avance/
+/GOAL.md
+/AGENTS.md
+/DEVELOPMENT.md
 *.draft.md
 *_notes.md
+
+# Transcripts de sesiones y planes locales de desarrollo
+/PROJECT.md
+/SESSION*.md
+transcript*.md
+*_transcript.md
+/.commandcode/
+/plan/local/
+*_plan.md
+
+# XML y reportes de cobertura generados
+coverage*.json
+coverage.xml
+/coverage*/
+junit*.xml
 
 # Herramientas y archivos locales de trabajo
 .DS_Store

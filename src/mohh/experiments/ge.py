@@ -1,0 +1,118 @@
+"""Configured GE search composition over shared evaluation and ranking."""
+
+__all__ = [
+    "GESearchExperimentResult",
+    "moea_budget_id",
+    "run_configured_ge",
+    "resume_configured_ge",
+]
+
+from collections.abc import Callable, Mapping
+
+from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
+
+from mohh.configuration.models import ComponentConfig
+from mohh.evaluation.contracts import EvaluationContext
+from mohh.evaluation.initial_population_plan import InitialPopulationPlan
+from mohh.experiments.ge_composition import moea_budget_id
+from mohh.experiments.ge_evaluator import _prepared_evaluator
+from mohh.experiments.ge_result import GESearchExperimentResult, _experiment_result
+from mohh.grammar import Grammar
+from mohh.moea.registry import MoeaRegistry
+from mohh.operators.primitives import PrimitiveRegistry
+from mohh.problems.contracts import Problem
+from mohh.search.ge import (
+    GEGenerationSnapshot,
+    GESearchConfig,
+    resume_ge,
+    run_ge,
+)
+from mohh.search.ge.candidate_validation import is_functionally_valid
+
+
+def run_configured_ge(
+    grammar: Grammar,
+    search: GESearchConfig,
+    instances: Mapping[str, Problem],
+    context: EvaluationContext,
+    moea: ComponentConfig,
+    *,
+    seed: int,
+    registry: MoeaRegistry | None = None,
+    primitives: PrimitiveRegistry | None = None,
+    sampling: Sampling | None = None,
+    population_plan: InitialPopulationPlan | None = None,
+    search_split: str | None = None,
+    repetition: int | None = None,
+    on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
+) -> GESearchExperimentResult:
+    """Run GE using configured MOEA adapters and the historical rank ledger."""
+    run_moea, evaluator = _prepared_evaluator(
+        instances,
+        context,
+        moea,
+        seed=seed,
+        registry=registry,
+        primitives=primitives,
+        sampling=sampling,
+        population_plan=population_plan,
+        search_split=search_split,
+        repetition=repetition,
+        workers=search.workers,
+    )
+    result = run_ge(
+        grammar,
+        search,
+        seed=seed,
+        evaluate=evaluator,
+        on_generation=on_generation,
+        candidate_validator=lambda phenotype: is_functionally_valid(
+            phenotype, primitives
+        ),
+    )
+    return _experiment_result(result, evaluator, run_moea)
+
+
+def resume_configured_ge(
+    grammar: Grammar,
+    search: GESearchConfig,
+    snapshot: GEGenerationSnapshot,
+    instances: Mapping[str, Problem],
+    context: EvaluationContext,
+    moea: ComponentConfig,
+    *,
+    seed: int,
+    registry: MoeaRegistry | None = None,
+    primitives: PrimitiveRegistry | None = None,
+    sampling: Sampling | None = None,
+    population_plan: InitialPopulationPlan | None = None,
+    search_split: str | None = None,
+    repetition: int | None = None,
+    on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
+) -> GESearchExperimentResult:
+    """Resume persisted GE state through the same configured evaluator."""
+    run_moea, evaluator = _prepared_evaluator(
+        instances,
+        context,
+        moea,
+        seed=seed,
+        registry=registry,
+        primitives=primitives,
+        sampling=sampling,
+        population_plan=population_plan,
+        search_split=search_split,
+        repetition=repetition,
+        workers=search.workers,
+    )
+    result = resume_ge(
+        grammar,
+        search,
+        snapshot,
+        seed=seed,
+        evaluate=evaluator,
+        on_generation=on_generation,
+        candidate_validator=lambda phenotype: is_functionally_valid(
+            phenotype, primitives
+        ),
+    )
+    return _experiment_result(result, evaluator, run_moea, resumed=True)

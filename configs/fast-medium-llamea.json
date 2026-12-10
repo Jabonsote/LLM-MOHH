@@ -1,0 +1,57 @@
+{
+  "schema_version": "llamea-experiment-1",
+  "search": {
+    "iterations": 3,
+    "accept_equal": false,
+    "generation_retries": 2
+  },
+  "generation": {
+    "provider": "ollama",
+    "model": "gpt-oss:20b",
+    "endpoint": "http://127.0.0.1:11434",
+    "parameters": {
+      "temperature": 0,
+      "num_predict": 4096,
+      "think": true
+    },
+    "max_requests": 12
+  },
+  "instances": [
+    {
+      "id": "synthetic-mqap-4",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "distance": [[0, 2, 5, 3], [2, 0, 4, 6], [5, 4, 0, 1], [3, 6, 1, 0]],
+          "flows": [
+            [[0, 3, 1, 4], [3, 0, 2, 1], [1, 2, 0, 5], [4, 1, 5, 0]],
+            [[0, 1, 5, 2], [1, 0, 4, 3], [5, 4, 0, 1], [2, 3, 1, 0]]
+          ]
+        }
+      }
+    }
+  ],
+  "moea": {
+    "name": "moead",
+    "parameters": {
+      "partitions": 3,
+      "neighbors": 2,
+      "generations": 3
+    }
+  },
+  "evaluation": {
+    "context_id": "fast-medium-llamea-v1",
+    "dataset_split": "synthetic"
+  },
+  "initial_source": "validation/llamea-local/initial.py",
+  "strong_priors": [],
+  "seed": 42,
+  "feedback": {
+    "policy": "ranking"
+  },
+  "sandbox": {
+    "max_seconds": 10.0,
+    "max_output_bytes": 16384,
+    "max_memory_bytes": 256000000
+  }
+}

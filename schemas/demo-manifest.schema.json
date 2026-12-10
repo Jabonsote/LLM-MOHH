@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifiesto del prototipo sintético",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "schema_version", "config_id", "experiment_id", "configuration", "provenance", "dependencies", "evaluations", "generations", "solutions", "front", "content_sha256"],
+  "properties": {
+    "run_id": {"type": "string", "format": "uuid"},
+    "schema_version": {"const": "prototype-1"},
+    "config_id": {"$ref": "#/$defs/sha256"},
+    "experiment_id": {"$ref": "#/$defs/sha256"},
+    "configuration": {"type": "object"},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset_sha256", "code_sha256", "lock_sha256", "python", "platform", "machine"],
+      "properties": {
+        "dataset_sha256": {"$ref": "#/$defs/sha256"},
+        "code_sha256": {"$ref": "#/$defs/sha256"},
+        "lock_sha256": {"$ref": "#/$defs/sha256"},
+        "python": {"type": "string"},
+        "platform": {"type": "string"},
+        "machine": {"type": "string"}
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["numpy", "pymoo"],
+      "properties": {"numpy": {"type": "string"}, "pymoo": {"type": "string"}}
+    },
+    "evaluations": {"type": "integer", "minimum": 1},
+    "generations": {"type": "integer", "minimum": 1},
+    "solutions": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+    "front": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+    "content_sha256": {"$ref": "#/$defs/sha256"}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}

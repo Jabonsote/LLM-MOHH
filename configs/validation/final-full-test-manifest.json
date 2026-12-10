@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0.0",
+  "instances": [
+    {
+      "id": "KC10-2fl-3rl.txt",
+      "path": "KC10-2fl-3rl.txt",
+      "split": "test",
+      "sha256": "d2d6540004ef46aa8d5f7e418a3a89b6df316c42b5e7c423ff8975df60eed8a5"
+    },
+    {
+      "id": "KC10-2fl-4rl.txt",
+      "path": "KC10-2fl-4rl.txt",
+      "split": "test",
+      "sha256": "362a43d76ef73cb2118ad432bdd4db5cf1c189e3ae99b2463c3cf9c8b27e6376"
+    }
+  ],
+  "dataset_sha256": "659e6b4ab802282306439004d8e5beaa2e7932e4b03abbbfe5f2831e9a395b41"
+}

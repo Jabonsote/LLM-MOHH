@@ -1,0 +1,15 @@
+{
+  "schema": "dataset-subset-1",
+  "dataset_id": "mqap_original",
+  "split": "test",
+  "instances": [
+    {
+      "id": "KC10-2fl-3rl.txt",
+      "sha256": "d2d6540004ef46aa8d5f7e418a3a89b6df316c42b5e7c423ff8975df60eed8a5"
+    },
+    {
+      "id": "KC10-2fl-4rl.txt",
+      "sha256": "362a43d76ef73cb2118ad432bdd4db5cf1c189e3ae99b2463c3cf9c8b27e6376"
+    }
+  ]
+}

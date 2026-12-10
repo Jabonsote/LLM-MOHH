@@ -1,0 +1,69 @@
+"""Small immutable registry for trusted problem builders."""
+
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
+
+from mohh.problems.contracts import Problem
+
+ProblemBuilder = Callable[..., Problem]
+
+
+class ProblemRegistry:
+    """Explicit composition registry without global mutable state."""
+
+    def __init__(self, values: Mapping[str, ProblemBuilder] | None = None) -> None:
+        entries = dict(values or {})
+        if any(not isinstance(name, str) or not name.strip() for name in entries):
+            raise ValueError("problem names must be nonempty strings")
+        if any(not callable(builder) for builder in entries.values()):
+            raise TypeError("problem builder must be callable")
+        self._values = MappingProxyType(entries)
+
+    def register(self, name: str, builder: ProblemBuilder) -> "ProblemRegistry":
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("problem name must be a nonempty string")
+        if name in self._values:
+            raise ValueError(f"problem already registered: {name}")
+        if not callable(builder):
+            raise TypeError("problem builder must be callable")
+        values = dict(self._values)
+        values[name] = builder
+        return ProblemRegistry(values)
+
+    def names(self) -> tuple[str, ...]:
+        return tuple(self._values)
+
+    def build(self, name: str, **parameters: object) -> Problem:
+        try:
+            builder = self._values[name]
+        except KeyError as error:
+            raise ValueError(
+                f"unknown problem {name!r}; available: {self.names()}"
+            ) from error
+        problem = builder(**parameters)
+        if not _is_problem(problem):
+            raise TypeError("problem builder returned an incompatible object")
+        return problem
+
+
+def _is_problem(value: object) -> bool:
+    evaluate = getattr(value, "evaluate", None)
+    n_var = getattr(value, "n_var", None)
+    n_obj = getattr(value, "n_obj", None)
+    representation = getattr(value, "representation", None)
+    return (
+        callable(evaluate)
+        and type(n_var) is int
+        and type(n_obj) is int
+        and n_var > 0
+        and n_obj > 0
+        and isinstance(representation, str)
+        and bool(representation.strip())
+    )
+
+
+def default_problem_registry() -> ProblemRegistry:
+    """Build the standard trusted problem registry without global state."""
+    from mohh.problems.mqap import MQAP
+
+    return ProblemRegistry().register("mqap", MQAP)

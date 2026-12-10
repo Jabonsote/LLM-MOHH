@@ -1,0 +1,77 @@
+{
+  "schema": "instance",
+  "suite": "mQAP",
+  "name": "KC10-2fl-2uni",
+  "data_file": "KC10-2fl-2uni.data.json",
+  "problem": {
+    "type": "permutation",
+    "n_var": 10,
+    "n_obj": 2,
+    "n_const": 0,
+    "xl": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "xu": [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+    ],
+    "var_label": "asignaci\u00f3n instalaci\u00f3n->locaci\u00f3n",
+    "objectives": [
+      {
+        "name": "flujo_0",
+        "kind": "qap",
+        "distance_matrix": "A",
+        "flow_matrix": "B[0]"
+      },
+      {
+        "name": "flujo_1",
+        "kind": "qap",
+        "distance_matrix": "A",
+        "flow_matrix": "B[1]"
+      }
+    ]
+  },
+  "format": "KC",
+  "generator": {
+    "engine": "KC (Knowles-Corne)",
+    "kind": "uni",
+    "params": {
+      "n": 10,
+      "k": 2,
+      "seed": 289073914,
+      "corr": 0.8,
+      "max_flow": 100,
+      "max_dist": 100
+    }
+  },
+  "source": {
+    "kind": "generator",
+    "paper": "Knowles & Corne 2003 (EMO), test suite KC",
+    "url": "https://staff.cs.manchester.ac.uk/~jknowles/mQAP/",
+    "verified": true
+  },
+  "tags": [
+    "kc",
+    "uni",
+    "n10",
+    "k2"
+  ],
+  "created_at": "2026-09-10T18:20:53Z"
+}

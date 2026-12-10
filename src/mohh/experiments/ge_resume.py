@@ -1,0 +1,85 @@
+"""Continue an interrupted GE search from its latest valid checkpoint."""
+
+import hashlib
+from pathlib import Path
+
+from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
+
+from mohh.evaluation import EvaluationContext
+from mohh.experiments.ge import (
+    GESearchExperimentResult,
+    moea_budget_id,
+    resume_configured_ge,
+)
+from mohh.experiments.ge_artifacts import (
+    publish_checkpoint,
+    publish_run,
+    record_failure,
+)
+from mohh.experiments.ge_result_payload import result_payload
+from mohh.experiments.ge_resume_output import prepare_resume_output
+from mohh.experiments.ge_resume_state import (
+    InterruptedRun,
+    load_interrupted_run,
+)
+from mohh.infrastructure.checkpoints import CheckpointIdentity
+from mohh.operators.primitives import default_primitive_registry
+
+
+def resume_ge_run(source: Path, output: Path) -> GESearchExperimentResult:
+    """Restore an interrupted run and publish a new, independently verifiable run."""
+    run = load_interrupted_run(source)
+    config = run.config
+    prepare_resume_output(output, run.grammar_bytes, config, run.provenance)
+    context = EvaluationContext(
+        config.context_id,
+        tuple(run.instances),
+        config.moea.name,
+        config.seed,
+        moea_budget_id(config.moea),
+    )
+    identity = CheckpointIdentity(run.experiment_id, "ge-search-7")
+    result, checkpoint = _resume_search(run, output, context, identity)
+    _publish_resumed_run(run, output, result, checkpoint)
+    return result
+
+
+def _resume_search(
+    run: InterruptedRun,
+    output: Path,
+    context: EvaluationContext,
+    identity: CheckpointIdentity,
+) -> tuple[GESearchExperimentResult, tuple[int, str]]:
+    checkpoints: list[tuple[int, str]] = []
+    try:
+        result = resume_configured_ge(
+            run.grammar,
+            run.config.search,
+            run.snapshot,
+            run.instances,
+            context,
+            run.config.moea,
+            seed=run.config.seed,
+            primitives=default_primitive_registry(),
+            sampling=PermutationRandomSampling(),
+            on_generation=lambda item: checkpoints.append(
+                publish_checkpoint(output, identity, item)
+            ),
+        )
+    except Exception as error:
+        record_failure(output, "resume", error)
+        raise
+    return result, checkpoints[-1]
+
+
+def _publish_resumed_run(
+    run: InterruptedRun,
+    output: Path,
+    result: GESearchExperimentResult,
+    checkpoint: tuple[int, str],
+) -> None:
+    resolved = run.config.resolved(hashlib.sha256(run.grammar_bytes).hexdigest())
+    payload = result_payload(
+        run.experiment_id, resolved, run.provenance, result, checkpoint
+    )
+    publish_run(output, payload)
