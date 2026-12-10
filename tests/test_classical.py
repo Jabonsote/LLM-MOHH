@@ -90,7 +90,7 @@ def test_pmx_rejects_invalid_cut_interval():
 
 
 def test_operator_registry_is_the_configuration_source_of_truth():
-    assert available_operators() == ("cx", "pmx", "ox")
+    assert available_operators() == ("cx", "pmx", "ox", "uobx", "pbx", "ppx")
 
 
 def test_permutation_crossover_rejects_non_callable_operator():

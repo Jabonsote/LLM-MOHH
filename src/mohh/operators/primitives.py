@@ -61,7 +61,7 @@ def default_primitive_registry() -> PrimitiveRegistry:
     return PrimitiveRegistry(
         {
             name: Primitive(name, "permutation", 2, permutation_pair(name))
-            for name in ("cx", "pmx", "ox")
+            for name in ("cx", "pmx", "ox", "uobx", "pbx", "ppx")
         }
     )
 

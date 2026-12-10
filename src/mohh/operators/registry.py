@@ -10,15 +10,33 @@ from mohh.operators.permutation import (
     _ox,
     _pmx,
     cycle_pair,
+    first_child,
     ordered_pair,
     pmx_pair,
+    position_based_pair,
+    precedence_preservative_pair,
+    uniform_order_based_pair,
 )
 
 OPERATORS: Mapping[str, Operator] = MappingProxyType(
-    {"cx": _cycle, "pmx": _pmx, "ox": _ox}
+    {
+        "cx": _cycle,
+        "pmx": _pmx,
+        "ox": _ox,
+        "uobx": first_child(uniform_order_based_pair),
+        "pbx": first_child(position_based_pair),
+        "ppx": first_child(precedence_preservative_pair),
+    }
 )
 PAIR_OPERATORS: Mapping[str, PairOperator] = MappingProxyType(
-    {"cx": cycle_pair, "pmx": pmx_pair, "ox": ordered_pair}
+    {
+        "cx": cycle_pair,
+        "pmx": pmx_pair,
+        "ox": ordered_pair,
+        "uobx": uniform_order_based_pair,
+        "pbx": position_based_pair,
+        "ppx": precedence_preservative_pair,
+    }
 )
 
 
@@ -57,6 +75,10 @@ class OperatorRegistry:
         operators[name] = operator
         pairs[name] = pair_operator
         return OperatorRegistry(operators, pairs)
+
+    def with_pair(self, name: str, pair_operator: PairOperator) -> "OperatorRegistry":
+        """Register a pair operator and its single-child view."""
+        return self.register(name, first_child(pair_operator), pair_operator)
 
     def names(self) -> tuple[str, ...]:
         return tuple(self._operators)

@@ -16,8 +16,8 @@ def test_custom_operator_registration_does_not_mutate_default_registry():
         return first.copy(), second.copy()
 
     extended = registry.register("identity", child, pair)
-    assert registry.names() == ("cx", "pmx", "ox")
-    assert extended.names() == ("cx", "pmx", "ox", "identity")
+    assert registry.names() == ("cx", "pmx", "ox", "uobx", "pbx", "ppx")
+    assert extended.names() == ("cx", "pmx", "ox", "uobx", "pbx", "ppx", "identity")
     first = np.array([0, 1])
     second = np.array([1, 0])
     result = extended.pair("identity")(first, second, np.random.default_rng())

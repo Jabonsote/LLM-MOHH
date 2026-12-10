@@ -13,7 +13,7 @@ from mohh.operators.primitives import (
 
 
 def test_builtin_primitives_are_explicit_and_callable():
-    assert available_primitives() == ("cx", "pmx", "ox")
+    assert available_primitives() == ("cx", "pmx", "ox", "uobx", "pbx", "ppx")
     first = np.array([0, 1, 2, 3])
     second = np.array([3, 2, 1, 0])
     children = primitive("cx").implementation(first, second, np.random.default_rng(1))
