@@ -37,6 +37,12 @@ def run_iterations(
     strategy_seed: int | None = None,
     generate_with_context: GenerateWithContext[Candidate] | None = None,
 ) -> LLaMEASearchState[Candidate]:
+    from mohh.search.llamea.mechanism_memory import remember, reset
+
+    if config.operator_memory:
+        reset(config.operator_memory)
+        for family in state.operator_families[-config.operator_memory :]:
+            remember(config.operator_memory, family)
     for iteration in range(state.completed_iterations, stop_at):
         if config.patience and iteration - state.best_iteration >= config.patience:
             break
@@ -80,8 +86,18 @@ def run_iterations(
             context,
             observer,
         )
-        if config.diversity:
+        if config.diversity or config.operator_memory:
             state = record_operator_family(state, proposal)
+        if config.operator_memory:
+            from mohh.search.llamea.mechanism_memory import remember
+
+            remember(config.operator_memory, state.operator_families[-1])
+        if config.novelty_threshold and _repeated_source(state, proposal):
+            from mohh.search.llamea.errors import InvalidProposalError
+
+            raise InvalidProposalError(
+                "validation", "DuplicateProposal", retryable=True
+            )
         scores = score_incumbent_and_proposal(
             state.incumbent,
             state.incumbent_id,
@@ -103,3 +119,11 @@ def run_iterations(
         )
         notify_checkpoint(observer, state)
     return state
+
+
+def _repeated_source(state: LLaMEASearchState[Candidate], proposal: Candidate) -> bool:
+    """Whether the proposal repeats an already generated operator source."""
+    source = getattr(proposal, "source", None)
+    if not isinstance(source, str):
+        return False
+    return any(getattr(item, "source", None) == source for item in state.proposals)

@@ -85,6 +85,7 @@ def build_configured_generator(
         render_permutation_prompt,
         PermutationSourceArtifact.create,
         render_ranking_feedback,
+        config.search.operator_memory,
     )
 
 

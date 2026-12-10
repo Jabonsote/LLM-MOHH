@@ -29,7 +29,11 @@ class LlmProposalGenerator:
         max_requests: int | None = None,
         configuration_id: str | None = None,
         parameters: tuple[Parameter, ...] = (),
+        memory_capacity: int = 0,
     ) -> None:
+        if type(memory_capacity) is not int or memory_capacity < 0:
+            raise ValueError("memory capacity must be a non-negative integer")
+        self._memory_capacity = memory_capacity
         setup = GeneratorSetup(
             model=model,
             request_id_prefix=request_id_prefix,
@@ -73,7 +77,13 @@ class LlmProposalGenerator:
     ) -> object:
         """Generate under an explicit create/refine policy and record its lineage."""
         prompt = strategy_prompt(
-            self._render, self._render_feedback, incumbent, iteration, feedback, context
+            self._render,
+            self._render_feedback,
+            incumbent,
+            iteration,
+            feedback,
+            context,
+            self._memory_capacity,
         )
         self._record_context(context)
         return self._complete(prompt)
