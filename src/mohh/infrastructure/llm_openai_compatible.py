@@ -10,6 +10,7 @@ from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.infrastructure.llm_recording import RecordingProvider
 from mohh.infrastructure.llm_replay import LlmProviderError
 from mohh.infrastructure.llm_usage import LlmError
+from mohh.infrastructure.reasoning_registry import resolve as resolve_reasoning
 
 
 class OpenAICompatibleProvider(RecordingProvider):
@@ -60,12 +61,16 @@ class OpenAICompatibleProvider(RecordingProvider):
         reserved = {"model", "messages", "stream"}.intersection(parameters)
         if reserved:
             raise ValueError("LLM parameters cannot override protocol fields")
-        body = {
+        spec = resolve_reasoning(request.model)
+        thinking = parameters.pop("think", None)
+        body: dict[str, object] = {
             "model": request.model,
             "messages": [{"role": "user", "content": request.prompt}],
             "stream": False,
             **parameters,
         }
+        if thinking is not None and spec.toggle:
+            body["chat_template_kwargs"] = {"enable_thinking": bool(thinking)}
         http_request = Request(
             self._completion_url(),
             data=json.dumps(body).encode("utf-8"),
@@ -99,12 +104,17 @@ class OpenAICompatibleProvider(RecordingProvider):
         message = choices[0].get("message")
         if not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise ValueError("LLM endpoint completion content is invalid")
+        reasoning = message.get("reasoning_content")
+        reasoning = reasoning if isinstance(reasoning, str) and reasoning else None
+        content = message["content"]
+        if not content and reasoning:
+            content = reasoning
         usage = payload.get("usage")
         usage = usage if isinstance(usage, dict) else {}
         reported_model = payload.get("model")
         response_id = payload.get("id")
         return LlmResponse(
-            text=message["content"],
+            text=content,
             model=reported_model if isinstance(reported_model, str) else request.model,
             request_id=request.request_id,
             prompt_sha256=request.prompt_sha256,
@@ -116,6 +126,7 @@ class OpenAICompatibleProvider(RecordingProvider):
             response_id=response_id
             if isinstance(response_id, str)
             else request.request_id,
+            thinking=reasoning,
         )
 
     def _failure(
