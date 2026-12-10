@@ -487,12 +487,24 @@ def test_result_persists_retry_feedback_without_ranking_leakage(tmp_path):
 def test_local_operator_prompt_specifies_valid_cycle_crossover_without_imports():
     from mohh.experiments.llamea_generation import render_permutation_prompt
 
-    prompt = render_permutation_prompt(PermutationSourceArtifact.create(INITIAL_SOURCE))
+    prompt = render_permutation_prompt(
+        PermutationSourceArtifact.create(INITIAL_SOURCE), template="compact"
+    )
 
     assert "Implement Cycle Crossover (CX)" in prompt
     assert "do not import modules" in prompt
     assert "each containing every parent value exactly once" in prompt
     assert "random_seed is required by the signature but unused" in prompt
+
+
+def test_default_operator_prompt_uses_the_cluster_template():
+    from mohh.experiments.llamea_generation import render_permutation_prompt
+
+    prompt = render_permutation_prompt(PermutationSourceArtifact.create(INITIAL_SOURCE))
+
+    assert "multi-objective Quadratic Assignment Problem" in prompt
+    assert "# Design idea" in prompt
+    assert "def crossover(parent_a, parent_b, random_seed)" in prompt
 
 
 def test_configured_ledger_is_stored_inside_the_run(tmp_path):

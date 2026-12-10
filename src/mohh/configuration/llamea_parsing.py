@@ -27,6 +27,7 @@ OPTIONAL_SEARCH_KEYS = {
     "novelty_threshold",
     "operator_ucb",
     "reference_in_ranking",
+    "prompt_template",
 }
 
 

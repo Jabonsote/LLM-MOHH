@@ -1,0 +1,64 @@
+"""Prompt template catalog: default, alternatives and extension."""
+
+import pytest
+
+from mohh.search.llamea.prompt_templates import (
+    DEFAULT_TEMPLATE,
+    prompt_templates,
+    render_template,
+    resolve_template,
+)
+
+
+class _Candidate:
+    source = (
+        "def crossover(parent_a, parent_b, random_seed):\n"
+        "    return parent_a, parent_b\n"
+    )
+
+
+def test_cluster_template_is_the_default() -> None:
+    assert DEFAULT_TEMPLATE == "cluster"
+    assert resolve_template().name == "cluster"
+
+
+def test_cluster_template_contains_the_cluster_contract() -> None:
+    prompt = render_template(None)
+    assert "multi-objective Quadratic Assignment Problem" in prompt
+    assert "def crossover(parent_a, parent_b, random_seed)" in prompt
+    assert "# Design idea" in prompt
+    assert "# Code:" in prompt
+    assert "Generate a new implementation from scratch" in prompt
+
+
+def test_cluster_template_includes_incumbent_source_when_refining() -> None:
+    prompt = render_template(_Candidate())
+    assert "Current operator source:" in prompt
+    assert "return parent_a, parent_b" in prompt
+
+
+def test_compact_template_keeps_the_previous_prompt() -> None:
+    prompt = render_template(None, name="compact")
+    assert "Implement Cycle Crossover (CX)" in prompt
+
+
+def test_skeleton_template_only_fixes_the_interface() -> None:
+    prompt = render_template(None, name="skeleton")
+    assert "def crossover(parent_a, parent_b, random_seed)" in prompt
+    assert "# ... your mechanism ..." in prompt
+
+
+def test_family_is_announced_when_given() -> None:
+    prompt = render_template(None, family="cycle")
+    assert "Target mechanism family: cycle" in prompt
+
+
+def test_unknown_template_is_rejected() -> None:
+    with pytest.raises(ValueError, match="unknown prompt template"):
+        resolve_template("does-not-exist")
+
+
+def test_builtin_templates_are_immutable() -> None:
+    templates = prompt_templates()
+    with pytest.raises(TypeError):
+        templates["cluster"] = None  # type: ignore[index]

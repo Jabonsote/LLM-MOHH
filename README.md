@@ -191,6 +191,23 @@ emits reasoning text it is stored in the `thinking` field of the response
 artifact. The incumbent operator is persisted as a
 `llamea-permutation-source-1` artifact, and checkpoints allow resume.
 
+Prompts come from a named catalog (`search/llamea/prompt_templates.py`). The
+default is `cluster`, the prompt of the cluster configuration that produced good
+operators: mQAP mathematics, the hard `crossover(parent_a, parent_b,
+random_seed)` contract, crossover families, negative constraints, one minimal
+example and the `# Design idea / # Description / # Code` output format. The
+previous short CX prompt remains available as `compact`, and `skeleton` fixes
+only the interface. Select one with `search.prompt_template`; extra templates
+register through `MOHH_PROMPT_MODULES`, the same way MOEAs extend their registry.
+
+Optional mechanisms are grouped into named profiles
+(`search/llamea/mechanisms.py`): `cluster` (mechanism memory of 12, periodic
+prior refinement every 10 iterations) is the default and `minimal` keeps the
+historical behaviour. Weighted operator policies
+(`search/llamea/operator_policy.py`) mix `refine`/`redesign` 0.5/0.5, or
+`refine`/`redesign`/`combine` 0.35/0.35/0.30 when two parents are available.
+Individual `search.*` fields still override any profile inline.
+
 ## 5. MOEAs
 
 `moead` is the default search MOEA. The registry (`moea/composition.py`,
@@ -403,7 +420,17 @@ uv run mohh search ge run configs/fast-medium-ge.json --output-dir "runs/$SLURM_
 ```
 
 Job arrays per instance and `afterok` chaining of the final evaluation are the
-recommended pattern for large campaigns.
+recommended pattern for large campaigns. Ready-to-use scripts live in
+`deploy/slurm/`: `llm-search.slrm`, `ge-search.slrm`, `final-evaluation.slrm`
+(job array) and `submit-pipeline.sh`, which chains both searches into the final
+evaluation with `--dependency=afterok`:
+
+```bash
+CONFIG_LLM=configs/llamea/long-run.json \
+CONFIG_GE=configs/ge/long-run.json \
+CONFIG_FINAL=configs/evaluation/final.json \
+./deploy/slurm/submit-pipeline.sh
+```
 
 ## 15. References
 

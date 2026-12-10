@@ -24,6 +24,7 @@ from mohh.search.llamea.composition import (
 from mohh.search.llamea.evaluation import PermutationCohortEvaluator
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.generation_config import LlmGenerationConfig
+from mohh.search.llamea.prompt_templates import render_template
 from mohh.search.llamea.provider import LlmProposalGenerator
 
 ProviderFactories = Mapping[str, ProviderFactory]
@@ -82,45 +83,31 @@ def build_configured_generator(
     return build_proposal_generator(
         generation_config or config.generation,
         providers,
-        render_permutation_prompt,
+        lambda candidate: render_permutation_prompt(
+            candidate, config.search.prompt_template
+        ),
         PermutationSourceArtifact.create,
-        render_ranking_feedback,
+        lambda candidate, feedback: render_ranking_feedback(
+            candidate, feedback, config.search.prompt_template
+        ),
         config.search.operator_memory,
     )
 
 
-def render_permutation_prompt(candidate: object | None) -> str:
-    """Render the crossover task with source only when refining an incumbent."""
-    instruction = (
-        "Implement Cycle Crossover (CX) for two equal-length permutation lists. "
-        "Return only Python source defining exactly "
-        "crossover(parent_a, parent_b, random_seed). Use only Python built-ins; "
-        "do not import modules, mutate either parent, or seed global randomness. "
-        "Both parents are lists of the integers 0..n-1, each appearing exactly "
-        "once. Return a tuple of two lists, each containing every parent value "
-        "exactly once (no None placeholders, no repeated or missing values). "
-        "Build cycles by starting at the first unvisited index, then "
-        "following the index of parent_b[index] in parent_a until the cycle "
-        "closes. Alternate cycles between parents: even cycles copy parent_a "
-        "into child 1 and parent_b into child 2; odd cycles do the reverse. "
-        "random_seed is required by the signature but unused. Do not add a "
-        "docstring, annotations, defaults, imports, examples, or top-level "
-        "execution."
-    )
-    if candidate is None:
-        return (
-            f"{instruction} Generate a new implementation from scratch; no "
-            "incumbent source is provided."
-        )
-    artifact = _as_artifact(candidate)
-    return f"{instruction} Current operator source:\n{artifact.source}"
+def render_permutation_prompt(
+    candidate: object | None, template: str | None = None
+) -> str:
+    """Render the selected prompt template (cluster by default)."""
+    return render_template(candidate, name=template)
 
 
 def render_ranking_feedback(
-    candidate: object | None, feedback: FeedbackArtifact
+    candidate: object | None,
+    feedback: FeedbackArtifact,
+    template: str | None = None,
 ) -> str:
     """Append a stable ranking snapshot to the candidate prompt."""
-    prompt = render_permutation_prompt(candidate)
+    prompt = render_permutation_prompt(candidate, template)
     payload = json.dumps(
         {"context_id": feedback.context_id, "scores": dict(feedback.values)},
         sort_keys=True,

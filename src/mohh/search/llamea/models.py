@@ -23,6 +23,7 @@ class LLaMEAConfig:
     novelty_threshold: float = 0.0
     operator_ucb: bool = False
     reference_in_ranking: bool = False
+    prompt_template: str = "cluster"
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -58,6 +59,11 @@ def _validate_options(config: LLaMEAConfig) -> None:
         raise ValueError("operator UCB must be a boolean")
     if type(config.reference_in_ranking) is not bool:
         raise ValueError("reference_in_ranking must be a boolean")
+    if (
+        not isinstance(config.prompt_template, str)
+        or not config.prompt_template.strip()
+    ):
+        raise ValueError("prompt_template must be a nonempty string")
 
 
 @dataclass(frozen=True)

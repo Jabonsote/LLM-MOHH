@@ -1,0 +1,46 @@
+#!/bin/bash
+#
+# Grammatical-evolution operator search on the cluster.
+#
+# Usage:
+#   CONFIG=configs/ge/long-run.json \
+#   OUTPUT=results/ge-search \
+#   sbatch deploy/slurm/ge-search.slrm
+#
+#SBATCH -J mohh-ge
+#SBATCH -p standard
+#SBATCH -N 1
+#SBATCH -c 32
+#SBATCH --mem=64G
+#SBATCH --time=2-00:00:00
+#SBATCH -o logs/mohh-ge-%j.out
+#SBATCH -e logs/mohh-ge-%j.err
+
+set -euo pipefail
+
+CONFIG="${CONFIG:?define CONFIG=path/to/ge.json}"
+OUTPUT="${OUTPUT:?define OUTPUT=results/ge-search}"
+
+cd "$SLURM_SUBMIT_DIR"
+mkdir -p logs
+
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export MOHH_WORKERS="${SLURM_CPUS_PER_TASK:-32}"
+export PYTHONUNBUFFERED=1
+
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+
+echo "Host   : $(hostname)"
+echo "Job    : ${SLURM_JOB_ID:-?}"
+echo "Config : $CONFIG"
+echo "Output : $OUTPUT"
+echo "Workers: $MOHH_WORKERS"
+echo "Start  : $(date)"
+
+uv run mohh search ge run "$CONFIG" --output-dir "$OUTPUT"
+
+echo "End    : $(date)"
