@@ -1,5 +1,7 @@
 """Concrete MOEA composition kept outside the registry contract."""
 
+import os
+
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration.models import ComponentConfig
 from mohh.moea.contracts import Moea
@@ -43,6 +45,28 @@ def default_moea_registry() -> MoeaRegistry:
     )
 
 
+def active_moea_registry(registry: MoeaRegistry | None = None) -> MoeaRegistry:
+    """Return the injected registry or the defaults extended by the environment.
+
+    ``MOHH_MOEA_MODULES`` is a colon-separated list of importable modules; each
+    module must expose ``register(registry) -> MoeaRegistry`` so users add
+    algorithms without editing the core.
+    """
+    if registry is not None:
+        return registry
+    selected = default_moea_registry()
+    modules = os.environ.get("MOHH_MOEA_MODULES", "").strip()
+    if not modules:
+        return selected
+    import importlib
+
+    for name in modules.split(":"):
+        if name.strip():
+            extension = importlib.import_module(name.strip())
+            selected = extension.register(selected)
+    return selected
+
+
 def build_moea(
     operator: ComponentConfig,
     moea: ComponentConfig,
@@ -56,7 +80,7 @@ def build_moea(
         if operator_registry is not None
         else default_operator_registry()
     )
-    registry = moea_registry if moea_registry is not None else default_moea_registry()
+    registry = active_moea_registry(moea_registry)
     crossover = PermutationCrossover(operators.pair(operator.name))
     parameters = moea.parameters or {}
     mutation = profile_mutation(
