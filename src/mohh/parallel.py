@@ -8,6 +8,12 @@ order as the input.
 Worker count resolution mirrors cluster execution: an explicit ``workers``
 value wins, then ``MOHH_WORKERS``, then the SLURM allocation
 (``SLURM_CPUS_PER_TASK`` / ``SLURM_CPUS_ON_NODE``), then the CPU count.
+
+References:
+- Slurm workload manager, ``sbatch --cpus-per-task`` semantics
+  (https://slurm.schedmd.com/sbatch.html).
+- Is there a map? Python's ``concurrent.futures.Executor.map`` preserves
+  input order (https://docs.python.org/3/library/concurrent.futures.html).
 """
 
 from __future__ import annotations

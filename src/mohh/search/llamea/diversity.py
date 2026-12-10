@@ -1,4 +1,13 @@
-"""Behavioral descriptors for LLM-proposed permutation operators."""
+"""Behavioral descriptors for LLM-proposed permutation operators.
+
+References:
+- H. Ye, J. Wang, Z. Cao, F. Berto, C. Hua, H. Kim, J. Park, G. Song, "ReEvo:
+  Large Language Models as Hyper-Heuristics with Reflective Evolution",
+  NeurIPS 2024 (https://arxiv.org/abs/2402.01145).
+- P. V. T. Dat, L. Doan, H. T. T. Binh, "HSEvo: Elevating Automatic Heuristic
+  Design with Diversity-Driven Harmony Search and Genetic Algorithm Using
+  LLMs", AAAI 2025 (https://arxiv.org/abs/2412.14995).
+"""
 
 from __future__ import annotations
 

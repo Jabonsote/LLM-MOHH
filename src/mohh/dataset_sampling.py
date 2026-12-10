@@ -11,6 +11,15 @@ returns a deterministic subset of it according to:
 
 The selection is deterministic for a given (mode, fraction, seed, instances),
 so it can be recorded in a resolved configuration and reproduced exactly.
+
+References:
+- M. D. McKay, R. J. Beckman, W. J. Conover, "A Comparison of Three Methods
+  for Selecting Values of Input Variables in the Analysis of Output from a
+  Computer Code", Technometrics 21(2), 1979 -- Latin hypercube sampling, the
+  generator behind the synthetic instances.
+- J. D. Knowles, D. W. Corne, "Instance Generators and Test Suites for the
+  Multiobjective Quadratic Assignment Problem", EMO 2003 -- mQAP instance
+  families and parameter ranges.
 """
 
 from __future__ import annotations

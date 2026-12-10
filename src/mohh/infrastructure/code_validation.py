@@ -1,4 +1,14 @@
-"""Static validation boundary for untrusted LLM-generated source."""
+"""Static validation boundary for untrusted LLM-generated source.
+
+References:
+- P. J. Olausson, J. P. Inala, C. Wang, J. Gao, A. Solar-Lezama, "Is
+  Self-Repair a Silver Bullet for Code Generation?", ICLR 2024
+  (https://arxiv.org/abs/2306.09896) -- repair quality depends on the
+  diagnostic, not on the number of blind retries.
+- X. Chen, M. Lin, N. Schärli, D. Zhou, "Teaching Large Language Models to
+  Self-Debug", 2023 (https://arxiv.org/abs/2304.05128) -- feedback-driven
+  debugging improves generated code validity.
+"""
 
 import ast
 import re
