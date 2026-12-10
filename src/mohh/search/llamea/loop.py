@@ -17,11 +17,13 @@ from mohh.search.llamea.contracts import (
     score_incumbent_and_proposal,
 )
 from mohh.search.llamea.diversity import record_operator_family
+from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.generation import create_feedback, validate_feedback_snapshot
 from mohh.search.llamea.loop_helpers import _accept_or_reject, _restore_repair_context
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.strategy import build_proposal_context
+from mohh.search.llamea.transitions import record_generation_failure
 
 
 def run_iterations(
@@ -98,14 +100,30 @@ def run_iterations(
             raise InvalidProposalError(
                 "validation", "DuplicateProposal", retryable=True
             )
-        scores = score_incumbent_and_proposal(
-            state.incumbent,
-            state.incumbent_id,
-            proposal,
-            f"llamea:proposal:{iteration + 1}",
-            fingerprint,
-            evaluate,
-        )
+        try:
+            scores = score_incumbent_and_proposal(
+                state.incumbent,
+                state.incumbent_id,
+                proposal,
+                f"llamea:proposal:{iteration + 1}",
+                fingerprint,
+                evaluate,
+            )
+        except LLaMEAEvaluationError:
+            if config.generation_retries < 1:
+                raise
+            state = record_generation_failure(
+                state,
+                evaluate,
+                "validation",
+                "EvaluationError",
+                generate_with_context or generate_with_feedback or generate,
+                None,
+                True,
+                True,
+            )
+            notify_checkpoint(observer, state)
+            continue
         state = _accept_or_reject(
             state,
             proposal,
