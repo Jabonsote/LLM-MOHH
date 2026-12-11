@@ -78,23 +78,22 @@ data/mqap/
 - **Generated train (100)**: drawn by Latin hypercube sampling over
   `n in [10, 100]`, `K in [2, 5]` and `rho in [-1, 1]` (families `uni`/`rl`),
   with deterministic seeds; 20 instances were moved from the old test split.
-- **Generated test (proposed, 24)**: the previous generated/hard layout is
-  replaced by three explicit classes:
+- **Generated test (24)**: three explicit classes:
   - 10 instances with `K = 2`, `n` drawn by Latin hypercube sampling over
-    `[10, 100]`;
+    `[10, 100]` (5 `uni` + 5 `rl`);
   - 10 instances with `K = 3`, `n` drawn by Latin hypercube sampling over
-    `[10, 100]`;
-  - one base instance with `n = 100` expanded to `K = 4, 5, 8, 10` (4 files).
-  The train split (100 instances) is unchanged.
+    `[10, 100]` (5 `uni` + 5 `rl`);
+  - one base instance with `n = 100` expanded to `K = 4, 5, 8, 10` (4 files,
+    same distance matrix). The train split (100 instances) is unchanged.
 
-The proposed test split is the union of the original KC and generated
-instances: **46 instances** (22 KC + 24 generated). Per-instance parameters
-(`n`, `K`, family, `rho`, seed, class) are recorded in the generated metadata
-and in the split manifest; class parameters above are the source of truth for
-regeneration with `scripts/datasets/make_qap_dataset.py`. The current
-`holdout` layout (22 generated in `test/` plus 6 in `test/hard/`, 50 total
-with KC) remains on disk until the regenerated test set and its manifest pass
-verification; do not mix the two definitions in one evaluation.
+The test split is the union of the original KC and generated instances:
+**46 instances** (22 KC + 24 generated). Per-instance parameters
+(`class`, `n`, `K`, family, `rho`, seed) are recorded in
+`data/mqap/generated/test/metadata.csv`, and `data/mqap/test-manifest.json`
+hashes all 46 files (verify with `uv run mohh dataset-verify
+data/mqap/test-manifest.json --root .`). The previous 50-instance layout
+(22 generated + 6 `hard/`) is retired and must not be mixed with this
+definition in one evaluation.
 
 `data/mqap/generated/README.md` documents the generator parameters, seeds and
 family equivalences in full. Manifests are built and verified with

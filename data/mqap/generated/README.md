@@ -66,38 +66,30 @@ objective) and a `metadata.csv` records `type, n, K, ρ, seed, file`.
   moved from the old test split. Their names remain unique across splits
   (`KC64-2fl-1rl-test` disambiguates one historical duplicate). **Unchanged by
   the test redesign below.**
-- **test (current on disk, 22 + 6)**: 10 instances with `K = 2`, 10 with
-  `K = 3` (five `uni` and five `rl` each), 2 base instances of the hard
-  configuration (`n = 10`), and `test/hard/` directly below.
-- **test/hard (current on disk, 6)**: `n = 10` scaled to `K = 4, 5, 8, 10`
-  (dimension stress) plus `n = 200` with `K = 6, 7` (size stress, `rl`,
-  `rho = -0.1609`).
-
-Together with the 22 original KC instances, the current test split contains
-50 instances.
-
-### Proposed test redesign (46 total, pending regeneration)
+### Test redesign (46 total, regenerated)
 
 - **KC (22, unchanged)**: original Knowles–Corne as above.
-- **Generated `K = 2` (10)**: `n` by Latin hypercube sampling over `[10, 100]`.
-- **Generated `K = 3` (10)**: `n` by Latin hypercube sampling over `[10, 100]`.
-- **Generated scaled `n = 100` (4 files)**: one base instance expanded to
-  `K = 4, 5, 8, 10`.
+- **Generated `K = 2` (10)**: `n` by Latin hypercube sampling over `[10, 100]`
+  (5 `uni` + 5 `rl`).
+- **Generated `K = 3` (10)**: `n` by Latin hypercube sampling over `[10, 100]`
+  (5 `uni` + 5 `rl`).
+- **Generated scaled `n = 100` (4 files)**: one `uni` base instance (single
+  seed, single distance matrix) expanded to `K = 4, 5, 8, 10` by prefixing
+  the same flow stream.
 
-Generation and manifest steps (train is not regenerated):
+Together with the 22 original KC instances, the test split contains **46
+instances**. The previous layout (22 generated + 6 `hard/`, including the
+`n = 200` stress pair) is retired; do not mix the two definitions in one
+evaluation.
+
+Per-instance parameters are recorded in `test/metadata.csv`
+(`class, file, family, n, K, rho, seed, sha256`) and the split manifest
+(`data/mqap/test-manifest.json`, canonical schema `id/path/split/sha256`)
+hashes all 46 files. Verify with:
 
 ```bash
-uv run python scripts/datasets/make_qap_dataset.py --help
-uv run python scripts/datasets/build_manifest.py data/mqap/generated out/generated.json
-uv run mohh dataset-verify out/generated.json --root data/mqap/generated
+uv run mohh dataset-verify data/mqap/test-manifest.json --root .
 ```
-
-For every generated test instance, persist one metadata row with
-`class, file, family, n, K, rho, seed, sha256`; for KC rows persist the header
-parameters (`n`, `K`, family, `max_distances`, `max_flows`, `overlap`, `seed`)
-plus the file hash. Acceptance: 46 unique test instances, no leakage with
-train, verified manifest, and no mixing of the current 50-instance definition
-with the proposed 46-instance definition in one evaluation.
 
 The hardest configuration is the smallest `n` with the largest flow complexity,
 which maximizes the search space relative to the number of objectives.
