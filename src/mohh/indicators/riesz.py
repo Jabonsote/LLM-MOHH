@@ -1,8 +1,23 @@
-"""Riesz s-energy for explicit front-uniformity measurements."""
+"""Riesz energies for fronts, plus the final-protocol potential energy.
+
+Two distinct concepts live here:
+
+- :func:`riesz_energy`: generic pairwise repulsion
+  ``E_s = sum_{i<j} 1 / ||x_i - x_j||**s`` with configurable exponent,
+  distance and normalization. This is an analysis/search indicator.
+- :func:`potential_energy`: the final-protocol Riesz potential of a ``.pof``
+  front, defined by the reference script with ``s = m + 1``, no normalization,
+  identical points contributing kernel ``0`` through the full symmetric
+  matrix sum, and ``log(1 + U)`` as the reported value.
+
+Generation of MOEA/D, NSGA-III and RVEA reference directions remains in
+:mod:`mohh.moea.reference_directions`, which uses pymoo's
+``RieszEnergyReferenceDirectionFactory`` and is unaffected by this module.
+"""
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.spatial.distance import cdist  # type: ignore[import-untyped]
+from scipy.spatial.distance import cdist, pdist, squareform  # type: ignore[import-untyped]
 
 RIESZ_DISTANCES = (
     "euclidean",
@@ -64,3 +79,30 @@ def riesz_energy(
     )
     upper = np.triu_indices(n, k=1)
     return float(np.sum(1.0 / distances[upper] ** s))
+
+
+def riesz_kernel(x: NDArray[np.float64], y: NDArray[np.float64], s: float) -> float:
+    """Pairwise kernel ``1 / ||x - y||**s``; identical points contribute 0."""
+    if np.all(x == y):
+        return 0.0
+    return float(1.0 / np.power(np.linalg.norm(x - y), s))
+
+
+def potential_energy(front: NDArray[np.float64]) -> float:
+    """Final-protocol Riesz potential ``log(1 + U)`` with ``s = m + 1``.
+
+    ``U`` is the sum of the full symmetric kernel matrix generated from the
+    condensed pairwise kernels, exactly as in the reference script. The front
+    is used as stored in the ``.pof`` (no normalization), and exact duplicates
+    contribute ``0`` rather than an epsilon-sized distance. Lower is more
+    uniform. A front with fewer than two points has energy ``0.0``.
+    """
+    points = np.asarray(front, dtype=np.float64)
+    if points.ndim != 2 or not np.isfinite(points).all():
+        raise ValueError("front must be a finite matrix")
+    if points.shape[0] < 2:
+        return 0.0
+    s = points.shape[1] + 1
+    condensed = pdist(points, lambda u, v: riesz_kernel(u, v, s))
+    matrix = squareform(condensed)
+    return float(np.log(1.0 + np.sum(matrix)))

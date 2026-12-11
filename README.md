@@ -354,10 +354,18 @@ The final evaluation can be resumed with
   respect to a reference point (`indicators/`, `analysis/pof/indicators.py`).
   Reference-point modes are `nadir`, `nadir_x1.1` (nadir + 10% of the range, the
   default) and `fijo` (user-supplied vector). Higher is better.
-- **Riesz s-energy**: `E_s = Σ_{i<j} 1 / ||x_i - x_j||^s` over the normalized
-  front; lower values indicate a more uniform distribution. Supported metrics:
-  euclidean, cityblock, chebyshev, cosine, correlation, canberra, braycurtis,
-  mahalanobis and minkowski (with `p`).
+- **Riesz potential (final indicator)**: for a `.pof` front,
+  `potential_energy = log(1 + U)` with `s = m + 1` and
+  `U = Σ_i Σ_j 1 / ||x_i - x_j||^s`; identical points contribute kernel `0`
+  and no normalization is applied. Lower values indicate a more uniform
+  distribution. Each of the 31 final repetitions is evaluated with it, and the
+  ranked HV/Riesz tables in `analysis/pof/performance_table.py` use these
+  values. This quality indicator is distinct from the generic pairwise
+  `riesz_energy` kept for explicit analysis/search configurations.
+- **Reference directions**: MOEA/D, NSGA-III and RVEA continue to use pymoo's
+  `RieszEnergyReferenceDirectionFactory` through
+  `moea/reference_directions.py`; that factory generates directions for the
+  search and is not the final POF quality indicator above.
 - **Inverted generational distance (IGD)**: distance from a reference front to
   the approximation (lower is better).
 - **Ranking**: per instance, indicator values are ordered (descending for HV,

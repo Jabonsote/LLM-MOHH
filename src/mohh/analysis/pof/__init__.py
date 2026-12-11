@@ -1,10 +1,13 @@
 """Independent POF analysis: read .pof files, compute HV and Riesz energy.
 
 Based on:
-- https://github.com/CibrianA04/moeas-BenchMarkApp (HV parameters)
-- https://github.com/jguillermofc (Riesz Energy parameters)
+- https://github.com/CibrianA04/moeas-BenchMarkApp (HV parameters and tables)
+- The final-protocol Riesz ``potential_energy`` (``s = m + 1``, ``log(1 + U)``)
 
-Works standalone on any set of .pof files produced by final evaluation.
+Works standalone on any set of .pof files produced by final evaluation. The
+Riesz potential used by default is a front-quality indicator; it does not
+replace pymoo's Riesz-energy reference directions for MOEA/D, NSGA-III or
+RVEA.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ from mohh.analysis.pof.report import (
     write_markdown,
     write_performance_tables,
 )
+from mohh.indicators.riesz import potential_energy, riesz_kernel
 
 __all__ = [
     "CATALOGO",
@@ -66,6 +70,8 @@ __all__ = [
     "discover_pofs",
     "evaluate_front",
     "performance_table",
+    "potential_energy",
+    "riesz_kernel",
     "runs_from_indicator_values",
     "read_pof",
     "read_pof_directory",

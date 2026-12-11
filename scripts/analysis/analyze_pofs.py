@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Analyze .pof files: compute HV and Riesz energy, write CSV + Markdown tables.
+"""Analyze .pof files: compute HV and final Riesz potential, write tables.
 
-HV parameters from https://github.com/CibrianA04/moeas-BenchMarkApp
-Riesz Energy parameters from https://github.com/jguillermofc
+HV parameters from https://github.com/CibrianA04/moeas-BenchMarkApp. The Riesz
+value is the final-protocol ``potential_energy`` (``s = m + 1``, unnormalized,
+``log(1 + U)``), distinct from pymoo's Riesz reference directions.
 
 Usage:
     uv run python scripts/analysis/analyze_pofs.py <pof_root> [options]
@@ -25,7 +26,7 @@ from mohh.analysis.pof import (
     write_markdown,
     write_performance_tables,
 )
-from mohh.analysis.pof.indicators import HV_MODOS, RIESZ_DISTANCES
+from mohh.analysis.pof.indicators import HV_MODOS
 
 
 def main() -> None:
@@ -60,31 +61,8 @@ def main() -> None:
         help="Fixed HV reference point (required if --hv-modo=fijo).",
     )
 
-    # Riesz Energy parameters (from RSESubsetSelection)
-    riesz_group = parser.add_argument_group("Riesz Energy parameters")
-    riesz_group.add_argument(
-        "--riesz-s",
-        type=float,
-        default=2.0,
-        help="Riesz energy exponent s (default: 2.0).",
-    )
-    riesz_group.add_argument(
-        "--riesz-distance",
-        choices=RIESZ_DISTANCES,
-        default="euclidean",
-        help="Distance metric for Riesz Energy (default: euclidean).",
-    )
-    riesz_group.add_argument(
-        "--riesz-no-normalize",
-        action="store_true",
-        help="Disable normalization before Riesz Energy computation.",
-    )
-    riesz_group.add_argument(
-        "--riesz-p-minkowski",
-        type=float,
-        default=None,
-        help="p value for minkowski distance (required if --riesz-distance=minkowski).",
-    )
+    # The final Riesz definition is fixed by the protocol (s = m + 1,
+    # log(1 + U)); see mohh.indicators.riesz.potential_energy.
 
     # General options
     parser.add_argument(
@@ -104,10 +82,6 @@ def main() -> None:
     # Validate HV fixed point
     if args.hv_modo == "fijo" and args.hv_punto_fijo is None:
         parser.error("--hv-modo=fijo requires --hv-punto-fijo.")
-
-    # Validate minkowski distance
-    if args.riesz_distance == "minkowski" and args.riesz_p_minkowski is None:
-        parser.error("--riesz-distance=minkowski requires --riesz-p-minkowski.")
 
     if args.final_config is not None:
         from mohh.analysis.pof.ordering import register_budgets
@@ -131,17 +105,13 @@ def main() -> None:
 
     print(f"Found {len(pofs)} .pof files. Computing indicators...")
     print(f"  HV mode: {args.hv_modo}")
-    print(f"  Riesz s: {args.riesz_s}, distance: {args.riesz_distance}")
+    print("  Riesz: potential_energy (s = m + 1, log(1 + U))")
 
     results = [
         evaluate_front(
             pof,
             hv_modo=args.hv_modo,
             hv_punto_fijo=hv_punto_fijo,
-            riesz_s=args.riesz_s,
-            riesz_distance=args.riesz_distance,
-            riesz_normalize=not args.riesz_no_normalize,
-            riesz_p_minkowski=args.riesz_p_minkowski,
             filter_nondominated=not args.no_filter_nondominated,
         )
         for pof in pofs
@@ -152,9 +122,7 @@ def main() -> None:
     csv_path = write_csv(rows, args.out / "indicators.csv")
     md_path = write_markdown(rows, args.out / "indicators.md")
     performance_tables = build_performance_tables(pofs, results)
-    tables_path = write_performance_tables(
-        performance_tables, args.out / "performance"
-    )
+    tables_path = write_performance_tables(performance_tables, args.out / "performance")
 
     print(f"\nWrote {csv_path}")
     print(f"Wrote {md_path}")

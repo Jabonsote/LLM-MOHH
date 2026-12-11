@@ -1,7 +1,10 @@
-"""Quality indicators for Pareto fronts: Hypervolume and Riesz s-energy.
+"""Quality indicators for Pareto fronts: Hypervolume and final Riesz energy.
 
 HV parameters from https://github.com/CibrianA04/moeas-BenchMarkApp
-Riesz Energy parameters from https://github.com/jguillermofc (RSEHH, RSESubsetSelection)
+The final Riesz indicator is the reference ``potential_energy`` of a ``.pof``
+front (``s = m + 1``, no normalization, ``log(1 + U)``), provided by
+:mod:`mohh.indicators.riesz`. It is distinct from pymoo's Riesz-energy
+reference-direction factory used by MOEA/D, NSGA-III and RVEA.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ from numpy.typing import NDArray
 from scipy.spatial.distance import cdist  # type: ignore[import-untyped]
 
 from mohh.analysis.pof.io import PofFile
+from mohh.indicators.riesz import potential_energy
 
 # HV reference point modes (from moeas-BenchMarkApp)
 HV_MODOS = ("nadir", "nadir_x1.1", "fijo")
@@ -40,6 +44,7 @@ class IndicatorResult:
     hv_reference: NDArray[np.float64] | None = None
     riesz_distance: str = "euclidean"
     riesz_s: float = 2.0
+    riesz_definition: str = "potential_energy"
 
 
 def _filter_nondominated(points: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -193,40 +198,65 @@ def evaluate_front(
     hv_modo: str = "nadir_x1.1",
     hv_punto_fijo: NDArray[np.float64] | None = None,
     hv_reference: NDArray[np.float64] | None = None,
-    riesz_s: float = 2.0,
+    riesz_s: float | None = None,
     riesz_distance: str = "euclidean",
-    riesz_normalize: bool = True,
+    riesz_normalize: bool | None = None,
     riesz_p_minkowski: float | None = None,
     filter_nondominated: bool = True,
 ) -> IndicatorResult:
-    """Compute HV and Riesz energy for one .pof file."""
+    """Compute HV and the final Riesz potential for one ``.pof`` file.
+
+    By default the Riesz value is :func:`potential_energy` (``s = m + 1``,
+    unnormalized, ``log(1 + U)``). Passing an explicit ``riesz_s``, a
+    non-euclidean distance, ``riesz_normalize`` or a Minkowski ``p`` selects
+    the generic pairwise-energy definition implemented by
+    :func:`compute_riesz_energy`; the result records which definition was
+    used in ``riesz_definition``.
+    """
     points = pof.points
     if filter_nondominated:
         points = _filter_nondominated(points)
 
-    # HV
-    hv_ref = None
+    # HV stays scenario/reference based and is unaffected by this choice.
     if hv_reference is not None:
         hv_ref = np.asarray(hv_reference, dtype=np.float64)
     else:
         hv_ref = compute_hv_reference(points, hv_modo, hv_punto_fijo)
     hv = compute_hv(points, reference=hv_ref)
 
-    # Riesz Energy
-    riesz = compute_riesz_energy(
-        points,
-        s=riesz_s,
-        distance=riesz_distance,
-        normalize=riesz_normalize,
-        p_minkowski=riesz_p_minkowski,
+    use_generic = (
+        riesz_s is not None
+        or riesz_distance != "euclidean"
+        or riesz_normalize is not None
+        or riesz_p_minkowski is not None
     )
+    if use_generic:
+        s = 2.0 if riesz_s is None else riesz_s
+        normalize = True if riesz_normalize is None else riesz_normalize
+        riesz = compute_riesz_energy(
+            points,
+            s=s,
+            distance=riesz_distance,
+            normalize=normalize,
+            p_minkowski=riesz_p_minkowski,
+        )
+        return IndicatorResult(
+            hv=hv,
+            riesz_energy=riesz,
+            n_points=int(points.shape[0]),
+            n_obj=int(points.shape[1]),
+            hv_reference=hv_ref,
+            riesz_distance=riesz_distance,
+            riesz_s=s,
+            riesz_definition="generic_s_energy",
+        )
 
     return IndicatorResult(
         hv=hv,
-        riesz_energy=riesz,
+        riesz_energy=potential_energy(points),
         n_points=int(points.shape[0]),
         n_obj=int(points.shape[1]),
         hv_reference=hv_ref,
-        riesz_distance=riesz_distance,
-        riesz_s=riesz_s,
+        riesz_s=float(points.shape[1] + 1),
+        riesz_definition="potential_energy",
     )

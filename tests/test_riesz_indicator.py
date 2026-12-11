@@ -1,11 +1,31 @@
-"""Tests for the Riesz s-energy indicator and indicator-driven ranking."""
+"""Tests for the Riesz indicators and indicator-driven ranking."""
+
+from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.spatial.distance import pdist, squareform
 
-from mohh.indicators import RIESZ_DISTANCES, riesz_energy
+from mohh.analysis.pof.indicators import evaluate_front
+from mohh.analysis.pof.io import PofFile
+from mohh.core.pof_format import PofMetadata
+from mohh.indicators import RIESZ_DISTANCES, potential_energy, riesz_energy
 from mohh.ranking.original import rank_cohort
 from mohh.ranking.positions import ascending_positions, descending_positions
+
+
+def _reference_potential_energy(pfa: np.ndarray) -> float:
+    """The doctor's script, copied verbatim for equivalence checking."""
+
+    def riesz_kernel(x, y, s):
+        if np.all(x == y):
+            return 0
+        return 1 / np.power(np.linalg.norm(x - y), s)
+
+    m = pfa.shape[1]
+    pairwise_kernels = pdist(pfa, lambda u, v: riesz_kernel(u, v, m + 1))
+    matrix = squareform(pairwise_kernels)
+    return float(np.log(1 + np.sum(matrix)))
 
 
 def test_riesz_energy_penalizes_clustered_points():
@@ -59,6 +79,48 @@ def test_rank_cohort_defaults_to_hypervolume():
 def test_rank_cohort_rejects_unknown_indicator():
     with pytest.raises(ValueError, match="indicator"):
         rank_cohort({"a": np.array([[0.0, 1.0]])}, indicator="igd")
+
+
+def test_potential_energy_matches_doctor_script_exactly():
+    fronts = [
+        np.array([[0.0, 0.0], [1.0, 1.0]]),
+        np.array([[0.0, 2.0], [1.0, 1.0], [2.0, 0.0]]),
+        np.array([[100.0, 900.0], [500.0, 500.0], [900.0, 100.0]]),
+        np.array([[0.0, 1.0, 2.0], [2.0, 1.0, 0.0], [1.0, 0.0, 1.0]]),
+    ]
+    for front in fronts:
+        assert potential_energy(front) == pytest.approx(
+            _reference_potential_energy(front), rel=1e-12, abs=1e-12
+        )
+
+
+def test_potential_energy_treats_duplicates_as_zero_kernel():
+    front = np.array([[0.0, 0.0], [0.0, 0.0], [1.0, 1.0]])
+    assert potential_energy(front) == pytest.approx(
+        _reference_potential_energy(front), rel=1e-12, abs=1e-12
+    )
+    # The generic s-energy instead turns a zero distance into an epsilon one.
+    assert riesz_energy(front, s=3.0, normalize=False) > 1e40
+
+
+def test_potential_energy_is_zero_below_two_points():
+    assert potential_energy(np.array([[1.0, 2.0]])) == 0.0
+    assert potential_energy(np.empty((0, 2))) == 0.0
+
+
+def test_evaluate_front_uses_potential_energy_by_default():
+    points = np.array([[0.0, 2.0], [1.0, 1.0], [2.0, 0.0]])
+    pof = PofFile(
+        Path("front.pof"),
+        3,
+        2,
+        points,
+        PofMetadata("P1", 2, 105, "moead", "0", "all", "budget", "candidate"),
+    )
+    result = evaluate_front(pof, filter_nondominated=False)
+    assert result.riesz_definition == "potential_energy"
+    assert result.riesz_s == 3.0
+    assert result.riesz_energy == pytest.approx(potential_energy(points))
 
 
 def test_average_positions_keep_ties_and_orientation():
