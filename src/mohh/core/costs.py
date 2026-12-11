@@ -53,10 +53,18 @@ class CostSample:
     gpu_memory_used_bytes: int | None
     gpu_utilization_percent: float | None
     gpu_power_watts: float | None
+    gpu_voltage_volts: float | None = None
+    gpu_temperature_celsius: float | None = None
+    gpu_clock_mhz: float | None = None
+    cpu_clock_mhz: float | None = None
+    cpu_count: int = 0
     llm_calls: int = 0
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
     llm_thinking_tokens: int | None = None
+    moea_evaluations: int = 0
+    moea_evaluation_seconds: float | None = None
+    moea_operations: int = 0
     objective_evaluations: int = 0
     objective_operations: int = 0
     operations_per_second: float | None = None
@@ -99,6 +107,9 @@ class CostTracker:
         llm_output_tokens: int = 0,
         llm_thinking_tokens: int | None = None,
         objective_evaluations: int = 0,
+        moea_evaluations: int = 0,
+        moea_evaluation_seconds: float | None = None,
+        moea_operations: int = 0,
         terms_per_evaluation: int = DEFAULT_TERMS_PER_EVALUATION,
         note: str = "",
     ) -> CostSample:
@@ -123,10 +134,22 @@ class CostTracker:
             gpu_memory_used_bytes=_gpu_memory_bytes(),
             gpu_utilization_percent=_gpu_utilization(),
             gpu_power_watts=_gpu_power(),
+            gpu_voltage_volts=_gpu_float("voltage.gpu"),
+            gpu_temperature_celsius=_gpu_float("temperature.gpu"),
+            gpu_clock_mhz=_gpu_float("clocks.gr"),
+            cpu_clock_mhz=_cpu_clock_mhz(),
+            cpu_count=self.cpu_count,
             llm_calls=int(llm_calls),
             llm_input_tokens=int(llm_input_tokens),
             llm_output_tokens=int(llm_output_tokens),
             llm_thinking_tokens=llm_thinking_tokens,
+            moea_evaluations=int(moea_evaluations),
+            moea_evaluation_seconds=(
+                round(float(moea_evaluation_seconds), 3)
+                if moea_evaluation_seconds is not None
+                else None
+            ),
+            moea_operations=int(moea_operations),
             objective_evaluations=int(objective_evaluations),
             objective_operations=operations,
             operations_per_second=(
@@ -203,6 +226,19 @@ class CostTracker:
                 item.objective_evaluations for item in samples
             ),
             "objective_operations": sum(item.objective_operations for item in samples),
+            "moea_evaluations": sum(item.moea_evaluations for item in samples),
+            "moea_evaluation_seconds": round(
+                sum(item.moea_evaluation_seconds or 0.0 for item in samples),
+                3,
+            ),
+            "moea_operations": sum(item.moea_operations for item in samples),
+            "peak_gpu_power_watts": max(
+                (item.gpu_power_watts or 0.0 for item in samples), default=0.0
+            ),
+            "peak_gpu_temperature_celsius": max(
+                (item.gpu_temperature_celsius or 0.0 for item in samples),
+                default=0.0,
+            ),
             "flops_note": (
                 "objective_operations estimates pairwise terms evaluated "
                 "(evaluations x terms); not a hardware FLOP counter."
@@ -249,10 +285,18 @@ _PROGRESS_KEYS = (
     "gpu_memory_used_bytes",
     "gpu_utilization_percent",
     "gpu_power_watts",
+    "gpu_voltage_volts",
+    "gpu_temperature_celsius",
+    "gpu_clock_mhz",
+    "cpu_clock_mhz",
+    "cpu_count",
     "llm_calls",
     "llm_input_tokens",
     "llm_output_tokens",
     "llm_thinking_tokens",
+    "moea_evaluations",
+    "moea_evaluation_seconds",
+    "moea_operations",
     "objective_evaluations",
     "objective_operations",
     "operations_per_second",
@@ -357,3 +401,28 @@ def _gpu_power() -> float | None:
         return float(raw) if raw is not None else None
     except ValueError:
         return None
+
+
+def _gpu_float(field: str) -> float | None:
+    """Sample one numeric GPU field, or ``None`` when unavailable.
+
+    Works the same locally and on cluster nodes; fields a given driver does
+    not expose (e.g. ``voltage.gpu`` on some installs) simply stay ``None``.
+    """
+    raw = _gpu_query(field)
+    try:
+        return float(raw) if raw is not None else None
+    except ValueError:
+        return None
+
+
+def _cpu_clock_mhz() -> float | None:
+    """Mean current CPU clock in MHz from ``/proc/cpuinfo`` (Linux only)."""
+    try:
+        values = []
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("cpu MHz"):
+                values.append(float(line.split(":", 1)[1]))
+    except (OSError, ValueError, IndexError):
+        return None
+    return round(sum(values) / len(values), 3) if values else None

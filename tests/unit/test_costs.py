@@ -12,16 +12,23 @@ def test_tracker_records_progress_and_summary(tmp_path) -> None:
         llm_output_tokens=250,
         llm_thinking_tokens=80,
         objective_evaluations=1000,
+        moea_evaluations=1000,
+        moea_evaluation_seconds=2.5,
+        moea_operations=4000,
         terms_per_evaluation=4,
         note="incumbent=llamea:initial",
     )
     assert sample.objective_operations == 4000
+    assert sample.moea_operations == 4000
+    assert sample.cpu_count >= 1
     assert sample.operations_per_second is None or sample.operations_per_second >= 0
     lines = (tmp_path / "progress.txt").read_text(encoding="utf-8").splitlines()
     assert lines[0].startswith("gen=1 ")
     assert "llm_calls=2" in lines[0]
     assert "llm_thinking_tokens=80" in lines[0]
     assert "objective_operations=4000" in lines[0]
+    assert "moea_evaluations=1000" in lines[0]
+    assert "cpu_count=" in lines[0]
 
     tracker.record_llm_tokens(
         2,
