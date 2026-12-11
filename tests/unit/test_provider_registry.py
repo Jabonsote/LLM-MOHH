@@ -33,6 +33,17 @@ def test_builtin_providers_are_registered() -> None:
         assert resolve_provider(name) is BUILTIN_PROVIDERS[name]
 
 
+def test_qwen38_mxfp4_reasoning_spec() -> None:
+    from mohh.infrastructure.reasoning_registry import resolve
+
+    spec = resolve("RedHatAI/Qwen3.8-27B-MXFP4")
+    assert spec.parser == "qwen3"
+    assert spec.toggle is True
+    assert spec.code_in_reasoning is True
+    assert spec.env == {"VLLM_USE_RUST_FRONTEND": "1"}
+    assert "--tool-call-parser qwen3_coder" in spec.server_args
+
+
 def test_generation_config_defaults_to_vllm() -> None:
     config = LlmGenerationConfig.from_mapping({"model": "m"})
     assert config.provider == "vllm"

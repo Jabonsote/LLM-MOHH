@@ -3,18 +3,79 @@
     "parser": "",
     "toggle": false,
     "code_in_reasoning": false,
-    "max_tokens": 4096,
+    "max_tokens": 8192,
     "server_args": "",
     "env": {}
   },
   "models": [
-    {"match": "gpt-oss", "parser": "openai_gptoss", "max_tokens": 8192, "code_in_reasoning": true},
-    {"match": "glm-4.5", "parser": "glm45", "max_tokens": 16384, "code_in_reasoning": true, "server_args": "--trust-remote-code"},
-    {"match": "glm-4", "parser": "glm45", "max_tokens": 8192, "code_in_reasoning": true, "server_args": "--trust-remote-code"},
-    {"match": "glm-z1", "max_tokens": 8192, "code_in_reasoning": true},
-    {"match": "qwen3-coder", "toggle": true, "max_tokens": 16384, "server_args": "--quantization awq_marlin"},
-    {"match": "qwen3", "toggle": true},
-    {"match": "deepseek-r1", "parser": "deepseek_r1", "max_tokens": 16384, "code_in_reasoning": true},
-    {"match": "qwq", "parser": "qwen3", "max_tokens": 16384, "code_in_reasoning": true}
+    {
+      "match": "gpt-oss",
+      "parser": "openai_gptoss",
+      "max_tokens": 16384,
+      "code_in_reasoning": true
+    },
+    {
+      "match": "qwen3.8-27b-mxfp4",
+      "parser": "qwen3",
+      "toggle": true,
+      "code_in_reasoning": true,
+      "max_tokens": 32768,
+      "server_args": "--enable-auto-tool-choice --tool-call-parser qwen3_coder --mm-encoder-tp-mode data",
+      "env": {
+        "VLLM_USE_RUST_FRONTEND": "1"
+      }
+    },
+    {
+      "match": "qwen3.8",
+      "parser": "qwen3",
+      "toggle": true,
+      "code_in_reasoning": true,
+      "max_tokens": 32768,
+      "server_args": "--enable-auto-tool-choice --tool-call-parser qwen3_coder --mm-encoder-tp-mode data",
+      "env": {
+        "VLLM_USE_RUST_FRONTEND": "1"
+      }
+    },
+    {
+      "match": "glm-4.5",
+      "parser": "glm45",
+      "max_tokens": 32768,
+      "code_in_reasoning": true,
+      "server_args": "--trust-remote-code"
+    },
+    {
+      "match": "glm-4",
+      "parser": "glm45",
+      "max_tokens": 16384,
+      "code_in_reasoning": true,
+      "server_args": "--trust-remote-code"
+    },
+    {
+      "match": "glm-z1",
+      "max_tokens": 16384,
+      "code_in_reasoning": true
+    },
+    {
+      "match": "qwen3-coder",
+      "toggle": true,
+      "max_tokens": 32768,
+      "server_args": "--quantization awq_marlin"
+    },
+    {
+      "match": "qwen3",
+      "toggle": true
+    },
+    {
+      "match": "deepseek-r1",
+      "parser": "deepseek_r1",
+      "max_tokens": 32768,
+      "code_in_reasoning": true
+    },
+    {
+      "match": "qwq",
+      "parser": "qwen3",
+      "max_tokens": 32768,
+      "code_in_reasoning": true
+    }
   ]
 }

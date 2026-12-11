@@ -7,12 +7,22 @@
 # the persistent model root and never downloaded from compute nodes.
 #
 # Usage:
-#   MODEL=Qwen/Qwen2.5-Coder-32B-Instruct-AWQ sbatch deploy/slurm/vllm-server.slrm
+#   MODEL_PROFILE=gpt-oss-20b sbatch deploy/slurm/vllm-server.slrm
+#   MODEL_PROFILE=qwen38-mxfp4 sbatch deploy/slurm/vllm-server.slrm
+#   MODEL_PROFILE=qwen3-32b-awq sbatch deploy/slurm/vllm-server.slrm
 #   # then, with the printed node name:
 #   LLAMEA_SERVER_HOST=<node> sbatch deploy/slurm/llm-search.slrm
 #
+# Model profiles (all fit a single 24 GiB A10; weights verified on HF):
+#   gpt-oss-20b     openai/gpt-oss-20b (MXFP4-class, reasoning parser)
+#   qwen38-mxfp4    RedHatAI/Qwen3.8-27B-MXFP4 (19.8 GB, qwen3 parser,
+#                   Rust frontend, tool-choice + mm data parallelism)
+#   qwen3-32b-awq   Qwen/Qwen3-32B-AWQ (19.3 GB, dense AWQ fallback)
+# Override with MODEL=<hf-id-or-path> directly.
+#
 # Options (environment):
-#   MODEL            Hugging Face id or local path (required)
+#   MODEL_PROFILE    one of the profiles above
+#   MODEL            Hugging Face id or local path (overrides the profile)
 #   PORT             server port (default 8000)
 #   GPU_MEM_UTIL     --gpu-memory-utilization (default 0.9)
 #   MAX_MODEL_LEN    --max-model-len (optional)
@@ -33,7 +43,13 @@ set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
 
-MODEL="${MODEL:?define MODEL=<hf-id-or-local-path>}"
+MODEL_PROFILE="${MODEL_PROFILE:-gpt-oss-20b}"
+case "$MODEL_PROFILE" in
+    gpt-oss-20b)   MODEL="${MODEL:-openai/gpt-oss-20b}" ;;
+    qwen38-mxfp4)  MODEL="${MODEL:-RedHatAI/Qwen3.8-27B-MXFP4}" ;;
+    qwen3-32b-awq) MODEL="${MODEL:-Qwen/Qwen3-32B-AWQ}" ;;
+    *) echo "error: unknown MODEL_PROFILE=$MODEL_PROFILE (gpt-oss-20b|qwen38-mxfp4|qwen3-32b-awq)" >&2; exit 1 ;;
+esac
 PORT="${PORT:-8000}"
 GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.9}"
 TENSOR_PARALLEL="${TENSOR_PARALLEL:-1}"
@@ -48,8 +64,22 @@ conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
 
 echo "Node   : $SLURM_JOB_NODELIST"
 echo "Job    : ${SLURM_JOB_ID:-?}"
+echo "Profile: $MODEL_PROFILE"
 echo "Model  : $MODEL"
 echo "Port   : $PORT"
+
+# Reasoning/tool flags and env come from configs/reasoning.json via the
+# shared registry, so the server and the client always agree per model.
+REASONING_ARGS="$(uv run python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(a for a in [s.parser_flag, s.server_args] if a))" "$MODEL")"
+VLLM_ENV_PAIRS="$(uv run python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(f'{k}={v}' for k, v in s.env.items()))" "$MODEL")"
+if [ -n "$VLLM_ENV_PAIRS" ]; then
+    # shellcheck disable=SC2086
+    export $VLLM_ENV_PAIRS
+fi
+if [ "$REASONING_ARGS" = "-" ]; then
+    REASONING_ARGS=""
+fi
+echo "Reasoning args: ${REASONING_ARGS:-<none>}"
 
 # Resolve/download/verify weights once on persistent storage (never $HOME).
 # Compute nodes have no internet: download beforehand on the login node with
@@ -71,4 +101,4 @@ exec vllm serve "$MODEL_PATH" \
     --port "$PORT" \
     --gpu-memory-utilization "$GPU_MEM_UTIL" \
     --tensor-parallel-size "$TENSOR_PARALLEL" \
-    $MAXLEN_ARG ${EXTRA_VLLM_ARGS:-}
+    $MAXLEN_ARG $REASONING_ARGS ${EXTRA_VLLM_ARGS:-}
