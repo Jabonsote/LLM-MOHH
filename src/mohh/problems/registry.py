@@ -1,6 +1,7 @@
 """Small immutable registry for trusted problem builders."""
 
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from types import MappingProxyType
 
 from mohh.problems.contracts import Problem
@@ -69,8 +70,21 @@ def _is_problem(value: object) -> bool:
     )
 
 
-def default_problem_registry() -> ProblemRegistry:
-    """Build the standard trusted problem registry without global state."""
+def _mqap_from_parameters(**parameters: object) -> Problem:
+    """Build MQAP from inline matrices or from one Knowles--Corne file."""
+    from mohh.problems.kc import load_kc
     from mohh.problems.mqap import MQAP
 
-    return ProblemRegistry().register("mqap", MQAP)
+    path = parameters.pop("path", None)
+    if path is None:
+        return MQAP(**parameters)  # type: ignore[arg-type]
+    if parameters:
+        raise ValueError("mqap accepts path or distance/flows, not both")
+    if not isinstance(path, (str, Path)):
+        raise ValueError("mqap path must be a file path")
+    return load_kc(Path(path))
+
+
+def default_problem_registry() -> ProblemRegistry:
+    """Build the standard trusted problem registry without global state."""
+    return ProblemRegistry().register("mqap", _mqap_from_parameters)
