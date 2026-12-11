@@ -119,6 +119,21 @@ def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
     assert payload["timeline"][0]["accepted"] is False
 
 
+def test_persist_state_sources_mirrors_best_py(tmp_path) -> None:
+    from mohh.experiments.llamea_persistence import persist_state_sources
+
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=1)
+    state = _state()
+    persist_state_sources(run, state)
+    best = run.directory / "operators" / "best.py"
+    assert best.exists()
+    assert best.read_bytes() == state.incumbent.source.encode("utf-8")
+    # Every distinct individual source is also present as .py.
+    assert (
+        run.directory / "operators" / f"{state.initial_candidate.source_sha256}.py"
+    ).exists()
+
+
 def test_explicit_metadata_from_pof_is_available_to_analysis() -> None:
     metadata = PofMetadata("P1", 2, 105, "moead", "0", "all", "budget", "candidate")
     pof = PofFile(Path("x.pof"), 2, 2, np.array([[0.0, 1.0], [1.0, 0.0]]), metadata)

@@ -89,12 +89,29 @@ def persist_state_sources(
     run: ExperimentRun,
     state: LLaMEASearchState[PermutationSourceArtifact],
 ) -> None:
-    """Ensure every source referenced by a checkpoint is persisted."""
+    """Ensure every source referenced by a checkpoint is persisted.
+
+    Every distinct operator is stored as ``<source_sha256>.py`` plus its
+    structured ``<artifact_sha256>.json`` record. The current best
+    (incumbent) is additionally mirrored to ``best.py`` and updated whenever
+    the incumbent changes, so it is always trivial to locate and import.
+    """
     candidates = (state.initial_candidate, state.incumbent, *state.proposals)
+    seen: set[str] = set()
     for candidate in candidates:
         if not isinstance(candidate, PermutationSourceArtifact):
             raise TypeError("LLaMEA candidates must be permutation source artifacts")
+        if candidate.source_sha256 in seen:
+            continue
+        seen.add(candidate.source_sha256)
         persist_operator(run, candidate)
+    incumbent = state.incumbent
+    if not isinstance(incumbent, PermutationSourceArtifact):
+        raise TypeError("LLaMEA candidates must be permutation source artifacts")
+    incumbent_path = run.directory / "operators" / "best.py"
+    content = incumbent.source.encode("utf-8")
+    if not incumbent_path.exists() or incumbent_path.read_bytes() != content:
+        run.write_artifact("operators", "best.py", content)
 
 
 def checkpoint_bytes(
