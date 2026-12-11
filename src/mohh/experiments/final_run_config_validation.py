@@ -64,9 +64,9 @@ def parse_final_run_config(value: Mapping[str, Any]) -> FinalRunConfig:
         raise ValueError(
             f"sampling_configuration_id must be one of {sorted(_SAMPLERS)}"
         )
-    workers = value.get("workers", 1)
-    if type(workers) is not int or workers < 1:
-        raise ValueError("workers must be a positive integer")
+    workers = value.get("workers", 0)
+    if type(workers) is not int or workers < 0:
+        raise ValueError("workers must be a non-negative integer")
     return FinalRunConfig(
         dataset_root=required_string(value, "dataset_root", "configuration"),
         manifest_path=required_string(value, "manifest_path", "configuration"),

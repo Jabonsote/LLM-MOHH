@@ -31,7 +31,7 @@ def _prepared_evaluator(
     population_plan: InitialPopulationPlan | None,
     search_split: str | None,
     repetition: int | None,
-    workers: int = 1,
+    workers: int = 0,
 ) -> tuple[ConfiguredMoeaRunner, HistoricalPermutationEvaluator]:
     selected_registry = registry or default_moea_registry()
     run_moea = build_configured_moea_runner(

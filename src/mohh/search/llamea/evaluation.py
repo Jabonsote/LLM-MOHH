@@ -38,12 +38,12 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         instances: Mapping[str, Problem],
         context: EvaluationContext,
         run_moea: MoeaRunner,
-        workers: int = 1,
+        workers: int = 0,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
-        if type(workers) is not int or workers < 1:
-            raise ValueError("workers must be a positive integer")
+        if type(workers) is not int or workers < 0:
+            raise ValueError("workers must be a non-negative integer")
         self._parse = parse
         self._instances = dict(instances)
         self._context = context
@@ -148,7 +148,7 @@ def permutation_cohort_evaluator(
     instances: Mapping[str, Problem],
     context: EvaluationContext,
     run_moea: MoeaRunner,
-    workers: int = 1,
+    workers: int = 0,
 ) -> PermutationCohortEvaluator[Candidate]:
     """Build the stateful evaluator used by LLaMEA and other cohort searches."""
     return PermutationCohortEvaluator(parse, instances, context, run_moea, workers)

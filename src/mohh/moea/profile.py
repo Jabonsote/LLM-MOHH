@@ -5,7 +5,7 @@ from typing import Any
 MOEAD_PROFILE_ID = "moead-riesz-energy-v1"
 MOEAD_POPULATION_SIZE = 105
 MOEAD_ELITE_SIZE = 15
-MOEAD_GENERATIONS = 300
+MOEAD_GENERATIONS = 500
 MOEAD_NEIGHBORS = 10
 MOEAD_PROB_NEIGHBOR_MATING = 0.9
 MOEAD_CROSSOVER_PROBABILITY = 1.0
@@ -52,6 +52,8 @@ def moead_profile_payload() -> dict[str, Any]:
             "seeds": list(FINAL_EXPERIMENT_SEEDS),
         },
         "final_budgets": {
+            "nominal-evaluations-10k": 10_500,
+            "nominal-evaluations-30k": 31_500,
             "nominal-evaluations-50k": 52_500,
         },
         "search_defaults": {

@@ -61,7 +61,7 @@ def test_ge_experiment_identity_uses_effective_moea_defaults():
     explicit["moea"]["parameters"] = {
         "population_size": 105,
         "direction_method": "energy",
-        "generations": 300,
+        "generations": 500,
         "neighbors": 10,
         "prob_neighbor_mating": 0.9,
         "mutation_enabled": False,

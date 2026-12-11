@@ -1,7 +1,6 @@
 """Persistence adapters for immutable final-evaluation snapshots."""
 
 from collections.abc import Iterable, Mapping
-from hashlib import sha256
 from typing import Any
 
 from mohh.evaluation.final import (
@@ -18,14 +17,15 @@ from mohh.experiments.final_artifact_payloads import (
     json_bytes,
     raw_observations_payload,
 )
+from mohh.experiments.final_pof import artifact_component
 from mohh.experiments.store import ExperimentRun
 
 
 def publish_final_pofs(run: ExperimentRun, frames: Iterable[FinalFrameResult]) -> None:
     """Publish POFs split by normalization and instance, plus one archive.
 
-    Layout under ``results/``: ``raw/<instance>/`` for raw fronts and
-    ``norm/<instance>/`` for their normalized counterparts, ordered
+    Layout under ``results/``: ``budgets/<budget_id>/raw/<instance>/`` and
+    ``budgets/<budget_id>/norm/<instance>/``, ordered
     dynamically by (instance, frame, budget, candidate, MOEA, repetition).
     ``pofs.zip`` mirrors exactly that layout with sorted member names.
     """
@@ -97,11 +97,11 @@ def publish_final_evaluation_series(
     publish_final_pofs(run, frames.values())
     published = []
     for (budget_id, frame_id), frame in sorted(frames.items()):
-        budget_hash = sha256(budget_id.encode()).hexdigest()[:12]
+        budget = artifact_component(budget_id)
         published.append(
             run.write_artifact(
                 "results",
-                f"final-frame-{frame_id}-{budget_hash}.json",
+                f"budgets/{budget}/final-frame-{frame_id}-{budget}.json",
                 json_bytes(final_frame_payload(frame, raw_record["sha256"])),
             )
         )

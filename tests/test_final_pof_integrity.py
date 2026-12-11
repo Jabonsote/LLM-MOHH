@@ -58,24 +58,27 @@ def _observations():
 
 def _payload_pof_files(payload):
     frame_id = payload["frame_id"]
-    budget_hash = sha256(payload["budget_id"].encode()).hexdigest()[:12]
+    budget = artifact_component(payload["budget_id"])
     for instance_id, rows in payload["consolidated_fronts"].items():
         instance = artifact_component(instance_id)
-        prefix = f"{artifact_component(frame_id)}-{budget_hash}-{instance}"
-        yield f"raw/{instance}/{prefix}.pof", rows
+        prefix = f"{artifact_component(frame_id)}-{budget}-{instance}"
+        yield f"budgets/{budget}/raw/{instance}/{prefix}.pof", rows
         yield (
-            f"norm/{instance}/{prefix}.pof",
+            f"budgets/{budget}/norm/{instance}/{prefix}.pof",
             payload["normalized_consolidated_fronts"][instance_id],
         )
     for median in payload["median_fronts"]:
         instance = artifact_component(median["instance_id"])
         prefix = (
-            f"{artifact_component(frame_id)}-{budget_hash}-{instance}-median-"
+            f"{artifact_component(frame_id)}-{budget}-{instance}-median-"
             f"{artifact_component(median['candidate_id'])}-"
             f"{artifact_component(median['evaluator_moea_id'])}-{median['repetition']}"
         )
-        yield f"raw/{instance}/{prefix}.pof", median["raw_front"]
-        yield f"norm/{instance}/{prefix}.pof", median["normalized_front"]
+        yield f"budgets/{budget}/raw/{instance}/{prefix}.pof", median["raw_front"]
+        yield (
+            f"budgets/{budget}/norm/{instance}/{prefix}.pof",
+            median["normalized_front"],
+        )
 
 
 def _assert_pof_line_by_line(run, name, rows):
@@ -135,15 +138,11 @@ def test_final_pof_series_is_budget_scoped(tmp_path):
 
     frame_records = publish_final_evaluation_series(run, observations, frames)
 
-    budget_hashes = set()
+    budget_folders = set()
     for record in frame_records:
         payload = json.loads((run.directory / record["path"]).read_text())
-        budget_hash = sha256(payload["budget_id"].encode()).hexdigest()[:12]
-        budget_hashes.add(budget_hash)
-    assert budget_hashes == {
-        sha256("budget-small-v1".encode()).hexdigest()[:12],
-        sha256("budget-large-v1".encode()).hexdigest()[:12],
-    }
+        budget_folders.add(payload["budget_id"])
+    assert budget_folders == {"budget-small-v1", "budget-large-v1"}
     for record in frame_records:
         payload = json.loads((run.directory / record["path"]).read_text())
         for name, rows in _payload_pof_files(payload):

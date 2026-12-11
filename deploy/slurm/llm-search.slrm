@@ -23,10 +23,13 @@ set -euo pipefail
 
 CONFIG="${CONFIG:?define CONFIG=path/to/llamea.json}"
 OUTPUT="${OUTPUT:?define OUTPUT=results/llm-search}"
-# vLLM server node from deploy/slurm/vllm-server.slrm (default provider).
-LLAMEA_SERVER_HOST="${LLAMEA_SERVER_HOST:-127.0.0.1}"
+# Optional explicit endpoint wins; otherwise derive it from the vLLM node.
+LLAMEA_SERVER_HOST="${LLAMEA_SERVER_HOST:-}"
 LLAMEA_SERVER_PORT="${LLAMEA_SERVER_PORT:-8000}"
 export MOHH_AUTO_MODELS="${MOHH_AUTO_MODELS:-0}"
+if [ -z "${MOHH_OPENAI_ENDPOINT:-}" ] && [ -n "$LLAMEA_SERVER_HOST" ]; then
+    export MOHH_OPENAI_ENDPOINT="http://${LLAMEA_SERVER_HOST}:${LLAMEA_SERVER_PORT}/v1"
+fi
 
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
@@ -47,8 +50,23 @@ echo "Job    : ${SLURM_JOB_ID:-?}"
 echo "Config : $CONFIG"
 echo "Output : $OUTPUT"
 echo "Workers: $MOHH_WORKERS"
-echo "vLLM   : http://${LLAMEA_SERVER_HOST}:${LLAMEA_SERVER_PORT}/v1"
+echo "vLLM   : ${MOHH_OPENAI_ENDPOINT:-<config endpoint>}"
 echo "Start  : $(date)"
+
+if [ -n "${MOHH_OPENAI_ENDPOINT:-}" ]; then
+    echo "Waiting for vLLM at $MOHH_OPENAI_ENDPOINT ..."
+    uv run python - <<'PY'
+import os
+import sys
+
+from mohh.infrastructure.model_management import http_ready, wait_for
+
+endpoint = os.environ["MOHH_OPENAI_ENDPOINT"].rstrip("/")
+if not wait_for(lambda: http_ready(f"{endpoint}/models"), seconds=1800):
+    raise SystemExit(f"vLLM endpoint not ready: {endpoint}/models")
+print(f"vLLM ready: {endpoint}/models")
+PY
+fi
 
 uv run mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
 

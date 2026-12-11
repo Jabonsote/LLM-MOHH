@@ -42,14 +42,14 @@ class BudgetConfig:
 @dataclass(frozen=True)
 class ExecutionConfig:
     backend: str = "local"
-    workers: int = 1
+    workers: int = 0
 
     def __post_init__(self) -> None:
         if (
             not isinstance(self.backend, str)
             or not self.backend.strip()
             or type(self.workers) is not int
-            or self.workers < 1
+            or self.workers < 0
         ):
             raise ValueError("execution backend and workers must be valid")
 

@@ -40,7 +40,7 @@ def pending_results(
     context: EvaluationContext,
     run_moea: MoeaRunner,
     registry: PrimitiveRegistry | None,
-    workers: int = 1,
+    workers: int = 0,
 ) -> PendingResults:
     """Evaluate only candidates whose genome is not already cached."""
     pending = [

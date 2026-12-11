@@ -395,7 +395,7 @@ def test_plan_artifact_round_trips_and_verifies_published_frames(tmp_path):
 
     assert len(artifacts) == 8
     assert (run.directory / "raw" / "final-evaluation-plan.json").read_bytes()
-    frame_path = next((run.directory / "results").glob("final-frame-all-*.json"))
+    frame_path = next((run.directory / "results").rglob("final-frame-all-*.json"))
     verified = verify_final_frame_artifact(
         frame_path, run.directory / "raw" / "final-observations.json"
     )

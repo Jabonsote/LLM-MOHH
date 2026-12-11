@@ -134,16 +134,26 @@ def test_pof_layout_separates_raw_and_normalized_by_instance():
     )
     layout = pof_layout(frame)
     relatives = [relative for relative, _ in layout]
+    budget = "nominal-evaluations-52500"
     assert all(
-        relative.startswith(("raw/KC10-2fl-3rl/", "norm/KC10-2fl-3rl/"))
+        relative.startswith(
+            (
+                f"budgets/{budget}/raw/KC10-2fl-3rl/",
+                f"budgets/{budget}/norm/KC10-2fl-3rl/",
+            )
+        )
         for relative in relatives
     )
     assert len(relatives) == 4
     # Consolidated fronts come before median fronts within each folder.
-    assert relatives[0].startswith("raw/") and "median" not in relatives[0]
-    assert relatives[1].startswith("norm/") and "median" not in relatives[1]
-    assert relatives[2].startswith("raw/") and "median" in relatives[2]
-    assert relatives[3].startswith("norm/") and "median" in relatives[3]
+    assert relatives[0].startswith(f"budgets/{budget}/raw/")
+    assert "median" not in relatives[0]
+    assert relatives[1].startswith(f"budgets/{budget}/norm/")
+    assert "median" not in relatives[1]
+    assert relatives[2].startswith(f"budgets/{budget}/raw/")
+    assert "median" in relatives[2]
+    assert relatives[3].startswith(f"budgets/{budget}/norm/")
+    assert "median" in relatives[3]
     # The ZIP built from this layout round-trips every member.
     from mohh.core.pof_format import read_pof_zip
 

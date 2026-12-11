@@ -173,6 +173,7 @@ def evaluate_final_cells(
         _run_cell,
         pending,
         workers=resolve_workers(config.workers),
+        threads=True,
     )
     for outcome in outcomes:
         record_moea_execution(

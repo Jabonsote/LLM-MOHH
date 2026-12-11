@@ -23,7 +23,7 @@ def test_profile_payload_locks_canonical_moead_values():
     assert payload["profile_id"] == "moead-riesz-energy-v1"
     assert payload["population_size"] == 105
     assert payload["elite_size"] == 15
-    assert payload["generations"] == 300
+    assert payload["generations"] == 500
     assert payload["reference_directions"]["method"] == "riesz_energy"
     assert payload["reference_directions"]["cardinality"] == 105
     assert payload["crossover_probability"] == 1.0
@@ -74,7 +74,7 @@ def test_default_moead_run_config_is_canonical():
 
     assert config.direction_method == "energy"
     assert config.population_size == 105
-    assert config.generations == 300
+    assert config.generations == 500
     assert config.neighbors == 10
     assert config.prob_neighbor_mating == 0.9
     assert config.mutation_enabled is False

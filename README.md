@@ -241,7 +241,7 @@ registered without changing the core.
 
 | MOEA | Population | Key parameters | Reference |
 |---|---|---|---|
-| `moead` | 105 | Riesz-energy reference directions, ASF decomposition, `generations = 300`, `neighbors = 10`, `prob_neighbor_mating = 0.9`, mutation off, crossover probability 1.0, `elite_size = 15` | MOEA/D |
+| `moead` | 105 | Riesz-energy reference directions, ASF decomposition, `generations = 500`, `neighbors = 10`, `prob_neighbor_mating = 0.9`, mutation off, crossover probability 1.0, `elite_size = 15` | MOEA/D |
 | `nsga2` | pymoo default (100) | `generations`, `eliminate_duplicates` | NSGA-II |
 | `nsga3` | derived from `ref_dirs` | requires `reference_directions` | NSGA-III |
 | `smsemoa` | pymoo default (100) | `generations` | SMS-EMOA |
@@ -293,9 +293,10 @@ All candidates (`ge`, `llamea`, `cx`, `pmx`, `ox`, `pbx`, `uobx`) pass through
 one plan, one fitness and one table module (`experiments/final_evaluation.py`,
 `evaluation/final.py`).
 
-- **Single budget**: 50k = 52 500 evaluations (105 individuals × 500
-  generations), identical for every MOEA. Smaller smoke budgets (8, 16, 24) are
-  used in validation configurations.
+- **Budgets 10k/30k/50k**: one canonical run of 500 generations (105 individuals
+  × 500) with generation-boundary checkpoints at 10 500 (generation 100),
+  31 500 (generation 300) and 52 500 (generation 500) nominal evaluations.
+  Smaller smoke budgets (8, 16, 24) are used in validation configurations.
 - **Seeds**: 31 repetitions (`FINAL_EXPERIMENT_SEEDS = 0..30`) with a paired
   initial population per seed.
 - **Variation**: mutation disabled, crossover probability one.
@@ -512,7 +513,7 @@ recommended pattern for large campaigns. Ready-to-use scripts live in
 evaluation with `--dependency=afterok`:
 
 ```bash
-CONFIG_LLM=configs/llamea/long-run.json \
+CONFIG_LLM=configs/llamea/cluster-experiment.json \
 CONFIG_GE=configs/ge/long-run.json \
 CONFIG_FINAL=configs/evaluation/final.json \
 ./deploy/slurm/submit-pipeline.sh

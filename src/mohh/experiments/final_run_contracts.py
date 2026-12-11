@@ -57,4 +57,4 @@ class FinalRunConfig:
     sampling_configuration_id: str
     paired_initial_population: bool
     provenance: Mapping[str, FrozenJson]
-    workers: int = 1
+    workers: int = 0

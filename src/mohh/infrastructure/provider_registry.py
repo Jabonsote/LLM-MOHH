@@ -49,7 +49,11 @@ def _ollama(settings: "LlmGenerationConfig") -> "LlmProvider":
         ensure_ollama_model,
     )
 
-    endpoint = settings.endpoint or "http://127.0.0.1:11434"
+    endpoint = (
+        settings.endpoint
+        or os.environ.get("MOHH_OLLAMA_ENDPOINT", "").strip()
+        or "http://127.0.0.1:11434"
+    )
     if auto_models_enabled():
         ensure_ollama_model(settings.model, endpoint)
     return OllamaProvider(settings.model, endpoint)
@@ -69,7 +73,11 @@ def _openai_for(server: str) -> ProviderFactory:
             if server == "strata"
             else "http://127.0.0.1:8000/v1"
         )
-        endpoint = settings.endpoint or default
+        endpoint = (
+            settings.endpoint
+            or os.environ.get("MOHH_OPENAI_ENDPOINT", "").strip()
+            or default
+        )
         if auto_models_enabled():
             model_path = ensure_model(settings.model)
             ensure_openai_server(endpoint, model_path, server)

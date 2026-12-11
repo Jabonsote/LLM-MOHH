@@ -1,9 +1,11 @@
 """Semantic ordering of final-evaluation .pof artifact names.
 
-Final POF names follow
-``<frame>-<budget-hash>-<instance>[-median-<candidate>-<moea>-<repetition>][_norm].pof``.
+Final POF names follow ``<frame>-<budget_id>-<instance>`` junctions under
+``budgets/<budget_id>/<raw|norm>/<instance>/`` paths, with an optional
+``-median-<candidate>-<moea>-<repetition>`` segment and ``_norm`` suffix.
 Lexicographic path order mixes budgets, frames, medians and candidates, so
-tables are ordered by these parsed fields instead.
+tables are ordered by the parsed fields instead. Legacy 12-hex budget hashes
+remain parseable for older artifacts.
 """
 
 from __future__ import annotations
@@ -14,17 +16,20 @@ from dataclasses import dataclass
 from pathlib import Path
 
 _PATTERN = re.compile(
-    r"(?P<frame>[^-]+)-(?P<budget>[0-9a-f]{12})-(?P<instance>.+?)"
+    r"(?P<frame>[^-]+)-(?P<budget>.+?)-(?P<instance>.+?)"
     r"(?:-median-(?P<candidate>[^-]+)-(?P<moea>[^-]+)-(?P<rep>\d+))?"
     r"(?P<norm>_norm)?\.pof$"
 )
 _BUDGET_HASHES: dict[str, int] = {}
+_BUDGET_EVALUATIONS: dict[str, int] = {}
 
 
 def register_budget(budget_id: str, evaluations: int) -> None:
     """Record the evaluation count behind a budget id for ordering."""
     digest = hashlib.sha256(budget_id.encode()).hexdigest()[:12]
+    clean = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in budget_id)
     _BUDGET_HASHES[digest] = evaluations
+    _BUDGET_EVALUATIONS[clean] = evaluations
 
 
 def register_budgets(budgets: dict[str, int]) -> None:
@@ -59,9 +64,13 @@ def pof_order_key(path: Path) -> PofOrderKey:
         return PofOrderKey("~", 0, path.name, 9, "", "", 0, 0, str(path))
     fields = match.groupdict()
     median = fields["candidate"] is not None
+    budget_token = fields["budget"]
+    evaluations = _BUDGET_EVALUATIONS.get(budget_token)
+    if evaluations is None:
+        evaluations = _BUDGET_HASHES.get(budget_token, 0)
     return PofOrderKey(
         frame=fields["frame"],
-        budget=_BUDGET_HASHES.get(fields["budget"], 0),
+        budget=evaluations,
         instance=fields["instance"],
         kind=1 if median else 0,
         candidate=fields["candidate"] or "",

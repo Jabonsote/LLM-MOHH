@@ -62,8 +62,7 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
     observations = read_final_observations(raw)
     plan = read_final_evaluation_plan(plan_path)
     assert len(observations) == len(plan.expected_cells)
-    frame_name = str(result.frame_artifacts[0]["path"]).split("/")[-1]
-    frame = result.run.directory / "results" / frame_name
+    frame = result.run.directory / str(result.frame_artifacts[0]["path"])
     assert verify_final_frame_artifact(frame, raw)
 
 
@@ -279,6 +278,7 @@ def _configured_final_setup(tmp_path):
             ],
             "sampling_configuration_id": "permutation-random-unique-v1",
             "paired_initial_population": True,
+            "workers": 1,
             "provenance": {"source_commit": "test"},
         }
     )

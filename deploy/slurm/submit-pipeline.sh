@@ -1,21 +1,20 @@
 #!/bin/bash
 #
-# Chain the whole experiment on the cluster with afterok dependencies:
+# Chain the whole experiment on the cluster. The vLLM server is a
+# persistent GPU job (submitted separately; it stays up until its time
+# limit) and the LLM search waits for its HTTP endpoint. Final evaluation
+# depends on the two search jobs.
 #
-#   vLLM server (persistent GPU job) ─> LLM search ─┐
-#                                                    ├─> final evaluation (array)
-#   GE search ───────────────────────────────────────┘
-#
-# Usage:
-#   MODEL=<hf-id> CONFIG_LLM=configs/llamea/long-run.json \
+# Usage (server already running; give its node):
+#   LLAMEA_SERVER_HOST=<node> \
+#   CONFIG_LLM=configs/llamea/cluster-experiment.json \
 #   CONFIG_GE=configs/ge/long-run.json \
 #   CONFIG_FINAL=configs/evaluation/final.json \
 #   ./deploy/slurm/submit-pipeline.sh
 #
-# The vLLM server is submitted separately (it stays up until its time limit);
-# the LLM search connects to its node via LLAMEA_SERVER_HOST. Set
-# WITH_VLLM=0 to skip the server submission (e.g. an already running one).
-# Every stage submits only if the previous one was scheduled.
+# To launch a fresh server instead, submit it yourself first and pass
+# its printed node via LLAMEA_SERVER_HOST (the pipeline never guesses it):
+#   MODEL_PROFILE=gpt-oss-20b sbatch deploy/slurm/vllm-server.slrm
 
 set -euo pipefail
 
@@ -26,20 +25,16 @@ LLM_OUTPUT="${LLM_OUTPUT:-results/llm-search}"
 GE_OUTPUT="${GE_OUTPUT:-results/ge-search}"
 FINAL_OUTPUT="${FINAL_OUTPUT:-results/final-eval}"
 ARRAY_SIZE="${ARRAY_SIZE:-50}"
-WITH_VLLM="${WITH_VLLM:-1}"
-MODEL="${MODEL:-}"
-
-if [ "$WITH_VLLM" = "1" ]; then
-    if [ -z "$MODEL" ]; then
-        echo "error: define MODEL=<hf-id> for the vLLM server (or WITH_VLLM=0)" >&2
-        exit 1
-    fi
-    vllm_job=$(MODEL="$MODEL" sbatch --parsable deploy/slurm/vllm-server.slrm)
-    echo "vLLM server      : $vllm_job (model $MODEL)"
+MODEL_PROFILE="${MODEL_PROFILE:-}"
+if [ -n "$MODEL_PROFILE" ]; then
+    vllm_job=$(MODEL_PROFILE="$MODEL_PROFILE" sbatch --parsable deploy/slurm/vllm-server.slrm)
+    echo "vLLM server      : $vllm_job (profile $MODEL_PROFILE)"
+    echo "note: persistent server - read its node from the job log, then re-run this pipeline with LLAMEA_SERVER_HOST=<node>" >&2
+    exit 1
 fi
 
 llm_job=$(CONFIG="$CONFIG_LLM" OUTPUT="$LLM_OUTPUT" \
-    LLAMEA_SERVER_HOST="${LLAMEA_SERVER_HOST:-127.0.0.1}" \
+    LLAMEA_SERVER_HOST="${LLAMEA_SERVER_HOST:-}" \
     sbatch --parsable deploy/slurm/llm-search.slrm)
 echo "LLM search       : $llm_job"
 

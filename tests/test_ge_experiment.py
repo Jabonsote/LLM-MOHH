@@ -333,7 +333,7 @@ def test_moea_budget_identity_uses_effective_defaults():
             {
                 "population_size": 105,
                 "direction_method": "energy",
-                "generations": 300,
+                "generations": 500,
                 "neighbors": 10,
                 "prob_neighbor_mating": 0.9,
                 "mutation_enabled": False,

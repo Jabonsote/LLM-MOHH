@@ -91,7 +91,7 @@ def test_moead_run_config_defaults_to_canonical_profile():
 
     assert config.direction_method == "energy"
     assert config.population_size == 105
-    assert config.generations == 300
+    assert config.generations == 500
 
 
 def test_moead_json_budget_lists_are_normalized_to_immutable_tuples():

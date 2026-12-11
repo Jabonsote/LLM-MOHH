@@ -151,7 +151,7 @@ def test_experiment_config_rejects_non_mapping_sections(values):
             "problem": {"name": "mqap"},
             "operator": {"name": "cx"},
             "moea": {"name": "nsga2"},
-            "execution": {"workers": 0},
+            "execution": {"workers": -1},
         },
         {
             "problem": {"name": "mqap"},
