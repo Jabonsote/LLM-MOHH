@@ -1,0 +1,90 @@
+#!/bin/bash
+#
+# One job: GE search, then the final evaluation over the GE operator it
+# produced (plus the classical operators). The final config is generated from
+# the GE run.json, so no artifact hand-off between separate jobs is needed.
+#
+# Usage:
+#   CONFIG_GE=configs/fast-medium-ge.json \
+#   OUTPUT=results/ge-final \
+#   sbatch deploy/slurm/ge-final.slrm
+#
+# Options (environment):
+#   CONFIG_GE        GE search configuration (required)
+#   OUTPUT           campaign root (default results/ge-final)
+#   FINAL_INSTANCES  test instances in the final evaluation (default 5)
+#   FINAL_REPS       independent repetitions (default 3)
+#   FINAL_SEED       first repetition seed (default 1000)
+#   FINAL_WORKERS    final-evaluation workers (default: SLURM cpus)
+#   SANDBOX_BACKEND  MOHH_SANDBOX_BACKEND (default bubblewrap)
+#
+#SBATCH -J mohh-ge-final
+#SBATCH -p standard
+#SBATCH -N 1
+#SBATCH -c 32
+#SBATCH --mem=96G
+#SBATCH --time=2-00:00:00
+#SBATCH -o logs/mohh-ge-final-%j.out
+#SBATCH -e logs/mohh-ge-final-%j.err
+
+set -euo pipefail
+
+CONFIG_GE="${CONFIG_GE:?define CONFIG_GE=path/to/ge.json}"
+OUTPUT="${OUTPUT:-results/ge-final}"
+FINAL_INSTANCES="${FINAL_INSTANCES:-5}"
+FINAL_REPS="${FINAL_REPS:-3}"
+FINAL_SEED="${FINAL_SEED:-1000}"
+FINAL_WORKERS="${FINAL_WORKERS:-${SLURM_CPUS_PER_TASK:-32}}"
+export MOHH_SANDBOX_BACKEND="${MOHH_SANDBOX_BACKEND:-bubblewrap}"
+
+cd "$SLURM_SUBMIT_DIR"
+mkdir -p logs models "$OUTPUT"
+
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export MOHH_WORKERS="${SLURM_CPUS_PER_TASK:-32}"
+export PYTHONUNBUFFERED=1
+
+module load python/miniforge
+export PATH="$HOME/.local/bin:$SLURM_SUBMIT_DIR/.venv/bin:$PATH"
+if [ -n "${CONDA_ENV:-}" ] || [ -d "$SLURM_SUBMIT_DIR/.conda-env" ]; then
+    eval "$(conda shell.bash hook)"
+    conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+fi
+
+echo "Host    : $(hostname)"
+echo "Job     : ${SLURM_JOB_ID:-?}"
+echo "GE conf : $CONFIG_GE"
+echo "Output  : $OUTPUT"
+echo "Workers : $MOHH_WORKERS"
+echo "Start   : $(date)"
+
+GE_RUN="$OUTPUT/ge"
+FINAL_RUN="$OUTPUT/final"
+FINAL_CONFIG="$OUTPUT/final.json"
+rm -rf "$GE_RUN" "$FINAL_RUN"
+
+echo "== GE search =="
+uv run mohh search ge validate "$CONFIG_GE"
+uv run mohh search ge run "$CONFIG_GE" --output-dir "$GE_RUN"
+
+echo "== Final evaluation config from the GE result =="
+uv run python scripts/analysis/final_ge_config.py "$GE_RUN" \
+    --output "$FINAL_CONFIG" \
+    --instances "$FINAL_INSTANCES" \
+    --repetitions "$FINAL_REPS" \
+    --workers "$FINAL_WORKERS" \
+    --first-seed "$FINAL_SEED"
+
+echo "== Final evaluation =="
+uv run mohh evaluate final validate "$FINAL_CONFIG"
+uv run mohh evaluate final run "$FINAL_CONFIG" \
+    --output-dir "$FINAL_RUN" \
+    --operator-artifact-dir "$GE_RUN"
+
+echo "== Analysis =="
+uv run python scripts/analysis/analyze_pofs.py "$FINAL_RUN" \
+    --out "$FINAL_RUN/analysis" --final-config "$FINAL_CONFIG"
+
+echo "End     : $(date)"
