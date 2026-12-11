@@ -130,6 +130,7 @@ def download_model(model_id: str, root: str | None = None) -> Path:
         model_id,
         local_dir=str(target),
         cache_dir=str(resolved / ".hf-cache"),
+        max_workers=int(os.environ.get("HF_DOWNLOAD_WORKERS", "8")),
     )
     verification = verify_model(target)
     if not verification["ok"]:
