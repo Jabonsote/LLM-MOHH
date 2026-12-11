@@ -57,13 +57,19 @@ def pmx_child(
 
 
 def ordered_child(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    """Order crossover with circular fill after the copied segment.
+
+    The segment keeps ``first`` values at their positions; the remaining
+    values follow ``second`` relative order and are placed starting just
+    after the segment, wrapping around (Chips-n-Salsa ``OrderCrossover``).
+    """
     _validate_parents(first, second)
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
     left, right = int(points[0]), int(points[1])
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
     remaining = [int(value) for value in second if value not in child]
-    positions = [index for index, value in enumerate(child) if value == -1]
+    positions = list(range(right, len(first))) + list(range(0, left))
     child[positions] = remaining
     return child
 

@@ -5612,7 +5612,9 @@
   "strong_priors": [
     "llamea-cluster/prior-cx.py",
     "llamea-cluster/prior-pmx.py",
-    "llamea-cluster/prior-ox.py"
+    "llamea-cluster/prior-ox.py",
+    "llamea-cluster/prior-pbx.py",
+    "llamea-cluster/prior-uobx.py"
   ],
   "seed": 42,
   "feedback": {

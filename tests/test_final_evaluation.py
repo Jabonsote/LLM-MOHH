@@ -88,7 +88,12 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
         "llamea_vs_ge",
         "all",
     }
-    assert result["ge_vs_classics"].candidate_ids == ("cx", "ge-best", "ox", "pmx")
+    assert result["ge_vs_classics"].candidate_ids == (
+        "cx",
+        "ge-best",
+        "ox",
+        "pmx",
+    )  # pbx/uobx not in fixture
     assert result["llamea_vs_classics"].candidate_ids == (
         "cx",
         "llm-best",
@@ -192,7 +197,7 @@ def test_a_ge_change_does_not_contaminate_llamea_classics_frame():
     )
 
 
-@pytest.mark.parametrize("method", ["ge", "llamea", "cx", "pmx", "ox"])
+@pytest.mark.parametrize("method", ["ge", "llamea", "cx", "pmx", "ox", "pbx", "uobx"])
 def test_observations_copy_and_freeze_raw_fronts(method):
     source = np.asarray([[1.0, 2.0], [2.0, 1.0]])
     item = _observation("candidate", method, "instance", 0, source)
@@ -649,7 +654,7 @@ def test_frame_snapshot_identity_is_independent_of_observation_order():
 
 
 def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
-    assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx", "ox"}
+    assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx", "ox", "pbx", "uobx"}
     with pytest.raises(TypeError):
         FRAME_METHODS["new"] = frozenset({"ge"})
 
@@ -659,7 +664,15 @@ def test_final_frame_specs_declare_final_variation_defaults():
     assert final_frame("ge_vs_classics").mutation_probability == 0.0
     assert final_frame("ge_vs_classics").crossover_probability == 1.0
     assert final_frame("llamea_vs_ge").methods == ("llamea", "ge")
-    assert final_frame("all").methods == ("ge", "llamea", "cx", "pmx", "ox")
+    assert final_frame("all").methods == (
+        "ge",
+        "llamea",
+        "cx",
+        "pmx",
+        "ox",
+        "pbx",
+        "uobx",
+    )
     assert final_frame("all").mutation_id == "none"
     assert final_frame("all").crossover_probability == 1.0
     with pytest.raises(ValueError, match="unknown final comparison frame"):

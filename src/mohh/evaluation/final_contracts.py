@@ -31,12 +31,16 @@ class FinalFrameSpec:
 
 FINAL_FRAME_SPECS: Mapping[str, FinalFrameSpec] = MappingProxyType(
     {
-        "ge_vs_classics": FinalFrameSpec("ge_vs_classics", ("ge", "cx", "pmx", "ox")),
+        "ge_vs_classics": FinalFrameSpec(
+            "ge_vs_classics", ("ge", "cx", "pmx", "ox", "pbx", "uobx")
+        ),
         "llamea_vs_classics": FinalFrameSpec(
-            "llamea_vs_classics", ("llamea", "cx", "pmx", "ox")
+            "llamea_vs_classics", ("llamea", "cx", "pmx", "ox", "pbx", "uobx")
         ),
         "llamea_vs_ge": FinalFrameSpec("llamea_vs_ge", ("llamea", "ge")),
-        "all": FinalFrameSpec("all", ("ge", "llamea", "cx", "pmx", "ox")),
+        "all": FinalFrameSpec(
+            "all", ("ge", "llamea", "cx", "pmx", "ox", "pbx", "uobx")
+        ),
     }
 )
 FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(

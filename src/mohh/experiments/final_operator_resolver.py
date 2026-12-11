@@ -51,7 +51,7 @@ def _resolve_candidate(
     sandbox: SandboxExecutor | None,
     sandbox_policy: SandboxPolicy | None,
 ) -> PairOperator:
-    if candidate.method in {"cx", "pmx", "ox"}:
+    if candidate.method in {"cx", "pmx", "ox", "pbx", "uobx"}:
         if candidate.operator_id != candidate.method:
             raise ValueError("classical operator ID must match its method")
         return permutation_pair(candidate.operator_id)

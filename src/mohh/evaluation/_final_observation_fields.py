@@ -2,7 +2,7 @@
 
 from typing import Any
 
-METHODS = {"ge", "llamea", "cx", "pmx", "ox"}
+METHODS = {"ge", "llamea", "cx", "pmx", "ox", "pbx", "uobx"}
 DATASET_SPLITS = {"test", "synthetic"}
 REPRESENTATIVES = {"Best"}
 
@@ -32,7 +32,7 @@ def validate_identity(item: Any) -> None:
     ):
         raise ValueError("instance identity must be a lowercase SHA-256 digest")
     if item.method not in METHODS:
-        raise ValueError("method must be ge, llamea, cx, pmx, or ox")
+        raise ValueError("method must be ge, llamea, cx, pmx, ox, pbx, or uobx")
     if item.dataset_split not in DATASET_SPLITS:
         raise ValueError("final evaluation accepts only test or synthetic data")
     if item.representative is not None and item.representative not in REPRESENTATIVES:

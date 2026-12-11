@@ -16,8 +16,8 @@ from mohh.experiments.final_run_config_fields import (
 from mohh.experiments.final_run_config_json import freeze_object, thaw_json
 from mohh.experiments.final_run_contracts import FinalRunCandidate, FinalRunEvaluator
 
-_METHODS = {"ge", "llamea", "cx", "pmx", "ox"}
-_CLASSICAL_METHODS = {"cx", "pmx", "ox"}
+_METHODS = {"ge", "llamea", "cx", "pmx", "ox", "pbx", "uobx"}
+_CLASSICAL_METHODS = {"cx", "pmx", "ox", "pbx", "uobx"}
 _MUTATIONS = {"none", "swap"}
 _CANDIDATE_REQUIRED = {
     "candidate_id",
