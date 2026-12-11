@@ -39,7 +39,19 @@ def run_llamea(
     checkpoint_observer: CheckpointObserver[Candidate] | None = None,
     prior_candidates: tuple[tuple[str, str], ...] = (),
 ) -> LLaMEAResult[Candidate]:
-    """Run or resume search only at complete iteration boundaries."""
+    """Run or resume search only at complete iteration boundaries.
+
+    Starts from ``initial`` or from ``resume_state``, runs at most
+    ``max_new_iterations`` iterations (all remaining ones by default) and
+    never exceeds ``config.iterations`` overall. Resuming requires the same
+    proposal strategy seed as the checkpoint. ``checkpoint_observer`` is
+    notified at the initial boundary and after every completed iteration, so
+    it can persist resumable state.
+
+    Raises ``ValueError`` for an invalid run limit, a feedback factory without
+    a feedback-aware generator, a strategy seed not paired with a contextual
+    generator, or a checkpoint whose strategy seed differs.
+    """
     validate_run_limit(max_new_iterations)
     if feedback_factory is not None and generate_with_feedback is None:
         raise ValueError("feedback factory requires a feedback-aware generator")
@@ -115,11 +127,13 @@ def notify_checkpoint(
     observer: CheckpointObserver[Candidate] | None,
     state: LLaMEASearchState[Candidate],
 ) -> None:
+    """Publish a state boundary to ``observer`` when one is configured."""
     if observer is not None:
         observer(state)
 
 
 def validate_run_limit(max_new_iterations: int | None) -> None:
+    """Reject a run limit that is not a positive integer, if one is given."""
     if max_new_iterations is not None and (
         type(max_new_iterations) is not int or max_new_iterations < 1
     ):

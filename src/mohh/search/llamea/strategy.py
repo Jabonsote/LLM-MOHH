@@ -11,6 +11,20 @@ ProposalStrategy = Literal["create", "refine"]
 
 @dataclass(frozen=True)
 class ProposalStrategyContext:
+    """Auditable record of how one proposal was steered and from what.
+
+    ``strategy`` is ``create`` (no prompt source) or ``refine`` (the prompt is
+    seeded from ``prompt_source_candidate_id`` with fingerprint
+    ``prompt_source_fingerprint``). ``compared_incumbent_id`` and
+    ``compared_incumbent_fingerprint`` always identify the incumbent the
+    proposal will be scored against. ``targeting_family`` records the operator
+    family the prompt asked for, and ``prior_source`` indexes the prior
+    candidate reused as source when refinement is driven by priors.
+
+    Inconsistent combinations, such as a create strategy carrying a prompt
+    source or a refine strategy without one, raise ``ValueError``.
+    """
+
     iteration: int
     strategy: ProposalStrategy
     prompt_source_candidate_id: str | None
@@ -46,6 +60,12 @@ class ProposalStrategyContext:
             raise ValueError("refine strategy requires a prompt source")
 
     def to_payload(self) -> dict[str, object]:
+        """Serialize the context into the checkpoint-friendly payload shape.
+
+        The keys must stay in sync with the decoder in
+        ``_generator_context_codec``, which rejects payloads with missing or
+        unexpected fields.
+        """
         return {
             "iteration": self.iteration,
             "strategy": self.strategy,
@@ -102,6 +122,19 @@ def build_proposal_context(
     prior_candidates: tuple[tuple[str, str], ...] = (),
     operator_policy: str | None = None,
 ) -> ProposalStrategyContext:
+    """Decide the create/refine strategy for one iteration and record its lineage.
+
+    The base choice comes from ``choose_proposal_strategy`` and is forced to
+    ``create`` when the recent family history keeps repeating the same target.
+    Two mechanisms can then redirect the prompt source to a prior candidate:
+    periodic refinement every ``prior_every`` iterations, and the ``cluster``
+    operator policy when it draws ``combine`` with at least two priors. Both
+    set ``strategy`` to ``refine`` and record the chosen prior index.
+
+    The result depends only on the seed, the iteration and the passed history,
+    so replays reproduce identical contexts. A blank incumbent identity or a
+    fingerprint that is not a nonempty string raises ``ValueError``.
+    """
     from mohh.search.llamea.diversity import (
         least_used_family,
         repeated_incumbent,

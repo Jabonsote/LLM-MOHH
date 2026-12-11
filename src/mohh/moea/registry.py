@@ -36,6 +36,7 @@ class MoeaRegistry:
         self._registrations = MappingProxyType(dict(registrations or {}))
 
     def register(self, registration: MoeaRegistration) -> "MoeaRegistry":
+        """Return a new registry including ``registration``; duplicates are rejected."""
         if not isinstance(registration, MoeaRegistration):
             raise TypeError("MOEA registration must be a MoeaRegistration")
         if not isinstance(registration.name, str) or not registration.name.strip():
@@ -62,6 +63,7 @@ class MoeaRegistry:
         return result
 
     def names(self) -> tuple[str, ...]:
+        """Return the registered MOEA names in registration order."""
         return tuple(self._registrations)
 
     def register_pymoo(
@@ -81,6 +83,7 @@ class MoeaRegistry:
             mutation: Mutation,
             sampling: Sampling | None,
         ) -> Moea:
+            """Instantiate the pymoo adapter; a sampling strategy is mandatory."""
             if sampling is None:
                 raise ValueError(f"pymoo MOEA {name!r} requires a sampling strategy")
             return PymooMoeaAdapter(
@@ -90,6 +93,7 @@ class MoeaRegistry:
         return self.register(MoeaRegistration(name, capabilities, builder, config_type))
 
     def capabilities(self, name: str) -> MoeaCapabilities:
+        """Return the declared capabilities of a registered MOEA."""
         return self._registration(name).capabilities
 
     def build(
@@ -100,6 +104,12 @@ class MoeaRegistry:
         mutation: Mutation,
         sampling: Sampling | None = None,
     ) -> Moea:
+        """Instantiate a registered MOEA with the given operators.
+
+        Raises ``TypeError`` when ``config`` is not of the registration's
+        config type and ``ValueError`` when checkpoints are requested from an
+        adapter that does not support them.
+        """
         registration = self._registration(name)
         if not isinstance(config, registration.config_type):
             raise TypeError(
@@ -119,6 +129,11 @@ class MoeaRegistry:
         mutation: Mutation,
         sampling: Sampling | None = None,
     ) -> Moea:
+        """Build a registered MOEA from raw keyword parameters.
+
+        Parameters are validated through the registration's config type, so
+        unknown or invalid keys surface as ``ValueError`` before construction.
+        """
         config = self.resolve_config(name, parameters)
         return self.build(name, config, crossover, mutation, sampling)
 

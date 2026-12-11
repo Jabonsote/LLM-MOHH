@@ -80,6 +80,11 @@ class MoeaCapabilities:
             raise ValueError("capability flags must be booleans")
 
     def validate(self, problem: Problem) -> None:
+        """Reject problems this adapter cannot handle.
+
+        Checks representation, objective bounds and constraint support,
+        raising ``ValueError`` on the first violation.
+        """
         if not _is_positive_integer(problem.n_obj):
             raise ValueError("problem objective count must be a positive integer")
         representation = getattr(problem, "representation", None)
@@ -107,6 +112,8 @@ class MoeaCapabilities:
 
 
 class AlgorithmFactory(Protocol):
+    """Build a pymoo algorithm from a run config and injected operators."""
+
     def __call__(
         self,
         config: PymooRunConfig,

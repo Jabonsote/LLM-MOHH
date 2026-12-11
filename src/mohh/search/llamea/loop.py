@@ -40,6 +40,22 @@ def run_iterations(
     generate_with_context: GenerateWithContext[Candidate] | None = None,
     prior_candidates: tuple[tuple[str, str], ...] = (),
 ) -> LLaMEASearchState[Candidate]:
+    """Run the (1+1) acceptance loop from the state up to ``stop_at``.
+
+    Each iteration builds a feedback artifact, optionally derives a proposal
+    strategy context, generates one proposal with bounded retries, scores it
+    against the incumbent in a single cohort and accepts it only when strictly
+    better (or equal with ``accept_equal``). The returned state is the last
+    completed boundary, so iteration is resumable and deterministic given the
+    same generators, evaluator, ``strategy_seed`` and ``config``.
+
+    ``observer`` receives every durable boundary, including ones produced by
+    failed attempts. Evaluation failures are converted into recorded
+    generation failures and retried only while ``generation_retries`` allows
+    it; otherwise ``LLaMEAEvaluationError`` propagates. A repeated operator
+    source raises ``InvalidProposalError`` when ``novelty_threshold`` is set,
+    and patience can stop the loop before ``stop_at``.
+    """
     from mohh.search.llamea.mechanism_memory import remember, reset
 
     if config.operator_memory:

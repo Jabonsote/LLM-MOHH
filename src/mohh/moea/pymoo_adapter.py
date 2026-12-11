@@ -56,6 +56,12 @@ class PymooMoeaAdapter:
         self.resolve = resolve
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
+        """Run the configured pymoo algorithm and translate its result.
+
+        Validates the seed and the problem against the declared capabilities,
+        records checkpoints when evaluation budgets are configured, and raises
+        ``RuntimeError`` when pymoo reports an inconsistent final state.
+        """
         validate_seed(seed)
         self.capabilities.validate(problem)
         config = self.resolve(self.config, problem) if self.resolve else self.config

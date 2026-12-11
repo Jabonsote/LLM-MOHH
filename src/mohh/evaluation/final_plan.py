@@ -32,10 +32,22 @@ class FinalEvaluationPlan:
 
     @property
     def budget_ids(self) -> tuple[str, ...]:
+        """Return the distinct budget identifiers covered by the plan, sorted.
+
+        The ordering is deterministic so the result can be used directly as a
+        canonical iteration order over budgets.
+        """
         return tuple(sorted({cell.budget_id for cell in self.expected_cells}))
 
     @property
     def plan_id(self) -> str:
+        """Return the deterministic content identifier of this plan.
+
+        Cells are sorted by their canonical hash and evaluators by identity
+        pair, so the identifier does not depend on declaration order. Raises
+        ``ValueError`` if any planned evaluator's settings no longer match its
+        configuration ID.
+        """
         for evaluator in self.evaluators:
             evaluator.validate()
         return "final-plan-v1:" + config_id(
@@ -55,6 +67,15 @@ class FinalEvaluationPlan:
     def validate_cells(
         self, frame_id: str, budget_id: str, observations: tuple[FinalObservation, ...]
     ) -> None:
+        """Require observations to match the plan exactly for one frame and budget.
+
+        The observed cells must equal the declared cells whose method belongs to
+        ``frame_id`` and whose budget is ``budget_id``, with no missing or extra
+        entries, and every observation must carry the plan's dataset split and
+        instance content hash. Raises ``ValueError`` on an unknown frame, an
+        inconsistent evaluator configuration, a cell mismatch, or a differing
+        split or instance digest.
+        """
         if frame_id not in FRAME_METHODS:
             raise ValueError(f"unknown final comparison frame: {frame_id}")
         for evaluator in self.evaluators:

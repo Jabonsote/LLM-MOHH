@@ -40,6 +40,11 @@ class HistoricalRankingLedger:
         return MappingProxyType(dict(self._archives))
 
     def contains(self, candidate_id: str) -> bool:
+        """Report whether the candidate is present in every instance archive.
+
+        A candidate is contained only when all per-instance archives hold it,
+        since the ledger ranks candidates across the whole evaluation context.
+        """
         return all(
             candidate_id in archive.fronts for archive in self._archives.values()
         )

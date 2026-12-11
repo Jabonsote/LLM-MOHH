@@ -84,6 +84,11 @@ class EvaluationBudgetRecorder(Callback):  # type: ignore[misc]
             self._budgets_by_generation.setdefault(generation, []).append(budget)
 
     def notify(self, algorithm: Any) -> None:
+        """Record the front when the current generation reaches a budget boundary.
+
+        Called by pymoo once per generation; budgets mapped to the same
+        generation share one snapshot.
+        """
         generation = int(algorithm.n_gen)
         budgets = self._budgets_by_generation.get(generation, ())
         if not budgets:

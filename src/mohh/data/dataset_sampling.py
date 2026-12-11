@@ -137,6 +137,11 @@ class DatasetSelection:
         object.__setattr__(self, "fraction", float(self.fraction))
 
     def to_mapping(self) -> dict[str, object]:
+        """Return the JSON-compatible form recorded in a resolved configuration.
+
+        ``fraction`` is always a float, so the mapping round-trips through the
+        configuration identity hash exactly as the validated selection does.
+        """
         return {"mode": self.mode, "fraction": self.fraction, "seed": self.seed}
 
 

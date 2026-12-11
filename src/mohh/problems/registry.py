@@ -20,6 +20,7 @@ class ProblemRegistry:
         self._values = MappingProxyType(entries)
 
     def register(self, name: str, builder: ProblemBuilder) -> "ProblemRegistry":
+        """Return a new registry including ``name``; duplicates are rejected."""
         if not isinstance(name, str) or not name.strip():
             raise ValueError("problem name must be a nonempty string")
         if name in self._values:
@@ -31,9 +32,15 @@ class ProblemRegistry:
         return ProblemRegistry(values)
 
     def names(self) -> tuple[str, ...]:
+        """Return the registered problem names in registration order."""
         return tuple(self._values)
 
     def build(self, name: str, **parameters: object) -> Problem:
+        """Instantiate a registered problem and check it satisfies the contract.
+
+        Raises ``ValueError`` for an unknown name and ``TypeError`` when the
+        builder returns an object missing the required problem attributes.
+        """
         try:
             builder = self._values[name]
         except KeyError as error:

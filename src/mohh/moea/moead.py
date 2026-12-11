@@ -36,6 +36,12 @@ class MoeadAdapter:
         )
 
     def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
+        """Run MOEA/D and translate the pymoo result into the domain contract.
+
+        Reference directions are derived from ``config``; ``ValueError`` is
+        raised for an invalid seed or a neighborhood larger than the available
+        directions.
+        """
         validate_seed(seed)
         setup_started = perf_counter_ns()
         directions = effective_reference_directions(

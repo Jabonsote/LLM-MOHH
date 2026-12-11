@@ -51,6 +51,7 @@ def smsemoa_adapter(
     mutation: Mutation,
     sampling: Sampling | None = None,
 ) -> PymooMoeaAdapter:
+    """Build the SMS-EMOA adapter, defaulting to permutation sampling."""
     return PymooMoeaAdapter(
         SMS_EMOA_CAPABILITIES,
         config,
@@ -62,6 +63,7 @@ def smsemoa_adapter(
 
 
 def smsemoa_registry() -> "MoeaRegistry":
+    """Return a registry containing only the SMS-EMOA registration."""
     from mohh.moea.registry import MoeaRegistration, MoeaRegistry
 
     return MoeaRegistry().register(

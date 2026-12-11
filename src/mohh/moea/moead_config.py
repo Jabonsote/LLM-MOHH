@@ -9,6 +9,14 @@ from mohh.moea.profile import MOEAD_POPULATION_SIZE
 
 @dataclass(frozen=True)
 class MoeadConfig:
+    """Validated shape settings for a MOEA/D run.
+
+    Exactly one of ``partitions`` or ``population_size`` is kept after
+    validation, depending on the resolved direction method: Das-Dennis
+    directions derive the population from the partitions, while energy
+    directions use an explicit population.
+    """
+
     partitions: int | None = 3
     population_size: int | None = None
     direction_method: str | None = None

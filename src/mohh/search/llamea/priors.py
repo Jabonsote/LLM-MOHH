@@ -15,6 +15,12 @@ Candidate = TypeVar("Candidate")
 
 @dataclass(frozen=True)
 class PriorCandidate(Generic[Candidate]):
+    """A named starting candidate offered to prior screening.
+
+    The identifier must be nonempty and unique within a screening cohort,
+    since it is what the persisted screening records refer to.
+    """
+
     candidate_id: str
     candidate: Candidate
 
@@ -25,6 +31,8 @@ class PriorCandidate(Generic[Candidate]):
 
 @dataclass(frozen=True)
 class PriorEvaluation:
+    """One prior's joint score, kept together with its identity for auditing."""
+
     candidate_id: str
     fingerprint: str
     score: float
@@ -32,6 +40,14 @@ class PriorEvaluation:
 
 @dataclass(frozen=True)
 class PriorScreening(Generic[Candidate]):
+    """Outcome of scoring all priors in one cohort.
+
+    ``selected_candidate`` is the lowest-scoring prior together with its
+    identifier and fingerprint; ``snapshot_id`` identifies the evaluator
+    ranking snapshot the scores belong to, and ``evaluations`` lists every
+    prior in input order.
+    """
+
     selected_candidate: Candidate
     selected_candidate_id: str
     selected_fingerprint: str

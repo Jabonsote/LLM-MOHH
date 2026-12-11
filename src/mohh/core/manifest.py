@@ -28,6 +28,14 @@ def save_run(directory: Path, observation: dict[str, Any]) -> Path:
 
 
 def manifest_hash(payload: dict[str, Any]) -> str:
+    """Hash a manifest payload canonically, ignoring any stored checksum.
+
+    The ``content_sha256`` entry is excluded so the digest can be recomputed
+    from a published manifest. Keys are sorted and the encoding is compact and
+    UTF-8, making the digest independent of insertion order and of the
+    indented serialization written to disk. Raises ``ValueError`` if the
+    payload contains non-finite numbers or values JSON cannot encode.
+    """
     content = {key: value for key, value in payload.items() if key != "content_sha256"}
     encoded = json.dumps(
         content,

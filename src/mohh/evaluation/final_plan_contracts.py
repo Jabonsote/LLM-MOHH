@@ -11,6 +11,15 @@ from mohh.core.identity import config_id
 
 @dataclass(frozen=True)
 class FinalEvaluationCell:
+    """Declare the exact coordinates and provenance of one final-evaluation run.
+
+    A cell is hashable and comparable, so plans can treat it as a set member:
+    it names the candidate, method, evaluator configuration, instance,
+    repetition, and budget, plus optional generator and operator provenance.
+    Optional fields default to ``None`` and are only meaningful when the
+    producing method recorded them.
+    """
+
     candidate_id: str
     method: str
     evaluator_moea_id: str
@@ -47,12 +56,23 @@ class PlannedEvaluator:
 
     @property
     def resolved_settings(self) -> dict[str, Any]:
+        """Return a fresh mutable copy of the canonical evaluator settings.
+
+        The stored settings are immutable RFC 8785 bytes, so callers may mutate
+        the returned dictionary without affecting this value. Raises
+        ``ValueError`` if the stored payload is not a JSON object.
+        """
         settings = json.loads(self._resolved_settings)
         if not isinstance(settings, dict):
             raise ValueError("resolved evaluator settings must be a JSON object")
         return settings
 
     def validate(self) -> None:
+        """Re-check that the stored settings still hash to their configuration ID.
+
+        Raises ``ValueError`` when the canonical settings no longer reproduce
+        ``evaluation_configuration_id``, guarding against corrupted state.
+        """
         if config_id(self.resolved_settings) != self.evaluation_configuration_id:
             raise ValueError("resolved evaluator settings no longer match their ID")
 

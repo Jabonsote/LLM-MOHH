@@ -11,6 +11,8 @@ from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailur
 
 @dataclass(frozen=True)
 class LLaMEAConfig:
+    """Validated LLaMEA search settings; optional mechanisms are off at zero."""
+
     iterations: int = LLM_ITERATIONS
     accept_equal: bool = False
     generation_retries: int = 0
@@ -74,6 +76,8 @@ def _validate_options(config: LLaMEAConfig) -> None:
 
 @dataclass(frozen=True)
 class LLaMEAResult(Generic[Candidate]):
+    """Immutable outcome of a LLaMEA run; trace lengths and identities are validated."""
+
     incumbent: Candidate
     incumbent_score: float
     scores: tuple[float, ...]
@@ -120,6 +124,7 @@ class LLaMEAResult(Generic[Candidate]):
     def from_state(
         cls, state: LLaMEASearchState[Candidate], target_iterations: int
     ) -> "LLaMEAResult[Candidate]":
+        """Build a result from a state at a completed iteration boundary."""
         return cls(
             state.incumbent,
             state.incumbent_score,
