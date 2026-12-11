@@ -506,17 +506,37 @@ export MOHH_WORKERS="$SLURM_CPUS_PER_TASK"
 uv run mohh search ge run configs/fast-medium-ge.json --output-dir "runs/$SLURM_JOB_ID"
 ```
 
-Job arrays per instance and `afterok` chaining of the final evaluation are the
-recommended pattern for large campaigns. Ready-to-use scripts live in
-`deploy/slurm/`: `llm-search.slrm`, `ge-search.slrm`, `final-evaluation.slrm`
-(job array) and `submit-pipeline.sh`, which chains both searches into the final
-evaluation with `--dependency=afterok`:
+Both styles are supported: separate staged jobs and one job that does
+everything. Ready-to-use scripts live in `deploy/slurm/`.
+
+**Separate jobs** (inspect or resume each stage on its own):
+`ge-search.slrm`, `llm-search.slrm`, `final-evaluation.slrm` (job array) and
+`submit-pipeline.sh`, which chains the searches into the final evaluation with
+`--dependency=afterok`:
 
 ```bash
 CONFIG_LLM=configs/llamea/cluster-experiment.json \
 CONFIG_GE=configs/ge/long-run.json \
 CONFIG_FINAL=configs/evaluation/final.json \
 ./deploy/slurm/submit-pipeline.sh
+```
+
+**One job** (avoids handing artifacts between jobs):
+`ge-final.slrm` runs GE and then the final evaluation over the GE operator it
+produced, building the final config from the GE `run.json`:
+
+```bash
+CONFIG_GE=configs/fast-medium-ge.json OUTPUT=results/ge-final \
+sbatch deploy/slurm/ge-final.slrm
+```
+
+`llamea-gpu.slrm` does the same for LLaMEA: it serves the model with vLLM and
+runs the search on the same GPU node:
+
+```bash
+CONFIG=configs/validation/llamea-cluster-experiment.json \
+OUTPUT=results/llm-search \
+sbatch deploy/slurm/llamea-gpu.slrm
 ```
 
 ## 15. References
