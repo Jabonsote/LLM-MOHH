@@ -1,0 +1,146 @@
+#!/bin/bash
+#
+# One GPU job that serves the model with vLLM and runs the LLaMEA search
+# against it on the same node: a single `sbatch` does everything.
+#
+# Weights are verified in the persistent model root (never downloaded from a
+# compute node). vLLM is stopped when the search ends.
+#
+# Usage:
+#   CONFIG=configs/validation/llamea-cluster-experiment.json \
+#   OUTPUT=results/llm-search \
+#   sbatch deploy/slurm/llamea-gpu.slrm
+#
+# Options (environment):
+#   MODEL_PROFILE    gpt-oss-20b (default) | qwen38-mxfp4 | qwen3-32b-awq
+#   MODEL            Hugging Face id or local path (overrides the profile)
+#   PORT             server port (default 8000)
+#   GPU_MEM_UTIL     --gpu-memory-utilization for vLLM (default 0.6, leaves
+#                    room for the search processes on the same GPU node)
+#   MAX_MODEL_LEN    --max-model-len (optional)
+#   SERVER_TIMEOUT   seconds to wait for /v1/models (default 1800)
+#
+#SBATCH -J mohh-llamea-gpu
+#SBATCH -p gpu
+#SBATCH -N 1
+#SBATCH -c 24
+#SBATCH --gres=gpu:1
+#SBATCH --time=1-00:00:00
+#SBATCH -o logs/mohh-llamea-gpu-%j.out
+#SBATCH -e logs/mohh-llamea-gpu-%j.err
+
+set -euo pipefail
+
+CONFIG="${CONFIG:?define CONFIG=path/to/llamea.json}"
+OUTPUT="${OUTPUT:-results/llm-search}"
+PORT="${PORT:-8000}"
+GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.6}"
+TENSOR_PARALLEL="${TENSOR_PARALLEL:-1}"
+SERVER_TIMEOUT="${SERVER_TIMEOUT:-1800}"
+MODEL_PROFILE="${MODEL_PROFILE:-gpt-oss-20b}"
+case "$MODEL_PROFILE" in
+    gpt-oss-20b)   MODEL="${MODEL:-openai/gpt-oss-20b}" ;;
+    qwen38-mxfp4)  MODEL="${MODEL:-RedHatAI/Qwen3.8-27B-MXFP4}" ;;
+    qwen3-32b-awq) MODEL="${MODEL:-Qwen/Qwen3-32B-AWQ}" ;;
+    *) echo "error: unknown MODEL_PROFILE=$MODEL_PROFILE (gpt-oss-20b|qwen38-mxfp4|qwen3-32b-awq)" >&2; exit 1 ;;
+esac
+
+cd "$SLURM_SUBMIT_DIR"
+mkdir -p logs models "$OUTPUT"
+
+export OMP_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export MOHH_WORKERS="${MOHH_WORKERS:-$(( ${SLURM_CPUS_PER_TASK:-24} - 1 ))}"
+export MOHH_AUTO_MODELS=0
+export PYTHONUNBUFFERED=1
+export MOHH_OPENAI_ENDPOINT="http://127.0.0.1:${PORT}/v1"
+
+module load python/miniforge
+export PATH="$HOME/.local/bin:$SLURM_SUBMIT_DIR/.venv/bin:$PATH"
+if [ -n "${CONDA_ENV:-}" ] || [ -d "$SLURM_SUBMIT_DIR/.conda-env" ]; then
+    eval "$(conda shell.bash hook)"
+    conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+fi
+
+echo "Node    : $SLURM_JOB_NODELIST"
+echo "Job     : ${SLURM_JOB_ID:-?}"
+echo "Profile : $MODEL_PROFILE"
+echo "Model   : $MODEL"
+echo "Endpoint: $MOHH_OPENAI_ENDPOINT"
+echo "Workers : $MOHH_WORKERS"
+echo "Start   : $(date)"
+
+# Reasoning/tool flags and env come from configs/reasoning.json via the shared
+# registry, so server and client always agree per model.
+REASONING_ARGS="$(uv run python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(a for a in [s.parser_flag, s.server_args] if a))" "$MODEL")"
+VLLM_ENV_PAIRS="$(uv run python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(f'{k}={v}' for k, v in s.env.items()))" "$MODEL")"
+if [ -n "$VLLM_ENV_PAIRS" ]; then
+    # shellcheck disable=SC2086
+    export $VLLM_ENV_PAIRS
+fi
+if [ "$REASONING_ARGS" = "-" ]; then
+    REASONING_ARGS=""
+fi
+
+# Weights are verified (never downloaded) on the compute node.
+MODEL_PATH="$(uv run python - <<PY
+from mohh.infrastructure.model_management import model_dir, verify_model
+
+path = model_dir("$MODEL")
+check = verify_model(path)
+if not check["ok"]:
+    raise SystemExit(
+        f"weights missing at {path}: {check['problems']}\n"
+        "download them once on the login node with:\n"
+        "  MOHH_AUTO_MODELS=1 uv run python -c \\"from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')\\""
+    )
+print(path)
+PY
+)"
+echo "Weights : $MODEL_PATH"
+
+MAXLEN_ARG=""
+if [ -n "${MAX_MODEL_LEN:-}" ]; then
+    MAXLEN_ARG="--max-model-len ${MAX_MODEL_LEN}"
+fi
+
+# vLLM in the background; the search waits for its endpoint below.
+# shellcheck disable=SC2086
+vllm serve "$MODEL_PATH" \
+    --served-model-name "$MODEL" \
+    --host 127.0.0.1 \
+    --port "$PORT" \
+    --gpu-memory-utilization "$GPU_MEM_UTIL" \
+    --tensor-parallel-size "$TENSOR_PARALLEL" \
+    $MAXLEN_ARG $REASONING_ARGS ${EXTRA_VLLM_ARGS:-} \
+    > "$OUTPUT/vllm-server.log" 2>&1 &
+VLLM_PID=$!
+cleanup() {
+    kill "$VLLM_PID" 2>/dev/null || true
+    wait "$VLLM_PID" 2>/dev/null || true
+}
+trap cleanup EXIT TERM INT
+
+echo "Waiting for vLLM at $MOHH_OPENAI_ENDPOINT (timeout ${SERVER_TIMEOUT}s) ..."
+if ! uv run python - "$SERVER_TIMEOUT" <<'PY'
+import os
+import sys
+
+from mohh.infrastructure.model_management import http_ready, wait_for
+
+endpoint = os.environ["MOHH_OPENAI_ENDPOINT"].rstrip("/")
+timeout = float(sys.argv[1])
+if not wait_for(lambda: http_ready(f"{endpoint}/models"), seconds=timeout):
+    raise SystemExit(f"vLLM endpoint not ready: {endpoint}/models")
+print(f"vLLM ready: {endpoint}/models")
+PY
+then
+    echo "error: vLLM did not start; last log lines:" >&2
+    tail -50 "$OUTPUT/vllm-server.log" >&2 || true
+    exit 1
+fi
+
+uv run mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+
+echo "End     : $(date)"
