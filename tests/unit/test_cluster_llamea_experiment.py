@@ -75,6 +75,23 @@ def test_prompt_history_rendering_and_last_error() -> None:
     assert "Last error: iter 1: validation BadSource" in prompt
 
 
+def test_configured_ranking_renderer_includes_history() -> None:
+    from mohh.experiments.llamea_generation import render_ranking_feedback
+
+    artifact = FeedbackArtifact(
+        "ranking",
+        "ctx",
+        {"llamea:initial": 1.0},
+        history=("iter 1: cycle score=1.5 rejected",),
+        last_error="iter 1: validation BadSource",
+    )
+    prompt = render_ranking_feedback(None, artifact, template="compact")
+    assert "Recent attempts" in prompt
+    assert "cycle score=1.5 rejected" in prompt
+    assert "Last error:" in prompt
+    assert "Ranking feedback" in prompt
+
+
 def test_feedback_history_validation_rejects_multiline_entries() -> None:
     with pytest.raises(ValueError, match="single-line"):
         build_feedback("disabled", history=("two\nlines",))

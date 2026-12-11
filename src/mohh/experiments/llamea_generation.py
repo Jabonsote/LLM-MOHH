@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
@@ -24,6 +23,7 @@ from mohh.search.llamea.composition import (
 from mohh.search.llamea.evaluation import PermutationCohortEvaluator
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.generation_config import LlmGenerationConfig
+from mohh.search.llamea.prompt import render_with_feedback
 from mohh.search.llamea.prompt_templates import render_template
 from mohh.search.llamea.provider import LlmProposalGenerator
 
@@ -106,14 +106,12 @@ def render_ranking_feedback(
     feedback: FeedbackArtifact,
     template: str | None = None,
 ) -> str:
-    """Append a stable ranking snapshot to the candidate prompt."""
-    prompt = render_permutation_prompt(candidate, template)
-    payload = json.dumps(
-        {"context_id": feedback.context_id, "scores": dict(feedback.values)},
-        sort_keys=True,
-        separators=(",", ":"),
+    """Append history, last error and the ranking snapshot to the prompt."""
+    return render_with_feedback(
+        lambda value: render_permutation_prompt(value, template),
+        candidate,
+        feedback,
     )
-    return f"{prompt}\n\nRanking feedback (lower is better): {payload}"
 
 
 def build_feedback_factory(
