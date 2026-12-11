@@ -3,6 +3,7 @@
 import re
 from math import ceil
 
+from mohh.core.parallel import available_workers
 from mohh.infrastructure._sandbox_policy import SandboxPolicy
 
 _IMAGE_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._\-/@:]*")
@@ -31,7 +32,7 @@ def docker_command(
         "--memory",
         str(policy.max_memory_bytes),
         "--cpus",
-        str(max(1, ceil(policy.max_seconds))),
+        str(min(max(1, ceil(policy.max_seconds)), available_workers())),
         "--read-only",
         "--tmpfs",
         "/tmp",

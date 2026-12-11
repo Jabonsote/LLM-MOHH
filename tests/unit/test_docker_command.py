@@ -28,6 +28,19 @@ def test_docker_command_rounds_fractional_cpu_to_one() -> None:
     assert command[command.index("--cpus") + 1] == "1"
 
 
+def test_docker_command_caps_cpus_at_available_workers(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "mohh.infrastructure._docker_command.available_workers", lambda: 4
+    )
+    command = docker_command(
+        "docker",
+        "python:3.12-slim",
+        "pass",
+        SandboxPolicy(max_seconds=30.0),
+    )
+    assert command[command.index("--cpus") + 1] == "4"
+
+
 def test_docker_image_validation_rejects_shell_or_path_like_names() -> None:
     for image in ("", "-x", "python; rm", "python image", "/tmp/image", "..x"):
         with pytest.raises(ValueError, match="image name"):
