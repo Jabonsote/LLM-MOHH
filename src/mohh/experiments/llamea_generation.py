@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
-from mohh.infrastructure.llm_commandcode import CommandCodeProvider
 from mohh.infrastructure.llm_ollama import OllamaProvider
 from mohh.infrastructure.llm_openai_compatible import OpenAICompatibleProvider
 from mohh.infrastructure.model_management import (
@@ -38,15 +37,15 @@ def build_provider_factories(
     config: LlmGenerationConfig,
     injected: ProviderFactories | None,
 ) -> dict[str, ProviderFactory]:
-    """Build default local/API adapters and apply explicit factory overrides."""
-    factories: dict[str, ProviderFactory] = {
-        "commandcode": lambda settings: CommandCodeProvider(settings.model),
-        "ollama": lambda settings: _ollama_provider(settings),
-        "openai-compatible": lambda settings: _openai_provider(settings, "vllm"),
-        "strata": lambda settings: _openai_provider(settings, "strata"),
-        "vllm": lambda settings: _openai_provider(settings, "vllm"),
-    }
-    factories.update(injected or {})
+    """Resolve provider factories from the central registry.
+
+    Built-ins live in :mod:`mohh.infrastructure.provider_registry`;
+    ``MOHH_PROVIDER_MODULES`` extensions and explicit ``injected`` overrides
+    are applied on top. Adding a provider is one registry entry there.
+    """
+    from mohh.infrastructure.provider_registry import provider_factories
+
+    factories = provider_factories(injected)
     if not callable(factories.get(config.provider)):
         available = ", ".join(sorted(factories)) or "none"
         raise ValueError(
