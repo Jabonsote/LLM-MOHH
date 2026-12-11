@@ -12,6 +12,11 @@ from mohh.evaluation.final_observation import FinalObservation
 
 FINAL_PROTOCOL_VERSION = "final-hv-v3"
 
+#: Methods every declared final plan must include. ``ox`` is an additional
+#: classical crossover that plans may declare; it is not required, so older
+#: plans without it remain valid.
+REQUIRED_FINAL_METHODS = frozenset({"ge", "llamea", "cx", "pmx"})
+
 
 @dataclass(frozen=True)
 class FinalFrameSpec:
@@ -26,12 +31,12 @@ class FinalFrameSpec:
 
 FINAL_FRAME_SPECS: Mapping[str, FinalFrameSpec] = MappingProxyType(
     {
-        "ge_vs_classics": FinalFrameSpec("ge_vs_classics", ("ge", "cx", "pmx")),
+        "ge_vs_classics": FinalFrameSpec("ge_vs_classics", ("ge", "cx", "pmx", "ox")),
         "llamea_vs_classics": FinalFrameSpec(
-            "llamea_vs_classics", ("llamea", "cx", "pmx")
+            "llamea_vs_classics", ("llamea", "cx", "pmx", "ox")
         ),
         "llamea_vs_ge": FinalFrameSpec("llamea_vs_ge", ("llamea", "ge")),
-        "all": FinalFrameSpec("all", ("ge", "llamea", "cx", "pmx")),
+        "all": FinalFrameSpec("all", ("ge", "llamea", "cx", "pmx", "ox")),
     }
 )
 FRAME_METHODS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -41,6 +46,7 @@ __all__ = [
     "FINAL_FRAME_SPECS",
     "FRAME_METHODS",
     "FINAL_PROTOCOL_VERSION",
+    "REQUIRED_FINAL_METHODS",
     "FinalFrameResult",
     "FinalFrameSpec",
     "FinalMedianFront",

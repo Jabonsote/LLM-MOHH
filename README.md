@@ -290,8 +290,8 @@ The final evaluation configuration declares `dataset_root`, `manifest_path`,
 
 ## 8. Final evaluation
 
-All candidates (`ge`, `llamea`, `cx`, `pmx`) pass through one plan, one fitness
-and one table module (`experiments/final_evaluation.py`,
+All candidates (`ge`, `llamea`, `cx`, `pmx`, `ox`) pass through one plan, one
+fitness and one table module (`experiments/final_evaluation.py`,
 `evaluation/final.py`).
 
 - **Single budget**: 50k = 52 500 evaluations (105 individuals × 500
@@ -305,8 +305,8 @@ and one table module (`experiments/final_evaluation.py`,
   (0 uses every available CPU). Results are returned in the declared order, so
   the output is identical to a sequential run. `search.ge` and `search.llamea`
   accept the same `workers` key for per-generation and per-cohort evaluation.
-- **Frames**: `ge_vs_classics` (ge, cx, pmx), `llamea_vs_classics` (llamea, cx,
-  pmx), `llamea_vs_ge` (llamea, ge) and `all`.
+- **Frames**: `ge_vs_classics` (ge, cx, pmx, ox), `llamea_vs_classics`
+  (llamea, cx, pmx, ox), `llamea_vs_ge` (llamea, ge) and `all`.
 - **Normalization**: per-instance reference front, min–max bounds and a fixed
   hypervolume reference point `1.1`.
 - **Outputs**: one result per budget and frame, consolidated and median fronts

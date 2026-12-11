@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from mohh.evaluation._final_cell_validation import all_methods
+from mohh.evaluation.final_contracts import REQUIRED_FINAL_METHODS
 from mohh.evaluation.final_plan_contracts import FinalEvaluationCell
 
 CellIdentity = TypeVar("CellIdentity")
@@ -15,8 +16,11 @@ def validate_matrix(cells: tuple[FinalEvaluationCell, ...]) -> None:
     candidate_pairs = {(cell.candidate_id, cell.method) for cell in cells}
     if len({candidate for candidate, _ in candidate_pairs}) != len(candidate_pairs):
         raise ValueError("candidate IDs must identify one method each")
-    if {cell.method for cell in cells} != all_methods():
-        raise ValueError("plan must include every final-frame method")
+    methods = {cell.method for cell in cells}
+    if not REQUIRED_FINAL_METHODS <= methods:
+        raise ValueError("plan must include every required final-frame method")
+    if not methods <= all_methods():
+        raise ValueError("plan declares an unknown final-frame method")
 
     candidate_identity = unique_projection(
         cells,

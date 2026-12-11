@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Final evaluation of the experimental LLM incumbent against CX and PMX.
+"""Final evaluation of the experimental LLM incumbent against CX, PMX and OX.
 
 Builds a final-evaluation config from a completed LLaMEA run directory plus
-the classic CX/PMX candidates, with MOEA/D as evaluator and three
+the classic CX/PMX/OX candidates, with MOEA/D as evaluator and three
 repetitions (seeds 1000, 1001, 1002). Writes the config next to the run so the
 evaluation can be reproduced with:
 
@@ -53,6 +53,7 @@ def main() -> None:
             },
             {"candidate_id": "cx", "method": "cx", "parameters": {}},
             {"candidate_id": "pmx", "method": "pmx", "parameters": {}},
+            {"candidate_id": "ox", "method": "ox", "parameters": {}},
         ],
         "evaluators": [
             {

@@ -16,7 +16,8 @@ from mohh.experiments.final_run_config_fields import (
 from mohh.experiments.final_run_config_json import freeze_object, thaw_json
 from mohh.experiments.final_run_contracts import FinalRunCandidate, FinalRunEvaluator
 
-_METHODS = {"ge", "llamea", "cx", "pmx"}
+_METHODS = {"ge", "llamea", "cx", "pmx", "ox"}
+_CLASSICAL_METHODS = {"cx", "pmx", "ox"}
 _MUTATIONS = {"none", "swap"}
 _CANDIDATE_REQUIRED = {
     "candidate_id",
@@ -81,11 +82,11 @@ def _validate_generator_identity(
         )
     if method == "llamea" and generator_model is None:
         raise ValueError(f"{label} requires generator_model_id for LLaMEA")
-    if method in {"cx", "pmx"} and any(
+    if method in _CLASSICAL_METHODS and any(
         item is not None for item in (generator_moea, generator_model, representative)
     ):
         raise ValueError(f"{label} classical candidates cannot declare a generator")
-    if method in {"cx", "pmx"} and operator_id != method:
+    if method in _CLASSICAL_METHODS and operator_id != method:
         raise ValueError(f"{label}.operator_id must match classical method {method!r}")
     if representative is not None and representative != "Best":
         raise ValueError(f"{label}.representative must be Best")

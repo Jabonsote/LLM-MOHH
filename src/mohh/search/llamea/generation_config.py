@@ -54,7 +54,7 @@ class LlmGenerationConfig:
             raise ValueError("LLM parameters must be an object")
         parameters = tuple(sorted(raw_parameters.items()))
         return cls(
-            provider=value.get("provider", ""),
+            provider=value.get("provider", "vllm"),
             model=value.get("model", ""),
             parameters=parameters,
             max_requests=value.get("max_requests", 1),

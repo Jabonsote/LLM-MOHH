@@ -88,15 +88,15 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
         "llamea_vs_ge",
         "all",
     }
-    assert result["ge_vs_classics"].candidate_ids == ("cx", "ge-best", "pmx")
+    assert result["ge_vs_classics"].candidate_ids == ("cx", "ge-best", "ox", "pmx")
     assert result["llamea_vs_classics"].candidate_ids == (
         "cx",
         "llm-best",
+        "ox",
         "pmx",
     )
     assert result["llamea_vs_ge"].candidate_ids == ("ge-best", "llm-best")
-    assert result["all"].candidate_ids == ("cx", "ge-best", "llm-best", "pmx")
-    assert "ox" not in result["all"].candidate_ids
+    assert result["all"].candidate_ids == ("cx", "ge-best", "llm-best", "ox", "pmx")
     for frame in result.values():
         assert len(frame.observations) == len(frame.scores)
         assert set(frame.instance_bounds) == {"instance-0", "instance-1"}
@@ -358,7 +358,7 @@ def test_frame_aggregates_evaluator_moeas_but_medians_keep_configurations_separa
     result = evaluate_final_frames(observations)["all"]
 
     assert result.evaluator_moea_ids == ("moead", "nsga2")
-    assert len(result.scores) == len(observations) - 4
+    assert len(result.scores) == len(observations)
     assert len(result.median_fronts) == len(result.scores)
     assert {score.evaluator_moea_id for score in result.scores} == {
         "moead",
@@ -482,7 +482,7 @@ def test_explicitly_unpaired_sampling_streams_allow_distinct_initial_populations
 
     result = evaluate_final_frames(observations)["all"]
 
-    assert len(result.scores) == len(observations) - 4
+    assert len(result.scores) == len(observations)
 
 
 def test_test_observation_cannot_bypass_population_pairing_with_another_group_id():
@@ -649,7 +649,7 @@ def test_frame_snapshot_identity_is_independent_of_observation_order():
 
 
 def test_frame_definitions_are_read_only_and_method_sets_are_explicit():
-    assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx"}
+    assert FRAME_METHODS["ge_vs_classics"] == {"ge", "cx", "pmx", "ox"}
     with pytest.raises(TypeError):
         FRAME_METHODS["new"] = frozenset({"ge"})
 
@@ -659,7 +659,7 @@ def test_final_frame_specs_declare_final_variation_defaults():
     assert final_frame("ge_vs_classics").mutation_probability == 0.0
     assert final_frame("ge_vs_classics").crossover_probability == 1.0
     assert final_frame("llamea_vs_ge").methods == ("llamea", "ge")
-    assert final_frame("all").methods == ("ge", "llamea", "cx", "pmx")
+    assert final_frame("all").methods == ("ge", "llamea", "cx", "pmx", "ox")
     assert final_frame("all").mutation_id == "none"
     assert final_frame("all").crossover_probability == 1.0
     with pytest.raises(ValueError, match="unknown final comparison frame"):

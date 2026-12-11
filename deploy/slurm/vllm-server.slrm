@@ -1,0 +1,74 @@
+#!/bin/bash
+#
+# Persistent vLLM server for LLaMEA searches (cluster pattern).
+#
+# The model stays loaded on the GPU serving the OpenAI-compatible API until
+# the time limit; search jobs connect to this node. Weights are verified in
+# the persistent model root and never downloaded from compute nodes.
+#
+# Usage:
+#   MODEL=Qwen/Qwen2.5-Coder-32B-Instruct-AWQ sbatch deploy/slurm/vllm-server.slrm
+#   # then, with the printed node name:
+#   LLAMEA_SERVER_HOST=<node> sbatch deploy/slurm/llm-search.slrm
+#
+# Options (environment):
+#   MODEL            Hugging Face id or local path (required)
+#   PORT             server port (default 8000)
+#   GPU_MEM_UTIL     --gpu-memory-utilization (default 0.9)
+#   MAX_MODEL_LEN    --max-model-len (optional)
+#   TENSOR_PARALLEL  --tensor-parallel-size (default 1)
+#   EXTRA_VLLM_ARGS  extra vLLM flags
+#
+#SBATCH -J mohh-vllm
+#SBATCH -p gpu
+#SBATCH -N 1
+#SBATCH -c 24
+#SBATCH --gres=gpu:1
+#SBATCH --time=30-00:00:00
+#SBATCH -o logs/mohh-vllm-%j.out
+#SBATCH -e logs/mohh-vllm-%j.err
+
+set -euo pipefail
+
+cd "$SLURM_SUBMIT_DIR"
+mkdir -p logs
+
+MODEL="${MODEL:?define MODEL=<hf-id-or-local-path>}"
+PORT="${PORT:-8000}"
+GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.9}"
+TENSOR_PARALLEL="${TENSOR_PARALLEL:-1}"
+
+export OMP_NUM_THREADS=1
+export PYTHONUNBUFFERED=1
+export MOHH_AUTO_MODELS=1
+
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+
+echo "Node   : $SLURM_JOB_NODELIST"
+echo "Job    : ${SLURM_JOB_ID:-?}"
+echo "Model  : $MODEL"
+echo "Port   : $PORT"
+
+# Resolve/download/verify weights once on persistent storage (never $HOME).
+# Compute nodes have no internet: download beforehand on the login node with
+# MOHH_AUTO_MODELS=1 uv run python -c "from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')"
+MODEL_PATH="$(uv run python -c "from mohh.infrastructure.model_management import ensure_model; print(ensure_model('$MODEL'))")"
+echo "Weights: $MODEL_PATH"
+
+MAXLEN_ARG=""
+if [ -n "${MAX_MODEL_LEN:-}" ]; then
+    MAXLEN_ARG="--max-model-len ${MAX_MODEL_LEN}"
+fi
+
+echo "Connect with: LLAMEA_SERVER_HOST=$SLURM_JOB_NODELIST sbatch deploy/slurm/llm-search.slrm"
+
+# shellcheck disable=SC2086
+exec vllm serve "$MODEL_PATH" \
+    --served-model-name "$MODEL" \
+    --host 0.0.0.0 \
+    --port "$PORT" \
+    --gpu-memory-utilization "$GPU_MEM_UTIL" \
+    --tensor-parallel-size "$TENSOR_PARALLEL" \
+    $MAXLEN_ARG ${EXTRA_VLLM_ARGS:-}

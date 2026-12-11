@@ -9,6 +9,7 @@ from mohh.evaluation.final_budget_evidence import validate_final_budget_evidence
 from mohh.evaluation.final_contracts import (
     FINAL_FRAME_SPECS,
     FRAME_METHODS,
+    REQUIRED_FINAL_METHODS,
     FinalFrameResult,
     FinalFrameSpec,
     FinalMedianFront,
@@ -89,7 +90,11 @@ def evaluate_final_frame(
     frame = final_frame(frame_id)
     methods = frozenset(frame.methods)
     selected = tuple(item for item in observations if item.method in methods)
-    missing = methods - {item.method for item in selected}
+    # ``ox`` participates only when a plan declares it; required families
+    # must always be present so older plans without OX remain valid.
+    missing = REQUIRED_FINAL_METHODS.intersection(methods) - {
+        item.method for item in selected
+    }
     if missing:
         raise ValueError(
             f"frame {frame_id} is missing participant families: "
