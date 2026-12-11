@@ -59,8 +59,11 @@ export PYTHONUNBUFFERED=1
 export MOHH_AUTO_MODELS=1
 
 module load python/miniforge
-eval "$(conda shell.bash hook)"
-conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+export PATH="$HOME/.local/bin:$SLURM_SUBMIT_DIR/.venv/bin:$PATH"
+if [ -n "${CONDA_ENV:-}" ] || [ -d "$SLURM_SUBMIT_DIR/.conda-env" ]; then
+    eval "$(conda shell.bash hook)"
+    conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+fi
 
 echo "Node   : $SLURM_JOB_NODELIST"
 echo "Job    : ${SLURM_JOB_ID:-?}"
@@ -81,10 +84,23 @@ if [ "$REASONING_ARGS" = "-" ]; then
 fi
 echo "Reasoning args: ${REASONING_ARGS:-<none>}"
 
-# Resolve/download/verify weights once on persistent storage (never $HOME).
-# Compute nodes have no internet: download beforehand on the login node with
-# MOHH_AUTO_MODELS=1 uv run python -c "from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')"
-MODEL_PATH="$(uv run python -c "from mohh.infrastructure.model_management import ensure_model; print(ensure_model('$MODEL'))")"
+# Weights live on persistent storage (never $HOME) and are downloaded ONCE on
+# the login node, which has internet; compute nodes only verify them:
+#   MOHH_AUTO_MODELS=1 uv run python -c "from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')"
+MODEL_PATH="$(uv run python - <<PY
+from mohh.infrastructure.model_management import model_dir, verify_model
+
+path = model_dir("$MODEL")
+check = verify_model(path)
+if not check["ok"]:
+    raise SystemExit(
+        f"weights missing at {path}: {check['problems']}\n"
+        "download them once on the login node with:\n"
+        "  MOHH_AUTO_MODELS=1 uv run python -c \\"from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')\\""
+    )
+print(path)
+PY
+)"
 echo "Weights: $MODEL_PATH"
 
 MAXLEN_ARG=""
