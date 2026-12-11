@@ -18,10 +18,12 @@ import numpy as np
 
 from mohh.analysis.pof import (
     build_indicator_table,
+    build_performance_tables,
     evaluate_front,
     read_pof_directory,
     write_csv,
     write_markdown,
+    write_performance_tables,
 )
 from mohh.analysis.pof.indicators import HV_MODOS, RIESZ_DISTANCES
 
@@ -149,9 +151,22 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     csv_path = write_csv(rows, args.out / "indicators.csv")
     md_path = write_markdown(rows, args.out / "indicators.md")
+    performance_tables = build_performance_tables(pofs, results)
+    tables_path = write_performance_tables(
+        performance_tables, args.out / "performance"
+    )
 
     print(f"\nWrote {csv_path}")
     print(f"Wrote {md_path}")
+    if performance_tables:
+        for indicator, paths in sorted(tables_path.items()):
+            for path in paths.values():
+                print(f"Wrote {path}")
+    else:
+        print(
+            "No performance tables written: no POF carries mohh-pof metadata "
+            "(population size and MOEA are not inferred from filenames)."
+        )
 
     print(f"\n{'Label':<60} {'HV':>14} {'Riesz':>14}")
     print("-" * 90)

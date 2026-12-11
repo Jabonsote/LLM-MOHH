@@ -301,9 +301,18 @@ and one table module (`experiments/final_evaluation.py`,
   pmx), `llamea_vs_ge` (llamea, ge) and `all`.
 - **Normalization**: per-instance reference front, min–max bounds and a fixed
   hypervolume reference point `1.1`.
-- **Outputs**: one result per budget and frame, consolidated and median fronts as
-  `.pof` files (`# N M` header, `f"{value:1.6e}"` rows), and a JSON frame payload
-  with bounds, diagnostics, fronts, scores and medians.
+- **Outputs**: one result per budget and frame, consolidated and median fronts
+  as `.pof` files (`# N M` header, `f"{value:1.6e}"` rows), a deterministic
+  `pofs.zip` archive with the same entries, and a JSON frame payload with
+  bounds, diagnostics, fronts, scores and medians. The canonical format is
+  `core/pof_format.py`: every generator writes through it, and
+  `pof_from_problem(problem, solutions, metadata=None)` builds a POF from any
+  `Problem` by evaluating its objective matrix. Generated median POFs carry an
+  explicit `# mohh-pof ...` comment with `mop`, `m`, the real population size
+  `N`, MOEA, run, frame, budget and candidate; the Morales header still means
+  “number of points × objectives”. Legacy/consolidated POFs without that
+  comment remain readable, but performance tables do not invent their
+  population or MOEA from the filename or point count.
 
 Operator resolution is the only method-dependent step
 (`experiments/final_operator_resolver.py`): GE artifacts are interpreted from
@@ -330,7 +339,9 @@ MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run fast/final.json \
   --operator-artifact-dir fast/ge/run1 \
   --operator-artifact-dir fast/llm/run1/<run-id>
 
-# 3. Indicator tables from the published .pof fronts
+# 3. Indicator tables from the published .pof fronts. This writes the legacy
+#    per-POF CSV/Markdown tables plus, for metadata-carrying POFs, ranked
+#    HV/Riesz performance tables (LaTeX, CSV and Markdown) under performance/.
 uv run python scripts/analysis/analyze_pofs.py fast/final --out fast/final/analysis
 ```
 
@@ -366,10 +377,15 @@ The final evaluation can be resumed with
   interval of the mean, with configurable confidence (default 0.95), resamples
   (default 2000) and seed (default 0). The procedure uses its own generator and
   does not alter the scientific RNG state.
-- **Comparative tables**: per (problem, dimension, budget, MOEA, indicator) the
-  benchmark reference aggregates mean and standard deviation across runs, ranks
-  MOEAs by the mean, and optionally applies a one-sided Wilcoxon rank-sum test
-  at α = 0.05 against the best MOEA.
+- **Comparative tables**: the port in `analysis/pof/performance_table.py`
+  follows `moeas-BenchMarkApp`/`createIndicatorTable.R`: one table per
+  indicator, rows grouped by (MOP, m, N), mean and sample standard deviation
+  per MOEA, rank by mean with ties broken by declaration order, and a
+  one-sided Mann-Whitney U test of the winner against each rival at α = 0.05
+  (independent runs, no multiple-testing correction). LaTeX output preserves
+  the reference cell marks (`0.5` gray for rank 1, `0.8` for rank 2, `\#` when
+  significant) and renders missing cells as `N/A`; CSV and Markdown expose the
+  same structured table.
 
 ## 12. Extending the platform
 

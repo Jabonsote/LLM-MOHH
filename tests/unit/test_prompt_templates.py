@@ -62,3 +62,13 @@ def test_builtin_templates_are_immutable() -> None:
     templates = prompt_templates()
     with pytest.raises(TypeError):
         templates["cluster"] = None  # type: ignore[index]
+
+
+def test_cluster_template_matches_the_no_import_contract() -> None:
+    from mohh.infrastructure.code_validation import validate_source
+
+    prompt = render_template(None)
+    assert "no imports" in prompt
+    assert "np.random" not in prompt
+    example = prompt.split("```python\n", 1)[1].split("```", 1)[0]
+    validate_source(example)

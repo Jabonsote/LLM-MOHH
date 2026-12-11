@@ -1,0 +1,126 @@
+"""Ported performance tables: HV/Riesz rows, ranks, significance and renderings."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mohh.analysis.pof.indicators import IndicatorResult
+from mohh.analysis.pof.io import PofFile
+from mohh.analysis.pof.performance_table import (
+    IndicatorRun,
+    average_rank,
+    performance_table,
+    rank_runs,
+    render_csv,
+    render_latex,
+    render_markdown,
+    significance,
+)
+from mohh.analysis.pof.report import (
+    build_performance_tables,
+    runs_from_indicator_values,
+)
+from mohh.core.pof_format import PofMetadata
+
+
+def _runs(indicator: str, moea: str, values: tuple[float, ...]) -> IndicatorRun:
+    return IndicatorRun("P1", 2, 10, moea, indicator, values)
+
+
+HV_RUNS = [
+    _runs("HV", "A", (0.9, 0.8, 0.85)),
+    _runs("HV", "B", (0.5, 0.4, 0.45)),
+    _runs("HV", "C", (0.1, 0.2, 0.15)),
+]
+RIESZ_RUNS = [
+    _runs("Riesz", "A", (5.0, 6.0, 5.5)),
+    _runs("Riesz", "B", (1.0, 1.5, 1.2)),
+    _runs("Riesz", "C", (2.0, 2.5, 2.2)),
+]
+
+
+def test_hv_rank_is_descending() -> None:
+    ranks = {(row[4]): row[6] for row in rank_runs(HV_RUNS)}
+    assert ranks == {"A": 1, "B": 2, "C": 3}
+
+
+def test_riesz_rank_is_ascending() -> None:
+    ranks = {(row[4]): row[6] for row in rank_runs(RIESZ_RUNS)}
+    assert ranks == {"B": 1, "C": 2, "A": 3}
+
+
+def test_ties_break_by_declaration_order() -> None:
+    tied = [_runs("HV", "A", (0.5,)), _runs("HV", "B", (0.5,))]
+    ranks = [(row[4], row[6]) for row in rank_runs(tied)]
+    assert ranks == [("A", 1), ("B", 2)]
+
+
+def test_significance_compares_the_winner_against_each_rival() -> None:
+    rows = significance(HV_RUNS)
+    assert {row["rival"] for row in rows} == {"B", "C"}
+    assert all(row["ganador"] == "A" for row in rows)
+    assert all(row["sentido"] == "max" for row in rows)
+
+
+def test_significance_skips_single_moea_groups() -> None:
+    assert significance([_runs("HV", "A", (0.5,))]) == []
+
+
+def test_performance_table_has_one_row_and_three_cells() -> None:
+    table = performance_table(HV_RUNS, "HV")
+    assert table.sentido == "max"
+    assert table.moeas == ("A", "B", "C")
+    assert len(table.rows) == 1
+    row = table.rows[0]
+    assert row.cells["A"].rank == 1
+    assert row.cells["A"].media == pytest.approx(0.85)
+    assert row.cells["B"].rank == 2
+
+
+def test_average_rank_matches_the_rank_means() -> None:
+    table = performance_table(RIESZ_RUNS, "Riesz")
+    assert average_rank(table) == {"A": 3.0, "B": 1.0, "C": 2.0}
+
+
+def test_latex_rendering_keeps_the_reference_marks() -> None:
+    latex = render_latex(performance_table(HV_RUNS, "HV"), "cap", "lab")
+    assert "\\cellcolor[gray]{0.5}" in latex  # rank 1
+    assert "\\cellcolor[gray]{0.8}" in latex  # rank 2
+    assert "\\multirow{1}" in latex
+    assert "\\caption{cap}" in latex and "\\label{lab}" in latex
+    assert "\\begin{tabular}{|c|c|c|c|c|c|}" in latex
+
+
+def test_csv_and_markdown_renderings() -> None:
+    table = performance_table(HV_RUNS, "HV")
+    csv_text = render_csv(table)
+    assert csv_text.splitlines()[0] == "MOP,m,N,MOEA,media,desv,rank,sig"
+    assert len(csv_text.splitlines()) == 1 + 3
+    markdown = render_markdown(table)
+    assert markdown.splitlines()[0].startswith("| MOP | m | N | A | B | C |")
+    assert "**" in markdown  # best cell in bold
+
+
+def test_unknown_indicator_is_rejected() -> None:
+    with pytest.raises(KeyError):
+        performance_table(HV_RUNS, "NOPE")
+
+
+def test_runs_from_pofs_use_explicit_metadata_only() -> None:
+    metadata = PofMetadata("P1", 2, 105, "A", "0", "all", "budget", "candidate")
+    points = np.array([[0.1, 0.9], [0.9, 0.1]])
+    with_metadata = PofFile(Path("ignored.pof"), 2, 2, points, metadata)
+    legacy = PofFile(Path("MOEAD_P1_02D_N999_R1.pof"), 2, 2, points)
+    results = [
+        IndicatorResult(hv=0.9, riesz_energy=5.0, n_points=2, n_obj=2),
+        IndicatorResult(hv=0.1, riesz_energy=9.0, n_points=2, n_obj=2),
+    ]
+    runs = runs_from_indicator_values([with_metadata, legacy], results)
+    assert {(run.indicador, run.moea, run.N) for run in runs} == {
+        ("HV", "A", 105),
+        ("Riesz", "A", 105),
+    }
+    tables = build_performance_tables([with_metadata, legacy], results)
+    assert set(tables) == {"HV", "Riesz"}
+    assert tables["HV"].rows[0].cells["A"].media == pytest.approx(0.9)

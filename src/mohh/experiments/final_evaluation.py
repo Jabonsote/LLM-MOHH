@@ -22,6 +22,19 @@ from mohh.experiments.final_pof import final_pof_artifacts
 from mohh.experiments.store import ExperimentRun
 
 
+def publish_final_pofs(run: ExperimentRun, frames: Iterable[FinalFrameResult]) -> None:
+    """Publish every POF flat (Morales format) and one reproducible archive."""
+    from mohh.core.pof_format import pof_zip
+
+    entries: list[tuple[str, bytes]] = []
+    for frame in sorted(frames, key=lambda item: (item.frame_id, item.budget_id)):
+        for name, content in final_pof_artifacts(frame):
+            run.write_artifact("results", name, content)
+            entries.append((name, content))
+    if entries:
+        run.write_artifact("results", "pofs.zip", pof_zip(entries))
+
+
 def publish_final_evaluation(
     run: ExperimentRun,
     observations: tuple[FinalObservation, ...],
@@ -40,7 +53,7 @@ def publish_final_evaluation(
         "final-observations.json",
         json_bytes(raw_observations_payload(observations)),
     )
-    _publish_final_pof(run, frames.values())
+    publish_final_pofs(run, frames.values())
     return tuple(
         run.write_artifact(
             "results",
@@ -75,7 +88,7 @@ def publish_final_evaluation_series(
         run.write_artifact(
             "raw", "final-evaluation-plan.json", json_bytes(final_plan_payload(plan))
         )
-    _publish_final_pof(run, frames.values())
+    publish_final_pofs(run, frames.values())
     published = []
     for (budget_id, frame_id), frame in sorted(frames.items()):
         budget_hash = sha256(budget_id.encode()).hexdigest()[:12]
@@ -118,12 +131,6 @@ def publish_partial_final_evaluation(
         ),
     )
     return raw_record, plan_record, checkpoint_record
-
-
-def _publish_final_pof(run: ExperimentRun, frames: Iterable[FinalFrameResult]) -> None:
-    for frame in sorted(frames, key=lambda item: (item.frame_id, item.budget_id)):
-        for name, content in final_pof_artifacts(frame):
-            run.write_artifact("results", name, content)
 
 
 def _validate_frame_bindings(

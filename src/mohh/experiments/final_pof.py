@@ -1,51 +1,51 @@
-"""Morales-compatible POF fronts and offline verification for final frames."""
+"""Morales-compatible POF fronts and offline verification for final frames.
+
+The ``.pof`` format itself lives in :mod:`mohh.core.pof_format`, shared by
+every generator; this module names the final-evaluation artifacts.
+"""
 
 import hashlib
 
-import numpy as np
-from numpy.typing import NDArray
-
+from mohh.core.pof_format import PofMetadata
+from mohh.core.pof_format import pof_bytes as pof_bytes
+from mohh.core.pof_format import pof_rows as pof_rows
 from mohh.evaluation.final import FinalFrameResult, FinalMedianFront
 
 
-def pof_bytes(front: NDArray[np.float64]) -> bytes:
-    """Render one front exactly as Morales writes a `.pof` file."""
-    points = np.asarray(front, dtype=np.float64)
-    if points.ndim != 2:
-        raise ValueError("POF front must be a matrix")
-    if not np.isfinite(points).all():
-        raise ValueError("POF front must be finite")
-    n, m = points.shape
-    rows = [" ".join(f"{num:1.6e}" for num in row) for row in points]
-    return ("\n".join([f"# {n} {m}", *rows]) + "\n").encode("utf-8")
-
-
-def pof_rows(content: bytes) -> tuple[int, int, tuple[tuple[str, ...], ...]]:
-    """Parse the header and numeric rows of a Morales-compatible POF file."""
-    try:
-        lines = content.decode("utf-8").splitlines()
-    except UnicodeDecodeError as error:
-        raise ValueError("POF content is not UTF-8") from error
-    if not lines:
-        raise ValueError("POF content is empty")
-    header = lines[0].split()
-    if len(header) != 3 or header[0] != "#":
-        raise ValueError("POF header must be '# N M'")
-    try:
-        n = int(header[1])
-        m = int(header[2])
-    except ValueError as error:
-        raise ValueError("POF header counts are invalid") from error
-    rows = tuple(tuple(line.split()) for line in lines[1:])
-    if len(rows) != n:
-        raise ValueError("POF row count does not match the header")
-    if any(len(row) != m for row in rows):
-        raise ValueError("POF row objective count is invalid")
-    return n, m, rows
+def _median_metadata(
+    frame: FinalFrameResult, median: FinalMedianFront
+) -> PofMetadata | None:
+    """Return the real population recorded for the median run, if unique."""
+    populations = {
+        observation.population_size
+        for observation in frame.observations
+        if observation.instance_id == median.instance_id
+        and observation.candidate_id == median.candidate_id
+        and observation.evaluator_moea_id == median.evaluator_moea_id
+        and observation.repetition == median.repetition
+    }
+    if len(populations) != 1:
+        return None
+    return PofMetadata(
+        mop=median.instance_id,
+        n_obj=int(median.raw_front.shape[1]),
+        population_size=populations.pop(),
+        moea=median.evaluator_moea_id,
+        run_id=str(median.repetition),
+        frame_id=frame.frame_id,
+        budget_id=frame.budget_id,
+        candidate_id=median.candidate_id,
+    )
 
 
 def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
-    """Build raw and normalized POF files for one final frame snapshot."""
+    """Build raw and normalized POF files for one final frame snapshot.
+
+    Median fronts carry explicit metadata derived from their recorded
+    observation. Consolidated fronts aggregate runs and therefore remain in
+    the legacy Morales layout; consumers must not invent a population size for
+    them from the number of consolidated points.
+    """
     budget_hash = hashlib.sha256(frame.budget_id.encode()).hexdigest()[:12]
     artifacts = []
     for instance_id, front in sorted(frame.consolidated_fronts.items()):
@@ -58,8 +58,11 @@ def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...
         artifacts.append((f"{prefix}_norm.pof", pof_bytes(normalized)))
     for median in sorted(frame.median_fronts, key=_median_sort):
         prefix = _median_prefix(frame, budget_hash, median)
-        artifacts.append((f"{prefix}.pof", pof_bytes(median.raw_front)))
-        artifacts.append((f"{prefix}_norm.pof", pof_bytes(median.normalized_front)))
+        metadata = _median_metadata(frame, median)
+        artifacts.append((f"{prefix}.pof", pof_bytes(median.raw_front, metadata)))
+        artifacts.append(
+            (f"{prefix}_norm.pof", pof_bytes(median.normalized_front, metadata))
+        )
     return tuple(artifacts)
 
 

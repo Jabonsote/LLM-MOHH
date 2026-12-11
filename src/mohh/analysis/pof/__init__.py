@@ -19,21 +19,61 @@ from mohh.analysis.pof.indicators import (
     evaluate_front,
 )
 from mohh.analysis.pof.io import PofFile, discover_pofs, read_pof, read_pof_directory
-from mohh.analysis.pof.report import build_indicator_table, write_csv, write_markdown
+from mohh.analysis.pof.performance_table import (
+    CATALOGO,
+    IndicatorMeta,
+    IndicatorRun,
+    PerformanceRow,
+    PerformanceTable,
+    average_rank,
+    performance_table,
+    significance,
+)
+from mohh.analysis.pof.performance_table import (
+    render_csv as render_performance_csv,
+)
+from mohh.analysis.pof.performance_table import (
+    render_latex as render_performance_latex,
+)
+from mohh.analysis.pof.performance_table import (
+    render_markdown as render_performance_markdown,
+)
+from mohh.analysis.pof.report import (
+    build_indicator_table,
+    build_performance_tables,
+    runs_from_indicator_values,
+    write_csv,
+    write_markdown,
+    write_performance_tables,
+)
 
 __all__ = [
+    "CATALOGO",
     "HV_MODOS",
     "RIESZ_DISTANCES",
+    "IndicatorMeta",
     "IndicatorResult",
+    "IndicatorRun",
+    "PerformanceRow",
+    "PerformanceTable",
     "PofFile",
+    "average_rank",
     "build_indicator_table",
+    "build_performance_tables",
     "compute_hv",
     "compute_hv_reference",
     "compute_riesz_energy",
     "discover_pofs",
     "evaluate_front",
+    "performance_table",
+    "runs_from_indicator_values",
     "read_pof",
     "read_pof_directory",
+    "render_performance_csv",
+    "render_performance_latex",
+    "render_performance_markdown",
+    "significance",
     "write_csv",
     "write_markdown",
+    "write_performance_tables",
 ]

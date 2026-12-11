@@ -1,6 +1,8 @@
 """Read and discover .pof files.
 
-Format: optional header ``# N m`` then one point per line (m space-separated floats).
+Format: optional generated metadata and a ``# N m`` header, then one point
+per line (m space-separated floats). Reading is delegated to the shared
+canonical parser in :mod:`mohh.core.pof_format`.
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.core.pof_format import PofMetadata, pof_metadata, pof_points, pof_rows
+
 
 @dataclass(frozen=True)
 class PofFile:
@@ -18,6 +22,7 @@ class PofFile:
     n_points: int
     n_obj: int
     points: NDArray[np.float64]
+    metadata: PofMetadata | None = None
 
     @property
     def label(self) -> str:
@@ -25,32 +30,25 @@ class PofFile:
         return self.path.stem
 
 
+def parse_pof_bytes(path: str | Path, content: bytes) -> PofFile:
+    """Parse POF bytes while retaining their source path and metadata."""
+    n_points, n_obj, _ = pof_rows(content)
+    points = pof_points(content)
+    if points.shape != (n_points, n_obj):
+        raise ValueError(f"Empty .pof file: {path}")
+    return PofFile(
+        path=Path(path),
+        n_points=n_points,
+        n_obj=n_obj,
+        points=points,
+        metadata=pof_metadata(content),
+    )
+
+
 def read_pof(path: str | Path) -> PofFile:
-    """Parse a single .pof file."""
+    """Parse a single .pof file using the shared canonical format."""
     p = Path(path)
-    lines = p.read_text().strip().splitlines()
-    n_points = 0
-    n_obj = 0
-    rows: list[list[float]] = []
-    for line in lines:
-        line = line.strip()
-        if not line:
-            continue
-        if line.startswith("#"):
-            parts = line.lstrip("#").split()
-            if len(parts) >= 2:
-                n_points, n_obj = int(parts[0]), int(parts[1])
-            continue
-        vals = [float(x) for x in line.split()]
-        rows.append(vals)
-    if not rows:
-        raise ValueError(f"Empty .pof file: {p}")
-    points = np.asarray(rows, dtype=np.float64)
-    if n_obj == 0:
-        n_obj = points.shape[1]
-    if n_points == 0:
-        n_points = points.shape[0]
-    return PofFile(path=p, n_points=n_points, n_obj=n_obj, points=points)
+    return parse_pof_bytes(p, p.read_bytes())
 
 
 def discover_pofs(root: str | Path, pattern: str = "*.pof") -> list[Path]:
