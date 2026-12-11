@@ -44,6 +44,8 @@ CLUSTER_PROFILE = MechanismProfile(
             "operator_memory": 12,
             "prior_every": 10,
             "diversity": True,
+            "prompt_history": 8,
+            "summary_every": 10,
         }
     ),
 )

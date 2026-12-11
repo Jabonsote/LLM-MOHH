@@ -114,6 +114,63 @@ def checkpoint_bytes(
         return path.read_bytes()
 
 
+def persist_search_summary(
+    run: ExperimentRun,
+    state: LLaMEASearchState[PermutationSourceArtifact],
+    *,
+    target_iterations: int,
+) -> None:
+    """Persist the consolidated progress summary for one checkpoint state.
+
+    This is observability only: it never feeds the prompt, ranking or
+    acceptance logic. Code diversity is computed with the existing analysis
+    helper over the initial candidate and every proposal source in order.
+    """
+    from collections import Counter
+
+    from mohh.analysis.code_diversity import diversity_report
+
+    sources = [
+        state.initial_candidate.source,
+        *(proposal.source for proposal in state.proposals),
+    ]
+    failures: Counter[str] = Counter()
+    for failure in state.generation_failures:
+        failures[f"{failure.stage}:{failure.cause_type}"] += 1
+    summary = {
+        "schema": "llamea-search-summary-1",
+        "completed_iterations": state.completed_iterations,
+        "target_iterations": target_iterations,
+        "valid": len(state.proposals),
+        "invalid": len(state.generation_failures),
+        "improvements": sum(1 for accepted in state.accepted if accepted),
+        "best_score": state.best_score,
+        "best_iteration": state.best_iteration,
+        "incumbent_id": state.incumbent_id,
+        "failures_by_reason": dict(sorted(failures.items())),
+        "operator_families": list(state.operator_families),
+        "code_diversity": diversity_report(sources, every=10),
+        "timeline": [
+            {
+                "iteration": index + 1,
+                "accepted": accepted,
+                "score": state.scores[index + 1],
+                "family": (
+                    state.operator_families[index]
+                    if index < len(state.operator_families)
+                    else None
+                ),
+            }
+            for index, accepted in enumerate(state.accepted)
+        ],
+    }
+    run.write_artifact(
+        "analysis",
+        f"search-summary-{state.completed_iterations:06d}.json",
+        json_bytes(summary),
+    )
+
+
 def persist_llm_ledger(run: ExperimentRun, ledger_path: Path | None) -> None:
     """Index the durable provider ledger in the experiment artifact store."""
     if ledger_path is None or not ledger_path.is_file():

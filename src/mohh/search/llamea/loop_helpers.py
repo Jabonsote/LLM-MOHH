@@ -1,6 +1,7 @@
 """Acceptance transition and repair-context helpers for the LLaMEA loop."""
 
 from collections.abc import Callable
+from dataclasses import replace as _replace
 
 from mohh.search.llamea.contracts import (
     Candidate,
@@ -12,6 +13,35 @@ from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.transitions import advance_state
+
+
+def _with_prompt_history(
+    artifact: FeedbackArtifact,
+    state: LLaMEASearchState[Candidate],
+    config: LLaMEAConfig,
+) -> FeedbackArtifact:
+    """Attach recent attempt outcomes and the last failure, when enabled."""
+    if not config.prompt_history:
+        return artifact
+    entries: list[str] = []
+    families = state.operator_families
+    for index, accepted in enumerate(state.accepted):
+        score = (
+            state.scores[index + 1]
+            if index + 1 < len(state.scores)
+            else state.incumbent_score
+        )
+        family = families[index] if index < len(families) else "unknown"
+        outcome = "accepted" if accepted else "rejected"
+        entries.append(f"iter {index + 1}: {family} score={score:.6g} {outcome}")
+    history = tuple(entries[-config.prompt_history :])
+    last_error = None
+    if state.generation_failures:
+        failure = state.generation_failures[-1]
+        last_error = (
+            f"iter {failure.iteration + 1}: {failure.stage} {failure.cause_type}"
+        )
+    return _replace(artifact, history=history, last_error=last_error)
 
 
 def _restore_repair_context(

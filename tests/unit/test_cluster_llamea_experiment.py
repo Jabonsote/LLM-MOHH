@@ -1,0 +1,108 @@
+"""Experimental cluster-style prompt history and search summary."""
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from mohh.analysis.pof.io import PofFile
+from mohh.core.pof_format import PofMetadata
+from mohh.experiments.llamea_persistence import persist_search_summary
+from mohh.experiments.store import ExperimentStore
+from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
+from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
+from mohh.search.llamea.loop_helpers import _with_prompt_history
+from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.prompt import render_with_feedback
+from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
+
+SOURCE_A = (
+    "def crossover(parent_a, parent_b, random_seed):\n    return parent_a, parent_b\n"
+)
+SOURCE_B = (
+    "def crossover(parent_a, parent_b, random_seed):\n    return parent_b, parent_a\n"
+)
+
+
+def _artifact(source: str) -> PermutationSourceArtifact:
+    return PermutationSourceArtifact.create(source)
+
+
+def _state(completed: int = 1) -> LLaMEASearchState[PermutationSourceArtifact]:
+    initial = _artifact(SOURCE_A)
+    proposal = _artifact(SOURCE_B)
+    fingerprints = (initial.artifact_sha256, proposal.artifact_sha256)[: completed + 1]
+    # The proposal was rejected, so the incumbent remains the initial
+    # candidate and its score is the last score in the trace.
+    return LLaMEASearchState(
+        target_iterations=50,
+        accept_equal=False,
+        initial_candidate=initial,
+        initial_fingerprint=initial.artifact_sha256,
+        completed_iterations=completed,
+        incumbent=initial,
+        incumbent_id="llamea:initial",
+        incumbent_score=1.5 if completed else 1.0,
+        candidate_fingerprints=fingerprints,
+        scores=(1.0, 1.5)[: completed + 1],
+        accepted=(False,) * completed,
+        proposals=(proposal,) * completed,
+        feedback=(FeedbackArtifact("disabled", None, {}),) * completed,
+        generation_failures=(
+            ProposalGenerationFailure(0, 0, "validation", "BadSource", "r-0", True),
+        ),
+        operator_families=("cycle",) * completed,
+        best_score=1.0 if completed else 1.0,
+        best_iteration=0,
+    )
+
+
+def test_prompt_history_is_disabled_by_default() -> None:
+    state = _state()
+    artifact = FeedbackArtifact("disabled", None, {})
+    assert _with_prompt_history(artifact, state, LLaMEAConfig()) is artifact
+
+
+def test_prompt_history_rendering_and_last_error() -> None:
+    state = _state()
+    config = LLaMEAConfig(prompt_history=2)
+    artifact = _with_prompt_history(
+        FeedbackArtifact("disabled", None, {}), state, config
+    )
+    prompt = render_with_feedback(lambda _: "BASE", None, artifact)
+    assert "Recent attempts" in prompt
+    assert "cycle score=1.5 rejected" in prompt
+    assert "Last error: iter 1: validation BadSource" in prompt
+
+
+def test_feedback_history_validation_rejects_multiline_entries() -> None:
+    with pytest.raises(ValueError, match="single-line"):
+        build_feedback("disabled", history=("two\nlines",))
+
+
+def test_search_config_accepts_cluster_history_options() -> None:
+    config = LLaMEAConfig(prompt_history=8, summary_every=10)
+    assert config.prompt_history == 8
+    assert config.summary_every == 10
+
+
+def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=1)
+    persist_search_summary(run, _state(), target_iterations=50)
+    record = next(
+        item
+        for item in run.verify_artifacts()
+        if item["path"].endswith("search-summary-000001.json")
+    )
+    payload = __import__("json").loads((run.directory / record["path"]).read_text())
+    assert payload["completed_iterations"] == 1
+    assert payload["improvements"] == 0
+    assert payload["operator_families"] == ["cycle"]
+    assert payload["code_diversity"]["unique_codes"] == 2
+    assert payload["timeline"][0]["accepted"] is False
+
+
+def test_explicit_metadata_from_pof_is_available_to_analysis() -> None:
+    metadata = PofMetadata("P1", 2, 105, "moead", "0", "all", "budget", "candidate")
+    pof = PofFile(Path("x.pof"), 2, 2, np.array([[0.0, 1.0], [1.0, 0.0]]), metadata)
+    assert pof.metadata == metadata

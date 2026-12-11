@@ -18,6 +18,8 @@ class FeedbackArtifact:
     reason: str | None = None
     repair_stage: str | None = None
     repair_cause_type: str | None = None
+    history: tuple[str, ...] = ()
+    last_error: str | None = None
 
     def __post_init__(self) -> None:
         if self.policy not in ("disabled", "ranking"):
@@ -41,6 +43,7 @@ class FeedbackArtifact:
         ):
             raise ValueError("feedback reason requires a nonempty disabled artifact")
         _validate_repair_context(self.repair_stage, self.repair_cause_type)
+        _validate_prompt_history(self.history, self.last_error)
         if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
@@ -67,21 +70,52 @@ def _validate_repair_context(stage: str | None, cause_type: str | None) -> None:
         raise ValueError("repair feedback cause type must be a short identifier")
 
 
+def _validate_prompt_history(history: object, last_error: object) -> None:
+    if not isinstance(history, tuple) or any(
+        not isinstance(item, str)
+        or not item.strip()
+        or len(item) > 512
+        or "\n" in item
+        or "\r" in item
+        for item in history
+    ):
+        raise ValueError("feedback history must contain short single-line entries")
+    if last_error is not None and (
+        not isinstance(last_error, str)
+        or not last_error.strip()
+        or len(last_error) > 512
+        or "\n" in last_error
+        or "\r" in last_error
+    ):
+        raise ValueError("feedback last error must be a short single-line string")
+
+
 def build_feedback(
     policy: FeedbackPolicy,
     snapshot: RankingSnapshot | None = None,
     *,
     reason: str | None = None,
+    history: tuple[str, ...] = (),
+    last_error: str | None = None,
 ) -> FeedbackArtifact:
     """Build feedback without silently exposing performance when disabled."""
     if policy == "disabled":
-        return FeedbackArtifact(policy, None, MappingProxyType({}), reason)
+        return FeedbackArtifact(
+            policy,
+            None,
+            MappingProxyType({}),
+            reason,
+            history=history,
+            last_error=last_error,
+        )
     if snapshot is None:
         raise ValueError("ranking feedback requires a snapshot")
     return FeedbackArtifact(
         policy,
         snapshot.snapshot_id,
         MappingProxyType(dict(snapshot.fitness)),
+        history=history,
+        last_error=last_error,
     )
 
 

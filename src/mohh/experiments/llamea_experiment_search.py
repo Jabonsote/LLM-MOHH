@@ -20,6 +20,7 @@ from mohh.experiments.llamea_generation import (
 from mohh.experiments.llamea_persistence import (
     checkpoint_bytes,
     persist_prior_screening,
+    persist_search_summary,
     persist_state_sources,
 )
 from mohh.experiments.moea_runner import build_configured_moea_runner
@@ -94,7 +95,9 @@ def run_search(
         build_provider_factories(generation, provider_factories),
         generation_config=generation,
     )
-    checkpoint_writer = LLaMEACheckpointWriter(run, config.search.iterations)
+    checkpoint_writer = LLaMEACheckpointWriter(
+        run, config.search.iterations, config.search.summary_every
+    )
     feedback_factory = build_feedback_factory(config, evaluator)
     return run_llamea(
         search_initial,
@@ -120,9 +123,12 @@ def run_search(
 class LLaMEACheckpointWriter:
     """Persist each completed LLaMEA boundary with a stable sequence number."""
 
-    def __init__(self, run: ExperimentRun, target_iterations: int) -> None:
+    def __init__(
+        self, run: ExperimentRun, target_iterations: int, summary_every: int = 0
+    ) -> None:
         self._run = run
         self._target_iterations = target_iterations
+        self._summary_every = summary_every
         self._sequence = 0
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
@@ -131,6 +137,15 @@ class LLaMEACheckpointWriter:
         checkpoint_name = f"checkpoint-{self._sequence:06d}.json"
         self._sequence += 1
         self._run.write_artifact("checkpoints", checkpoint_name, content)
+        completed = getattr(state, "completed_iterations")
+        if self._summary_every and (
+            completed == 0
+            or completed % self._summary_every == 0
+            or completed == self._target_iterations
+        ):
+            persist_search_summary(
+                self._run, state, target_iterations=self._target_iterations
+            )
         self._run.publish_status(
             "running",
             {

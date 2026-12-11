@@ -29,6 +29,8 @@ OPTIONAL_SEARCH_KEYS = {
     "reference_in_ranking",
     "prompt_template",
     "operator_policy",
+    "prompt_history",
+    "summary_every",
 }
 
 

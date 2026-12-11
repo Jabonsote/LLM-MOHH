@@ -19,7 +19,11 @@ from mohh.search.llamea.contracts import (
 from mohh.search.llamea.diversity import record_operator_family
 from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.generation import create_feedback, validate_feedback_snapshot
-from mohh.search.llamea.loop_helpers import _accept_or_reject, _restore_repair_context
+from mohh.search.llamea.loop_helpers import (
+    _accept_or_reject,
+    _restore_repair_context,
+    _with_prompt_history,
+)
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.strategy import build_proposal_context
@@ -74,6 +78,7 @@ def run_iterations(
             comparison_available=state.completed_iterations > 0,
         )
         artifact = _restore_repair_context(artifact, state, iteration)
+        artifact = _with_prompt_history(artifact, state, config)
         validate_feedback_snapshot(
             artifact,
             getattr(evaluate, "ranking_snapshot", None),

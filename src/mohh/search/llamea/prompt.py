@@ -12,14 +12,21 @@ def render_with_feedback(
     feedback: FeedbackArtifact,
 ) -> str:
     prompt = render(candidate)
+    sections = [prompt]
+    if feedback.history:
+        lines = "\n".join(f"- {entry}" for entry in feedback.history)
+        sections.append(f"Recent attempts (most recent last):\n{lines}")
+    if feedback.last_error:
+        sections.append(f"Last error: {feedback.last_error}")
     if feedback.policy == "disabled":
-        return prompt
+        return "\n\n".join(sections)
     payload = json.dumps(
         {"context_id": feedback.context_id, "scores": dict(feedback.values)},
         sort_keys=True,
         separators=(",", ":"),
     )
-    return f"{prompt}\n\nRanking feedback (lower is better): {payload}"
+    sections.append(f"Ranking feedback (lower is better): {payload}")
+    return "\n\n".join(sections)
 
 
 def append_repair_context(prompt: str, feedback: FeedbackArtifact) -> str:

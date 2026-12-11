@@ -27,6 +27,8 @@ class LLaMEAConfig:
     reference_in_ranking: bool = False
     prompt_template: str = "cluster"
     operator_policy: str = "cluster"
+    prompt_history: int = 0
+    summary_every: int = 0
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -46,7 +48,13 @@ class LLaMEAConfig:
 
 def _validate_options(config: LLaMEAConfig) -> None:
     """Validate the optional search mechanisms with neutral defaults."""
-    for name in ("operator_memory", "patience", "prior_every"):
+    for name in (
+        "operator_memory",
+        "patience",
+        "prior_every",
+        "prompt_history",
+        "summary_every",
+    ):
         value = getattr(config, name)
         if type(value) is not int or value < 0:
             raise ValueError(f"{name} must be a non-negative integer")
