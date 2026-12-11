@@ -3,6 +3,8 @@
 from typing import Any
 
 from mohh.evaluation.final import (
+    FRAME_METHODS,
+    REQUIRED_FINAL_METHODS,
     FinalObservation,
     evaluate_final_budget_series,
 )
@@ -32,6 +34,26 @@ def running_details(
     return details
 
 
+def _complete_frames(
+    observations: tuple[FinalObservation, ...], design: ResolvedFinalDesign
+) -> dict[tuple[str, str], Any]:
+    """Evaluate every frame that the declared methods can actually build.
+
+    A plan without LLaMEA (for example GE only) cannot build the frames that
+    require it; those are skipped instead of failing the whole publication.
+    """
+    expected = evaluate_final_budget_series(observations, plan=design.plan)
+    methods = {item.method for item in observations}
+    frames: dict[tuple[str, str], Any] = {}
+    for (budget_id, frame_id), frame in expected.items():
+        required = FRAME_METHODS[frame_id] & REQUIRED_FINAL_METHODS
+        if required <= methods:
+            frames[(budget_id, frame_id)] = frame
+    if not frames:
+        raise ValueError("no final frame can be built from the declared methods")
+    return frames
+
+
 def publish_execution_result(
     run: ExperimentRun,
     observations: tuple[FinalObservation, ...],
@@ -52,7 +74,7 @@ def publish_execution_result(
             },
         )
         return FinalExecutionResult(run, observations, artifacts, "partial", missing)
-    frames = evaluate_final_budget_series(observations, plan=design.plan)
+    frames = _complete_frames(observations, design)
     artifacts = publish_final_evaluation_series(
         run, observations, frames, plan=design.plan
     )
