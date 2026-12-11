@@ -13,23 +13,28 @@ PairOperator = Callable[
 ]
 
 
-def cycle_child(first: Permutation, second: Permutation) -> Permutation:
+def cycle_child(
+    first: Permutation, second: Permutation, rng: object = None
+) -> Permutation:
+    """Cycle crossover: exchange exactly one random cycle (Oliver et al. 1987).
+
+    A random starting index is drawn from ``rng`` (a NumPy-like generator;
+    without one the global ``numpy.random`` is used), its permutation cycle
+    is computed, and only those positions are exchanged with the second
+    parent. This is the canonical Chips-n-Salsa semantics; alternating
+    *every* cycle is a different, more disruptive operator.
+    """
     _validate_parents(first, second)
-    child = second.copy()
-    position = {int(value): index for index, value in enumerate(first)}
-    visited: set[int] = set()
-    cycle = 0
-    for start in range(len(first)):
-        if start in visited:
-            continue
-        index = start
-        while index not in visited:
-            visited.add(index)
-            if cycle % 2 == 0:
-                child[index] = first[index]
-            index = position[int(second[index])]
-        cycle += 1
-    return child
+    if rng is None:
+        import numpy as _np
+
+        rng = _np.random
+    integers = getattr(rng, "integers", None)
+    if callable(integers):
+        start = int(integers(len(first)))
+    else:
+        start = int(rng.randint(len(first)))  # type: ignore[attr-defined]
+    return _cycle_child_at(first, second, start)
 
 
 def pmx_child(
@@ -79,8 +84,14 @@ def _cycle(first: Permutation, second: Permutation, _: object) -> Permutation:
 
 
 def _pmx(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    """Partially matched crossover: one shared random segment (Chips-n-Salsa).
+
+    A single pair of cut points is drawn; the first child keeps the
+    ``second`` segment and resolves conflicts by mapping (Goldberg &
+    Lingle 1985 / ``PartiallyMatchedCrossover`` convention).
+    """
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
-    return pmx_child(first, second, int(points[0]), int(points[1]))
+    return pmx_child(second, first, int(points[0]), int(points[1]))
 
 
 def _ox(first: Permutation, second: Permutation, rng: object) -> Permutation:
@@ -88,15 +99,65 @@ def _ox(first: Permutation, second: Permutation, rng: object) -> Permutation:
 
 
 def cycle_pair(
-    first: Permutation, second: Permutation, _: object
+    first: Permutation, second: Permutation, rng: object
 ) -> tuple[Permutation, Permutation]:
-    return cycle_child(first, second), cycle_child(second, first)
+    """Exchange one shared random cycle between both parents (Chips CX)."""
+    _validate_parents(first, second)
+    if rng is None:
+        import numpy as _np
+
+        rng = _np.random
+    integers = getattr(rng, "integers", None)
+    start = (
+        int(integers(len(first)))
+        if callable(integers)
+        else int(rng.randint(len(first)))  # type: ignore[attr-defined]
+    )
+    return _cycle_child_at(first, second, start), _cycle_child_at(second, first, start)
+
+
+def _cycle_child_at(first: Permutation, second: Permutation, start: int) -> Permutation:
+    # Child starts as a copy of ``first`` and receives ``second`` values on
+    # the selected cycle (Chips-n-Salsa convention: c1 keeps p1 outside the
+    # cycle and takes p2 inside it).
+    child = first.copy()
+    position = {int(value): index for index, value in enumerate(first)}
+    index = start
+    seen: set[int] = set()
+    while index not in seen:
+        seen.add(index)
+        child[index] = second[index]
+        index = position[int(second[index])]
+    return child
 
 
 def ordered_pair(
     first: Permutation, second: Permutation, rng: object
 ) -> tuple[Permutation, Permutation]:
-    return ordered_child(first, second, rng), ordered_child(second, first, rng)
+    """Order crossover with one shared segment (Chips-n-Salsa convention).
+
+    Both children copy the same cut points; c1 keeps ``first`` absolute
+    positions and c2 keeps ``second`` ones, with circular fill from the
+    other parent.
+    """
+    _validate_parents(first, second)
+    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
+    left, right = int(points[0]), int(points[1])
+    return (
+        _ordered_child_at(first, second, left, right),
+        _ordered_child_at(second, first, left, right),
+    )
+
+
+def _ordered_child_at(
+    first: Permutation, second: Permutation, left: int, right: int
+) -> Permutation:
+    child = np.full(len(first), -1, dtype=np.int64)
+    child[left:right] = first[left:right]
+    remaining = [int(value) for value in second if value not in child]
+    positions = list(range(right, len(first))) + list(range(0, left))
+    child[positions] = remaining
+    return child
 
 
 def uniform_order_based_pair(
@@ -258,10 +319,11 @@ def permutation_operator(name: str) -> Operator:
 def pmx_pair(
     first: Permutation, second: Permutation, rng: object
 ) -> tuple[Permutation, Permutation]:
+    """Exchange one shared random segment between both parents (Chips PMX)."""
     _validate_parents(first, second)
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
     left, right = int(points[0]), int(points[1])
-    return pmx_child(first, second, left, right), pmx_child(second, first, left, right)
+    return pmx_child(second, first, left, right), pmx_child(first, second, left, right)
 
 
 def _validate_parents(first: Permutation, second: Permutation) -> None:

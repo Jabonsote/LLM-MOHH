@@ -113,4 +113,5 @@ def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
     rng = CountingRng()
     result = crossover._do(None, np.array([[first], [second]]), random_state=rng)
     assert rng.calls == 1
-    assert result[:, 0, :].tolist() == [[4, 1, 2, 3, 0], [0, 3, 2, 1, 4]]
+    # Chips convention: one shared segment; child 1 keeps second's segment.
+    assert result[:, 0, :].tolist() == [[0, 3, 2, 1, 4], [4, 1, 2, 3, 0]]

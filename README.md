@@ -128,7 +128,7 @@ src/mohh/
   data/            dataset loading, registries and sampling policies
   demo/            synthetic demonstrations and bundled data
   problems/        mQAP and KC reader, problem registry
-  operators/       permutation primitives (cx, pmx, ox) and registries
+  operators/       permutation primitives (cx, pmx, ox, pbx, uobx, ppx)
   grammar/         BNF parsing, genome mapping, phenotype interpretation
   moea/            MOEA adapters (MOEA/D, NSGA-II, NSGA-III, SMS-EMOA, RVEA)
   ranking/         hypervolume ranking, historical archives, snapshots
@@ -141,7 +141,7 @@ src/mohh/
                    code-diversity statistics
   indicators/      hypervolume and IGD
   characterization/ operator characterization
-  telemetry/       immutable, ordered scientific events
+  telemetry/       immutable events and reusable computational-cost metrics
   adapters/        pymoo problem and operator adapters
   cli*.py          command-line interface
 deploy/slurm/      SLURM scripts for LLM search, GE search and final evaluation
@@ -324,6 +324,36 @@ one plan, one fitness and one table module (`experiments/final_evaluation.py`,
   “number of points × objectives”. Legacy/consolidated POFs without that
   comment remain readable, but performance tables do not invent their
   population or MOEA from the filename or point count.
+- **Classic crossovers**: all six follow the Chips-n-Salsa definitions
+  (checked against its worked examples):
+  `cx` exchanges exactly one random cycle (Oliver et al. 1987);
+  `pmx` exchanges one shared segment and resolves conflicts by mapping
+  (Goldberg & Lingle 1985); `ox` copies one shared segment with circular
+  fill after it (Davis 1985); `pbx` swaps a random subset of parent targets
+  and fills by target, then opposite target, then leftmost free slot
+  (Barecke & Detyniecki 2007); `uobx` keeps masked absolute positions from
+  each parent and orders the rest relatively (Syswerda 1991); `ppx` takes
+  a left prefix from each parent, `|i-j|+1` elements from the other parent,
+  then the remainder in own order (Bierwirth et al. 1996). They are
+  registered in `operators/registry.py`; `ox`, `pbx` and `uobx` participate
+  in the final frames when a plan declares them, and older plans without
+  them remain valid. Diagnostic tests pin each operator to its documented
+  Chips-n-Salsa example
+  (`tests/unit/test_classic_operators_diagnostics.py`).
+- **Operators, individuals and best**: every distinct operator is persisted
+  as Python source (`operators/<source_sha256>.py`) with its JSON record;
+  the current best is additionally mirrored to `operators/best.py` on each
+  checkpoint. Completed runs also write `results/individuals.json` ordered
+  by creation (`gen-XXXX/ind-XXXX`) with score, acceptance and hashes.
+- **Computational cost and progress**: `core/costs.py::CostTracker` (shared
+  by GE and LLaMEA, local and cluster) appends one `progress.txt` line per
+  generation/iteration — elapsed/CPU seconds, RSS, system memory, disk
+  used/free, GPU memory/utilization/power/voltage/temperature/clock when
+  `nvidia-smi` exposes them, CPU clock/cores, LLM calls split into
+  input/output/thinking tokens, and MOEA evaluation counts with an explicit
+  operations proxy (operations/second; not a hardware FLOP counter) — and
+  maintains `costs.json` totals/peaks. Sampling is best-effort and never
+  feeds fitness, ranking or acceptance.
 
 Operator resolution is the only method-dependent step
 (`experiments/final_operator_resolver.py`): GE artifacts are interpreted from

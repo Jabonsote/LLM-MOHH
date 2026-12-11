@@ -144,7 +144,7 @@ def run_iterations(
                 "EvaluationError",
                 generate_with_context or generate_with_feedback or generate,
                 None,
-                True,
+                False,
                 True,
             )
             notify_checkpoint(observer, state)
