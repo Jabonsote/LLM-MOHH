@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
+from mohh.infrastructure.llm_commandcode import CommandCodeProvider
 from mohh.infrastructure.llm_ollama import OllamaProvider
 from mohh.infrastructure.llm_openai_compatible import OpenAICompatibleProvider
 from mohh.infrastructure.model_management import (
@@ -39,6 +40,7 @@ def build_provider_factories(
 ) -> dict[str, ProviderFactory]:
     """Build default local/API adapters and apply explicit factory overrides."""
     factories: dict[str, ProviderFactory] = {
+        "commandcode": lambda settings: CommandCodeProvider(settings.model),
         "ollama": lambda settings: _ollama_provider(settings),
         "openai-compatible": lambda settings: _openai_provider(settings, "vllm"),
         "strata": lambda settings: _openai_provider(settings, "strata"),
