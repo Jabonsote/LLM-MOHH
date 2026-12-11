@@ -19,7 +19,8 @@
     "endpoint": "http://127.0.0.1:11434",
     "parameters": {
       "temperature": 0,
-      "num_predict": 8192
+      "num_predict": 8192,
+      "num_ctx": 16384
     },
     "max_requests": 200
   },
