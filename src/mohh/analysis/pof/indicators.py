@@ -44,7 +44,8 @@ class IndicatorResult:
     hv_reference: NDArray[np.float64] | None = None
     riesz_distance: str = "euclidean"
     riesz_s: float = 2.0
-    riesz_definition: str = "potential_energy"
+    riesz_definition: str = "potential_energy_normalized"
+    riesz_bounds: tuple[tuple[float, ...], tuple[float, ...]] | None = None
 
 
 def _filter_nondominated(points: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -193,6 +194,20 @@ def compute_riesz_energy(
     return float(pair_energies.sum())
 
 
+def normalize_by_bounds(
+    points: NDArray[np.float64],
+    bounds: tuple[NDArray[np.float64], NDArray[np.float64]],
+) -> NDArray[np.float64]:
+    """Scale points to the unit box of ``(ideal, nadir)`` (unit-box scaling).
+
+    An objective whose bounds coincide (zero span) maps to ``0`` instead of
+    dividing by zero, matching the zero-width guard of the final framework.
+    """
+    low, high = bounds
+    span = np.where(high > low, high - low, 1.0)
+    return np.ascontiguousarray((np.asarray(points, dtype=np.float64) - low) / span)
+
+
 def evaluate_front(
     pof: PofFile,
     hv_modo: str = "nadir_x1.1",
@@ -203,15 +218,19 @@ def evaluate_front(
     riesz_normalize: bool | None = None,
     riesz_p_minkowski: float | None = None,
     filter_nondominated: bool = True,
+    riesz_bounds: tuple[tuple[float, ...], tuple[float, ...]] | None = None,
 ) -> IndicatorResult:
     """Compute HV and the final Riesz potential for one ``.pof`` file.
 
-    By default the Riesz value is :func:`potential_energy` (``s = m + 1``,
-    unnormalized, ``log(1 + U)``). Passing an explicit ``riesz_s``, a
-    non-euclidean distance, ``riesz_normalize`` or a Minkowski ``p`` selects
-    the generic pairwise-energy definition implemented by
-    :func:`compute_riesz_energy`; the result records which definition was
-    used in ``riesz_definition``.
+    By default the Riesz value is :func:`potential_energy` applied to the
+    front **normalized by instance** (ideal/nadir of the consolidated front,
+    exactly like HV on the ``_norm`` POF): ``s = m + 1``, ``log(1 + U)`` on
+    unit-box coordinates. ``riesz_bounds`` supplies those consolidated
+    limits; without them the front's own ideal/nadir are used. Passing an
+    explicit ``riesz_s``, a non-euclidean distance, ``riesz_normalize`` or a
+    Minkowski ``p`` selects the generic pairwise-energy definition of
+    :func:`compute_riesz_energy`. The result records the definition used in
+    ``riesz_definition`` and the bounds applied in ``riesz_bounds``.
     """
     points = pof.points
     if filter_nondominated:
@@ -251,12 +270,19 @@ def evaluate_front(
             riesz_definition="generic_s_energy",
         )
 
+    if riesz_bounds is not None:
+        low = np.asarray(riesz_bounds[0], dtype=np.float64)
+        high = np.asarray(riesz_bounds[1], dtype=np.float64)
+    else:
+        low, high = _estimate_ideal_nadir(points)
+    normalized = normalize_by_bounds(points, (low, high))
     return IndicatorResult(
         hv=hv,
-        riesz_energy=potential_energy(points),
+        riesz_energy=potential_energy(normalized),
         n_points=int(points.shape[0]),
         n_obj=int(points.shape[1]),
         hv_reference=hv_ref,
         riesz_s=float(points.shape[1] + 1),
-        riesz_definition="potential_energy",
+        riesz_definition="potential_energy_normalized",
+        riesz_bounds=(tuple(low.tolist()), tuple(high.tolist())),
     )

@@ -304,12 +304,14 @@ and one table module (`experiments/final_evaluation.py`,
 - **Outputs**: one result per budget and frame, consolidated and median fronts
   as `.pof` files (`# N M` header, `f"{value:1.6e}"` rows), a deterministic
   `pofs.zip` archive with the same entries, and a JSON frame payload with
-  bounds, diagnostics, fronts, scores and medians. The canonical format is
-  `core/pof_format.py`: every generator writes through it, and
+  bounds, diagnostics, fronts, scores and medians. POFs are published under
+  `results/raw/<instance>/` and `results/norm/<instance>/`, ordered dynamically
+  by instance, frame, budget, candidate, MOEA and repetition. The canonical
+  format is `core/pof_format.py`: every generator writes through it, and
   `pof_from_problem(problem, solutions, metadata=None)` builds a POF from any
   `Problem` by evaluating its objective matrix. Generated median POFs carry an
   explicit `# mohh-pof ...` comment with `mop`, `m`, the real population size
-  `N`, MOEA, run, frame, budget and candidate; the Morales header still means
+  `N`, MOEA, run, frame, budget and candidate; the header still means
   “number of points × objectives”. Legacy/consolidated POFs without that
   comment remain readable, but performance tables do not invent their
   population or MOEA from the filename or point count.
@@ -482,7 +484,7 @@ CONFIG_FINAL=configs/evaluation/final.json \
 
 - [MOHH-Specialized-Operators](https://github.com/AdrianMP1/MOHH-Specialized-Operators):
   reference scientific logic (hypervolume ranking, consolidated front, `.pof`
-  format, Morales grammar).
+  format and the hierarchical permutation grammar).
 - [moeas-BenchMarkApp](https://github.com/CibrianA04/moeas-BenchMarkApp):
   quality indicators (HV and Riesz) and indicator tables.
 - [Chips-n-Salsa](https://github.com/cicirello/Chips-n-Salsa): official

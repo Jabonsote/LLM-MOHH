@@ -96,3 +96,56 @@ def test_pof_from_problem_works_for_any_problem():
 def test_pof_from_problem_requires_a_problem():
     with pytest.raises(TypeError, match="Problem"):
         pof_from_problem(object(), np.array([[0.0]]))
+
+
+def test_pof_layout_separates_raw_and_normalized_by_instance():
+    from types import MappingProxyType
+
+    import numpy as np
+
+    from mohh.evaluation.final import FinalFrameResult, FinalMedianFront
+    from mohh.experiments.final_pof import pof_layout
+
+    front = np.array([[1.0, 2.0], [2.0, 1.0]])
+    median = FinalMedianFront(
+        candidate_id="pmx",
+        evaluator_moea_id="moead",
+        evaluation_configuration_id="cfg",
+        instance_id="KC10-2fl-3rl",
+        repetition=0,
+        hypervolume=0.5,
+        raw_front=front,
+        normalized_front=front / 3.0,
+    )
+    frame = FinalFrameResult(
+        frame_id="all",
+        snapshot_id="snap",
+        dataset_split="test",
+        evaluator_moea_ids=("moead",),
+        budget_id="nominal-evaluations-52500",
+        candidate_ids=("pmx",),
+        instance_bounds=MappingProxyType({"KC10-2fl-3rl": ((1.0, 1.0), (2.0, 2.0))}),
+        consolidated_fronts=MappingProxyType({"KC10-2fl-3rl": front}),
+        normalized_consolidated_fronts=MappingProxyType({"KC10-2fl-3rl": front / 3.0}),
+        observations=(),
+        scores=(),
+        median_fronts=(median,),
+        instance_diagnostics=MappingProxyType({}),
+    )
+    layout = pof_layout(frame)
+    relatives = [relative for relative, _ in layout]
+    assert all(
+        relative.startswith(("raw/KC10-2fl-3rl/", "norm/KC10-2fl-3rl/"))
+        for relative in relatives
+    )
+    assert len(relatives) == 4
+    # Consolidated fronts come before median fronts within each folder.
+    assert relatives[0].startswith("raw/") and "median" not in relatives[0]
+    assert relatives[1].startswith("norm/") and "median" not in relatives[1]
+    assert relatives[2].startswith("raw/") and "median" in relatives[2]
+    assert relatives[3].startswith("norm/") and "median" in relatives[3]
+    # The ZIP built from this layout round-trips every member.
+    from mohh.core.pof_format import read_pof_zip
+
+    members = read_pof_zip(pof_zip(dict(layout)))
+    assert set(members) == set(relatives)

@@ -1,4 +1,4 @@
-"""Line-by-line POF format tests for Morales-compatible final fronts."""
+"""Line-by-line POF format tests for canonical final fronts."""
 
 import numpy as np
 import pytest
@@ -6,7 +6,7 @@ import pytest
 from mohh.experiments.final_pof import pof_bytes, pof_rows
 
 
-def test_pof_bytes_matches_morales_numeric_format():
+def test_pof_bytes_matches_canonical_numeric_format():
     front = np.asarray([[0.0, 1.0], [-1.234567, 1000.0]])
 
     content = pof_bytes(front).decode("utf-8")

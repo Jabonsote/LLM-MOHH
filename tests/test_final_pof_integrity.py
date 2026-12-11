@@ -1,4 +1,4 @@
-"""Integrity tests for Morales-compatible POF fronts against JSON artifacts."""
+"""Integrity tests for canonical POF fronts against JSON artifacts."""
 
 import json
 from dataclasses import replace
@@ -60,24 +60,22 @@ def _payload_pof_files(payload):
     frame_id = payload["frame_id"]
     budget_hash = sha256(payload["budget_id"].encode()).hexdigest()[:12]
     for instance_id, rows in payload["consolidated_fronts"].items():
-        prefix = (
-            f"{artifact_component(frame_id)}-{budget_hash}-"
-            f"{artifact_component(instance_id)}"
-        )
-        yield f"{prefix}.pof", rows
+        instance = artifact_component(instance_id)
+        prefix = f"{artifact_component(frame_id)}-{budget_hash}-{instance}"
+        yield f"raw/{instance}/{prefix}.pof", rows
         yield (
-            f"{prefix}_norm.pof",
+            f"norm/{instance}/{prefix}.pof",
             payload["normalized_consolidated_fronts"][instance_id],
         )
     for median in payload["median_fronts"]:
+        instance = artifact_component(median["instance_id"])
         prefix = (
-            f"{artifact_component(frame_id)}-{budget_hash}-"
-            f"{artifact_component(median['instance_id'])}-median-"
+            f"{artifact_component(frame_id)}-{budget_hash}-{instance}-median-"
             f"{artifact_component(median['candidate_id'])}-"
             f"{artifact_component(median['evaluator_moea_id'])}-{median['repetition']}"
         )
-        yield f"{prefix}.pof", median["raw_front"]
-        yield f"{prefix}_norm.pof", median["normalized_front"]
+        yield f"raw/{instance}/{prefix}.pof", median["raw_front"]
+        yield f"norm/{instance}/{prefix}.pof", median["normalized_front"]
 
 
 def _assert_pof_line_by_line(run, name, rows):
@@ -164,9 +162,9 @@ def test_final_pof_line_integrity_rejects_tampered_numeric_token(tmp_path):
     first_name, first_rows = next(iter(_payload_pof_files(payload)))
     path = run.directory / "results" / first_name
     lines = path.read_text().splitlines()
-    assert len(lines) > 1
-    tokens = lines[1].split()
-    lines[1] = " ".join(["9.999999e+09"] * len(tokens))
+    data_index = next(i for i, line in enumerate(lines) if not line.startswith("#"))
+    tokens = lines[data_index].split()
+    lines[data_index] = " ".join(["9.999999e+09"] * len(tokens))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     with pytest.raises(AssertionError):

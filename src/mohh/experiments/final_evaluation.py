@@ -18,19 +18,25 @@ from mohh.experiments.final_artifact_payloads import (
     json_bytes,
     raw_observations_payload,
 )
-from mohh.experiments.final_pof import final_pof_artifacts
 from mohh.experiments.store import ExperimentRun
 
 
 def publish_final_pofs(run: ExperimentRun, frames: Iterable[FinalFrameResult]) -> None:
-    """Publish every POF flat (Morales format) and one reproducible archive."""
+    """Publish POFs split by normalization and instance, plus one archive.
+
+    Layout under ``results/``: ``raw/<instance>/`` for raw fronts and
+    ``norm/<instance>/`` for their normalized counterparts, ordered
+    dynamically by (instance, frame, budget, candidate, MOEA, repetition).
+    ``pofs.zip`` mirrors exactly that layout with sorted member names.
+    """
     from mohh.core.pof_format import pof_zip
+    from mohh.experiments.final_pof import pof_layout
 
     entries: list[tuple[str, bytes]] = []
     for frame in sorted(frames, key=lambda item: (item.frame_id, item.budget_id)):
-        for name, content in final_pof_artifacts(frame):
-            run.write_artifact("results", name, content)
-            entries.append((name, content))
+        for relative, content in pof_layout(frame):
+            run.write_artifact("results", relative, content)
+            entries.append((relative, content))
     if entries:
         run.write_artifact("results", "pofs.zip", pof_zip(entries))
 

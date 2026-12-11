@@ -1,4 +1,4 @@
-"""Morales-compatible POF fronts and offline verification for final frames.
+"""Canonical POF fronts and offline verification for final frames.
 
 The ``.pof`` format itself lives in :mod:`mohh.core.pof_format`, shared by
 every generator; this module names the final-evaluation artifacts.
@@ -43,7 +43,7 @@ def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...
 
     Median fronts carry explicit metadata derived from their recorded
     observation. Consolidated fronts aggregate runs and therefore remain in
-    the legacy Morales layout; consumers must not invent a population size for
+    the legacy flat layout; consumers must not invent a population size for
     them from the number of consolidated points.
     """
     budget_hash = hashlib.sha256(frame.budget_id.encode()).hexdigest()[:12]
@@ -64,6 +64,52 @@ def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...
             (f"{prefix}_norm.pof", pof_bytes(median.normalized_front, metadata))
         )
     return tuple(artifacts)
+
+
+def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
+    """Place a frame's POFs under ``raw/<instance>/`` and ``norm/<instance>/``.
+
+    Relative paths are sorted by (instance, kind, frame, budget, candidate,
+    MOEA, repetition), so the layout is dynamic: any instance, operator or
+    MOEA produced by any generator lands in its own ordered place without
+    code changes. Consolidated fronts sort before median fronts of the same
+    instance. Artifact names keep the legacy naming inside each
+    folder.
+    """
+    budget_hash = hashlib.sha256(frame.budget_id.encode()).hexdigest()[:12]
+    placed: list[tuple[tuple[str, int, str, str, str, str, int], str, bytes]] = []
+    for instance_id, front in frame.consolidated_fronts.items():
+        instance = artifact_component(instance_id)
+        prefix = f"{artifact_component(frame.frame_id)}-{budget_hash}-{instance}"
+        normalized = frame.normalized_consolidated_fronts[instance_id]
+        key = (instance, 0, frame.frame_id, frame.budget_id, "", "", 0)
+        placed.append((key, f"raw/{instance}/{prefix}.pof", pof_bytes(front)))
+        placed.append((key, f"norm/{instance}/{prefix}.pof", pof_bytes(normalized)))
+    for median in frame.median_fronts:
+        instance = artifact_component(median.instance_id)
+        prefix = _median_prefix(frame, budget_hash, median)
+        metadata = _median_metadata(frame, median)
+        key = (
+            instance,
+            1,
+            frame.frame_id,
+            frame.budget_id,
+            median.candidate_id,
+            median.evaluator_moea_id,
+            median.repetition,
+        )
+        placed.append(
+            (key, f"raw/{instance}/{prefix}.pof", pof_bytes(median.raw_front, metadata))
+        )
+        placed.append(
+            (
+                key,
+                f"norm/{instance}/{prefix}.pof",
+                pof_bytes(median.normalized_front, metadata),
+            )
+        )
+    placed.sort(key=lambda item: item[0])
+    return tuple((relative, content) for _, relative, content in placed)
 
 
 def artifact_component(value: str) -> str:

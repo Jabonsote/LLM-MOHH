@@ -1,6 +1,6 @@
 """Canonical ``.pof`` format shared by every generator and the archive.
 
-A POF is the Morales front file: comments with the front coordinates and
+A POF is a canonical front file: comments with the front coordinates and
 optional metadata, then one row per point in ``1.6e`` scientific notation.
 Generators, the final evaluation and the analysis all read and write this
 single format, so a front produced in one place can be consumed anywhere else.

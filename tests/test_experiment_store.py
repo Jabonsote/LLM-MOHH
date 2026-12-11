@@ -115,7 +115,7 @@ def test_store_rejects_metadata_changes_and_path_traversal(tmp_path):
     metadata.write_text("{}\n", encoding="utf-8")
     with pytest.raises(ValueError, match="differs"):
         store.create_run({"method": "ge"}, {}, seed=2)
-    with pytest.raises(ValueError, match="path component"):
+    with pytest.raises(ValueError, match="safe relative path"):
         run.write_artifact("raw", "../outside.json", b"data")
     with pytest.raises(ValueError, match="category"):
         run.write_artifact("unknown", "file", b"data")

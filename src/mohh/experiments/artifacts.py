@@ -87,8 +87,14 @@ class ArtifactStore:
 def _validate_artifact_name(category: str, name: str, content: bytes) -> None:
     if category not in ARTIFACT_CATEGORIES:
         raise ValueError("unsupported experiment artifact category")
-    if not name or Path(name).name != name or name in {".", ".."}:
-        raise ValueError("artifact name must be one path component")
+    relative = Path(name)
+    if (
+        not name
+        or relative.is_absolute()
+        or not relative.parts
+        or any(part in {"", ".", ".."} for part in relative.parts)
+    ):
+        raise ValueError("artifact name must be a safe relative path")
     if not isinstance(content, bytes):
         raise TypeError("artifact content must be bytes")
 
@@ -101,8 +107,9 @@ def _valid_index(
         and record.get("experiment_id") == experiment_id
         and record.get("run_id") == run_id
         and not relative.is_absolute()
-        and len(relative.parts) == 2
+        and len(relative.parts) >= 2
         and relative.parts[0] in ARTIFACT_CATEGORIES
+        and all(part not in {"", ".", ".."} for part in relative.parts)
     )
 
 
