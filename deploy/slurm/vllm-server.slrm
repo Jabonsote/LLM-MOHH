@@ -41,7 +41,7 @@
 set -euo pipefail
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs
+mkdir -p logs models
 
 MODEL_PROFILE="${MODEL_PROFILE:-gpt-oss-20b}"
 case "$MODEL_PROFILE" in

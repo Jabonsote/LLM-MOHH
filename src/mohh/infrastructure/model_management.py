@@ -1,8 +1,9 @@
 """Persistent model storage, automatic download and server readiness checks.
 
 Weights live on persistent storage (never ``$HOME``, which is wiped on
-clusters). The root is resolved from ``MOHH_MODELS_DIR``, then ``SCRATCH``,
-then ``LUSTRE`` (or ``/LUSTRE/$USER``), and finally ``~/mohh-models``.
+clusters), inside the project itself: ``MOHH_MODELS_DIR`` overrides the root,
+otherwise it is ``<project>/models`` detected from the package location.
+The root (and the model folder) is created and verified before every use.
 
 Downloading and loading are optional: ``huggingface_hub`` and the server
 binaries (``vllm``, ``ollama``, ``strata``) are imported or invoked lazily, so
@@ -44,29 +45,26 @@ def auto_models_enabled() -> bool:
     return os.environ.get(AUTO_MODELS_ENV, "").strip() in {"1", "true", "yes"}
 
 
+def project_root() -> Path:
+    """Return the repository root that contains this installed package."""
+    return Path(__file__).resolve().parents[3]
+
+
 def models_root(explicit: str | None = None) -> Path:
     """Resolve the persistent directory that stores model weights."""
     if explicit:
         return Path(explicit).expanduser().resolve()
     if os.environ.get("MOHH_MODELS_DIR"):
         return Path(os.environ["MOHH_MODELS_DIR"]).expanduser().resolve()
-    scratch = os.environ.get("SCRATCH")
-    if scratch and Path(scratch).is_dir():
-        return Path(scratch, "models").resolve()
-    user = os.environ.get("USER") or os.environ.get("LOGNAME") or "user"
-    lustre = os.environ.get("LUSTRE")
-    if lustre and Path(lustre).is_dir():
-        return Path(lustre, user, "mohh-models").resolve()
-    cluster = Path("/LUSTRE", user)
-    if cluster.is_dir():
-        return (cluster / "mohh-models").resolve()
-    return Path("~/mohh-models").expanduser().resolve()
+    return project_root() / "models"
 
 
 def configure_hf_env(root: str | None = None) -> Path:
     """Point Hugging Face caches at the persistent root before any download."""
     resolved = models_root(root)
     resolved.mkdir(parents=True, exist_ok=True)
+    logs = project_root() / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
     os.environ["HF_HOME"] = str(resolved)
     os.environ.setdefault("HUGGINGFACE_HUB_CACHE", str(resolved / "hub"))
     return resolved
@@ -81,7 +79,9 @@ def model_dir(model_id: str, root: str | None = None) -> Path:
     """Return the local directory where ``model_id`` lives or should live."""
     if Path(model_id).is_dir() and (Path(model_id) / "config.json").is_file():
         return Path(model_id).resolve()
-    return models_root(root) / safe_name(model_id)
+    resolved = models_root(root)
+    resolved.mkdir(parents=True, exist_ok=True)
+    return resolved / safe_name(model_id)
 
 
 def verify_model(path: Path) -> dict[str, object]:
@@ -140,9 +140,16 @@ def download_model(model_id: str, root: str | None = None) -> Path:
 def ensure_model(model_id: str, root: str | None = None) -> Path:
     """Return a verified local model path, downloading it when absent."""
     path = model_dir(model_id, root)
-    if verify_model(path)["ok"]:
+    check = verify_model(path)
+    if check["ok"]:
         return path
-    return download_model(model_id, root)
+    downloaded = download_model(model_id, root)
+    final = verify_model(downloaded)
+    if not final["ok"]:
+        raise RuntimeError(
+            f"incomplete model at {downloaded}: {final['problems']}"
+        )
+    return downloaded
 
 
 def port_open(host: str, port: int, timeout: float = 0.5) -> bool:
