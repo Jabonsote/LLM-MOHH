@@ -5,14 +5,15 @@
 # the GE run.json, so no artifact hand-off between separate jobs is needed.
 #
 # Usage:
-#   CONFIG_GE=configs/fast-medium-ge.json \
+#   CONFIG_GE=configs/train-100-ge.json \
 #   OUTPUT=results/ge-final \
 #   sbatch deploy/slurm/ge-final.slrm
 #
 # Options (environment):
 #   CONFIG_GE        GE search configuration (required)
 #   OUTPUT           campaign root (default results/ge-final)
-#   FINAL_INSTANCES  test instances in the final evaluation (default 5)
+#   FINAL_INSTANCES  test instances in the final evaluation (default 46:
+#                    the whole reserved split, 22 KC + 24 generated)
 #   FINAL_REPS       independent repetitions (default 3)
 #   FINAL_SEED       first repetition seed (default 1000)
 #   FINAL_WORKERS    final-evaluation workers (default: SLURM cpus)
@@ -31,7 +32,7 @@ set -euo pipefail
 
 CONFIG_GE="${CONFIG_GE:?define CONFIG_GE=path/to/ge.json}"
 OUTPUT="${OUTPUT:-results/ge-final}"
-FINAL_INSTANCES="${FINAL_INSTANCES:-5}"
+FINAL_INSTANCES="${FINAL_INSTANCES:-46}"
 FINAL_REPS="${FINAL_REPS:-3}"
 FINAL_SEED="${FINAL_SEED:-1000}"
 FINAL_WORKERS="${FINAL_WORKERS:-${SLURM_CPUS_PER_TASK:-32}}"
