@@ -130,6 +130,7 @@ class LLaMEACheckpointWriter:
         self._target_iterations = target_iterations
         self._summary_every = summary_every
         self._sequence = 0
+        self._summarized: set[int] = set()
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
         persist_state_sources(self._run, state)
@@ -138,11 +139,16 @@ class LLaMEACheckpointWriter:
         self._sequence += 1
         self._run.write_artifact("checkpoints", checkpoint_name, content)
         completed = getattr(state, "completed_iterations")
-        if self._summary_every and (
-            completed == 0
-            or completed % self._summary_every == 0
-            or completed == self._target_iterations
+        if (
+            self._summary_every
+            and completed not in self._summarized
+            and (
+                completed == 0
+                or completed % self._summary_every == 0
+                or completed == self._target_iterations
+            )
         ):
+            self._summarized.add(completed)
             persist_search_summary(
                 self._run, state, target_iterations=self._target_iterations
             )
