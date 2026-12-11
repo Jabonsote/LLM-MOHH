@@ -11,7 +11,7 @@
 #   sbatch deploy/slurm/llm-search.slrm
 #
 #SBATCH -J mohh-llm
-#SBATCH -p standard
+#SBATCH -p ixachi
 #SBATCH -N 1
 #SBATCH -c 32
 #SBATCH --mem=96G

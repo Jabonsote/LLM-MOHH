@@ -20,7 +20,7 @@
 #   SANDBOX_BACKEND  MOHH_SANDBOX_BACKEND (default bubblewrap)
 #
 #SBATCH -J mohh-ge-final
-#SBATCH -p standard
+#SBATCH -p ixachi
 #SBATCH -N 1
 #SBATCH -c 32
 #SBATCH --mem=96G

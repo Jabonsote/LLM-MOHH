@@ -13,7 +13,7 @@
 # output order equals a sequential run.
 #
 #SBATCH -J mohh-final
-#SBATCH -p standard
+#SBATCH -p ixachi
 #SBATCH -N 1
 #SBATCH -c 32
 #SBATCH --mem=96G

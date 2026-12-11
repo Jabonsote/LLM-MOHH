@@ -8,7 +8,7 @@
 #   sbatch deploy/slurm/ge-search.slrm
 #
 #SBATCH -J mohh-ge
-#SBATCH -p standard
+#SBATCH -p ixachi
 #SBATCH -N 1
 #SBATCH -c 32
 #SBATCH --mem=64G
