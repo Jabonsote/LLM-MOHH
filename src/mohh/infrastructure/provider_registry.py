@@ -43,21 +43,43 @@ def _commandcode(settings: "LlmGenerationConfig") -> "LlmProvider":
 
 
 def _ollama(settings: "LlmGenerationConfig") -> "LlmProvider":
-    from mohh.experiments.llamea_generation import _ollama_provider
+    from mohh.infrastructure.llm_ollama import OllamaProvider
+    from mohh.infrastructure.model_management import (
+        auto_models_enabled,
+        ensure_ollama_model,
+    )
 
-    return _ollama_provider(settings)
+    endpoint = settings.endpoint or "http://127.0.0.1:11434"
+    if auto_models_enabled():
+        ensure_ollama_model(settings.model, endpoint)
+    return OllamaProvider(settings.model, endpoint)
 
 
-def _openai(settings: "LlmGenerationConfig") -> "LlmProvider":
-    from mohh.experiments.llamea_generation import _openai_provider
+def _openai_for(server: str) -> ProviderFactory:
+    def factory(settings: "LlmGenerationConfig") -> "LlmProvider":
+        from mohh.infrastructure.llm_openai_compatible import OpenAICompatibleProvider
+        from mohh.infrastructure.model_management import (
+            auto_models_enabled,
+            ensure_model,
+            ensure_openai_server,
+        )
 
-    return _openai_provider(settings, "vllm")
+        default = (
+            "http://127.0.0.1:8080/v1"
+            if server == "strata"
+            else "http://127.0.0.1:8000/v1"
+        )
+        endpoint = settings.endpoint or default
+        if auto_models_enabled():
+            model_path = ensure_model(settings.model)
+            ensure_openai_server(endpoint, model_path, server)
+        return OpenAICompatibleProvider(endpoint)
+
+    return factory
 
 
-def _strata(settings: "LlmGenerationConfig") -> "LlmProvider":
-    from mohh.experiments.llamea_generation import _openai_provider
-
-    return _openai_provider(settings, "strata")
+_openai = _openai_for("vllm")
+_strata = _openai_for("strata")
 
 
 #: Built-in providers by config name. This is the single extension point.

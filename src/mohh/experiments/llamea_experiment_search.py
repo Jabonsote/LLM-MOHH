@@ -120,17 +120,55 @@ def run_search(
     )
 
 
+def _recent_llm_attempts(run: ExperimentRun, completed: int) -> list[dict[str, object]]:
+    """Return attempt payloads recorded since the previous boundary.
+
+    The durable ledger is read incrementally by keeping only attempts whose
+    ordinal is at or after ``completed`` (one proposal per iteration, plus
+    its retries). Missing or unreadable ledgers yield no attempts rather
+    than failing checkpoint persistence.
+    """
+    import json
+
+    ledger_path = run.directory / "llm" / "events.jsonl"
+    if not ledger_path.is_file():
+        return []
+    attempts: list[dict[str, object]] = []
+    try:
+        lines = ledger_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("event_type") != "llm.attempt":
+            continue
+        payload = event.get("payload") or {}
+        request_id = str(payload.get("request_id", ""))
+        digits = "".join(ch for ch in request_id.rsplit("-", 1)[-1] if ch.isdigit())
+        ordinal = int(digits) if digits else -1
+        if ordinal >= max(0, completed - 1):
+            attempts.append(payload)
+    return attempts
+
+
 class LLaMEACheckpointWriter:
     """Persist each completed LLaMEA boundary with a stable sequence number."""
 
     def __init__(
         self, run: ExperimentRun, target_iterations: int, summary_every: int = 0
     ) -> None:
+        from mohh.core.costs import CostTracker
+
         self._run = run
         self._target_iterations = target_iterations
         self._summary_every = summary_every
         self._sequence = 0
         self._summarized: set[int] = set()
+        self._costs = CostTracker(run.directory)
+        self._last_completed = -1
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
         persist_state_sources(self._run, state)
@@ -152,6 +190,25 @@ class LLaMEACheckpointWriter:
             persist_search_summary(
                 self._run, state, target_iterations=self._target_iterations
             )
+        if completed != self._last_completed:
+            self._last_completed = completed
+            attempts = _recent_llm_attempts(self._run, completed)
+            evaluations = getattr(state, "evaluator_state", None) or {}
+            objective_evaluations = 0
+            if isinstance(evaluations, dict):
+                objective_evaluations = int(
+                    evaluations.get("objective_evaluations") or 0
+                )
+            self._costs.record_llm_tokens(
+                completed,
+                attempts,
+                objective_evaluations=objective_evaluations,
+                note=(
+                    f"incumbent={state.incumbent_id} "
+                    f"accepted={state.accepted[-1] if state.accepted else '-'}"
+                ),
+            )
+            self._costs.write_summary()
         self._run.publish_status(
             "running",
             {

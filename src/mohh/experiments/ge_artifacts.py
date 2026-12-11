@@ -43,7 +43,34 @@ def publish_checkpoint(
 ) -> tuple[int, str]:
     path = directory / "checkpoints" / f"generation-{snapshot.generation:04}.json"
     digest = save_checkpoint(path, identity=identity, state=checkpoint_state(snapshot))
+    _record_ge_cost(directory, snapshot)
     return snapshot.generation, digest
+
+
+_GE_COSTS: dict[str, Any] = {}
+
+
+def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
+    """Append one cost/progress line per GE generation (best-effort)."""
+    try:
+        from mohh.core.costs import CostTracker
+
+        key = str(directory.resolve())
+        tracker = _GE_COSTS.get(key)
+        if tracker is None:
+            tracker = CostTracker(directory)
+            _GE_COSTS[key] = tracker
+        evaluations = int(getattr(snapshot, "evaluations", 0) or 0)
+        population = getattr(snapshot, "population", ()) or ()
+        best_id = getattr(population[0], "candidate_id", "") if population else ""
+        tracker.record(
+            int(snapshot.generation),
+            objective_evaluations=evaluations,
+            note=f"best={best_id}",
+        )
+        tracker.write_summary()
+    except Exception:  # noqa: BLE001 - observability must never fail a search
+        return
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
