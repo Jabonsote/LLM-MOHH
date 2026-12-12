@@ -47,6 +47,15 @@ def _incumbent(run_dir: Path) -> tuple[str, str]:
     return str(payload["incumbent_sha256"]), model
 
 
+def _manifest_instance_ids(manifest: Path, count: int) -> list[str]:
+    """First ``count`` instance ids of the manifest, in declared order."""
+    payload = json.loads(manifest.read_text(encoding="utf-8"))
+    ids = [str(record["id"]) for record in payload["instances"]]
+    if count < 1 or count > len(ids):
+        raise SystemExit(f"instances must be between 1 and {len(ids)}")
+    return ids[:count]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)
@@ -75,11 +84,13 @@ def main() -> None:
     args = parser.parse_args()
 
     incumbent, generator_model = _incumbent(args.run_dir)
+    manifest_path = Path(args.dataset_root) / args.manifest
+    instance_ids = _manifest_instance_ids(manifest_path, args.instances)
     config = {
         "dataset_root": args.dataset_root,
         "manifest_path": args.manifest,
         "dataset_split": "test",
-        "instance_ids": [f"instance-{index}" for index in range(args.instances)],
+        "instance_ids": instance_ids,
         "candidates": [
             {
                 "candidate_id": "llamea",
