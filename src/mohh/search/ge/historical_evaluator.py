@@ -71,9 +71,10 @@ class HistoricalPermutationEvaluator:
         if pending:
             self._publish(pending, identities, cohort)
             if self._on_candidate is not None:
+                values = self._fitness_values(population)
                 fitness = {
                     item.candidate_id: value
-                    for item, value in zip(population, self._fitness_values(population), strict=True)
+                    for item, value in zip(population, values, strict=True)
                 }
                 by_id = {item.candidate_id: item for item in population}
                 for result in pending:
