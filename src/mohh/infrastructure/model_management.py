@@ -122,8 +122,9 @@ def download_model(model_id: str, root: str | None = None) -> Path:
         from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
     except ImportError as error:
         raise RuntimeError(
-            "automatic download requires the optional 'models' extra "
-            "(uv sync --extra models)"
+            "automatic download requires huggingface_hub; install the "
+            "'llamea'/'models' extra (pip install -e '.[llamea]') or run "
+            "bash deploy/slurm/llama-all.sh, which prepares everything"
         ) from error
     target.mkdir(parents=True, exist_ok=True)
     snapshot_download(

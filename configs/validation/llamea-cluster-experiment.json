@@ -14,13 +14,11 @@
     "operator_policy": "cluster"
   },
   "generation": {
-    "provider": "ollama",
-    "model": "gpt-oss:20b",
-    "endpoint": "http://127.0.0.1:11434",
+    "provider": "vllm",
+    "model": "openai/gpt-oss-20b",
     "parameters": {
       "temperature": 0,
-      "num_predict": 8192,
-      "num_ctx": 16384
+      "max_tokens": 16384
     },
     "max_requests": 200
   },

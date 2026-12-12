@@ -57,11 +57,8 @@ export PYTHONUNBUFFERED=1
 export MOHH_OPENAI_ENDPOINT="http://127.0.0.1:${PORT}/v1"
 
 module load python/miniforge
-export PATH="$HOME/.local/bin:$SLURM_SUBMIT_DIR/.venv/bin:$PATH"
-if [ -n "${CONDA_ENV:-}" ] || [ -d "$SLURM_SUBMIT_DIR/.conda-env" ]; then
-    eval "$(conda shell.bash hook)"
-    conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
-fi
+eval "$(conda shell.bash hook)"
+conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
 
 echo "Node    : $SLURM_JOB_NODELIST"
 echo "Job     : ${SLURM_JOB_ID:-?}"
@@ -73,8 +70,8 @@ echo "Start   : $(date)"
 
 # Reasoning/tool flags and env come from configs/reasoning.json via the shared
 # registry, so server and client always agree per model.
-REASONING_ARGS="$(uv run python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(a for a in [s.parser_flag, s.server_args] if a))" "$MODEL")"
-VLLM_ENV_PAIRS="$(uv run python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(f'{k}={v}' for k, v in s.env.items()))" "$MODEL")"
+REASONING_ARGS="$(python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(a for a in [s.parser_flag, s.server_args] if a))" "$MODEL")"
+VLLM_ENV_PAIRS="$(python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(f'{k}={v}' for k, v in s.env.items()))" "$MODEL")"
 if [ -n "$VLLM_ENV_PAIRS" ]; then
     # shellcheck disable=SC2086
     export $VLLM_ENV_PAIRS
@@ -84,7 +81,7 @@ if [ "$REASONING_ARGS" = "-" ]; then
 fi
 
 # Weights are verified (never downloaded) on the compute node.
-MODEL_PATH="$(uv run python - <<PY
+MODEL_PATH="$(python - <<PY
 from mohh.infrastructure.model_management import model_dir, verify_model
 
 path = model_dir("$MODEL")
@@ -93,7 +90,7 @@ if not check["ok"]:
     raise SystemExit(
         f"weights missing at {path}: {check['problems']}\n"
         "download them once on the login node with:\n"
-        "  MOHH_AUTO_MODELS=1 uv run python -c \\"from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')\\""
+        "  MOHH_AUTO_MODELS=1 python -c \\"from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')\\""
     )
 print(path)
 PY
@@ -123,7 +120,7 @@ cleanup() {
 trap cleanup EXIT TERM INT
 
 echo "Waiting for vLLM at $MOHH_OPENAI_ENDPOINT (timeout ${SERVER_TIMEOUT}s) ..."
-if ! uv run python - "$SERVER_TIMEOUT" <<'PY'
+if ! python - "$SERVER_TIMEOUT" <<'PY'
 import os
 import sys
 
@@ -141,6 +138,6 @@ then
     exit 1
 fi
 
-uv run mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
 
 echo "End     : $(date)"

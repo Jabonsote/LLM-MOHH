@@ -9,6 +9,19 @@ description = "Plataforma experimental de operadores multiobjetivo"
 requires-python = ">=3.11,<3.14"
 dependencies = ["numpy>=2,<2.3", "pymoo>=0.6.2,<0.7", "rfc8785>=0.1.4,<1"]
 
+[project.optional-dependencies]
+# LLaMEA search providers + one-time weight downloads on the login node.
+llamea = [
+    "huggingface_hub>=0.24",
+]
+models = [
+    "huggingface_hub>=0.24",
+]
+# GPU serving (vLLM) -- heavy; only the GPU environment needs it.
+vllm = [
+    "vllm>=0.6.3",
+]
+
 [project.scripts]
 mohh = "mohh.cli.main:main"
 

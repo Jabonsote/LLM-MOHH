@@ -31,11 +31,8 @@ export MOHH_WORKERS="${SLURM_CPUS_PER_TASK:-32}"
 export PYTHONUNBUFFERED=1
 
 module load python/miniforge
-export PATH="$HOME/.local/bin:$SLURM_SUBMIT_DIR/.venv/bin:$PATH"
-if [ -n "${CONDA_ENV:-}" ] || [ -d "$SLURM_SUBMIT_DIR/.conda-env" ]; then
-    eval "$(conda shell.bash hook)"
-    conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
-fi
+eval "$(conda shell.bash hook)"
+conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
 
 echo "Host   : $(hostname)"
 echo "Job    : ${SLURM_JOB_ID:-?}"
@@ -44,6 +41,6 @@ echo "Output : $OUTPUT"
 echo "Workers: $MOHH_WORKERS"
 echo "Start  : $(date)"
 
-uv run mohh search ge run "$CONFIG" --output-dir "$OUTPUT"
+mohh search ge run "$CONFIG" --output-dir "$OUTPUT"
 
 echo "End    : $(date)"
