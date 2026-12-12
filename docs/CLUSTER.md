@@ -1,0 +1,195 @@
+# Cluster ixachi: modules, environment, models and jobs
+
+How this project runs on ixachi, the way the old `MOOHH-R/slurm` scripts did
+it: **everything goes through cluster modules**. There is no bare
+`python`/`pip`/`uv` from `$HOME` on the jobs; each job loads the module and
+activates the project-local conda environment.
+
+## 1. The rule: modules first, `.conda-env` in LUSTRE
+
+```bash
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate "$SLURM_SUBMIT_DIR/.conda-env"
+```
+
+- `python/miniforge` is the cluster module that provides conda/python 3.12.
+  Nothing is loaded by default; it must be loaded explicitly, on the login
+  node and inside every job.
+- `.conda-env/` is a conda prefix **inside this project on LUSTRE**, so the
+  same environment is visible from the login node and from compute nodes.
+  It never depends on `$HOME` (wiped, invisible to compute nodes) nor on a
+  local `.venv` from another machine.
+- Jobs call the environment directly: `mohh ...`, `python ...`, and
+  `vllm serve ...` from the activated env. No `uv run`, no `uv sync`.
+
+## 2. Environment setup (once, login node)
+
+```bash
+bash deploy/slurm/ixachi-setup-env.sh                 # CPU env (GE/final)
+WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh      # + vLLM serving
+```
+
+`ixachi-setup-env.sh` loads the module, creates `.conda-env/` if needed,
+installs the package editable with the `llamea` extra (low-weight: the
+search providers + `huggingface_hub` for one-time downloads), adds the
+heavy `vllm` extra only with `WITH_VLLM=1`, creates `logs/`, `results/` and
+`models/`, and verifies `mohh`, `huggingface_hub` and (optionally) `vllm`.
+
+You rarely run this by hand: the single command below creates the
+environment automatically on the very first run.
+
+## 3. Models: downloaded once, only on the login node
+
+Weights live in the persistent root inside the project
+(`LLM-MOHH/models/`, override with `MOHH_MODELS_DIR`), named with the
+filesystem-safe id (`openai--gpt-oss-20b`, `Qwen--Qwen3-32B-AWQ`,
+`RedHatAI--Qwen3.8-27B-MXFP4`). The login node has internet; compute nodes
+do not download anything.
+
+- **First ever run (or incomplete weights):** the command below downloads
+  the model on the login node and verifies it (config, tokenizer, non-empty
+  shards, every shard listed in the index).
+- **Already downloaded:** the same command only verifies that the folder is
+  complete and goes straight to the job. No download, no waiting.
+
+## 4. The single command: prepare, download-if-needed, run
+
+```bash
+bash deploy/slurm/llama-all.sh
+bash deploy/slurm/llama-all.sh openai/gpt-oss-20b
+MODEL_PROFILE=qwen38-mxfp4 bash deploy/slurm/llama-all.sh
+```
+
+`llama-all.sh` (login node only; it refuses to run inside a job):
+
+1. `module load python/miniforge`; prepares `.conda-env` **with vLLM only
+   on the first run** (later runs just activate it).
+2. `ensure_model(...)`: downloads the weights once, on the login node, when
+   they are missing/incomplete; verify-only when already present.
+3. Submits **exactly one GPU job** (`llamea-gpu.slrm`): vLLM serves the
+   model on `127.0.0.1` of that same node and the LLaMEA search runs
+   against it; vLLM is stopped when the search ends.
+
+Resolved reasoning flags and env per model come from
+`configs/reasoning.json` (shared with the client, so server and search
+agree). Thinking is on by default: gpt-oss always reasons; Qwen3.8 with
+`--reasoning-parser qwen3` reasons unless the request sets
+`enable_thinking=false`. Set `WAIT=1` to wait for the job and see its tail.
+
+## 5. Jobs (also usable separately)
+
+| Stage | Script | Partition | Notes |
+|---|---|---|---|
+| LLaMEA, single GPU job (recommended) | `deploy/slurm/llamea-gpu.slrm` | `gpu` | via `llama-all.sh` |
+| vLLM persistent server | `deploy/slurm/vllm-server.slrm` | `gpu` | separate, reused server |
+| LLaMEA search vs external server | `deploy/slurm/llm-search.slrm` | `ixachi` | `LLAMEA_SERVER_HOST=<node>` |
+| GE search | `deploy/slurm/ge-search.slrm` | `ixachi` | CPU |
+| GE + final evaluation, one job | `deploy/slurm/ge-final.slrm` | `ixachi` | builds final config from GE output |
+| Final evaluation (job array) | `deploy/slurm/final-evaluation.slrm` | `ixachi` | per-instance tasks |
+| Full chain | `deploy/slurm/submit-pipeline.sh` | both | searches + final with `afterok` |
+
+Both styles are supported: separate staged jobs (inspect/resume each stage)
+and one job that does everything (avoids handing artifacts between jobs).
+
+## 6. GPU nodes: CUDA/MIG normalization
+
+ixachi may expose the assigned GPU at a physical index, or as a MIG slice
+whose ordinal visible to torch is 0. vLLM failures like
+`NVMLError_InvalidArgument` or "0 GPUs" come from that. The old
+`slurm/llamea-cuda-env.sh` solved it by enumerating candidates (inherited
+`CUDA_VISIBLE_DEVICES`, `0`, `1`, MIG UUIDs), probing free memory with
+torch, and exporting the visible device with enough free VRAM. If a GPU job
+fails with CUDA errors, apply that normalization right after activating
+`.conda-env` and before launching vLLM.
+
+## 7. Monitoring
+
+```bash
+squeue -u $USER
+tail -f logs/mohh-<stage>-<jobid>.out
+tail -f logs/mohh-<stage>-<jobid>.err
+```
+
+Logs of every job live in `logs/`; the vLLM server log of the single GPU job
+lives in `<output>/vllm-server.log`.
+
+## 8. What was rescued from the old project, what was fixed
+
+Rescued (it worked): modules + `.conda-env` in LUSTRE; weights only in the
+persistent root, downloaded once on the login; single GPU job with vLLM +
+search (`llamea-single.slrm` → `llamea-gpu.slrm`); GPU profiles
+(`gpt-oss-20b`, `qwen38-mxfp4`, `qwen3-32b-awq`); `logs/` always created;
+reasoning registry shared by server and client.
+
+Fixed (bad practices): no conda assumed by default in the old scripts was
+replaced by explicit module+env activation; no `uv` in jobs (`.venv` from
+another machine is invisible/unreliable on compute nodes); no downloads on
+compute nodes; no separate manual download step: `llama-all.sh` groups
+environment, first-time download, verification and submission in one
+command.
+
+## 9. Parallelism: one core per MOEA x instance task (GE)
+
+GE evaluation is embarrassingly parallel at the finest grain, exactly like
+the old `MOOHH-R/slurm` project (`mohh-generate.slrm`: generation 0 =
+50 x 80 = 4 000 independent MOEA tasks; `llamea-single.slrm`:
+`FITNESS_WORKERS = CPUs - 4` for vLLM):
+
+- **One task = one (candidate, instance) MOEA run.** The pool is a
+  `ProcessPoolExecutor` sized by the resolved workers, so you can request
+  as many cores as the node offers and every core gets its own task.
+  Results are reassembled in declared order: parallelism never changes
+  the science (same seeds, same fronts, same ranking).
+- **Processes, not threads, for the heavy path.** pymoo/numpy work is
+  CPU-bound and the GIL makes thread pools run on ~1 core (that was the
+  102 % CPU / 10 h job 24747). Threads remain only as fallback.
+- **Workers rebuild what they need.** The live runner/registry graph is not
+  picklable (`mappingproxy` parameters, pymoo dataclass metadata), and the
+  grammar operator is a closure. So each task carries picklable data only
+  (phenotype tokens, problem, seed, MOEA name + parameters) and the worker
+  rebuilds the operator and the default registry/runner inside the process.
+  Custom runners that cannot be rebuilt from config (e.g. bound population
+  plans, injected callables) automatically use the thread path.
+
+### Choosing workers (dynamic, never fixed)
+
+`workers` in the search config: `0` (the default) means **all assigned
+cores**, resolved dynamically from `MOHH_WORKERS` >
+`SLURM_CPUS_PER_TASK` > CPU affinity -- the same configuration runs on a
+6-core laptop, an 8-core workstation, a 12-core job or a 110-core big node
+without touching the config. An explicit number only ever *caps* that
+resolution (e.g. to leave headroom for the parent process or a co-resident
+server); nothing is anchored to a specific core count.
+
+Sizing rules (as in the old scripts), independent of the actual count:
+
+- Request the cores with `-c N` and leave the config at `workers: 0`:
+  the pool takes `min(assigned, tasks)`, so it saturates whatever you
+  were given and caps itself on small machines.
+- Reserve headroom only when something shares the node: a few cores for
+  SLURM/the OS always, and a few more for vLLM tokenization when the
+  search shares the GPU node (`workers = cpus - reserve`, via an explicit
+  cap or `MOHH_WORKERS`). On an exclusive node, take everything.
+- Never request more workers than tasks; a generation of
+  population x instances tasks saturates any reasonable node.
+- Keep 1 BLAS thread per worker (`OMP_NUM_THREADS=1`) whenever more than
+  one worker runs, so numpy does not oversubscribe the assignment.
+
+### Persistence during a GE run
+
+Saving is incremental, not generation-only:
+
+- `candidates/<candidate_id>.json`: one file per evaluated candidate
+  (evaluations, per-instance front sizes), written as soon as the candidate
+  finishes all its instances. A 50 x 100 generation produces visible files
+  from the first candidates onward.
+- `progress.txt` + `costs.json`: one cost line per evaluated candidate
+  (cumulative objective evaluations, RSS, disk, elapsed), then the usual
+  per-generation line at each checkpoint.
+- `checkpoints/generation-XXXX.json`: full resumable snapshot per
+  generation (unchanged schema), plus `run.json` with the final ranking at
+  the end.
+
+So a long run is inspectable/reanudable at any moment: tail
+`progress.txt`, count `candidates/`, and resume from the last checkpoint.

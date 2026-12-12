@@ -129,7 +129,7 @@ slurm-*.err
 *.pid
 
 # Documentación y planes de trabajo no funcionales
-/docs/
+/docs/*
 !/docs/CLUSTER.md
 /plan/
 /plan/.uv-cache/
