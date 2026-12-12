@@ -1,5 +1,6 @@
 """Resolve trusted GE configuration into validated runtime components."""
 
+import os
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -24,6 +25,15 @@ def load_ge_configuration(
 ) -> tuple[GEExperimentConfig, Grammar, bytes, dict[str, Problem]]:
     """Load only registered problems, primitives and MOEAs from JSON."""
     config = GEExperimentConfig.from_mapping(load_json(path))
+    # Cluster replicas: MOHH_SEED overrides the config seed so each node
+    # runs an independent replica (same design, different trajectory).
+    override = os.environ.get("MOHH_SEED", "").strip()
+    if override:
+        try:
+            seed = int(override)
+        except ValueError as error:
+            raise ValueError("MOHH_SEED must be an integer") from error
+        config = replace(config, seed=seed)
     source = _grammar_bytes(path, config.grammar)
     grammar = parse_bnf(source.decode("utf-8"))
     validate_grammar(grammar)
