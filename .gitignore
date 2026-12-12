@@ -130,6 +130,7 @@ slurm-*.err
 
 # Documentación y planes de trabajo no funcionales
 /docs/
+!/docs/CLUSTER.md
 /plan/
 /plan/.uv-cache/
 /plan/ref-cluster/
