@@ -1,11 +1,11 @@
 """Prepare the configured historical evaluator for a GE search."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.configuration.models import ComponentConfig
-from mohh.evaluation.contracts import EvaluationContext
+from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.experiments.ge_composition import validate_ge_composition
 from mohh.experiments.moea_runner import (
@@ -32,6 +32,7 @@ def _prepared_evaluator(
     search_split: str | None,
     repetition: int | None,
     workers: int = 0,
+    on_candidate: Callable[[EvaluationResult], None] | None = None,
 ) -> tuple[ConfiguredMoeaRunner, HistoricalPermutationEvaluator]:
     selected_registry = registry or default_moea_registry()
     run_moea = build_configured_moea_runner(
@@ -47,6 +48,6 @@ def _prepared_evaluator(
         raise ValueError("population plan instances must match the GE context")
     validate_ge_composition(instances, context, moea, seed, selected_registry)
     evaluator = HistoricalPermutationEvaluator(
-        instances, context, run_moea, primitives, workers
+        instances, context, run_moea, primitives, workers, on_candidate=on_candidate
     )
     return run_moea, evaluator

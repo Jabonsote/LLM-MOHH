@@ -1,7 +1,6 @@
 """Immutable, injectable registry for MOEA adapters."""
 
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import Callable, Mapping, cast
 
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
@@ -33,7 +32,7 @@ class MoeaRegistry:
     """Persistent registry; registration returns a new registry instance."""
 
     def __init__(self, registrations: Mapping[str, MoeaRegistration] | None = None):
-        self._registrations = MappingProxyType(dict(registrations or {}))
+        self._registrations = dict(registrations or {})
 
     def register(self, registration: MoeaRegistration) -> "MoeaRegistry":
         """Return a new registry including ``registration``; duplicates are rejected."""

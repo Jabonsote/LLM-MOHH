@@ -16,6 +16,7 @@ from mohh.experiments.ge import (
     run_configured_ge,
 )
 from mohh.experiments.ge_artifacts import (
+    make_candidate_observer,
     prepare_run,
     publish_checkpoint,
     publish_run,
@@ -104,6 +105,7 @@ def _run_search(
         on_generation=lambda snap: checkpoints.append(
             publish_checkpoint(output, identity, snap)
         ),
+        on_candidate=make_candidate_observer(output),
     )
     return result, checkpoints[-1]
 

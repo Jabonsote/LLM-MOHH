@@ -8,6 +8,7 @@ from typing import Any
 from mohh.configuration.ge import GEExperimentConfig
 from mohh.core.provenance import package_provenance
 from mohh.core.storage import write_new_bytes, write_new_text
+from mohh.evaluation.contracts import EvaluationResult
 from mohh.experiments.ge_operator_artifacts import publish_ge_operator_artifacts
 from mohh.experiments.ge_verification import artifact_hash
 from mohh.infrastructure.checkpoints import (
@@ -36,6 +37,73 @@ def prepare_run(
     )
     write_new_text(output / "provenance.json", json.dumps(provenance, indent=2) + "\n")
     return resolved, provenance, experiment_id
+
+
+def make_candidate_observer(directory: Path) -> Any:
+    """Return an observer that persists each evaluated candidate immediately.
+
+    Writes one JSON per candidate under ``candidates/`` (candidate id,
+    objective evaluations, per-instance fronts sizes) and appends one cost
+    line to the run's cost tracker, so a long GE generation is inspectable
+    from the first evaluated individual instead of only at generation end.
+    Best-effort: observability never fails the search.
+    """
+    state: dict[str, Any] = {"evaluated": 0, "evaluations": 0}
+
+    def observe(result: EvaluationResult) -> None:
+        try:
+            state["evaluated"] += 1
+            state["evaluations"] += int(result.evaluations)
+            _write_candidate(directory, result)
+            _record_candidate_cost(directory, result, state)
+        except Exception:  # noqa: BLE001 - observability must never fail a search
+            return
+
+    return observe
+
+
+def _write_candidate(directory: Path, result: EvaluationResult) -> None:
+    candidates = directory / "candidates"
+    candidates.mkdir(parents=True, exist_ok=True)
+    path = candidates / f"{result.candidate_id}.json"
+    if path.exists():
+        return
+    fronts = {
+        instance: {
+            "points": int(front.shape[0]) if hasattr(front, "shape") else len(front),  # type: ignore[union-attr]
+            "objectives": int(front.shape[1]) if hasattr(front, "shape") else 0,  # type: ignore[union-attr]
+        }
+        for instance, front in result.fronts.items()
+    }
+    payload = {
+        "schema": "ge-candidate-1",
+        "candidate_id": result.candidate_id,
+        "evaluations": int(result.evaluations),
+        "instances": len(result.fronts),
+        "fronts": fronts,
+    }
+    write_new_text(path, json.dumps(payload, indent=2) + "\n")
+
+
+def _record_candidate_cost(
+    directory: Path, result: EvaluationResult, state: dict[str, Any]
+) -> None:
+    from mohh.core.costs import CostTracker
+
+    key = str(directory.resolve())
+    tracker = _GE_COSTS.get(key)
+    if tracker is None:
+        tracker = CostTracker(directory)
+        _GE_COSTS[key] = tracker
+    tracker.record(
+        0,
+        objective_evaluations=int(result.evaluations),
+        note=(
+            f"candidate={result.candidate_id} "
+            f"evaluated={state['evaluated']} total_evaluations={state['evaluations']}"
+        ),
+    )
+    tracker.write_summary()
 
 
 def publish_checkpoint(

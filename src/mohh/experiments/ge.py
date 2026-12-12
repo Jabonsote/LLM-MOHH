@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.configuration.models import ComponentConfig
-from mohh.evaluation.contracts import EvaluationContext
+from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.experiments.ge_composition import moea_budget_id
 from mohh.experiments.ge_evaluator import _prepared_evaluator
@@ -45,6 +45,7 @@ def run_configured_ge(
     search_split: str | None = None,
     repetition: int | None = None,
     on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
+    on_candidate: Callable[[EvaluationResult], None] | None = None,
 ) -> GESearchExperimentResult:
     """Run GE using configured MOEA adapters and the historical rank ledger."""
     run_moea, evaluator = _prepared_evaluator(
@@ -59,6 +60,7 @@ def run_configured_ge(
         search_split=search_split,
         repetition=repetition,
         workers=search.workers,
+        on_candidate=on_candidate,
     )
     result = run_ge(
         grammar,
@@ -89,6 +91,7 @@ def resume_configured_ge(
     search_split: str | None = None,
     repetition: int | None = None,
     on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
+    on_candidate: Callable[[EvaluationResult], None] | None = None,
 ) -> GESearchExperimentResult:
     """Resume persisted GE state through the same configured evaluator."""
     run_moea, evaluator = _prepared_evaluator(
@@ -103,6 +106,7 @@ def resume_configured_ge(
         search_split=search_split,
         repetition=repetition,
         workers=search.workers,
+        on_candidate=on_candidate,
     )
     result = resume_ge(
         grammar,

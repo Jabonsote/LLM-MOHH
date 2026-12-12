@@ -1,6 +1,6 @@
 """Stateful per-run evaluator using the shared historical ranking protocol."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
 from mohh.evaluation import EvaluationContext
@@ -36,6 +36,7 @@ class HistoricalPermutationEvaluator:
         run_moea: MoeaRunner,
         registry: PrimitiveRegistry | None = None,
         workers: int = 0,
+        on_candidate: Callable[[EvaluationResult], None] | None = None,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
@@ -45,6 +46,7 @@ class HistoricalPermutationEvaluator:
         self._context = context
         self._run_moea = run_moea
         self._workers = workers
+        self._on_candidate = on_candidate
         self._population_plan_id = getattr(run_moea, "population_plan_id", None)
         self._population_plan = getattr(run_moea, "population_plan", None)
         self._registry = registry
@@ -66,6 +68,9 @@ class HistoricalPermutationEvaluator:
         )
         cohort = tuple(item.candidate_id for item in population)
         if pending:
+            if self._on_candidate is not None:
+                for result in pending:
+                    self._on_candidate(result)
             self._publish(pending, identities, cohort)
         elif cohort != self._caches.active_cohort:
             self._rank_active(cohort)
