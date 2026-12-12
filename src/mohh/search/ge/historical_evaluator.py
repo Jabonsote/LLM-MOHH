@@ -36,7 +36,8 @@ class HistoricalPermutationEvaluator:
         run_moea: MoeaRunner,
         registry: PrimitiveRegistry | None = None,
         workers: int = 0,
-        on_candidate: Callable[[EvaluationResult], None] | None = None,
+        on_candidate: Callable[[object, EvaluationResult, float | None], None]
+        | None = None,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
@@ -68,10 +69,19 @@ class HistoricalPermutationEvaluator:
         )
         cohort = tuple(item.candidate_id for item in population)
         if pending:
-            if self._on_candidate is not None:
-                for result in pending:
-                    self._on_candidate(result)
             self._publish(pending, identities, cohort)
+            if self._on_candidate is not None:
+                fitness = {
+                    item.candidate_id: value
+                    for item, value in zip(population, self._fitness_values(population), strict=True)
+                }
+                by_id = {item.candidate_id: item for item in population}
+                for result in pending:
+                    self._on_candidate(
+                        by_id[result.candidate_id],
+                        result,
+                        fitness.get(result.candidate_id),
+                    )
         elif cohort != self._caches.active_cohort:
             self._rank_active(cohort)
         return self._fitness_values(population)

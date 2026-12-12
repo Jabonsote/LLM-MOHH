@@ -42,19 +42,22 @@ def prepare_run(
 def make_candidate_observer(directory: Path) -> Any:
     """Return an observer that persists each evaluated candidate immediately.
 
-    Writes one JSON per candidate under ``candidates/`` (candidate id,
-    objective evaluations, per-instance fronts sizes) and appends one cost
+    Writes one JSON per candidate under ``candidates/`` (genome, phenotype
+    tokens, used codons, fitness after ranking, objective evaluations,
+    per-instance front sizes) and appends one cost
     line to the run's cost tracker, so a long GE generation is inspectable
     from the first evaluated individual instead of only at generation end.
     Best-effort: observability never fails the search.
     """
     state: dict[str, Any] = {"evaluated": 0, "evaluations": 0}
 
-    def observe(result: EvaluationResult) -> None:
+    def observe(
+        individual: object, result: EvaluationResult, fitness: float | None
+    ) -> None:
         try:
             state["evaluated"] += 1
             state["evaluations"] += int(result.evaluations)
-            _write_candidate(directory, result)
+            _write_candidate(directory, individual, result, fitness)
             _record_candidate_cost(directory, result, state)
         except Exception:  # noqa: BLE001 - observability must never fail a search
             return
@@ -62,7 +65,12 @@ def make_candidate_observer(directory: Path) -> Any:
     return observe
 
 
-def _write_candidate(directory: Path, result: EvaluationResult) -> None:
+def _write_candidate(
+    directory: Path,
+    individual: object,
+    result: EvaluationResult,
+    fitness: float | None,
+) -> None:
     candidates = directory / "candidates"
     candidates.mkdir(parents=True, exist_ok=True)
     path = candidates / f"{result.candidate_id}.json"
@@ -75,9 +83,20 @@ def _write_candidate(directory: Path, result: EvaluationResult) -> None:
         }
         for instance, front in result.fronts.items()
     }
+    mapping = getattr(individual, "mapping", None)
+    phenotype = getattr(mapping, "phenotype", None) if mapping is not None else None
     payload = {
-        "schema": "ge-candidate-1",
+        "schema": "ge-candidate-2",
         "candidate_id": result.candidate_id,
+        "genome": list(getattr(individual, "genome", ()) or ()),
+        "phenotype": list(phenotype) if phenotype is not None else None,
+        "used_codons": int(getattr(mapping, "used_codons", 0) or 0)
+        if mapping is not None
+        else 0,
+        "invalid": bool(getattr(mapping, "invalid", False))
+        if mapping is not None
+        else False,
+        "fitness": fitness,
         "evaluations": int(result.evaluations),
         "instances": len(result.fronts),
         "fronts": fronts,
