@@ -79,6 +79,7 @@ def main() -> None:
             {
                 "candidate_id": "llamea",
                 "method": "llamea",
+                "operator_id": "llamea",
                 "operator_artifact_id": incumbent,
             },
             {
