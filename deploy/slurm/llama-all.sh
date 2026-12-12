@@ -23,6 +23,9 @@
 #   CONFIG                 LLaMEA config (default below)
 #   OUTPUT                 search output dir (default results/llm-search)
 #   CPUS / MEM / TIME      job sizing (default 24 / 96G / 1-00:00:00)
+#   MOHH_SEED              replica seed (one search per node/generation;
+#                          replicate per node with different seeds, and
+#                          shard the final evaluation across nodes)
 #   WAIT=1                 wait for the job and tail its log
 #   HF_DOWNLOAD_WORKERS    parallel download threads (default 8)
 #

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -97,6 +98,15 @@ class LLaMEAExperimentConfig:
                 "LLaMEA experiment configuration values are invalid"
             ) from error
         object.__setattr__(config, "_smoke_profile", _is_smoke_profile(value))
+        # Cluster replicas: MOHH_SEED overrides the config seed so each node
+        # runs an independent replica (same design, different trajectory).
+        override = os.environ.get("MOHH_SEED", "").strip()
+        if override:
+            try:
+                seed = int(override)
+            except ValueError as error:
+                raise ValueError("MOHH_SEED must be an integer") from error
+            object.__setattr__(config, "seed", seed)
         if not is_canonical_search_moea(config.moea) and not _is_smoke_profile(value):
             raise ValueError(
                 "LLaMEA searches must use the canonical inner MOEA/D profile "
