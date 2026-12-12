@@ -8,7 +8,8 @@
 #
 # ixachi hardware is read from the cluster, never hardcoded beyond the
 # documented node shapes: nodo1-nodo8 have 52 cores (2 x 26-core Xeon Gold
-# 5320) and graphos1-graphos2 have 56 (Gold 5420+). Sizing derives from the
+# 5320), graphos1-graphos2 56 (2 x 28) and graphos3-graphos4 52 (2 x 26);
+# graphos1 and graphos3 report 2 threads per core. Sizing derives from the
 # allocation, so the same script runs on a laptop, a standard node or a big
 # one.
 

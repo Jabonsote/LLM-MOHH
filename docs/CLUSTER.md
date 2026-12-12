@@ -108,9 +108,22 @@ DRY_RUN=1 ...                               # print the sbatch commands
 
 ### Sizing jobs to the cluster (why not one core per task)
 
-ixachi has 12 nodes (632 cores): `nodo1`-`nodo8` with 52 cores each
-(2 x 26-core Xeon Gold 5320) and `graphos1`-`graphos4` with more. Requesting
-one core per independent task is the wrong model for the searches:
+ixachi has 12 nodes, **632 physical cores** (SLURM reports **796 CPUs**
+because graphos1 and graphos3 enable 2 threads per core). Verified with
+`sinfo -N -l` / `scontrol show nodes`:
+
+| Nodes | Physical cores | SLURM CPUs | Threads/core | RAM |
+|---|---|---|---|---|
+| nodo1-nodo8 | 52 each (2 x 26 Xeon Gold 5320) | 52 | 1 | 256 GB |
+| graphos1 | 56 (2 x 28) | 112 | 2 | ~1 TB |
+| graphos2 | 56 (2 x 28) | 112 | 2 | ~1 TB |
+| graphos3 | 52 (2 x 26) | 104 | 2 | ~515 GB |
+| graphos4 | 52 (2 x 26) | 52 | 1 | ~515 GB |
+
+SMT does not double throughput for CPU-bound pymoo work: count physical
+cores when comparing nodes, and prefer the 1-thread nodes (nodo1-8) for the
+wide final evaluation. Requesting one core per independent task is the
+wrong model for the searches:
 
 - **GE**: a generation is 50 candidates x 100 instances = 5000 independent
   MOEA tasks, but they feed ONE evolutionary process. One node with all its
