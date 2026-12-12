@@ -120,7 +120,7 @@ def _upgrade_legacy_state(value: Any, schema: str) -> dict[str, Any]:
         normalized = dict(search_config)
         if "variation_profile" in normalized:
             raise ValueError("legacy checkpoint cannot declare a variation profile")
-        normalized["variation_profile"] = "modern"
+        normalized["variation_profile"] = "morales-operator-distributions-v1"
         if schema == "ge-checkpoint-9":
             normalized["rejection_attempt_factor"] = 30
         if schema in {"ge-checkpoint-9", "ge-checkpoint-10"}:

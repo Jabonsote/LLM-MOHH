@@ -2,16 +2,17 @@
   "grammar": "grammars/morales-naturals.bnf",
   "search": {
     "population_size": 50,
-    "genome_length": 16,
+    "genome_length": 100,
     "generations": 30,
-    "tournament_size": 2,
+    "tournament_size": 3,
     "offspring_size": 50,
     "elite_size": 15,
     "crossover_probability": 1.0,
-    "mutation_probability": 0.0,
+    "mutation_probability": 0.01,
     "codon_values": 256,
     "reject_duplicate_phenotypes": false,
-    "workers": 0
+    "workers": 0,
+    "variation_profile": "morales-operator-distributions-v1"
   },
   "instances": [
     {
@@ -919,8 +920,8 @@
     "name": "moead",
     "parameters": {
       "population_size": 105,
+      "generations": 300,
       "direction_method": "energy",
-      "generations": 30,
       "neighbors": 10,
       "prob_neighbor_mating": 0.9,
       "mutation_enabled": false,

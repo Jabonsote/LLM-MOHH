@@ -39,6 +39,7 @@ __all__ = [
     "evaluate_final_frames",
     "evaluate_final_budget_series",
     "final_frame",
+    "buildable_frame_ids",
 ]
 
 
@@ -48,6 +49,26 @@ def final_frame(frame_id: str) -> FinalFrameSpec:
         return FINAL_FRAME_SPECS[frame_id]
     except KeyError as error:
         raise ValueError(f"unknown final comparison frame: {frame_id}") from error
+
+
+def buildable_frame_ids(
+    methods: frozenset[str] | set[str],
+) -> tuple[str, ...]:
+    """Return the frames whose required participant families are present.
+
+    A frame can be built when every *required* method of the frame (see
+    :data:`REQUIRED_FINAL_METHODS`) is declared; optional methods such as
+    ``ox``/``pbx``/``uobx`` never block a frame. For example a GE-only plan
+    (``ge`` plus the classics) builds ``ge_vs_classics`` but not the LLaMEA
+    frames, so publication can publish the buildable frames and skip the
+    rest instead of failing.
+    """
+    present = frozenset(methods)
+    return tuple(
+        frame_id
+        for frame_id, frame_methods in FRAME_METHODS.items()
+        if (frame_methods & REQUIRED_FINAL_METHODS) <= present
+    )
 
 
 def evaluate_final_frames(
@@ -62,11 +83,36 @@ def evaluate_final_frames(
     return MappingProxyType(results)
 
 
+def evaluate_buildable_final_frames(
+    observations: tuple[FinalObservation, ...],
+    plan: FinalEvaluationPlan | None = None,
+) -> Mapping[str, FinalFrameResult]:
+    """Score only the frames the observed methods can actually build.
+
+    Frames whose required participant families are absent (for example the
+    LLaMEA frames of a GE-only plan) are skipped instead of raising.
+    """
+    buildable = buildable_frame_ids({item.method for item in observations})
+    results = {
+        frame_id: evaluate_final_frame(observations, frame_id, plan=plan)
+        for frame_id in buildable
+    }
+    return MappingProxyType(results)
+
+
 def evaluate_final_budget_series(
     observations: tuple[FinalObservation, ...],
     plan: FinalEvaluationPlan | None = None,
+    *,
+    only_buildable: bool = False,
 ) -> Mapping[tuple[str, str], FinalFrameResult]:
-    """Evaluate each budget; a plan also requires its complete budget set."""
+    """Evaluate each budget; a plan also requires its complete budget set.
+
+    With ``only_buildable`` frames whose required participant families are
+    absent from the cohort are skipped (GE-only plans publish
+    ``ge_vs_classics`` only); the default keeps the strict all-frames
+    contract.
+    """
     if not observations:
         raise ValueError("at least one final observation is required")
     validate_final_budget_evidence(observations)
@@ -76,7 +122,11 @@ def evaluate_final_budget_series(
     results = {}
     for budget_id in sorted(observed_budgets):
         cohort = tuple(item for item in observations if item.budget_id == budget_id)
-        for frame_id, frame in evaluate_final_frames(cohort, plan=plan).items():
+        if only_buildable:
+            frames = evaluate_buildable_final_frames(cohort, plan=plan)
+        else:
+            frames = evaluate_final_frames(cohort, plan=plan)
+        for frame_id, frame in frames.items():
             results[(budget_id, frame_id)] = frame
     return MappingProxyType(results)
 

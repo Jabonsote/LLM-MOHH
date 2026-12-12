@@ -114,7 +114,7 @@ def test_ge_cli_publishes_and_resumes_generation_zero_checkpoint(
     assert verify_run(output)
 
 
-def test_resume_migrates_pre_profile_checkpoint_to_modern(
+def test_resume_migrates_pre_profile_checkpoint_to_morales(
     tmp_path, monkeypatch, capsys
 ):
     source = _create_interrupted(tmp_path, monkeypatch, capsys)
@@ -142,9 +142,10 @@ def test_resume_migrates_pre_profile_checkpoint_to_modern(
     from mohh.experiments.ge_resume_state import load_interrupted_run
 
     migrated = load_interrupted_run(source)
-    assert migrated.config.search.variation_profile == "modern"
+    morales = "morales-operator-distributions-v1"
+    assert migrated.config.search.variation_profile == morales
     assert migrated.snapshot.search_config is not None
-    assert migrated.snapshot.search_config.variation_profile == "modern"
+    assert migrated.snapshot.search_config.variation_profile == morales
     assert migrated.source_experiment_id == source_id
 
     output = tmp_path / "legacy-resumed"
@@ -155,7 +156,7 @@ def test_resume_migrates_pre_profile_checkpoint_to_modern(
         json.loads((output / "config.resolved.json").read_text())["search"][
             "variation_profile"
         ]
-        == "modern"
+        == "morales-operator-distributions-v1"
     )
 
 

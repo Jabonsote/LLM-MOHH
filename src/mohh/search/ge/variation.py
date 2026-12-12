@@ -4,8 +4,8 @@ import random
 
 import numpy as np
 
-from mohh.grammar import Grammar, map_genome
-from mohh.search.ge.configuration import VARIATION_PROFILES
+from mohh.grammar import Grammar
+from mohh.search.ge.configuration import VARIATION_PROFILES, map_genome_for_profile
 from mohh.search.ge.core import Individual
 from mohh.search.ge.morales_variation import bit_flip_mutation, k_point_crossover
 from mohh.search.ge.operators import mutate_genome, one_point_crossover
@@ -50,7 +50,14 @@ def make_children(
             child_count,
             rng,
         )
-        return _individuals(grammar, genomes, codon_values, generation, offspring_index)
+        return _individuals(
+            grammar,
+            genomes,
+            codon_values,
+            generation,
+            offspring_index,
+            variation_profile,
+        )
     genomes = _cross(parents, crossover_probability, codon_values, rng)
     mutated = tuple(
         mutate_genome(
@@ -61,7 +68,9 @@ def make_children(
         )
         for genome in genomes[:child_count]
     )
-    return _individuals(grammar, mutated, codon_values, generation, offspring_index)
+    return _individuals(
+        grammar, mutated, codon_values, generation, offspring_index, variation_profile
+    )
 
 
 def _individuals(
@@ -70,11 +79,14 @@ def _individuals(
     codon_values: int,
     generation: int,
     offspring_index: int,
+    variation_profile: str = "modern",
 ) -> tuple[Individual, ...]:
     return tuple(
         Individual(
             genome,
-            map_genome(grammar, genome),
+            map_genome_for_profile(
+                grammar, genome, variation_profile=variation_profile
+            ),
             codon_values=codon_values,
             candidate_id=(
                 f"generation:{generation}:offspring:{offspring_index + offset}"

@@ -23,7 +23,7 @@ LEGACY_CHECKPOINTS = {
 def verify_legacy_run_documents(
     directory: Path, checkpoint_path: Path, document: dict[str, Any]
 ) -> dict[str, Any] | None:
-    """Validate pre-profile configs and return their explicit modern migration."""
+    """Validate pre-profile configs and return their explicit Morales migration."""
     if not _verified_legacy_checkpoint(checkpoint_path, document):
         return None
     return _migrate_legacy_configuration(directory, document)
@@ -77,12 +77,13 @@ def _migrate_legacy_configuration(
         effective = GEExperimentConfig.from_resolved(raw)
         normalized = effective.resolved(grammar_hash)
         search = raw.get("search")
+        morales = "morales-operator-distributions-v1"
         if (
             not isinstance(search, dict)
-            or search.get("variation_profile", "modern") != "modern"
+            or search.get("variation_profile", morales) != morales
         ):
             return None
-        if normalized["search"] != {**search, "variation_profile": "modern"}:
+        if normalized["search"] != {**search, "variation_profile": morales}:
             return None
         registry = default_problem_registry()
         for instance in effective.instances:

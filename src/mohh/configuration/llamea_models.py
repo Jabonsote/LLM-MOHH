@@ -38,6 +38,12 @@ from mohh.configuration.llamea_validation import (
     validate_strong_priors as _validate_strong_priors,
 )
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.search_moea_profile import (
+    is_canonical_search_moea,
+)
+from mohh.configuration.search_moea_profile import (
+    is_smoke_profile as _is_smoke_profile,
+)
 from mohh.data.dataset_sampling import DatasetSelection, select_instances
 from mohh.infrastructure.sandbox import SandboxPolicy
 from mohh.search.llamea.generation_config import LlmGenerationConfig
@@ -85,11 +91,19 @@ class LLaMEAExperimentConfig:
         """Parse a strict JSON object and reject unsupported settings."""
         validate_experiment_fields(value)
         try:
-            return cls(**parse_experiment_fields(value))
+            config = cls(**parse_experiment_fields(value))
         except TypeError as error:
             raise ValueError(
                 "LLaMEA experiment configuration values are invalid"
             ) from error
+        object.__setattr__(config, "_smoke_profile", _is_smoke_profile(value))
+        if not is_canonical_search_moea(config.moea) and not _is_smoke_profile(value):
+            raise ValueError(
+                "LLaMEA searches must use the canonical inner MOEA/D profile "
+                "(population 105, generations 300, Riesz-energy, no mutation); "
+                "see mohh.configuration.search_moea_profile"
+            )
+        return config
 
     def read_initial_source(self, configuration_directory: Path) -> bytes:
         """Read the initial operator source without allowing path traversal."""
@@ -130,6 +144,7 @@ class LLaMEAExperimentConfig:
                 "dataset_split": self.dataset_split,
             },
             "initial_source": self.initial_source_path,
+            **({"profile": "smoke"} if getattr(self, "_smoke_profile", False) else {}),
             "strong_priors": list(self.strong_priors),
             "dataset": self.dataset_selection.to_mapping(),
             "seed": self.seed,

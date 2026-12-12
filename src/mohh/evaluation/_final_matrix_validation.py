@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from mohh.evaluation._final_cell_validation import all_methods
-from mohh.evaluation.final_contracts import REQUIRED_FINAL_METHODS
+from mohh.evaluation.final_contracts import FRAME_METHODS, REQUIRED_FINAL_METHODS
 from mohh.evaluation.final_plan_contracts import FinalEvaluationCell
 
 CellIdentity = TypeVar("CellIdentity")
@@ -17,8 +17,15 @@ def validate_matrix(cells: tuple[FinalEvaluationCell, ...]) -> None:
     if len({candidate for candidate, _ in candidate_pairs}) != len(candidate_pairs):
         raise ValueError("candidate IDs must identify one method each")
     methods = {cell.method for cell in cells}
-    if not REQUIRED_FINAL_METHODS <= methods:
-        raise ValueError("plan must include every required final-frame method")
+    # At least one frame must be buildable from the declared methods (e.g. a
+    # GE-only plan builds ``ge_vs_classics``); frames whose required families
+    # are absent are skipped at publication instead of failing the plan.
+    buildable = any(
+        (frame_methods & REQUIRED_FINAL_METHODS) <= methods
+        for frame_methods in FRAME_METHODS.values()
+    )
+    if not buildable:
+        raise ValueError("plan must include every required method of a final frame")
     if not methods <= all_methods():
         raise ValueError("plan declares an unknown final-frame method")
 

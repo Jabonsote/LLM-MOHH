@@ -10,11 +10,11 @@
     "cardinality": 105,
     "seed": 1,
     "energy_dimension_rule": "s = 2 * n_obj",
-    "zero_weight_epsilon": 1e-6
+    "zero_weight_epsilon": 1e-06
   },
   "decomposition": {
     "method": "asf",
-    "zero_weight_epsilon": 1e-6
+    "zero_weight_epsilon": 1e-06
   },
   "neighbors": 10,
   "prob_neighbor_mating": 0.9,
@@ -25,7 +25,39 @@
   },
   "final_experiment": {
     "n_experiments": 31,
-    "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+    ]
   },
   "final_budgets": {
     "nominal-evaluations-10k": 10500,
@@ -42,5 +74,107 @@
     "llamea": {
       "iterations": 1500
     }
+  },
+  "search_moea": {
+    "profile_id": "search-moead-riesz-energy-v1",
+    "algorithm": "moead",
+    "population_size": 105,
+    "generations": 300,
+    "reference_directions": "riesz_energy (cardinality 105, seed 1, s = 2*n_obj)",
+    "neighbors": 10,
+    "prob_neighbor_mating": 0.9,
+    "crossover_probability": 1.0,
+    "mutation": {
+      "enabled": false,
+      "probability": 0.0
+    },
+    "immutable": true,
+    "note": "Global inner MOEA for GE and LLaMEA searches: one independent execution per train instance per candidate operator."
+  },
+  "final_evaluation": {
+    "profile_id": "canonical-final-evaluation-v1",
+    "solvers": [
+      "moead",
+      "nsga2",
+      "smsemoa",
+      "rvea",
+      "nsga3"
+    ],
+    "n_experiments": 31,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+    ],
+    "budgets": {
+      "nominal-evaluations-10k": 10500,
+      "nominal-evaluations-30k": 31500,
+      "nominal-evaluations-50k": 52500
+    },
+    "checkpoint_generations": {
+      "nominal-evaluations-10k": 100,
+      "nominal-evaluations-30k": 300,
+      "nominal-evaluations-50k": 500
+    },
+    "population_size": 105,
+    "generations": 500,
+    "reference_directions": {
+      "method": "riesz_energy",
+      "cardinality": 105,
+      "seed": 1,
+      "energy_dimension_rule": "s = 2 * n_obj",
+      "zero_weight_epsilon": 1e-06,
+      "applies_to": [
+        "moead",
+        "nsga3",
+        "rvea"
+      ],
+      "note": "MOEA/D pins direction_method=energy; NSGA-III/RVEA resolve the same Riesz-energy directions (105 points, seed 1) at run time because the direction matrix shape depends on n_obj, unknown at config time."
+    },
+    "mutation": {
+      "id": "none",
+      "probability": 0.0
+    },
+    "crossover_probability": 1.0,
+    "classical_operators": [
+      "cx",
+      "pmx",
+      "ox"
+    ],
+    "frames": [
+      "ge_vs_classics",
+      "llamea_vs_classics",
+      "llamea_vs_ge"
+    ],
+    "immutable": true,
+    "fairness": "Shared nominal budgets checkpoint at budget//population generations (100/300/500 at population 105), so population_size =105 is REQUIRED for every solver and generations>=500 captures all checkpoints; pymoo defaults (e.g. NSGA-II pop 100) would misalign generations per budget. Same nominal budget for all solvers is the fairness contract."
   }
 }

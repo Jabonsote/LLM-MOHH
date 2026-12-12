@@ -4,7 +4,8 @@ from collections.abc import Callable
 
 import numpy as np
 
-from mohh.grammar import Grammar, MappingResult, map_genome
+from mohh.grammar import Grammar, MappingResult
+from mohh.search.ge.configuration import map_genome_for_profile
 
 
 def sample_initial_mappings(
@@ -17,6 +18,7 @@ def sample_initial_mappings(
     rejection_attempt_factor: int,
     reject_duplicate_phenotypes: bool,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None,
+    variation_profile: str = "modern",
 ) -> list[tuple[tuple[int, ...], MappingResult]]:
     """Collect valid genomes, rejecting duplicates and functional failures."""
     validate_dimensions(size, genome_length, codon_values)
@@ -29,7 +31,9 @@ def sample_initial_mappings(
         genome = tuple(
             int(value) for value in rng.integers(0, codon_values, genome_length)
         )
-        mapping = map_genome(grammar, genome)
+        mapping = map_genome_for_profile(
+            grammar, genome, variation_profile=variation_profile
+        )
         if _rejected(
             mapping, phenotypes, reject_duplicate_phenotypes, candidate_validator
         ):

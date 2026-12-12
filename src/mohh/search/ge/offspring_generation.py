@@ -63,7 +63,12 @@ def generate_offspring(
     parent_duplicates = 0
     while len(children) < config.offspring_size and attempts < max_attempts:
         attempts += 1
-        pair = tournament_pair(population, size=config.tournament_size, rng=rng)
+        pair = tournament_pair(
+            population,
+            size=config.tournament_size,
+            rng=rng,
+            variation_profile=config.variation_profile,
+        )
         siblings = make_children(
             grammar,
             pair,

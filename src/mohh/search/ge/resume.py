@@ -3,7 +3,8 @@
 import math
 from collections.abc import Callable
 
-from mohh.grammar import Grammar, fingerprint_grammar, map_genome
+from mohh.grammar import Grammar, fingerprint_grammar
+from mohh.search.ge.configuration import map_genome_for_profile
 from mohh.search.ge.contracts import (
     Evaluator,
     GenerationObserver,
@@ -62,7 +63,11 @@ def resume_ge(
 def _validate_snapshot(
     grammar: Grammar, snapshot: GEGenerationSnapshot, config: GESearchConfig
 ) -> None:
-    if len(snapshot.population) != config.population_size:
+    if snapshot.generation == 0:
+        expected_size = config.population_size
+    else:
+        expected_size = config.effective_elite_size() + config.offspring_size
+    if len(snapshot.population) != expected_size:
         raise ValueError(
             "snapshot population size must match the configured population"
         )
@@ -87,7 +92,9 @@ def _validate_individual(
         raise ValueError("snapshot individual codon values do not match the config")
     if individual.mapping.genome != individual.genome:
         raise ValueError("snapshot mapping does not match its genome")
-    if individual.mapping != map_genome(grammar, individual.genome):
+    if individual.mapping != map_genome_for_profile(
+        grammar, individual.genome, variation_profile=config.variation_profile
+    ):
         raise ValueError("snapshot mapping does not match the configured grammar")
     if individual.fitness is None or not math.isfinite(individual.fitness):
         raise ValueError("snapshot population must contain finite fitness values")

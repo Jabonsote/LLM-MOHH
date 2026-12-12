@@ -24,6 +24,7 @@ def _configuration(tmp_path):
     grammar.write_text("<start> ::= cx | pmx | ox\n", encoding="utf-8")
     config = {
         "grammar": "grammar.bnf",
+        "profile": "smoke",
         "search": {
             "population_size": 2,
             "genome_length": 2,

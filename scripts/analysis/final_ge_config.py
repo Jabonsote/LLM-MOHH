@@ -7,9 +7,17 @@ a final-evaluation config that the strict parser accepts. Use it right after
 the GE search in the same job, so the final evaluation consumes the operator
 that GE actually produced.
 
+Evaluators, repetitions and budgets come from the canonical immutable
+final-evaluation profile (``mohh.moea.profile``): the five solvers
+MOEA/D, NSGA-II, SMS-EMOA, RVEA and NSGA-III at population 105 with 500
+generations, mutation off and crossover probability 1.0; 31 repetitions
+with seeds 0..30; budgets 10500/31500/52500 (checkpoint generations
+100/300/500 at population 105). ``--repetitions``/``--first-seed`` override
+the canonical repetition count/start but default to the canonical values.
+
 Usage:
     uv run python scripts/analysis/final_ge_config.py <ge_run_dir> \
-        --output final.json [--instances N] [--repetitions 3] [--workers 0]
+        --output final.json [--instances N] [--workers 0]
 """
 
 from __future__ import annotations
@@ -17,6 +25,15 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+
+from mohh.moea.profile import (
+    FINAL_N_EXPERIMENTS,
+    FINAL_PROFILE_ID,
+    FINAL_SEEDS,
+    canonical_final_budgets_payload,
+    canonical_final_evaluators,
+    canonical_final_repetitions,
+)
 
 
 def _best_operator(run_dir: Path, representative: str) -> str:
@@ -40,8 +57,18 @@ def main() -> None:
     parser.add_argument("ge_run_dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--instances", type=int, default=5)
-    parser.add_argument("--repetitions", type=int, default=3)
-    parser.add_argument("--first-seed", type=int, default=1000)
+    parser.add_argument(
+        "--repetitions",
+        type=int,
+        default=FINAL_N_EXPERIMENTS,
+        help=f"repetitions per cell (canonical default: {FINAL_N_EXPERIMENTS})",
+    )
+    parser.add_argument(
+        "--first-seed",
+        type=int,
+        default=FINAL_SEEDS[0],
+        help=f"seed of repetition 0 (canonical default: {FINAL_SEEDS[0]})",
+    )
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--representative", default="Best")
     parser.add_argument("--dataset-root", default=".")
@@ -85,29 +112,17 @@ def main() -> None:
                 "operator_artifact_id": "trusted-classical-ox-v1",
             },
         ],
-        "evaluators": [
-            {
-                "evaluator_moea_id": "moead",
-                "parameters": {"neighbors": 10, "generations": 500},
-                "mutation_id": "none",
-                "mutation_probability": 0,
-                "crossover_probability": 1.0,
-            }
-        ],
-        "repetitions": [
-            {"repetition": index, "seed": args.first_seed + index}
-            for index in range(args.repetitions)
-        ],
-        "budgets": [
-            {"budget_id": "nominal-evaluations-10k", "evaluations": 10_500},
-            {"budget_id": "nominal-evaluations-30k", "evaluations": 31_500},
-            {"budget_id": "nominal-evaluations-50k", "evaluations": 52_500},
-        ],
+        "evaluators": canonical_final_evaluators(),
+        "repetitions": canonical_final_repetitions(
+            first_seed=args.first_seed, repetitions=args.repetitions
+        ),
+        "budgets": canonical_final_budgets_payload(),
         "sampling_configuration_id": "morales-random-keys-seeded-v1",
         "paired_initial_population": True,
         "workers": args.workers,
         "provenance": {
             "campaign": "ge-then-final-single-job",
+            "final_profile": FINAL_PROFILE_ID,
             "ge_run_dir": str(args.ge_run_dir.resolve()),
             "ge_representative": args.representative,
         },

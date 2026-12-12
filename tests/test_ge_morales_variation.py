@@ -72,8 +72,11 @@ def test_crossover_accepts_consumption_beyond_genome_length_after_wrapping():
 
 
 def test_crossover_rejects_unavailable_cut_and_unsupported_k_points():
-    with pytest.raises(ValueError, match="permit a cut"):
-        k_point_crossover((1, 2, 3), (4, 5, 6), (2,), rng=random.Random(1))
+    # Active length <= 2 has no cut range: parents are returned unchanged.
+    assert k_point_crossover((1, 2, 3), (4, 5, 6), (2,), rng=random.Random(1)) == (
+        (1, 2, 3),
+        (4, 5, 6),
+    )
     with pytest.raises(ValueError, match="k_points"):
         k_point_crossover(
             (1, 2, 3, 4),

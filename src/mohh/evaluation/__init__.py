@@ -17,6 +17,7 @@ from mohh.evaluation.final import (
     FinalMedianFront,
     FinalObservation,
     FinalScore,
+    buildable_frame_ids,
     evaluate_final_budget_series,
     evaluate_final_frame,
     evaluate_final_frames,
@@ -67,4 +68,5 @@ __all__ = [
     "evaluate_final_frames",
     "evaluate_final_budget_series",
     "evaluate_final_frame",
+    "buildable_frame_ids",
 ]

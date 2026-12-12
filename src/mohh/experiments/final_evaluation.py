@@ -76,10 +76,22 @@ def publish_final_evaluation_series(
     frames: Mapping[tuple[str, str], FinalFrameResult],
     *,
     plan: FinalEvaluationPlan | None = None,
+    allow_missing_frames: bool = False,
 ) -> tuple[dict[str, Any], ...]:
-    """Persist budget-specific frames while retaining one raw observation set."""
-    expected = evaluate_final_budget_series(observations, plan=plan)
-    if set(frames) != set(expected):
+    """Persist budget-specific frames while retaining one raw observation set.
+
+    By default the supplied frames must cover every frame of every budget.
+    With ``allow_missing_frames`` a plan may publish only the frames its
+    declared methods can build (for example a GE-only plan publishes
+    ``ge_vs_classics`` and skips the LLaMEA frames); supplied frames are
+    still verified against the raw observations.
+    """
+    expected = evaluate_final_budget_series(
+        observations, plan=plan, only_buildable=allow_missing_frames
+    )
+    if allow_missing_frames and not set(frames) <= set(expected):
+        raise ValueError("frame series does not match raw budget cohorts")
+    if not allow_missing_frames and set(frames) != set(expected):
         raise ValueError("frame series does not match raw budget cohorts")
     for key, frame in frames.items():
         if final_frame_payload(frame, "") != final_frame_payload(expected[key], ""):

@@ -681,7 +681,7 @@ class _StatefulEvaluator:
         ({"mutation_probability": 0.25}, "search configuration"),
         ({"rejection_attempt_factor": 31}, "search configuration"),
         (
-            {"variation_profile": "morales-operator-distributions-v1"},
+            {"variation_profile": "modern"},
             "search configuration",
         ),
     ],

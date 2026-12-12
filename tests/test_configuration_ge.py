@@ -22,6 +22,7 @@ def _mapping():
         ],
         "moea": {"name": "moead", "parameters": {"generations": 1}},
         "evaluation": {"context_id": "smoke"},
+        "profile": "smoke",
         "seed": 7,
     }
 

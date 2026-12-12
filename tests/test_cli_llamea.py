@@ -14,6 +14,7 @@ from mohh.cli.parser import build_parser
 def _configuration() -> dict[str, object]:
     return {
         "schema_version": "llamea-experiment-1",
+        "profile": "smoke",
         "search": {"iterations": 2, "accept_equal": False, "generation_retries": 1},
         "generation": {
             "provider": "ollama",

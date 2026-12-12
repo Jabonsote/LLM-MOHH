@@ -5,6 +5,10 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.search_moea_profile import (
+    is_canonical_search_moea,
+    is_smoke_profile,
+)
 from mohh.core.identity import config_id
 from mohh.data.dataset_sampling import DatasetSelection, select_instances
 from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
@@ -48,7 +52,21 @@ class GEExperimentConfig:
         grammar, search, instances, moea, context_id, seed, selection = (
             parse_configuration(value)
         )
-        return cls(
+        morales = "morales-operator-distributions-v1"
+        if search.variation_profile != morales and not is_smoke_profile(value):
+            raise ValueError(
+                "GE searches must use the Morales variation profile "
+                "(K-point crossover k=2, BitFlip mutation); "
+                "see mohh.search.ge.morales_variation"
+            )
+        if not is_canonical_search_moea(moea) and not is_smoke_profile(value):
+            raise ValueError(
+                "GE searches must use the canonical inner MOEA/D profile "
+                "(population 105, generations 300, Riesz-energy, no mutation); "
+                "see mohh.configuration.search_moea_profile, or mark the "
+                "config explicitly with \"profile\": \"smoke\" for tests"
+            )
+        config = cls(
             grammar,
             search,
             tuple(GEInstanceConfig(*instance) for instance in instances),
@@ -57,6 +75,8 @@ class GEExperimentConfig:
             seed,
             selection,
         )
+        object.__setattr__(config, "_smoke_profile", is_smoke_profile(value))
+        return config
 
     @classmethod
     def from_resolved(cls, value: Mapping[str, Any]) -> "GEExperimentConfig":
@@ -79,6 +99,7 @@ class GEExperimentConfig:
                 "moea": value.get("moea"),
                 "evaluation": value.get("evaluation"),
                 "seed": value.get("seed"),
+                "profile": value.get("profile"),
             }
         )
 
@@ -115,6 +136,7 @@ class GEExperimentConfig:
             "moea": {"name": self.moea.name, "parameters": effective_parameters},
             "evaluation": {"context_id": self.context_id},
             "seed": self.seed,
+            **({"profile": "smoke"} if getattr(self, "_smoke_profile", False) else {}),
         }
         if self.moea.name == "moead":
             resolved["moead_profile"] = moead_profile_payload()

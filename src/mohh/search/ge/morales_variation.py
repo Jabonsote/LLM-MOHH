@@ -35,12 +35,11 @@ def k_point_crossover(
     """
     _validate_crossover_inputs(first, second, active_lengths, rng, k_points)
     max_active_length = max(active_lengths)
-    try:
-        second_cut = rng.sample(range(2, max_active_length), k=1)[0]
-    except ValueError as error:
-        raise ValueError(
-            "maximum active length must permit a cut in range(2, max_active_length)"
-        ) from error
+    if max_active_length <= 2:
+        # No cut range exists (tiny smoke genomes): the pinned loop swaps
+        # nothing, so children are plain parent copies -- never an error.
+        return tuple(first), tuple(second)
+    second_cut = rng.sample(range(2, max_active_length), k=1)[0]
 
     child_one = list(first)
     child_two = list(second)

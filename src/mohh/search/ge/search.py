@@ -34,6 +34,7 @@ def run_ge(
         rejection_attempt_factor=config.rejection_attempt_factor,
         reject_duplicate_phenotypes=config.reject_duplicate_phenotypes,
         candidate_validator=candidate_validator,
+        variation_profile=config.variation_profile,
     )
     population, evaluations = _evaluate(population, evaluate)
     if on_generation is not None:
@@ -101,7 +102,11 @@ def _continue_ge(
         )
         evaluated_parents = evaluated_cohort[: len(population)]
         evaluated_children = evaluated_cohort[len(population) :]
-        population = replace(evaluated_parents, evaluated_children)
+        population = replace(
+            evaluated_parents,
+            evaluated_children,
+            elite_size=config.effective_elite_size(),
+        )
         evaluations += evaluated_count
         if on_generation is not None:
             on_generation(

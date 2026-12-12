@@ -193,3 +193,38 @@ Saving is incremental, not generation-only:
 
 So a long run is inspectable/reanudable at any moment: tail
 `progress.txt`, count `candidates/`, and resume from the last checkpoint.
+
+
+## 10. Canonical final-evaluation profile (immutable)
+
+The final evaluation is fixed by one immutable profile
+(`canonical-final-evaluation-v1`, `src/mohh/moea/profile.py`); configs are
+generated from it, never hand-tuned per run:
+
+- **Solvers:** MOEA/D, NSGA-II, SMS-EMOA, RVEA, NSGA-III.
+- **Repetitions:** 31 per instance/operator/solver, seeds 0..30.
+- **Budgets:** 10k/30k/50k nominal evaluations = 10500/31500/52500, captured
+  at generations 100/300/500.
+- **Population 105 for every solver, 500 generations.** Checkpoints are
+  generation boundaries (`budget // population_size`), so population 105 is
+  *required* for budget alignment: every solver then checkpoints at the same
+  generations (100/300/500) with identical front sizes. pymoo defaults
+  (NSGA-II/SMS-EMOA pop 100, NSGA-III/RVEA derived from their reference
+  directions) would misalign generations per budget -- a smaller default
+  population silently buys extra generations. Same nominal budget for all is
+  the fairness contract, and 500 generations is the minimum that captures
+  all three checkpoints.
+- **Reference directions:** Riesz energy, cardinality 105, seed 1,
+  `s = 2 * n_obj` -- shared by MOEA/D (`direction_method=energy`), NSGA-III
+  and RVEA (resolved at run time, since the direction matrix shape depends
+  on the objective count).
+- **Variation:** mutation off (`none`, probability 0) and crossover
+  probability 1.0 for every solver, so only the candidate operator varies.
+- **Operators:** GE (plus LLaMEA when present) against Chip-and-Salsa
+  classics `cx`, `pmx`, `ox`. Frames: `ge_vs_classics`,
+  `llamea_vs_classics`, `llamea_vs_ge` (the LLaMEA frames publish only when
+  an LLaMEA candidate exists; GE-only runs publish `ge_vs_classics`).
+
+`scripts/analysis/final_ge_config.py` builds configs from this profile
+(`--repetitions`/`--first-seed` still override the canonical 31 / seed 0);
+`configs/moead-profile.json` mirrors it in the `final_evaluation` block.

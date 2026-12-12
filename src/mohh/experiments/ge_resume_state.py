@@ -102,11 +102,14 @@ def _load_configuration(
 
 
 def _migrate_legacy_search_profile(value: dict[str, Any]) -> dict[str, Any]:
-    """Migrate a resolved search config without a profile to the modern default."""
+    """Migrate a resolved search config without a profile to the Morales default."""
     migrated = dict(value)
     search = migrated.get("search")
     if isinstance(search, dict) and "variation_profile" not in search:
-        migrated["search"] = {**search, "variation_profile": "modern"}
+        migrated["search"] = {
+            **search,
+            "variation_profile": "morales-operator-distributions-v1",
+        }
     return migrated
 
 

@@ -20,11 +20,17 @@ def matches_budget(
     if not isinstance(search, dict):
         return False
     expected_config = GESearchConfig(**search)
+    if state.generation == 0:
+        expected_size = expected_config.population_size
+    else:
+        expected_size = (
+            expected_config.effective_elite_size() + expected_config.offspring_size
+        )
     return bool(
         state.search_config == expected_config
         and type(result.get("generations")) is int
         and state.generation == search.get("generations")
-        and len(state.population) == search.get("population_size")
+        and len(state.population) == expected_size
         and result.get("generations") == state.generation
         and type(result.get("objective_evaluations")) is int
         and result.get("objective_evaluations")

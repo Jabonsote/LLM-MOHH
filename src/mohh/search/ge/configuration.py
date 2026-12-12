@@ -3,6 +3,7 @@
 import math
 from dataclasses import dataclass
 
+from mohh.grammar import Grammar, MappingResult, map_genome, map_genome_morales
 from mohh.moea.profile import (
     GE_GENERATIONS,
     GE_OFFSPRING_SIZE,
@@ -12,21 +13,55 @@ from mohh.moea.profile import (
 
 VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
 
+MORALES_VARIATION_PROFILE = "morales-operator-distributions-v1"
+# Morales production mapping limits: no wraps, depth 90 (see mapping_morales).
+MORALES_MAX_WRAPS = 0
+MORALES_MAX_DEPTH = 90
+
+
+def is_morales_profile(variation_profile: str) -> bool:
+    """Return whether a variation profile selects Morales-fidelity mapping."""
+    return variation_profile == MORALES_VARIATION_PROFILE
+
+
+def map_genome_for_profile(
+    grammar: Grammar,
+    genome: tuple[int, ...],
+    *,
+    variation_profile: str,
+) -> MappingResult:
+    """Map a genome with the mapper selected by the variation profile.
+
+    The Morales profile uses the exact Morales mapper with
+    ``max_wraps=0`` and ``max_depth=90``; any other profile keeps the
+    bounded default mapper. This is the single wiring point for the
+    profile-aware mapper so initialization, offspring mapping, and resume
+    validation cannot drift apart.
+    """
+    if is_morales_profile(variation_profile):
+        return map_genome_morales(
+            grammar,
+            genome,
+            max_wraps=MORALES_MAX_WRAPS,
+            max_depth=MORALES_MAX_DEPTH,
+        )
+    return map_genome(grammar, genome)
+
 
 @dataclass(frozen=True)
 class GESearchConfig:
     population_size: int = GE_POPULATION_SIZE
     genome_length: int = 16
     generations: int = GE_GENERATIONS
-    tournament_size: int = 2
+    tournament_size: int = 3
     offspring_size: int = GE_OFFSPRING_SIZE
     elite_size: int | None = None
     crossover_probability: float = 1.0
-    mutation_probability: float = 0.05
+    mutation_probability: float = 0.01
     codon_values: int = 256
     rejection_attempt_factor: int = 30
     reject_duplicate_phenotypes: bool = True
-    variation_profile: str = "modern"
+    variation_profile: str = "morales-operator-distributions-v1"
     workers: int = 0
 
     def __post_init__(self) -> None:
@@ -96,8 +131,5 @@ def _validate_probabilities(config: GESearchConfig) -> None:
 
 
 def _validate_selection(config: GESearchConfig) -> None:
-    if (
-        type(config.tournament_size) is not int
-        or not 1 <= config.tournament_size <= config.population_size
-    ):
-        raise ValueError("tournament size must fit the population")
+    if type(config.tournament_size) is not int or config.tournament_size < 1:
+        raise ValueError("tournament size must be a positive integer")

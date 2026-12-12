@@ -27,7 +27,7 @@ EXPECTED_FIELDS = {
     "feedback",
     "sandbox",
 }
-OPTIONAL_FIELDS = {"strong_priors", "dataset"}
+OPTIONAL_FIELDS = {"strong_priors", "dataset", "profile"}
 SCHEMA = "llamea-experiment-1"
 
 

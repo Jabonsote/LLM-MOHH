@@ -5597,9 +5597,13 @@
   "moea": {
     "name": "moead",
     "parameters": {
-      "partitions": 5,
-      "neighbors": 3,
-      "generations": 5
+      "population_size": 105,
+      "generations": 300,
+      "direction_method": "energy",
+      "neighbors": 10,
+      "prob_neighbor_mating": 0.9,
+      "mutation_enabled": false,
+      "mutation_probability": 0.0
     }
   },
   "evaluation": {

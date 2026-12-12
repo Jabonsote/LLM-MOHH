@@ -1,5 +1,6 @@
 {
   "schema_version": "llamea-experiment-1",
+  "profile": "smoke",
   "search": {
     "iterations": 1,
     "accept_equal": false,

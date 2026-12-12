@@ -13,6 +13,7 @@ from mohh.configuration.llamea import (
 def _config():
     return {
         "schema_version": "llamea-experiment-1",
+        "profile": "smoke",
         "search": {"iterations": 2, "accept_equal": False, "generation_retries": 1},
         "generation": {
             "provider": "ollama",

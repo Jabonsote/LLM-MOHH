@@ -42,6 +42,7 @@ def initialize(
     rejection_attempt_factor: int = 30,
     reject_duplicate_phenotypes: bool = True,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
+    variation_profile: str = "modern",
 ) -> tuple[Individual, ...]:
     samples = sample_initial_mappings(
         grammar,
@@ -52,6 +53,7 @@ def initialize(
         rejection_attempt_factor=rejection_attempt_factor,
         reject_duplicate_phenotypes=reject_duplicate_phenotypes,
         candidate_validator=candidate_validator,
+        variation_profile=variation_profile,
     )
     return tuple(
         Individual(
@@ -67,8 +69,9 @@ def initialize(
 def tournament(
     population: tuple[Individual, ...], *, size: int, rng: np.random.Generator
 ) -> Individual:
-    if not population or type(size) is not int or size < 1 or size > len(population):
+    if not population or type(size) is not int or size < 1:
         raise ValueError("invalid tournament population or size")
+    size = min(size, len(population))
     indexes = rng.choice(len(population), size=size, replace=False)
     candidates = [population[int(index)] for index in indexes]
     if any(item.fitness is None for item in candidates):
@@ -77,10 +80,26 @@ def tournament(
 
 
 def tournament_pair(
-    population: tuple[Individual, ...], *, size: int, rng: np.random.Generator
+    population: tuple[Individual, ...],
+    *,
+    size: int,
+    rng: np.random.Generator,
+    variation_profile: str = "modern",
 ) -> tuple[Individual, Individual]:
-    """Select two distinct parents using independent tournament samples."""
+    """Select two distinct parents using independent tournament samples.
+
+    The Morales profile re-draws the full second tournament until its
+    winner differs from the first parent (the pinned source's rejection
+    loop); the pool size stays capped at ``min(size, len(population))``
+    so tiny populations cannot stall the redraw. Other profiles keep the
+    historical exclude-first-from-pool selection.
+    """
     first = tournament(population, size=size, rng=rng)
+    if variation_profile == "morales-operator-distributions-v1":
+        second = tournament(population, size=size, rng=rng)
+        while second.candidate_id == first.candidate_id:
+            second = tournament(population, size=size, rng=rng)
+        return first, second
     remaining = tuple(
         item for item in population if item.candidate_id != first.candidate_id
     )
@@ -89,11 +108,27 @@ def tournament_pair(
 
 
 def replace(
-    parents: tuple[Individual, ...], children: tuple[Individual, ...]
+    parents: tuple[Individual, ...],
+    children: tuple[Individual, ...],
+    *,
+    elite_size: int = 0,
 ) -> tuple[Individual, ...]:
+    """Survival: the best ``elite_size`` parents are kept unconditionally.
+
+    Morales kept the elite side of the population unconditionally and
+    appended the offspring (transient N + offspring, then back to N).
+    The accepted deviation here is generating a full population of new
+    children each generation, so the elite is preserved externally:
+    best ``elite_size`` parents + all children, sorted by fitness.
+    With ``elite_size=0`` this is the plain (mu+lambda) truncation.
+    """
     if len(children) > len(parents):
         raise ValueError("children cannot exceed parent population size")
-    survivors = sorted(parents, key=_fitness_key)[: len(parents) - len(children)]
+    ranked_parents = sorted(parents, key=_fitness_key)
+    if elite_size:
+        survivors = ranked_parents[:elite_size]
+    else:
+        survivors = ranked_parents[: len(parents) - len(children)]
     return tuple(sorted((*survivors, *children), key=_fitness_key))
 
 
