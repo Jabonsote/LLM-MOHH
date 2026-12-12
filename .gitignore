@@ -70,8 +70,7 @@ credentials/
 /benchmarks/
 
 # Experimentos rápidos locales (no versionar)
-/fast/*
-!/fast/CONFIGURATION_END_TO_END.md
+/fast/
 
 # Cobertura y artefactos de herramientas
 /.artifacts/
