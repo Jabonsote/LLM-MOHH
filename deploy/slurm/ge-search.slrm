@@ -1,47 +1,58 @@
 #!/bin/bash
 #
-# Grammatical-evolution operator search on the cluster.
+# Grammatical-evolution operator search on ixachi.
+#
+# One evolutionary process runs on ONE node; its (candidate x instance) MOEA
+# evaluations fill every assigned core (workers: 0 in the config resolves to
+# the allocation). Independent replicas are separate jobs with MOHH_SEED.
 #
 # Usage:
-#   CONFIG=configs/ge/long-run.json \
-#   OUTPUT=results/ge-search \
+#   CONFIG=configs/train-100-ge.json OUTPUT=results/ge-search \
 #   sbatch deploy/slurm/ge-search.slrm
+#
+# Prefer the launcher, which sizes the job and logs the submission:
+#   CONFIG=... OUTPUT=... bash deploy/slurm/submit-pipeline.sh ge
+#
+# The launcher overrides -c/--exclusive from the cluster; the header keeps a
+# standard-node default so the script also works with a bare sbatch.
 #
 #SBATCH -J mohh-ge
 #SBATCH -p ixachi
 #SBATCH -N 1
-#SBATCH -c 110
+#SBATCH -c 52
 #SBATCH --exclusive
-#SBATCH --mem=64G
+#SBATCH --mem=0
 #SBATCH --time=3-00:00:00
 #SBATCH -o logs/mohh-ge-%j.out
 #SBATCH -e logs/mohh-ge-%j.err
 
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+
 CONFIG="${CONFIG:?define CONFIG=path/to/ge.json}"
 OUTPUT="${OUTPUT:?define OUTPUT=results/ge-search}"
+export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs
-
-export OMP_NUM_THREADS=1
-export OPENBLAS_NUM_THREADS=1
-export MKL_NUM_THREADS=1
-export MOHH_WORKERS="${SLURM_CPUS_PER_TASK:-32}"
+mkdir -p logs "$OUTPUT"
+mohh_single_thread_blas
 export PYTHONUNBUFFERED=1
 
-module load python/miniforge
-eval "$(conda shell.bash hook)"
-conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+mohh_activate
+mohh_banner
+mohh_log "config    : $CONFIG"
+mohh_log "output    : $OUTPUT"
+mohh_log "workers   : $MOHH_WORKERS (MOHH_SEED=${MOHH_SEED:-config seed})"
+mohh_write_provenance "$OUTPUT/provenance"
 
-echo "Host   : $(hostname)"
-echo "Job    : ${SLURM_JOB_ID:-?}"
-echo "Config : $CONFIG"
-echo "Output : $OUTPUT"
-echo "Workers: $MOHH_WORKERS"
-echo "Start  : $(date)"
+mohh_log "validating GE configuration"
+mohh search ge validate "$CONFIG"
 
+mohh_log "running GE search"
 mohh search ge run "$CONFIG" --output-dir "$OUTPUT"
 
-echo "End    : $(date)"
+mohh_log "verifying GE run"
+mohh search ge verify "$OUTPUT"
+
+mohh_log "done"

@@ -1,33 +1,33 @@
 #!/bin/bash
 #
-# One GPU job that serves the model with vLLM, runs the LLaMEA search
-# against it on the same node, and then runs the final evaluation
-# (LLM vs classics) over the operator the search produced: a single
-# `sbatch` does everything, unattended (same pattern as ge-final.slrm).
-#
-# Weights are verified in the persistent model root (never downloaded from a
-# compute node). vLLM is stopped when the search ends (before the final
-# evaluation, which is CPU-only).
+# One GPU job: vLLM serves the model, the LLaMEA search runs against it on the
+# same node, and (optionally) the final evaluation over the operator it
+# produced runs afterwards, CPU-only, on the same allocation.
 #
 # Usage:
 #   CONFIG=configs/validation/llamea-cluster-experiment.json \
 #   OUTPUT=results/llm-search \
 #   sbatch deploy/slurm/llamea-gpu.slrm
 #
+# Prefer the launcher (it checks the environment and downloads once):
+#   bash deploy/slurm/llama-all.sh [model-id]
+#
+# A generation is 50 operators x 100 instances = 5000 independent MOEA tasks,
+# but the search is ONE evolutionary process: one GPU node with many cores
+# saturates it. More replicas = more nodes, each with MOHH_SEED=<different>.
+#
 # Options (environment):
-#   MODEL_PROFILE    gpt-oss-20b (default) | qwen38-mxfp4 | qwen3-32b-awq
-#   MODEL            Hugging Face id or local path (overrides the profile)
-#   PORT             server port (default 8000)
-#   GPU_MEM_UTIL     --gpu-memory-utilization for vLLM (default 0.6, leaves
-#                    room for the search processes on the same GPU node)
-#   MAX_MODEL_LEN    --max-model-len (optional)
-#   SERVER_TIMEOUT   seconds to wait for /v1/models (default 1800)
-#   FINAL_EVAL       1 (default) = run the final evaluation after the search;
-#                    0 = search only
-#   FINAL_INSTANCES  test instances in the final evaluation (default 46)
-#   FINAL_REPS       independent repetitions (default 31: canonical seeds 0-30)
-#   FINAL_SEED       first repetition seed (default 0)
-#   FINAL_WORKERS    final-evaluation workers (default: SLURM cpus)
+#   MODEL_PROFILE   gpt-oss-20b (default) | qwen38-mxfp4 | qwen3-32b-awq
+#   MODEL           Hugging Face id or local path (overrides the profile)
+#   PORT            server port (default 8000)
+#   GPU_MEM_UTIL    vLLM --gpu-memory-utilization (default 0.6)
+#   MAX_MODEL_LEN   vLLM --max-model-len (optional)
+#   SERVER_TIMEOUT  seconds to wait for /v1/models (default 1800)
+#   FINAL_EVAL      1 (default) = run the final evaluation after the search
+#   FINAL_INSTANCES test instances in the final evaluation (default 46)
+#   FINAL_REPS      independent repetitions (default 31, canonical seeds)
+#   FINAL_SEED      first repetition seed (default 0)
+#   FINAL_SHARDS    final-evaluation shards across this allocation (default 1)
 #
 #SBATCH -J mohh-llamea-gpu
 #SBATCH -p gpu
@@ -40,6 +40,8 @@
 
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+
 CONFIG="${CONFIG:?define CONFIG=path/to/llamea.json}"
 OUTPUT="${OUTPUT:-results/llm-search}"
 PORT="${PORT:-8000}"
@@ -50,41 +52,36 @@ FINAL_EVAL="${FINAL_EVAL:-1}"
 FINAL_INSTANCES="${FINAL_INSTANCES:-46}"
 FINAL_REPS="${FINAL_REPS:-31}"
 FINAL_SEED="${FINAL_SEED:-0}"
-FINAL_WORKERS="${FINAL_WORKERS:-${SLURM_CPUS_PER_TASK:-24}}"
+FINAL_SHARDS="${FINAL_SHARDS:-1}"
+FINAL_WORKERS="${FINAL_WORKERS:-$(mohh_search_workers)}"
 export FINAL_EVAL FINAL_INSTANCES FINAL_REPS FINAL_SEED FINAL_WORKERS
+
 MODEL_PROFILE="${MODEL_PROFILE:-gpt-oss-20b}"
 case "$MODEL_PROFILE" in
     gpt-oss-20b)   MODEL="${MODEL:-openai/gpt-oss-20b}" ;;
     qwen38-mxfp4)  MODEL="${MODEL:-RedHatAI/Qwen3.8-27B-MXFP4}" ;;
     qwen3-32b-awq) MODEL="${MODEL:-Qwen/Qwen3-32B-AWQ}" ;;
-    *) echo "error: unknown MODEL_PROFILE=$MODEL_PROFILE (gpt-oss-20b|qwen38-mxfp4|qwen3-32b-awq)" >&2; exit 1 ;;
+    *) mohh_die "unknown MODEL_PROFILE=$MODEL_PROFILE (gpt-oss-20b|qwen38-mxfp4|qwen3-32b-awq)" ;;
 esac
 
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs models "$OUTPUT"
-
-export OMP_NUM_THREADS=1
-export OPENBLAS_NUM_THREADS=1
-export MKL_NUM_THREADS=1
-export MOHH_WORKERS="${MOHH_WORKERS:-$(( ${SLURM_CPUS_PER_TASK:-24} - 1 ))}"
+mohh_single_thread_blas
+export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 export MOHH_AUTO_MODELS=0
 export PYTHONUNBUFFERED=1
 export MOHH_OPENAI_ENDPOINT="http://127.0.0.1:${PORT}/v1"
 
-module load python/miniforge
-eval "$(conda shell.bash hook)"
-conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+mohh_activate
+mohh_banner
+mohh_log "profile   : $MODEL_PROFILE"
+mohh_log "model     : $MODEL"
+mohh_log "endpoint  : $MOHH_OPENAI_ENDPOINT"
+mohh_log "workers   : $MOHH_WORKERS"
+mohh_write_provenance "$OUTPUT/provenance"
 
-echo "Node    : $SLURM_JOB_NODELIST"
-echo "Job     : ${SLURM_JOB_ID:-?}"
-echo "Profile : $MODEL_PROFILE"
-echo "Model   : $MODEL"
-echo "Endpoint: $MOHH_OPENAI_ENDPOINT"
-echo "Workers : $MOHH_WORKERS"
-echo "Start   : $(date)"
-
-# Reasoning/tool flags and env come from configs/reasoning.json via the shared
-# registry, so server and client always agree per model.
+# Reasoning/tool flags and env come from configs/reasoning.json through the
+# shared registry, so server and client always agree per model.
 REASONING_ARGS="$(python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(a for a in [s.parser_flag, s.server_args] if a))" "$MODEL")"
 VLLM_ENV_PAIRS="$(python -c "import sys; from mohh.infrastructure.reasoning_registry import resolve; s=resolve(sys.argv[1]); print(' '.join(f'{k}={v}' for k, v in s.env.items()))" "$MODEL")"
 if [ -n "$VLLM_ENV_PAIRS" ]; then
@@ -94,6 +91,7 @@ fi
 if [ "$REASONING_ARGS" = "-" ]; then
     REASONING_ARGS=""
 fi
+mohh_log "reasoning : ${REASONING_ARGS:-<none>}"
 
 # Weights are verified (never downloaded) on the compute node.
 MODEL_PATH="$(python - <<PY
@@ -105,12 +103,12 @@ if not check["ok"]:
     raise SystemExit(
         f"weights missing at {path}: {check['problems']}\n"
         "download them once on the login node with:\n"
-        "  MOHH_AUTO_MODELS=1 python -c \\"from mohh.infrastructure.model_management import ensure_model; ensure_model('$MODEL')\\""
+        "  bash deploy/slurm/llama-all.sh $MODEL"
     )
 print(path)
 PY
 )"
-echo "Weights : $MODEL_PATH"
+mohh_log "weights   : $MODEL_PATH"
 
 MAXLEN_ARG=""
 if [ -n "${MAX_MODEL_LEN:-}" ]; then
@@ -129,12 +127,14 @@ vllm serve "$MODEL_PATH" \
     > "$OUTPUT/vllm-server.log" 2>&1 &
 VLLM_PID=$!
 cleanup() {
-    kill "$VLLM_PID" 2>/dev/null || true
-    wait "$VLLM_PID" 2>/dev/null || true
+    if [ -n "${VLLM_PID:-}" ]; then
+        kill "$VLLM_PID" 2>/dev/null || true
+        wait "$VLLM_PID" 2>/dev/null || true
+    fi
 }
 trap cleanup EXIT TERM INT
 
-echo "Waiting for vLLM at $MOHH_OPENAI_ENDPOINT (timeout ${SERVER_TIMEOUT}s) ..."
+mohh_log "waiting for vLLM at $MOHH_OPENAI_ENDPOINT (timeout ${SERVER_TIMEOUT}s)"
 if ! python - "$SERVER_TIMEOUT" <<'PY'
 import os
 import sys
@@ -148,11 +148,15 @@ if not wait_for(lambda: http_ready(f"{endpoint}/models"), seconds=timeout):
 print(f"vLLM ready: {endpoint}/models")
 PY
 then
-    echo "error: vLLM did not start; last log lines:" >&2
+    mohh_log "vLLM did not start; last log lines:"
     tail -50 "$OUTPUT/vllm-server.log" >&2 || true
     exit 1
 fi
 
+mohh_log "validating LLaMEA configuration"
+mohh search llamea validate "$CONFIG"
+
+mohh_log "running LLaMEA search"
 mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
 
 # --- Final evaluation (LLM vs classics), chained like ge-final.slrm ---
@@ -164,7 +168,7 @@ if [ "$FINAL_EVAL" = "1" ]; then
 
     FINAL_RUN="$OUTPUT/final"
     FINAL_CONFIG="$OUTPUT/final.json"
-    echo "== Final evaluation config from the LLaMEA result =="
+    mohh_log "building final configuration from $OUTPUT"
     python scripts/analysis/final_llm_vs_classics.py "$OUTPUT" \
         --output "$FINAL_CONFIG" \
         --instances "$FINAL_INSTANCES" \
@@ -172,15 +176,33 @@ if [ "$FINAL_EVAL" = "1" ]; then
         --workers "$FINAL_WORKERS" \
         --first-seed "$FINAL_SEED"
 
-    echo "== Final evaluation (LLM vs classics) =="
-    mohh evaluate final validate "$FINAL_CONFIG"
-    mohh evaluate final run "$FINAL_CONFIG" \
-        --output-dir "$FINAL_RUN" \
-        --operator-artifact-dir "$OUTPUT"
+    if [ "$FINAL_SHARDS" -gt 1 ]; then
+        SHARD_DIR="$OUTPUT/final-shards"
+        mohh_log "splitting final configuration into $FINAL_SHARDS shards"
+        python scripts/analysis/final_shards.py "$FINAL_CONFIG" \
+            --shards "$FINAL_SHARDS" --out-dir "$SHARD_DIR"
+        for shard in "$SHARD_DIR"/final-shard-*.json; do
+            name="$(basename "$shard" .json)"
+            mohh_log "final evaluation shard $name"
+            mohh evaluate final validate "$shard"
+            mohh evaluate final run "$shard" \
+                --output-dir "$FINAL_RUN/$name" \
+                --operator-artifact-dir "$OUTPUT"
+        done
+        mohh_log "merging final shards"
+        python scripts/analysis/merge_final_shards.py "$FINAL_RUN" \
+            --out "$FINAL_RUN/merged"
+    else
+        mohh_log "running final evaluation"
+        mohh evaluate final validate "$FINAL_CONFIG"
+        mohh evaluate final run "$FINAL_CONFIG" \
+            --output-dir "$FINAL_RUN" \
+            --operator-artifact-dir "$OUTPUT"
+    fi
 
-    echo "== Analysis =="
+    mohh_log "analyzing POFs"
     python scripts/analysis/analyze_pofs.py "$FINAL_RUN" \
         --out "$FINAL_RUN/analysis" --final-config "$FINAL_CONFIG"
 fi
 
-echo "End     : $(date)"
+mohh_log "done"

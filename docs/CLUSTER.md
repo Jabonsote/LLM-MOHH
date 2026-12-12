@@ -79,6 +79,23 @@ agree). Thinking is on by default: gpt-oss always reasons; Qwen3.8 with
 
 ## 5. Jobs (also usable separately)
 
+Every script sources `deploy/slurm/lib/ixachi.sh`: one shared library for
+logging (timestamped lines to the `.out`/`.err` files, `SLURM_DEBUG=1` adds
+`bash -x`), the job banner (nodes, cpus, partition, memory actually granted),
+dynamic worker sizing and a provenance record per run.
+
+The launcher `deploy/slurm/submit-pipeline.sh` sizes each job from the cluster
+it runs on and logs the exact `sbatch` command:
+
+```bash
+bash deploy/slurm/submit-pipeline.sh ge      # GE search
+bash deploy/slurm/submit-pipeline.sh llm     # LLaMEA search (vLLM + search, GPU)
+bash deploy/slurm/submit-pipeline.sh final   # final evaluation, sharded
+bash deploy/slurm/submit-pipeline.sh all     # searches (+ final when its config exists)
+bash deploy/slurm/submit-pipeline.sh status  # my jobs right now
+DRY_RUN=1 ...                               # print the sbatch commands
+```
+
 | Stage | Script | Partition | Notes |
 |---|---|---|---|
 | LLaMEA, single GPU job (recommended) | `deploy/slurm/llamea-gpu.slrm` | `gpu` | via `llama-all.sh` |
@@ -86,11 +103,32 @@ agree). Thinking is on by default: gpt-oss always reasons; Qwen3.8 with
 | LLaMEA search vs external server | `deploy/slurm/llm-search.slrm` | `ixachi` | `LLAMEA_SERVER_HOST=<node>` |
 | GE search | `deploy/slurm/ge-search.slrm` | `ixachi` | CPU |
 | GE + final evaluation, one job | `deploy/slurm/ge-final.slrm` | `ixachi` | builds final config from GE output |
-| Final evaluation (job array) | `deploy/slurm/final-evaluation.slrm` | `ixachi` | per-instance tasks |
+| Final evaluation (job array) | `deploy/slurm/final-evaluation.slrm` | `ixachi` | one task per instance shard |
 | Full chain | `deploy/slurm/submit-pipeline.sh` | both | searches + final with `afterok` |
 
-Both styles are supported: separate staged jobs (inspect/resume each stage)
-and one job that does everything (avoids handing artifacts between jobs).
+### Sizing jobs to the cluster (why not one core per task)
+
+ixachi has 12 nodes (632 cores): `nodo1`-`nodo8` with 52 cores each
+(2 x 26-core Xeon Gold 5320) and `graphos1`-`graphos4` with more. Requesting
+one core per independent task is the wrong model for the searches:
+
+- **GE**: a generation is 50 candidates x 100 instances = 5000 independent
+  MOEA tasks, but they feed ONE evolutionary process. One node with all its
+  cores saturates it; 5000 cores would be neither possible nor useful. More
+  search capacity = more replicas, one node each, each with `MOHH_SEED`.
+- **LLaMEA**: a generation is 1 operator x 100 instances: the LLM proposes one
+  operator per iteration and only 100 evaluations run in parallel. One GPU
+  node; replicas for independent runs.
+- **Final evaluation**: the real sweep (31 repetitions x 5 solvers x test
+  instances x candidates). It is split into balanced instance shards
+  (`scripts/analysis/final_shards.py`), one node per shard, merged afterwards
+  (`scripts/analysis/merge_final_shards.py`).
+
+Node shapes are read from the allocation (`SLURM_CPUS_PER_TASK`), never
+hardcoded: `workers: 0` in a config resolves to the assigned cores, so the
+same configuration runs on a laptop, a 52-core node or a 110-core allocation.
+
+### Persistence during a GE run
 
 ## 6. GPU nodes: CUDA/MIG normalization
 

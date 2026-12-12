@@ -40,6 +40,14 @@ def main() -> None:
     args = parser.parse_args()
 
     config = json.loads(args.config.read_text(encoding="utf-8"))
+    # dataset_root is resolved relative to the config file, so a shard written
+    # into another directory would resolve it against that directory. Pin it
+    # to the absolute path of the source config.
+    dataset_root = config.get("dataset_root")
+    if isinstance(dataset_root, str) and not Path(dataset_root).is_absolute():
+        config["dataset_root"] = str(
+            (args.config.resolve().parent / dataset_root).resolve()
+        )
     instances = list(config["instance_ids"])
     if args.shards < 1 or args.shards > len(instances):
         raise SystemExit(f"shards must be between 1 and {len(instances)}")

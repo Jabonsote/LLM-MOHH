@@ -1,50 +1,253 @@
 #!/bin/bash
 #
-# Chain the whole experiment on the cluster. The vLLM server is a
-# persistent GPU job (submitted separately; it stays up until its time
-# limit) and the LLM search waits for its HTTP endpoint. Final evaluation
-# depends on the two search jobs.
+# One launcher for every ixachi job of this project: it sizes each job from
+# the cluster it is running on, logs the exact submission, and never anchors
+# to a fixed core count.
 #
-# Usage (server already running; give its node):
-#   LLAMEA_SERVER_HOST=<node> \
-#   CONFIG_LLM=configs/llamea/cluster-experiment.json \
-#   CONFIG_GE=configs/ge/long-run.json \
-#   CONFIG_FINAL=configs/evaluation/final.json \
-#   ./deploy/slurm/submit-pipeline.sh
+# Usage (login node):
+#   bash deploy/slurm/submit-pipeline.sh ge        # GE search
+#   bash deploy/slurm/submit-pipeline.sh llm       # LLaMEA search (vLLM + search, GPU)
+#   bash deploy/slurm/submit-pipeline.sh final     # final evaluation, sharded
+#   bash deploy/slurm/submit-pipeline.sh all       # searches chained into the final
+#   bash deploy/slurm/submit-pipeline.sh status    # my jobs right now
 #
-# To launch a fresh server instead, submit it yourself first and pass
-# its printed node via LLAMEA_SERVER_HOST (the pipeline never guesses it):
-#   MODEL_PROFILE=gpt-oss-20b sbatch deploy/slurm/vllm-server.slrm
+# Sizing (the point of this script):
+#   - One search = ONE node. A GE generation is 50 candidates x 100 instances
+#     = 5000 independent MOEA tasks, but they feed a single evolutionary
+#     process: one node with all its cores saturates it. Asking 5000 cores is
+#     neither possible nor useful. More search capacity = more replicas
+#     (independent jobs, each with a different MOHH_SEED), one node each.
+#   - A LLaMEA generation is 1 operator x 100 instances: the LLM proposes one
+#     operator per iteration and only its 100 evaluations run in parallel.
+#     One GPU node is enough; replicas give independent runs.
+#   - The final evaluation is the big sweep: 31 repetitions x 5 solvers x
+#     test instances x candidates independent cells. It is split into
+#     balanced instance shards (final_shards.py), one node per shard, and
+#     merged afterwards (merge_final_shards.py).
+#
+# Options (environment):
+#   CONFIG_GE       GE search config (default configs/train-100-ge.json)
+#   CONFIG_LLM      LLaMEA config (default configs/validation/llamea-cluster-experiment.json)
+#   CONFIG_FINAL    final-evaluation config (generated from the GE run if unset)
+#   GE_SEEDS        space-separated seeds, one replica per seed (default: config seed)
+#   LLM_SEEDS       same for LLaMEA replicas (default: config seed)
+#   NODES           nodes of the cluster (default 12: nodo1-8 + graphos1-4)
+#   SHARDS          final-evaluation shards (default NODES)
+#   TIME_GE, TIME_LLM, TIME_FINAL   SLURM time limits
+#   DRY_RUN=1       print the sbatch commands without submitting
+#   WAIT=1          wait for every submitted job and tail its log
+#
+# Everything runs through the cluster modules and the project .conda-env
+# (see docs/CLUSTER.md); results are written under results/ with a
+# provenance record per run.
 
 set -euo pipefail
 
-CONFIG_LLM="${CONFIG_LLM:?define CONFIG_LLM=path/to/llamea.json}"
-CONFIG_GE="${CONFIG_GE:?define CONFIG_GE=path/to/ge.json}"
-CONFIG_FINAL="${CONFIG_FINAL:?define CONFIG_FINAL=path/to/final-eval.json}"
-LLM_OUTPUT="${LLM_OUTPUT:-results/llm-search}"
-GE_OUTPUT="${GE_OUTPUT:-results/ge-search}"
-FINAL_OUTPUT="${FINAL_OUTPUT:-results/final-eval}"
-ARRAY_SIZE="${ARRAY_SIZE:-50}"
-MODEL_PROFILE="${MODEL_PROFILE:-}"
-if [ -n "$MODEL_PROFILE" ]; then
-    vllm_job=$(MODEL_PROFILE="$MODEL_PROFILE" sbatch --parsable deploy/slurm/vllm-server.slrm)
-    echo "vLLM server      : $vllm_job (profile $MODEL_PROFILE)"
-    echo "note: persistent server - read its node from the job log, then re-run this pipeline with LLAMEA_SERVER_HOST=<node>" >&2
-    exit 1
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/lib/ixachi.sh"
+
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    mohh_die "this launcher submits jobs; run it on the login node, not inside a job"
 fi
 
-llm_job=$(CONFIG="$CONFIG_LLM" OUTPUT="$LLM_OUTPUT" \
-    LLAMEA_SERVER_HOST="${LLAMEA_SERVER_HOST:-}" \
-    sbatch --parsable deploy/slurm/llm-search.slrm)
-echo "LLM search       : $llm_job"
+MOHH="$(cd "$HERE/../.." && pwd)"
+cd "$MOHH"
+mkdir -p logs results
 
-ge_job=$(CONFIG="$CONFIG_GE" OUTPUT="$GE_OUTPUT" \
-    sbatch --parsable deploy/slurm/ge-search.slrm)
-echo "GE search        : $ge_job"
+# The launcher itself needs Python (seeds, shard splitting, config builders).
+# On ixachi that means loading the module/environment first; on a developer
+# machine an existing interpreter is used as-is.
+if command -v module >/dev/null 2>&1; then
+    mohh_activate
+fi
+PYTHON="$(command -v python || command -v python3)" \
+    || mohh_die "no python interpreter; load the cluster module first"
 
-final_job=$(CONFIG="$CONFIG_FINAL" OUTPUT="$FINAL_OUTPUT" \
-    ARTIFACT_DIRS="$LLM_OUTPUT $GE_OUTPUT" \
-    sbatch --parsable --array="0-$((ARRAY_SIZE - 1))" \
-    --dependency="afterok:$llm_job:$ge_job" \
-    deploy/slurm/final-evaluation.slrm)
-echo "Final evaluation : $final_job (after ${llm_job}, ${ge_job})"
+MODE="${1:-all}"
+CONFIG_GE="${CONFIG_GE:-configs/train-100-ge.json}"
+CONFIG_LLM="${CONFIG_LLM:-configs/validation/llamea-cluster-experiment.json}"
+CONFIG_FINAL="${CONFIG_FINAL:-}"
+GE_SEEDS="${GE_SEEDS:-}"
+LLM_SEEDS="${LLM_SEEDS:-}"
+NODES="${NODES:-12}"
+SHARDS="${SHARDS:-$NODES}"
+TIME_GE="${TIME_GE:-3-00:00:00}"
+TIME_LLM="${TIME_LLM:-1-00:00:00}"
+TIME_FINAL="${TIME_FINAL:-3-00:00:00}"
+DRY_RUN="${DRY_RUN:-0}"
+WAIT="${WAIT:-0}"
+GE_OUTPUT="${GE_OUTPUT:-results/ge-search}"
+LLM_OUTPUT="${LLM_OUTPUT:-results/llm-search}"
+FINAL_OUTPUT="${FINAL_OUTPUT:-results/final-eval}"
+ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
+
+SUBMITTED=()
+LOG_FILE="logs/submissions-$(date '+%Y%m%d-%H%M%S').log"
+
+record() {
+    # Log the exact command and its job id: reproducibility starts here.
+    printf '%s\n' "$*" | tee -a "$LOG_FILE"
+}
+
+submit() {
+    # submit <description> <sbatch args...>
+    local description="$1"
+    shift
+    local command=(sbatch --parsable "$@")
+    if [ "$DRY_RUN" = "1" ]; then
+        record "DRY-RUN $description: ${command[*]}"
+        return 0
+    fi
+    local job
+    job="$("${command[@]}")"
+    SUBMITTED+=("$job")
+    record "$description: job $job"
+}
+
+seeds() {
+    # seeds <explicit-list> <config-path> <config-seed> -> one seed per replica
+    local explicit="$1" config="$2" fallback="$3"
+    if [ -n "$explicit" ]; then
+        printf '%s\n' $explicit
+        return
+    fi
+    "$PYTHON" - "$config" "$fallback" <<'PY'
+import json
+import sys
+
+try:
+    seed = json.loads(open(sys.argv[1], encoding="utf-8").read()).get("seed", int(sys.argv[2]))
+except (OSError, ValueError):
+    seed = int(sys.argv[2])
+print(seed)
+PY
+}
+
+# --- GE search -------------------------------------------------------------
+
+submit_ge() {
+    mohh_log "GE search: config $CONFIG_GE"
+    local seed index=0
+    for seed in $(seeds "$GE_SEEDS" "$CONFIG_GE" 42); do
+        local output="$GE_OUTPUT/seed-$seed"
+        mkdir -p "$output"
+        submit "GE replica seed=$seed -> $output" \
+            --job-name="mohh-ge-$seed" \
+            --export=ALL,CONFIG="$CONFIG_GE",OUTPUT="$output",MOHH_SEED="$seed" \
+            --time="$TIME_GE" \
+            "$HERE/ge-search.slrm"
+        index=$((index + 1))
+    done
+    mohh_log "GE replicas submitted: $index (one node each, all cores of the node)"
+}
+
+# --- LLaMEA search (GPU, vLLM served on the same node) ---------------------
+
+submit_llm() {
+    mohh_log "LLaMEA search: config $CONFIG_LLM"
+    local seed index=0
+    for seed in $(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42); do
+        local output="$LLM_OUTPUT/seed-$seed"
+        mkdir -p "$output"
+        submit "LLaMEA replica seed=$seed -> $output" \
+            --job-name="mohh-llamea-$seed" \
+            --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed" \
+            --time="$TIME_LLM" \
+            "$HERE/llamea-gpu.slrm"
+        index=$((index + 1))
+    done
+    mohh_log "LLaMEA replicas submitted: $index (one GPU node each)"
+}
+
+# --- Final evaluation ------------------------------------------------------
+
+prepare_final_config() {
+    # Use CONFIG_FINAL when given; otherwise derive it from the finished GE run.
+    if [ -n "$CONFIG_FINAL" ] && [ -f "$CONFIG_FINAL" ]; then
+        echo "$CONFIG_FINAL"
+        return
+    fi
+    local ge_run
+    ge_run="$(find "$GE_OUTPUT" -name run.json -printf '%h\n' 2>/dev/null | sort | tail -1)"
+    [ -n "$ge_run" ] || mohh_die "define CONFIG_FINAL or finish a GE run under $GE_OUTPUT first"
+    CONFIG_FINAL="$FINAL_OUTPUT/final.json"
+    mkdir -p "$FINAL_OUTPUT"
+    mohh_log "building final config from $ge_run"
+    "$PYTHON" scripts/analysis/final_ge_config.py "$ge_run" --output "$CONFIG_FINAL" \
+        --workers 0
+    echo "$CONFIG_FINAL"
+}
+
+submit_final() {
+    # submit_final [dependency-job-ids]
+    local dependency="${1:-}"
+    local config
+    config="$(prepare_final_config)"
+    local shard_dir="$FINAL_OUTPUT/shards"
+    mohh_log "splitting $config into $SHARDS balanced shards"
+    "$PYTHON" scripts/analysis/final_shards.py "$config" --shards "$SHARDS" \
+        --out-dir "$shard_dir"
+    if [ -z "$ARTIFACT_DIRS" ]; then
+        for directory in "$GE_OUTPUT" "$LLM_OUTPUT"; do
+            [ -d "$directory" ] && ARTIFACT_DIRS+="$directory "
+        done
+    fi
+    local extra=()
+    [ -n "$dependency" ] && extra+=(--dependency="afterok:$dependency")
+    submit "Final evaluation array: $SHARDS shards (one node each)" \
+        "${extra[@]}" \
+        --job-name=mohh-final \
+        --array="0-$((SHARDS - 1))" \
+        --export=ALL,CONFIG_DIR="$shard_dir",OUTPUT="$FINAL_OUTPUT",ARTIFACT_DIRS="$ARTIFACT_DIRS" \
+        --time="$TIME_FINAL" \
+        "$HERE/final-evaluation.slrm"
+    mohh_log "after the array finishes:"
+    mohh_log "  python scripts/analysis/merge_final_shards.py $FINAL_OUTPUT --out $FINAL_OUTPUT/merged"
+    mohh_log "  python scripts/analysis/analyze_pofs.py $FINAL_OUTPUT/merged --out $FINAL_OUTPUT/analysis"
+}
+
+# --- Dispatch --------------------------------------------------------------
+
+case "$MODE" in
+    ge) submit_ge ;;
+    llm) submit_llm ;;
+    final) submit_final ;;
+    all)
+        # Searches first. The final evaluation is chained only when its config
+        # already exists (it is derived from a finished search otherwise).
+        submit_ge
+        submit_llm
+        if [ -n "$CONFIG_FINAL" ] && [ -f "$CONFIG_FINAL" ]; then
+            chain=""
+            for job in "${SUBMITTED[@]}"; do
+                chain+="${chain:+:}$job"
+            done
+            mohh_log "chaining the final evaluation after: $chain"
+            submit_final "$chain"
+        else
+            mohh_log "no CONFIG_FINAL yet: after the searches finish, run"
+            mohh_log "  bash deploy/slurm/submit-pipeline.sh final"
+        fi
+        ;;
+    status)
+        squeue --user="$USER" --format='%.10i %.14j %.2t %.10M %.6D %.4C %R'
+        ;;
+    *)
+        mohh_die "unknown mode '$MODE' (ge|llm|final|all|status)"
+        ;;
+esac
+
+if [ "$DRY_RUN" != "1" ] && [ ${#SUBMITTED[@]} -gt 0 ]; then
+    mohh_log "submitted ${#SUBMITTED[@]} job(s): ${SUBMITTED[*]}"
+    mohh_log "submission log: $LOG_FILE"
+    if [ "$WAIT" = "1" ]; then
+        for job in "${SUBMITTED[@]}"; do
+            mohh_log "waiting for job $job"
+            while squeue -h -j "$job" 2>/dev/null | grep -q .; do
+                sleep 60
+            done
+            tail -n 40 "logs/mohh-"*"-${job}.out" 2>/dev/null || true
+            tail -n 20 "logs/mohh-"*"-${job}.err" 2>/dev/null || true
+        done
+    fi
+fi

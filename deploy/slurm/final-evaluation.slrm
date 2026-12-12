@@ -1,59 +1,83 @@
 #!/bin/bash
 #
-# Final evaluation as a job array: one task per test instance.
+# Final evaluation as a job array: one task per (instance shard, replica).
 #
-# Usage:
-#   CONFIG=configs/evaluation/final.json \
-#   OUTPUT=results/final-eval \
-#   ARTIFACT_DIRS="results/llm-search results/ge-search" \
-#   sbatch --array=0-49 deploy/slurm/final-evaluation.slrm
+# The final config is generated from a finished search (final_ge_config.py or
+# final_llm_vs_classics.py). A full final evaluation is
+#   repetitions x solvers x test instances x candidates
+# independent cells; each array task runs a complete final config over a
+# subset of instances, filling all its cores, and the shards are merged
+# afterwards (merge_final_shards.py). Use final_shards.py to split the config.
 #
-# Each task runs the full final evaluation; independent cells are evaluated in
-# parallel inside the task using every core of the allocation. The declared
-# output order equals a sequential run.
+# Usage (12 balanced shards of the canonical final config):
+#   python scripts/analysis/final_shards.py final.json --shards 12 --out-dir shards
+#   CONFIG_DIR=shards OUTPUT=results/final \
+#   ARTIFACT_DIRS="results/ge-search results/llm-search/<run>" \
+#   sbatch --array=0-11 deploy/slurm/final-evaluation.slrm
+#
+# With --array=A-B each task k evaluates shards/final-shard-<k>.json, so one
+# task per node fits the whole cluster. Without shards (CONFIG set), every
+# task runs the same full config (independent replica; give each a seed).
+#
+# Prefer the launcher:
+#   CONFIG=final.json OUTPUT=results/final ARTIFACT_DIRS=... \
+#   SHARDS=12 bash deploy/slurm/submit-pipeline.sh final
+#
+# The launcher overrides -c/--exclusive; the header keeps a node default.
 #
 #SBATCH -J mohh-final
 #SBATCH -p ixachi
 #SBATCH -N 1
-#SBATCH -c 32
-#SBATCH --mem=96G
+#SBATCH -c 52
+#SBATCH --exclusive
+#SBATCH --mem=0
 #SBATCH --time=3-00:00:00
 #SBATCH -o logs/mohh-final-%A_%a.out
 #SBATCH -e logs/mohh-final-%A_%a.err
-#SBATCH --array=0-19
+#SBATCH --array=0-11
 
 set -euo pipefail
 
-CONFIG="${CONFIG:?define CONFIG=path/to/final-eval.json}"
-OUTPUT="${OUTPUT:?define OUTPUT=results/final-eval}"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+
+CONFIG_DIR="${CONFIG_DIR:-}"
+CONFIG="${CONFIG:-}"
+OUTPUT="${OUTPUT:?define OUTPUT=results/final}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
+TASK="${SLURM_ARRAY_TASK_ID:-0}"
+
+if [ -n "$CONFIG_DIR" ]; then
+    CONFIG="$CONFIG_DIR/final-shard-$(printf '%02d' "$TASK").json"
+fi
+[ -n "$CONFIG" ] || mohh_die "define CONFIG or CONFIG_DIR (see final_shards.py)"
+[ -f "$CONFIG" ] || mohh_die "configuration not found: $CONFIG"
+
+SHARD_OUTPUT="$OUTPUT/shard-$(printf '%02d' "$TASK")"
+export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs
-
-export OMP_NUM_THREADS=1
-export OPENBLAS_NUM_THREADS=1
-export MKL_NUM_THREADS=1
-export MOHH_WORKERS="${SLURM_CPUS_PER_TASK:-32}"
+mkdir -p logs "$OUTPUT"
+mohh_single_thread_blas
 export PYTHONUNBUFFERED=1
 
-module load python/miniforge
-eval "$(conda shell.bash hook)"
-conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
+mohh_activate
+mohh_banner
+mohh_log "array     : ${SLURM_ARRAY_JOB_ID:-?}[$TASK]"
+mohh_log "config    : $CONFIG"
+mohh_log "output    : $SHARD_OUTPUT"
+mohh_log "artifacts : ${ARTIFACT_DIRS:-<none>}"
+mohh_log "workers   : $MOHH_WORKERS"
+mohh_write_provenance "$SHARD_OUTPUT/provenance"
 
 ARGS=()
 for directory in $ARTIFACT_DIRS; do
     ARGS+=(--operator-artifact-dir "$directory")
 done
 
-echo "Host      : $(hostname)"
-echo "Array     : ${SLURM_ARRAY_JOB_ID:-?}[${SLURM_ARRAY_TASK_ID:-?}]"
-echo "Config    : $CONFIG"
-echo "Output    : $OUTPUT"
-echo "Artifacts : $ARTIFACT_DIRS"
-echo "Workers   : $MOHH_WORKERS"
-echo "Start     : $(date)"
+mohh_log "validating final configuration"
+mohh evaluate final validate "$CONFIG"
 
-mohh evaluate final run "$CONFIG" --output-dir "$OUTPUT" "${ARGS[@]}"
+mohh_log "running final evaluation"
+mohh evaluate final run "$CONFIG" --output-dir "$SHARD_OUTPUT" "${ARGS[@]}"
 
-echo "End       : $(date)"
+mohh_log "done; merge with scripts/analysis/merge_final_shards.py"

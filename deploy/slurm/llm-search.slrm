@@ -1,19 +1,23 @@
 #!/bin/bash
 #
-# LLaMEA operator search on the cluster.
+# LLaMEA operator search on ixachi against an already-running vLLM server.
 #
-# A single node runs the search; the inner MOEA evaluations use every core of
-# the allocation (MOHH_WORKERS is derived from SLURM_CPUS_PER_TASK).
+# One search process on one node; its inner MOEA evaluations use the
+# allocation (MOHH_WORKERS). The vLLM server is a separate GPU job
+# (deploy/slurm/vllm-server.slrm); pass its node with LLAMEA_SERVER_HOST.
 #
 # Usage:
-#   CONFIG=configs/llamea/long-run.json \
-#   OUTPUT=results/llm-search \
+#   CONFIG=configs/validation/llamea-cluster-experiment.json \
+#   OUTPUT=results/llm-search LLAMEA_SERVER_HOST=<node> \
 #   sbatch deploy/slurm/llm-search.slrm
+#
+# The single-command alternative is llama-all.sh, which serves the model and
+# runs the search in one GPU job (llamea-gpu.slrm).
 #
 #SBATCH -J mohh-llm
 #SBATCH -p ixachi
 #SBATCH -N 1
-#SBATCH -c 32
+#SBATCH -c 52
 #SBATCH --mem=96G
 #SBATCH --time=2-00:00:00
 #SBATCH -o logs/mohh-llm-%j.out
@@ -21,43 +25,35 @@
 
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+
 CONFIG="${CONFIG:?define CONFIG=path/to/llamea.json}"
 OUTPUT="${OUTPUT:?define OUTPUT=results/llm-search}"
-# Optional explicit endpoint wins; otherwise derive it from the vLLM node.
 LLAMEA_SERVER_HOST="${LLAMEA_SERVER_HOST:-}"
 LLAMEA_SERVER_PORT="${LLAMEA_SERVER_PORT:-8000}"
 export MOHH_AUTO_MODELS="${MOHH_AUTO_MODELS:-0}"
 if [ -z "${MOHH_OPENAI_ENDPOINT:-}" ] && [ -n "$LLAMEA_SERVER_HOST" ]; then
     export MOHH_OPENAI_ENDPOINT="http://${LLAMEA_SERVER_HOST}:${LLAMEA_SERVER_PORT}/v1"
 fi
+export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs
-
-# One BLAS thread per worker keeps oversubscription away.
-export OMP_NUM_THREADS=1
-export OPENBLAS_NUM_THREADS=1
-export MKL_NUM_THREADS=1
-export MOHH_WORKERS="${SLURM_CPUS_PER_TASK:-32}"
+mkdir -p logs "$OUTPUT"
+mohh_single_thread_blas
 export PYTHONUNBUFFERED=1
 
-module load python/miniforge
-eval "$(conda shell.bash hook)"
-conda activate "${CONDA_ENV:-$SLURM_SUBMIT_DIR/.conda-env}"
-
-echo "Host   : $(hostname)"
-echo "Job    : ${SLURM_JOB_ID:-?}"
-echo "Config : $CONFIG"
-echo "Output : $OUTPUT"
-echo "Workers: $MOHH_WORKERS"
-echo "vLLM   : ${MOHH_OPENAI_ENDPOINT:-<config endpoint>}"
-echo "Start  : $(date)"
+mohh_activate
+mohh_banner
+mohh_log "config    : $CONFIG"
+mohh_log "output    : $OUTPUT"
+mohh_log "workers   : $MOHH_WORKERS (MOHH_SEED=${MOHH_SEED:-config seed})"
+mohh_log "vllm      : ${MOHH_OPENAI_ENDPOINT:-<config endpoint>}"
+mohh_write_provenance "$OUTPUT/provenance"
 
 if [ -n "${MOHH_OPENAI_ENDPOINT:-}" ]; then
-    echo "Waiting for vLLM at $MOHH_OPENAI_ENDPOINT ..."
+    mohh_log "waiting for vLLM at $MOHH_OPENAI_ENDPOINT"
     python - <<'PY'
 import os
-import sys
 
 from mohh.infrastructure.model_management import http_ready, wait_for
 
@@ -68,6 +64,10 @@ print(f"vLLM ready: {endpoint}/models")
 PY
 fi
 
+mohh_log "validating LLaMEA configuration"
+mohh search llamea validate "$CONFIG"
+
+mohh_log "running LLaMEA search"
 mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
 
-echo "End    : $(date)"
+mohh_log "done"
