@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.core.fronts import nadir, update_front
+from mohh.core.fronts import nadir, nondominated
 
 
 def consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:
@@ -14,7 +14,11 @@ def consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:
     if not values:
         raise ValueError("archive must contain at least one front")
     combined = np.vstack(values)
-    return update_front(combined[:1], combined[1:]) if len(combined) > 1 else combined
+    # A single row cannot be dominated by anything else, so it is returned
+    # as-is; two or more rows are nondominated-filtered. The previous
+    # update_front(combined[:1], combined[1:]) computed exactly this: it
+    # re-vstacked the same rows and called nondominated on them.
+    return nondominated(combined) if len(combined) > 1 else combined
 
 
 def validate_derived_values(

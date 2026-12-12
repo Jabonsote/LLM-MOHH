@@ -202,10 +202,10 @@ def significance(
     """
     from scipy.stats import mannwhitneyu  # type: ignore[import-untyped]
 
-    groups: dict[tuple[str, int, int, str], dict[str, tuple[float, ...]]] = {}
+    groups: dict[tuple[str, int, int, str], dict[str, list[float]]] = {}
     for item in resultados:
         key = (item.mop, item.m, item.N, item.indicador)
-        groups.setdefault(key, {})[item.moea] = item.valores
+        groups.setdefault(key, {}).setdefault(item.moea, []).extend(item.valores)
     rows: list[dict[str, object]] = []
     for (mop, m, n_pob, indicador), por_moea in groups.items():
         if len(por_moea) < 2:

@@ -23,15 +23,20 @@ def _points(values: NDArray[np.float64]) -> NDArray[np.float64]:
 def nondominated(values: NDArray[np.float64]) -> NDArray[np.float64]:
     """Return unique nondominated points, preserving their first occurrence."""
     points = _points(values)
-    result = []
-    for index, point in enumerate(points):
-        dominated = np.any(
-            np.all(points <= point, axis=1) & np.any(points < point, axis=1)
-        )
-        duplicate = any(np.array_equal(point, previous) for previous in points[:index])
-        if not dominated and not duplicate:
-            result.append(point)
-    return np.asarray(result, dtype=np.float64)
+    # np.unique sorts rows, so the first-occurrence indices it reports must be
+    # sorted again to recover the original (first occurrence) order.
+    unique, first_occurrence = np.unique(points, axis=0, return_index=True)
+    ordered = unique[np.argsort(first_occurrence, kind="stable")]
+    # A row is dominated when another row is <= it everywhere and < it in at
+    # least one objective. Rows are unique here, and a row never dominates
+    # itself because strict inequality is required in some coordinate, so the
+    # whole matrix is scanned once row by row without excluding self matches.
+    dominated = np.zeros(len(ordered), dtype=bool)
+    for row in ordered:
+        dominated |= np.all(row <= ordered, axis=1) & np.any(row < ordered, axis=1)
+        if dominated.all():
+            break
+    return np.asarray(ordered[~dominated], dtype=np.float64)
 
 
 def nadir(values: NDArray[np.float64]) -> NDArray[np.float64]:

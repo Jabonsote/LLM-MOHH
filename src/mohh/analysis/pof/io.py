@@ -7,6 +7,7 @@ canonical parser in :mod:`mohh.core.pof_format`.
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -62,11 +63,18 @@ def discover_pofs(root: str | Path, pattern: str = "*.pof") -> list[Path]:
 
 
 def read_pof_directory(root: str | Path, pattern: str = "*.pof") -> list[PofFile]:
-    """Read every .pof under *root*; skip unreadable files with a warning."""
+    """Read every .pof under *root*; skip unreadable files with a warning.
+
+    Each skipped file is reported on ``stderr`` with its path and the error,
+    so a partially readable directory never fails silently.
+    """
     results: list[PofFile] = []
     for path in discover_pofs(root, pattern):
         try:
             results.append(read_pof(path))
-        except (ValueError, OSError):
-            continue
+        except (ValueError, OSError) as error:
+            print(
+                f"warning: skipping unreadable POF {path}: {error}",
+                file=sys.stderr,
+            )
     return results

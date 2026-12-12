@@ -13,6 +13,7 @@ from mohh.evaluation import (
     FinalObservation,
     PlannedEvaluator,
     evaluate_final_budget_series,
+    final_plan,
 )
 from mohh.experiments import (
     ExperimentStore,
@@ -126,6 +127,24 @@ def test_plan_identity_is_independent_of_cell_order():
     )
 
     assert reordered.plan_id == plan.plan_id
+
+
+def test_plan_id_is_computed_once_per_plan(monkeypatch):
+    plan, _ = _plan_inputs()
+    calls = []
+    original = final_plan.config_id
+
+    def counting_config_id(value):
+        calls.append(value)
+        return original(value)
+
+    monkeypatch.setattr(final_plan, "config_id", counting_config_id)
+    identity = plan.plan_id
+    calls_after_first_access = len(calls)
+
+    assert plan.plan_id == identity
+    assert calls_after_first_access > 0
+    assert len(calls) == calls_after_first_access
 
 
 def test_plan_copies_mutable_input_collections():

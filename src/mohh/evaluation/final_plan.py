@@ -1,6 +1,7 @@
 """Strict expected-cell contract for final evaluation."""
 
 from dataclasses import asdict, dataclass
+from functools import cached_property
 from types import MappingProxyType
 from typing import Mapping
 
@@ -39,14 +40,15 @@ class FinalEvaluationPlan:
         """
         return tuple(sorted({cell.budget_id for cell in self.expected_cells}))
 
-    @property
+    @cached_property
     def plan_id(self) -> str:
         """Return the deterministic content identifier of this plan.
 
         Cells are sorted by their canonical hash and evaluators by identity
         pair, so the identifier does not depend on declaration order. Raises
         ``ValueError`` if any planned evaluator's settings no longer match its
-        configuration ID.
+        configuration ID. The value is computed once per plan instance: the
+        plan is immutable, so repeated accesses reuse the same identifier.
         """
         for evaluator in self.evaluators:
             evaluator.validate()

@@ -4,7 +4,13 @@ import numpy as np
 import pytest
 
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
-from mohh.ranking import ArchiveState, add_front, empty_archive, rank_historical
+from mohh.ranking import (
+    ArchiveState,
+    add_front,
+    empty_archive,
+    rank_archives,
+    rank_historical,
+)
 
 
 def test_archive_consolidates_nondominated_fronts_without_mutating_previous_state():
@@ -140,3 +146,45 @@ def test_restored_archive_matches_continuous_historical_ranking():
     resumed = rank_historical((second,), {"instance-a": restored}, ("a", "b"))
     assert resumed.instance_ranks == continuous.instance_ranks
     assert resumed.instance_hypervolumes == continuous.instance_hypervolumes
+
+
+def test_add_front_derives_consolidation_only_once(monkeypatch):
+    """add_front must not recompute consolidate/nadir inside ArchiveState."""
+    import mohh.ranking.archive as archive_module
+
+    calls = []
+    real_consolidate = archive_module.consolidate
+    real_nadir = archive_module.nadir
+
+    def counting_consolidate(fronts):
+        calls.append("consolidate")
+        return real_consolidate(fronts)
+
+    def counting_nadir(values):
+        calls.append("nadir")
+        return real_nadir(values)
+
+    monkeypatch.setattr(archive_module, "consolidate", counting_consolidate)
+    monkeypatch.setattr(archive_module, "nadir", counting_nadir)
+
+    archive = add_front(empty_archive("ctx"), "a", np.array([[1.0, 4.0], [4.0, 1.0]]))
+    assert calls == ["consolidate", "nadir"]
+    assert archive.consolidated.tolist() == [[1.0, 4.0], [4.0, 1.0]]
+
+
+def test_archive_snapshot_ids_are_stable_for_known_fronts():
+    context = EvaluationContext("ctx", ("instance-a",), "nsga2", 3, "g1")
+    archive = empty_archive(context.archive_id("instance-a"))
+    archive = add_front(archive, "a", np.array([[1.0, 4.0], [4.0, 1.0]]))
+    archive = add_front(archive, "b", np.array([[2.0, 2.0]]))
+    ranking = rank_archives(
+        context, {"instance-a": archive}, ("a", "b"), indicator="hypervolume"
+    )
+    # The archive payload is hashed into the snapshot identity, so the exact
+    # row order and bytes of the consolidated front must not change.
+    restored = type(archive).from_payload(archive.to_payload())
+    resumed = rank_archives(
+        context, {"instance-a": restored}, ("a", "b"), indicator="hypervolume"
+    )
+    assert ranking.instance_archive_ids == resumed.instance_archive_ids
+    assert ranking.snapshot_id == resumed.snapshot_id

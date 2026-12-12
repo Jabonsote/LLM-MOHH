@@ -20,6 +20,11 @@ from mohh.analysis.pof.indicators import (
     compute_hv_reference,
     compute_riesz_energy,
     evaluate_front,
+    evaluate_fronts,
+    rescope_hv,
+    scenario_key,
+    scenario_references,
+    shared_hv_reference,
 )
 from mohh.analysis.pof.io import PofFile, discover_pofs, read_pof, read_pof_directory
 from mohh.analysis.pof.performance_table import (
@@ -49,6 +54,7 @@ from mohh.analysis.pof.report import (
     write_markdown,
     write_performance_tables,
 )
+from mohh.analysis.pof.scenarios import ScenarioKey
 from mohh.indicators.riesz import potential_energy, riesz_kernel
 
 __all__ = [
@@ -61,6 +67,7 @@ __all__ = [
     "PerformanceRow",
     "PerformanceTable",
     "PofFile",
+    "ScenarioKey",
     "average_rank",
     "build_indicator_table",
     "build_performance_tables",
@@ -69,8 +76,10 @@ __all__ = [
     "compute_riesz_energy",
     "discover_pofs",
     "evaluate_front",
+    "evaluate_fronts",
     "performance_table",
     "potential_energy",
+    "rescope_hv",
     "riesz_kernel",
     "runs_from_indicator_values",
     "read_pof",
@@ -78,6 +87,9 @@ __all__ = [
     "render_performance_csv",
     "render_performance_latex",
     "render_performance_markdown",
+    "scenario_key",
+    "scenario_references",
+    "shared_hv_reference",
     "significance",
     "write_csv",
     "write_markdown",

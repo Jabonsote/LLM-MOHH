@@ -57,6 +57,31 @@ class PofOrderKey:
         return self.frame
 
 
+_TAIL = re.compile(
+    r"(?:-median-(?P<candidate>[^-]+)-(?P<moea>[^-]+)-(?P<rep>\d+))?"
+    r"(?P<norm>_norm)?\.pof$"
+)
+
+
+def _registered_budget(name: str, frame: str) -> tuple[str, str] | None:
+    """Longest registered budget id after *frame*, with the remaining name.
+
+    Budget ids may contain hyphens (``nominal-evaluations-52500``), so the
+    non-greedy pattern alone would split them at the first one. Once a budget
+    is registered, the longest id the name starts with after the frame wins.
+    """
+    rest = name[len(frame) + 1 :] if name.startswith(f"{frame}-") else None
+    if rest is None:
+        return None
+    matches = [
+        budget for budget in _BUDGET_EVALUATIONS if rest.startswith(f"{budget}-")
+    ]
+    if not matches:
+        return None
+    budget = max(matches, key=len)
+    return budget, rest[len(budget) + 1 :]
+
+
 def pof_order_key(path: Path) -> PofOrderKey:
     """Return the semantic sort key of a POF path (unknown names sort last)."""
     match = _PATTERN.search(path.name)
@@ -65,13 +90,19 @@ def pof_order_key(path: Path) -> PofOrderKey:
     fields = match.groupdict()
     median = fields["candidate"] is not None
     budget_token = fields["budget"]
+    instance = fields["instance"]
+    registered = _registered_budget(path.name, fields["frame"])
+    if registered is not None:
+        budget_token, rest = registered
+        tail = _TAIL.search(rest)
+        instance = rest[: tail.start()] if tail is not None else rest
     evaluations = _BUDGET_EVALUATIONS.get(budget_token)
     if evaluations is None:
         evaluations = _BUDGET_HASHES.get(budget_token, 0)
     return PofOrderKey(
         frame=fields["frame"],
         budget=evaluations,
-        instance=fields["instance"],
+        instance=instance,
         kind=1 if median else 0,
         candidate=fields["candidate"] or "",
         moea=fields["moea"] or "",

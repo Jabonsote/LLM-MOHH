@@ -5,9 +5,9 @@ configuration), so executing tasks concurrently cannot change the results:
 tasks are submitted in order and their outcomes are returned in the same
 order as the input.
 
-Worker count resolution mirrors cluster execution: an explicit ``workers``
-value wins, then ``MOHH_WORKERS``, then the SLURM allocation
-(``SLURM_CPUS_PER_TASK`` / ``SLURM_CPUS_ON_NODE``), then the CPU count.
+Worker count resolution (explicit value, ``MOHH_WORKERS``, SLURM allocation,
+CPU affinity) and the BLAS thread defaulting live in
+:mod:`mohh.core._worker_pool`.
 
 References:
 - Slurm workload manager, ``sbatch --cpus-per-task`` semantics
@@ -18,44 +18,20 @@ References:
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from typing import Literal, TypeVar, overload
+
+from mohh.core._worker_pool import (  # noqa: F401 - re-exported
+    available_workers,
+    limit_blas_threads,
+    resolve_workers,
+)
 
 T = TypeVar("T")
 R = TypeVar("R")
 
 DEFAULT_WORKERS = 0
-
-
-def available_workers() -> int:
-    """Return the usable worker count from the environment and CPU affinity."""
-    for variable in ("SLURM_CPUS_PER_TASK", "SLURM_CPUS_ON_NODE"):
-        digits = ""
-        for character in os.environ.get(variable, "").strip():
-            if character.isdigit():
-                digits += character
-            elif digits:
-                break
-        if digits and int(digits) >= 1:
-            return int(digits)
-    try:
-        return max(1, len(os.sched_getaffinity(0)))
-    except AttributeError:
-        return max(1, os.cpu_count() or 1)
-
-
-def resolve_workers(workers: int) -> int:
-    """Normalize a requested worker count: 0 means the environment default."""
-    if type(workers) is not int or workers < 0:
-        raise ValueError("workers must be a non-negative integer")
-    if workers:
-        return min(workers, available_workers())
-    override = os.environ.get("MOHH_WORKERS", "").strip()
-    if override.isdigit() and int(override) >= 1:
-        return min(int(override), available_workers())
-    return available_workers()
 
 
 @overload
@@ -102,16 +78,21 @@ def parallel_map(
         raise ValueError("on_error must be 'raise' or 'record'")
     if not values:
         return ()
-    resolved = resolve_workers(workers)
+    resolved = min(resolve_workers(workers), len(values))
     if executor is not None:
         return _submit(executor, function, values, on_error)
     if resolved == 1:
         return _sequential(function, values, on_error)
-    if threads:
-        with ThreadPoolExecutor(max_workers=resolved) as pool:
-            return _submit(pool, function, values, on_error)
-    with ProcessPoolExecutor(max_workers=resolved) as pool:
+    limit_blas_threads()
+    with _pool(resolved, threads) as pool:
         return _submit(pool, function, values, on_error)
+
+
+def _pool(resolved: int, threads: bool) -> ProcessPoolExecutor | ThreadPoolExecutor:
+    """Executor for *resolved* workers, threads or processes."""
+    if threads:
+        return ThreadPoolExecutor(max_workers=resolved)
+    return ProcessPoolExecutor(max_workers=resolved)
 
 
 def _sequential(
@@ -143,6 +124,8 @@ def _submit(
             results.append(future.result())
         except Exception as error:  # noqa: BLE001 - decided by on_error
             if on_error == "raise":
+                for pending in futures:
+                    pending.cancel()
                 raise
             results.append(_failure(error, task, index))
     return tuple(results)
@@ -154,3 +137,6 @@ def _failure(error: BaseException, task: object, index: int) -> dict[str, object
         "task": task,
         "index": index,
     }
+
+
+__all__ = ["available_workers", "parallel_map", "resolve_workers"]
