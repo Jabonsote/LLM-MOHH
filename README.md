@@ -521,23 +521,34 @@ CONFIG_FINAL=configs/evaluation/final.json \
 ./deploy/slurm/submit-pipeline.sh
 ```
 
+**Canonical cluster sequence** (modules-based, on ixachi; each line is the
+whole command -- do not split or join them):
+
+```bash
+bash deploy/slurm/ixachi-setup-env.sh
+```
+
+```bash
+CONFIG_GE=configs/train-100-ge.json OUTPUT=results/ge-final sbatch deploy/slurm/ge-final.slrm
+```
+
+```bash
+bash deploy/slurm/llama-all.sh
+```
+
+1. One-time environment setup on the login node: loads the cluster module
+   `python/miniforge` and creates the project-local `.conda-env/` on LUSTRE.
+   Jobs never use `uv`/`.venv`/`$HOME` installs.
+2. GE search (100 train instances) chained into its final evaluation
+   (GE vs classics, 46 test instances, 31 repetitions) in a single CPU job.
+3. LLaMEA in one login command: prepares the environment with vLLM on first
+   run, downloads the model weights only if missing (login node), then
+   submits one GPU job that serves vLLM, runs the search, and chains the
+   final evaluation (LLM vs classics) in the same job.
+
 **One job** (avoids handing artifacts between jobs):
 `ge-final.slrm` runs GE and then the final evaluation over the GE operator it
-produced, building the final config from the GE `run.json`:
-
-```bash
-CONFIG_GE=configs/fast-medium-ge.json OUTPUT=results/ge-final \
-sbatch deploy/slurm/ge-final.slrm
-```
-
-`llamea-gpu.slrm` does the same for LLaMEA: it serves the model with vLLM and
-runs the search on the same GPU node:
-
-```bash
-CONFIG=configs/validation/llamea-cluster-experiment.json \
-OUTPUT=results/llm-search \
-sbatch deploy/slurm/llamea-gpu.slrm
-```
+produced, building the final config from the GE `run.json`.
 
 ## 15. References
 
