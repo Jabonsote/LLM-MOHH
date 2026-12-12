@@ -34,12 +34,17 @@ from mohh.moea.profile import (
 )
 
 
-def _incumbent_sha(run_dir: Path) -> str:
+def _incumbent(run_dir: Path) -> tuple[str, str]:
     results = sorted(run_dir.rglob("llamea-result.json"))
     if not results:
         raise SystemExit(f"no llamea-result.json under {run_dir}")
     payload = json.loads(results[-1].read_text(encoding="utf-8"))
-    return str(payload["incumbent_sha256"])
+    model = str(
+        payload.get("model")
+        or payload.get("generator_model_id")
+        or "openai/gpt-oss-20b"
+    )
+    return str(payload["incumbent_sha256"]), model
 
 
 def main() -> None:
@@ -69,7 +74,7 @@ def main() -> None:
     parser.add_argument("--manifest", default="data/mqap/test-manifest.json")
     args = parser.parse_args()
 
-    incumbent = _incumbent_sha(args.run_dir)
+    incumbent, generator_model = _incumbent(args.run_dir)
     config = {
         "dataset_root": args.dataset_root,
         "manifest_path": args.manifest,
@@ -81,6 +86,7 @@ def main() -> None:
                 "method": "llamea",
                 "operator_id": "llamea",
                 "operator_artifact_id": incumbent,
+                "generator_model_id": generator_model,
             },
             {
                 "candidate_id": "cx",
