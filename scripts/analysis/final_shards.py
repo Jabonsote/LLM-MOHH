@@ -57,7 +57,8 @@ def main() -> None:
         shard["instance_ids"] = sorted(bucket)
         out = args.out_dir / f"final-shard-{index:02d}.json"
         out.write_text(json.dumps(shard, indent=2) + "\n", encoding="utf-8")
-        print(f"shard {index:02d}: {len(bucket)} instances, load={loads[index]} -> {out}")
+        msg = f"shard {index:02d}: {len(bucket)} instances, load={loads[index]}"
+        print(f"{msg} -> {out}")
 
 
 if __name__ == "__main__":
