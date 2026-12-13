@@ -29,9 +29,11 @@
 #   CONFIG_GE       GE search config (default configs/train-100-ge.json)
 #   CONFIG_LLM      LLaMEA config (default configs/validation/llamea-cluster-experiment.json)
 #   CONFIG_FINAL    final-evaluation config (generated from the GE run if unset)
-#   GE_SEEDS        space-separated seeds, one replica per seed (default: config seed)
-#   LLM_SEEDS       same for LLaMEA replicas (default: config seed)
-#   NODES           nodes of the cluster (default 12: nodo1-8 + graphos1-4)
+#   GE_SEEDS        space-separated seeds, one replica per seed
+#   GE_REPLICAS     GE replicas when GE_SEEDS is unset (default: NODES)
+#   LLM_SEEDS       space-separated seeds, one replica per seed
+#   LLM_REPLICAS    LLaMEA GPU replicas when LLM_SEEDS is unset (default: 2)
+#   NODES           ixachi nodes used by GE replicas/final shards (default 10)
 #   SHARDS          final-evaluation shards (default NODES)
 #   TIME_GE, TIME_LLM, TIME_FINAL   SLURM time limits
 #   DRY_RUN=1       print the sbatch commands without submitting
@@ -69,7 +71,9 @@ CONFIG_LLM="${CONFIG_LLM:-configs/validation/llamea-cluster-experiment.json}"
 CONFIG_FINAL="${CONFIG_FINAL:-}"
 GE_SEEDS="${GE_SEEDS:-}"
 LLM_SEEDS="${LLM_SEEDS:-}"
-NODES="${NODES:-12}"
+NODES="${NODES:-10}"
+GE_REPLICAS="${GE_REPLICAS:-$NODES}"
+LLM_REPLICAS="${LLM_REPLICAS:-2}"
 SHARDS="${SHARDS:-$NODES}"
 TIME_GE="${TIME_GE:-3-00:00:00}"
 TIME_LLM="${TIME_LLM:-1-00:00:00}"
@@ -127,35 +131,51 @@ PY
 
 submit_ge() {
     mohh_log "GE search: config $CONFIG_GE"
-    local seed index=0
-    for seed in $(seeds "$GE_SEEDS" "$CONFIG_GE" 42); do
+    local seed index=0 base_seed
+    if [ -n "$GE_SEEDS" ]; then
+        GE_RUN_SEEDS="$(seeds "$GE_SEEDS" "$CONFIG_GE" 42)"
+    else
+        base_seed="$(seeds "" "$CONFIG_GE" 42)"
+        GE_RUN_SEEDS=""
+        for ((replica = 0; replica < GE_REPLICAS; replica++)); do
+            GE_RUN_SEEDS+="${GE_RUN_SEEDS:+$'\n'}$((base_seed + replica))"
+        done
+    fi
+    while IFS= read -r seed; do
         local output="$GE_OUTPUT/seed-$seed"
-        mkdir -p "$output"
         submit "GE replica seed=$seed -> $output" \
             --job-name="mohh-ge-$seed" \
             --export=ALL,CONFIG="$CONFIG_GE",OUTPUT="$output",MOHH_SEED="$seed" \
             --time="$TIME_GE" \
             "$HERE/ge-search.slrm"
         index=$((index + 1))
-    done
-    mohh_log "GE replicas submitted: $index (one node each, all cores of the node)"
+    done <<< "$GE_RUN_SEEDS"
+    mohh_log "GE replicas submitted: $index (one full ixachi node each)"
 }
 
 # --- LLaMEA search (GPU, vLLM served on the same node) ---------------------
 
 submit_llm() {
     mohh_log "LLaMEA search: config $CONFIG_LLM"
-    local seed index=0
-    for seed in $(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42); do
+    local seed index=0 base_seed
+    if [ -n "$LLM_SEEDS" ]; then
+        LLM_RUN_SEEDS="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
+    else
+        base_seed="$(seeds "" "$CONFIG_LLM" 42)"
+        LLM_RUN_SEEDS=""
+        for ((replica = 0; replica < LLM_REPLICAS; replica++)); do
+            LLM_RUN_SEEDS+="${LLM_RUN_SEEDS:+$'\n'}$((base_seed + replica))"
+        done
+    fi
+    while IFS= read -r seed; do
         local output="$LLM_OUTPUT/seed-$seed"
-        mkdir -p "$output"
         submit "LLaMEA replica seed=$seed -> $output" \
             --job-name="mohh-llamea-$seed" \
             --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed" \
             --time="$TIME_LLM" \
             "$HERE/llamea-gpu.slrm"
         index=$((index + 1))
-    done
+    done <<< "$LLM_RUN_SEEDS"
     mohh_log "LLaMEA replicas submitted: $index (one GPU node each)"
 }
 

@@ -38,7 +38,7 @@ fi
 export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs "$OUTPUT"
+mkdir -p logs "$(dirname "$OUTPUT")"
 mohh_single_thread_blas
 export PYTHONUNBUFFERED=1
 
@@ -48,7 +48,6 @@ mohh_log "config    : $CONFIG"
 mohh_log "output    : $OUTPUT"
 mohh_log "workers   : $MOHH_WORKERS (MOHH_SEED=${MOHH_SEED:-config seed})"
 mohh_log "vllm      : ${MOHH_OPENAI_ENDPOINT:-<config endpoint>}"
-mohh_write_provenance "$OUTPUT/provenance"
 
 if [ -n "${MOHH_OPENAI_ENDPOINT:-}" ]; then
     mohh_log "waiting for vLLM at $MOHH_OPENAI_ENDPOINT"
@@ -69,5 +68,7 @@ mohh search llamea validate "$CONFIG"
 
 mohh_log "running LLaMEA search"
 mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+
+mohh_write_provenance "$OUTPUT/provenance"
 
 mohh_log "done"

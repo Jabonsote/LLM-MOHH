@@ -17,7 +17,7 @@
 #SBATCH -J mohh-ge-replica
 #SBATCH -p ixachi
 #SBATCH -N 1
-#SBATCH -c 1
+#SBATCH -c 52
 #SBATCH --exclusive
 #SBATCH --mem=0
 #SBATCH --time=3-00:00:00
@@ -40,10 +40,12 @@ export MOHH_SEED="${MOHH_SEED:-$(( ${SEED_BASE:-0} + ${SLURM_ARRAY_TASK_ID:-0} )
 
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
 OUTPUT="$OUTPUT/seed-$MOHH_SEED"
-mkdir -p logs "$OUTPUT" "$OUTPUT/provenance"
+# The GE CLI deliberately requires a new output directory (it creates it with
+# exist_ok=False).  Do not pre-create OUTPUT here; doing so makes every Slurm
+# job fail before the search starts with FileExistsError.
+mkdir -p logs
 
-# One task owns the whole node: size from the node, not from -c (which the
-# launcher sets to 1 so the array can be as wide as there are cores).
+# One task owns the whole node: size workers from the resources Slurm grants.
 export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers "${SLURM_CPUS_ON_NODE:-0}")}"
 
 mohh_single_thread_blas
@@ -55,7 +57,6 @@ mohh_log "config    : $CONFIG"
 mohh_log "output    : $OUTPUT"
 mohh_log "workers   : $MOHH_WORKERS"
 mohh_log "seed      : $MOHH_SEED (array task ${SLURM_ARRAY_TASK_ID:-none})"
-mohh_write_provenance "$OUTPUT/provenance"
 
 mohh_require_command mohh "is the project installed in the environment?"
 
@@ -65,6 +66,9 @@ mohh search ge validate "$CONFIG" || mohh_die "invalid GE configuration: $CONFIG
 mohh_log "running GE search"
 mohh search ge run "$CONFIG" --output-dir "$OUTPUT" \
     || mohh_die "GE search failed for seed $MOHH_SEED (see logs above)"
+
+# The run now exists, so provenance can be placed beside its artifacts.
+mohh_write_provenance "$OUTPUT/provenance"
 
 mohh_log "verifying GE run"
 mohh search ge verify "$OUTPUT" || mohh_die "GE verification failed for $OUTPUT"

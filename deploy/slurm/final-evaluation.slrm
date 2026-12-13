@@ -67,7 +67,6 @@ mohh_log "config    : $CONFIG"
 mohh_log "output    : $SHARD_OUTPUT"
 mohh_log "artifacts : ${ARTIFACT_DIRS:-<none>}"
 mohh_log "workers   : $MOHH_WORKERS"
-mohh_write_provenance "$SHARD_OUTPUT/provenance"
 
 ARGS=()
 for directory in $ARTIFACT_DIRS; do
@@ -79,5 +78,7 @@ mohh evaluate final validate "$CONFIG"
 
 mohh_log "running final evaluation"
 mohh evaluate final run "$CONFIG" --output-dir "$SHARD_OUTPUT" "${ARGS[@]}"
+
+mohh_write_provenance "$SHARD_OUTPUT/provenance"
 
 mohh_log "done; merge with scripts/analysis/merge_final_shards.py"

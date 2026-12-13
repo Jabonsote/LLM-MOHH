@@ -65,7 +65,7 @@ case "$MODEL_PROFILE" in
 esac
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs models "$OUTPUT"
+mkdir -p logs models "$(dirname "$OUTPUT")"
 mohh_single_thread_blas
 export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 export MOHH_AUTO_MODELS=0
@@ -78,7 +78,6 @@ mohh_log "profile   : $MODEL_PROFILE"
 mohh_log "model     : $MODEL"
 mohh_log "endpoint  : $MOHH_OPENAI_ENDPOINT"
 mohh_log "workers   : $MOHH_WORKERS"
-mohh_write_provenance "$OUTPUT/provenance"
 
 # Reasoning/tool flags and env come from configs/reasoning.json through the
 # shared registry, so server and client always agree per model.
@@ -158,6 +157,8 @@ mohh search llamea validate "$CONFIG"
 
 mohh_log "running LLaMEA search"
 mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+
+mohh_write_provenance "$OUTPUT/provenance"
 
 # --- Final evaluation (LLM vs classics), chained like ge-final.slrm ---
 if [ "$FINAL_EVAL" = "1" ]; then

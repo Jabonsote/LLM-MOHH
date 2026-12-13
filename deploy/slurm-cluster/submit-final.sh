@@ -17,7 +17,7 @@
 #   CONFIG          final-evaluation config; the job splits it into NODES shards
 #   OUTPUT          results root (required to submit; e.g. results/final-eval)
 #   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
-#   NODES           nodes = shards of the job (default 12, capped by sinfo)
+#   NODES           nodes = shards of the job (default 10, capped by sinfo)
 #   MERGE           1 = merge the shards at the end of the job (default 0)
 #   SHARD_DIR       shard directory (default $OUTPUT/shards)
 #   MERGED_OUT      merged tree (default $OUTPUT/merged)
@@ -45,7 +45,7 @@ cd "$MOHH"
 mkdir -p logs
 
 MODE="${1:-final}"
-NODES="${NODES:-12}"
+NODES="${NODES:-10}"
 OUTPUT="${OUTPUT:-}"
 CONFIG="${CONFIG:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"

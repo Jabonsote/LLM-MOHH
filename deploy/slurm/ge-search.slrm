@@ -35,7 +35,7 @@ OUTPUT="${OUTPUT:?define OUTPUT=results/ge-search}"
 export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p logs "$OUTPUT"
+mkdir -p logs "$(dirname "$OUTPUT")"
 mohh_single_thread_blas
 export PYTHONUNBUFFERED=1
 
@@ -44,13 +44,14 @@ mohh_banner
 mohh_log "config    : $CONFIG"
 mohh_log "output    : $OUTPUT"
 mohh_log "workers   : $MOHH_WORKERS (MOHH_SEED=${MOHH_SEED:-config seed})"
-mohh_write_provenance "$OUTPUT/provenance"
 
 mohh_log "validating GE configuration"
 mohh search ge validate "$CONFIG"
 
 mohh_log "running GE search"
 mohh search ge run "$CONFIG" --output-dir "$OUTPUT"
+
+mohh_write_provenance "$OUTPUT/provenance"
 
 mohh_log "verifying GE run"
 mohh search ge verify "$OUTPUT"

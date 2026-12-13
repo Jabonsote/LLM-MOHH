@@ -143,7 +143,6 @@ runs scripts/analysis/final_shards.py) or on the login node:
     mohh_log "shard     : $shard"
     mohh_log "output    : $shard_output"
     mohh_log "artifacts : ${ARTIFACT_DIRS:-<none>}"
-    mohh_write_provenance "$shard_output/provenance"
 
     local args=()
     for directory in $ARTIFACT_DIRS; do
@@ -155,6 +154,8 @@ runs scripts/analysis/final_shards.py) or on the login node:
 
     mohh_log "running $shard"
     mohh evaluate final run "$shard" --output-dir "$shard_output" "${args[@]}"
+
+    mohh_write_provenance "$shard_output/provenance"
 
     mohh_log "done: $shard_output"
 }
