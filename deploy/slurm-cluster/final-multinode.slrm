@@ -1,0 +1,209 @@
+#!/bin/bash
+#
+# Final evaluation across N nodes in ONE allocation: one instance shard per node.
+#
+# The final evaluation is 31 repetitions x 5 solvers x test instances x
+# candidates independent cells, sharded by instance (scripts/analysis/
+# final_shards.py). The final CLI runs a whole config per process, so a node is
+# not directly addressable: this job launches N concurrent processes with
+# `srun --ntasks=$N --ntasks-per-node=1`, and each process runs one shard with
+# every core of its node. Shards are prepared before the step (when CONFIG is
+# given) and merged after it (MERGE=1).
+#
+# Usage (prefer the launcher, deploy/slurm-cluster/submit-final.sh):
+#   CONFIG=results/final-eval/final.json OUTPUT=results/final-eval \
+#   ARTIFACT_DIRS="results/ge-search results/llm-search" MERGE=1 NODES=12 \
+#   bash deploy/slurm-cluster/submit-final.sh
+#
+# Or directly, with the shards already on disk:
+#   sbatch -N 12 --ntasks-per-node=1 -c 52 \
+#       --export=ALL,OUTPUT=results/final-eval,SHARD_DIR=results/final-eval/shards,MERGE=1 \
+#       deploy/slurm-cluster/final-multinode.slrm
+#
+# Options (environment):
+#   OUTPUT        result root (required)
+#   CONFIG        final-evaluation config; its shards are generated from it
+#   SHARD_DIR     shard directory (default $OUTPUT/shards)
+#   ARTIFACT_DIRS space-separated GE/LLaMEA run dirs (or catalog labels)
+#   MERGE         1 = merge the shards after the step (default 0)
+#   MERGED_OUT    merged tree (default $OUTPUT/merged)
+#   MOHH_WORKERS  override the per-node worker count (default: node cores - reserve)
+#
+# Every node runs the same script again in "node mode" (`--node`), so the
+# per-node shard and its environment stay identical to the batch script without
+# quoting a second program inside srun.
+#
+# The header is the default for a direct submission; submit-final.sh overrides
+# -N/-c/--time/--export with the values it logs (as deploy/slurm does).
+
+#SBATCH -J mohh-final-multinode
+#SBATCH -p ixachi
+#SBATCH -N 2
+#SBATCH --ntasks-per-node=1
+#SBATCH --exclusive
+#SBATCH --mem=0
+#SBATCH --time=3-00:00:00
+#SBATCH -o logs/mohh-final-multinode-%j.out
+#SBATCH -e logs/mohh-final-multinode-%j.err
+
+set -euo pipefail
+
+# Shared helpers (logging, banner, activation, single-threaded BLAS, worker
+# sizing, provenance). The cluster directory has its own copy; deploy/slurm's
+# is the same API and is used when the copy is not present.
+HELPER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIB="$HELPER_DIR/lib/ixachi.sh"
+[ -f "$LIB" ] || LIB="$HELPER_DIR/../slurm/lib/ixachi.sh"
+source "$LIB"
+
+SELF="$HELPER_DIR/$(basename "${BASH_SOURCE[0]}")"
+MODE="batch"
+if [ "${1:-}" = "--node" ]; then
+    MODE="node"
+fi
+
+OUTPUT="${OUTPUT:-}"
+CONFIG="${CONFIG:-}"
+SHARD_DIR="${SHARD_DIR:-}"
+ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
+MERGE="${MERGE:-0}"
+MERGED_OUT="${MERGED_OUT:-}"
+
+[ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
+SHARD_DIR="${SHARD_DIR:-$OUTPUT/shards}"
+MERGED_OUT="${MERGED_OUT:-$OUTPUT/merged}"
+
+# --- Sizing (never a hardcoded core count) ---------------------------------
+
+# Cores a node process may use: the SLURM allocation first (-c, then the CPUs
+# granted on this node), then this machine (only reachable off-cluster).
+node_cpus() {
+    local variable digits raw character
+    for variable in SLURM_CPUS_PER_TASK SLURM_CPUS_ON_NODE; do
+        raw="${!variable:-}"
+        digits=""
+        for ((i = 0; i < ${#raw}; i++)); do
+            character="${raw:i:1}"
+            if [[ "$character" =~ [0-9] ]]; then
+                digits+="$character"
+            elif [ -n "$digits" ]; then
+                break
+            fi
+        done
+        if [ -n "$digits" ] && [ "$digits" -ge 1 ]; then
+            echo "$digits"
+            return
+        fi
+    done
+    nproc 2>/dev/null || echo 1
+}
+
+shard_path() {
+    # Same name final_shards.py writes (zero padded), so a prepared directory
+    # and an in-job split are interchangeable.
+    printf '%s/final-shard-%02d.json' "$SHARD_DIR" "$1"
+}
+
+# --- Common setup (batch script and every node process) ---------------------
+
+cd "${SLURM_SUBMIT_DIR:-$PWD}"
+mkdir -p logs "$OUTPUT"
+mohh_single_thread_blas
+export PYTHONUNBUFFERED=1
+
+mohh_activate
+mohh_banner
+
+# --- One shard on one node --------------------------------------------------
+
+run_node() {
+    local procid="${SLURM_PROCID:-0}"
+    local cpus workers shard shard_output directory
+    cpus="$(node_cpus)"
+    # The node is exclusive and one process owns it, so every core goes to the
+    # pool (docs/CLUSTER.md: "on an exclusive node, take everything"). The
+    # count itself is never written here: it comes from the allocation.
+    workers="${MOHH_WORKERS:-$cpus}"
+    shard="$(shard_path "$procid")"
+    shard_output="$OUTPUT/shard-$(printf '%02d' "$procid")"
+
+    [ -f "$shard" ] || mohh_die "shard not found: $shard
+One shard per node is required. Generate them with CONFIG=<final.json> (the job
+runs scripts/analysis/final_shards.py) or on the login node:
+  python scripts/analysis/final_shards.py <final.json> --shards <nodes> --out-dir $SHARD_DIR"
+
+    export MOHH_WORKERS="$workers"
+    mohh_log "node      : $procid (${SLURMD_NODENAME:-unknown}, $cpus core(s), $workers worker(s))"
+    mohh_log "shard     : $shard"
+    mohh_log "output    : $shard_output"
+    mohh_log "artifacts : ${ARTIFACT_DIRS:-<none>}"
+    mohh_write_provenance "$shard_output/provenance"
+
+    local args=()
+    for directory in $ARTIFACT_DIRS; do
+        args+=(--operator-artifact-dir "$directory")
+    done
+
+    mohh_log "validating $shard"
+    mohh evaluate final validate "$shard"
+
+    mohh_log "running $shard"
+    mohh evaluate final run "$shard" --output-dir "$shard_output" "${args[@]}"
+
+    mohh_log "done: $shard_output"
+}
+
+if [ "$MODE" = "node" ]; then
+    run_node
+    exit 0
+fi
+
+# --- Batch script: prepare, fan out, merge ----------------------------------
+
+NODES="${SLURM_NNODES:-${NODES:-1}}"
+[ "$NODES" -ge 1 ] 2>/dev/null || mohh_die "NODES must be a positive integer (got '$NODES')"
+
+mohh_log "multinode : ${SLURM_JOB_ID:-local} on $NODES node(s)"
+mohh_log "config    : ${CONFIG:-<none: shards must exist>}"
+mohh_log "shards    : $SHARD_DIR ($NODES expected, one per node)"
+mohh_log "output    : $OUTPUT"
+mohh_log "merge     : $MERGE"
+
+if [ -n "$CONFIG" ]; then
+    [ -f "$CONFIG" ] || mohh_die "configuration not found: $CONFIG"
+    mohh_log "splitting $CONFIG into $NODES balanced instance shards"
+    python scripts/analysis/final_shards.py "$CONFIG" --shards "$NODES" --out-dir "$SHARD_DIR"
+fi
+
+missing=()
+for ((index = 0; index < NODES; index++)); do
+    [ -f "$(shard_path "$index")" ] || missing+=("$(shard_path "$index")")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+    mohh_die "missing ${#missing[@]} of $NODES shard file(s):
+  ${missing[*]}
+Generate them with CONFIG=<final.json> (the job runs scripts/analysis/final_shards.py)
+or on the login node:
+  python scripts/analysis/final_shards.py <final.json> --shards $NODES --out-dir $SHARD_DIR"
+fi
+
+# One process per node, one node per process, each with its node's cores.
+cpus="$(node_cpus)"
+step=(--ntasks="$NODES" --ntasks-per-node=1 --cpus-per-task="$cpus" --label)
+
+mohh_log "launching $NODES shard process(es): srun ${step[*]} bash $SELF --node"
+srun "${step[@]}" bash "$SELF" --node
+
+if [ "$MERGE" = "1" ]; then
+    if [ -e "$MERGED_OUT/raw/final-observations.json" ]; then
+        mohh_die "$MERGED_OUT already holds a merged run; merge_final_shards.py would read it back as a shard (duplicate cells). Remove it or set MERGED_OUT=<new dir>."
+    fi
+    mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
+    python scripts/analysis/merge_final_shards.py "$OUTPUT" --out "$MERGED_OUT"
+    mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
+else
+    mohh_log "MERGE=0: merge afterwards with"
+    mohh_log "  python scripts/analysis/merge_final_shards.py $OUTPUT --out $MERGED_OUT"
+fi
+
+mohh_log "done"

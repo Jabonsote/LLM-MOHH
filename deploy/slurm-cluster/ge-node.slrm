@@ -1,0 +1,68 @@
+#!/bin/bash
+#
+# GE replica array on a SLURM cluster: ONE independent evolutionary run per
+# array task, each on its own node, seed = SEED_BASE + task id.
+#
+# Self-contained copy of deploy/slurm/ge-search.slrm (kept in step by hand),
+# for cluster execution instead of workstation runs. Every task asks for a
+# whole node and fills it; replicas differ only by MOHH_SEED.
+#
+# Usage:
+#   CONFIG=configs/train-100-ge.json OUTPUT=results/ge-replicas \
+#   sbatch --array=0-11 deploy/slurm-cluster/ge-node.slrm
+#
+# Prefer the launcher, which sizes the array and logs the submission:
+#   bash deploy/slurm-cluster/submit-ge.sh replica 12 12
+#
+#SBATCH -J mohh-ge-replica
+#SBATCH -p ixachi
+#SBATCH -N 1
+#SBATCH -c 1
+#SBATCH --exclusive
+#SBATCH --mem=0
+#SBATCH --time=3-00:00:00
+#SBATCH -o logs/mohh-ge-node-%A_%a.out
+#SBATCH -e logs/mohh-ge-node-%A_%a.err
+
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+
+CONFIG="${CONFIG:?define CONFIG=path/to/ge.json}"
+OUTPUT="${OUTPUT:?define OUTPUT=results/ge-replicas}"
+# The GE config loader reads MOHH_SEED and overrides the config seed with it.
+# SEED_BASE comes from the launcher; each replica (array task) shifts by its id.
+export MOHH_SEED="${MOHH_SEED:-$(( ${SEED_BASE:-0} + ${SLURM_ARRAY_TASK_ID:-0} ))}"
+
+cd "${SLURM_SUBMIT_DIR:-$PWD}"
+OUTPUT="$OUTPUT/seed-$MOHH_SEED"
+mkdir -p logs "$OUTPUT" "$OUTPUT/provenance"
+
+# One task owns the whole node: size from the node, not from -c (which the
+# launcher sets to 1 so the array can be as wide as there are cores).
+export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers "${SLURM_CPUS_ON_NODE:-0}")}"
+
+mohh_single_thread_blas
+export PYTHONUNBUFFERED=1
+
+mohh_activate
+mohh_banner
+mohh_log "config    : $CONFIG"
+mohh_log "output    : $OUTPUT"
+mohh_log "workers   : $MOHH_WORKERS"
+mohh_log "seed      : $MOHH_SEED (array task ${SLURM_ARRAY_TASK_ID:-none})"
+mohh_write_provenance "$OUTPUT/provenance"
+
+mohh_require_command mohh "is the project installed in the environment?"
+
+mohh_log "validating GE configuration"
+mohh search ge validate "$CONFIG" || mohh_die "invalid GE configuration: $CONFIG"
+
+mohh_log "running GE search"
+mohh search ge run "$CONFIG" --output-dir "$OUTPUT" \
+    || mohh_die "GE search failed for seed $MOHH_SEED (see logs above)"
+
+mohh_log "verifying GE run"
+mohh search ge verify "$OUTPUT" || mohh_die "GE verification failed for $OUTPUT"
+
+mohh_log "done"

@@ -247,6 +247,120 @@ def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
     assert restored.ranking_snapshot.candidate_ids == snapshot.candidate_ids
 
 
+def _parallel_cohort_setup():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    context = EvaluationContext("parallel", ("synthetic",), "moead", 11, "g1")
+    config = ComponentConfig(
+        "moead", {"partitions": 1, "neighbors": 2, "generations": 2}
+    )
+    cohort = (
+        EvaluationSubject("cx", cycle_pair, "cycle-v1"),
+        EvaluationSubject("ox", ordered_pair, "ordered-v1"),
+        EvaluationSubject("pmx", ordered_pair, "ordered-v2"),
+    )
+
+    def build(workers):
+        runner = build_configured_moea_runner(config)
+        return permutation_cohort_evaluator(
+            lambda candidate: candidate,
+            {"synthetic": problem},
+            context,
+            runner,
+            workers,
+        )
+
+    return build, cohort
+
+
+def _parallel_evidence(evaluator):
+    snapshot = evaluator.ranking_snapshot
+    assert snapshot is not None
+    return (
+        snapshot.candidate_ids,
+        dict(snapshot.fitness),
+        dict(snapshot.instance_ranks["synthetic"]),
+        evaluator.snapshot_state(),
+        {
+            instance: (value.population.tobytes(), value.content_sha256)
+            for instance, value in evaluator.initial_populations.items()
+        },
+    )
+
+
+def _record_parallel_calls(monkeypatch):
+    from mohh.core import _worker_pool
+    from mohh.search.llamea import evaluation as evaluation_module
+
+    calls = []
+    original = evaluation_module.parallel_map
+
+    def recording_parallel_map(function, tasks, **kwargs):
+        calls.append(kwargs.get("threads"))
+        return original(function, tasks, **kwargs)
+
+    monkeypatch.setattr(_worker_pool, "available_workers", lambda: 8)
+    monkeypatch.setattr(evaluation_module, "parallel_map", recording_parallel_map)
+    return calls
+
+
+def test_llamea_cohort_process_workers_match_single_worker(monkeypatch):
+    calls = _record_parallel_calls(monkeypatch)
+    build, cohort = _parallel_cohort_setup()
+    single = build(1)
+    expected = single(cohort)
+    assert calls == [True]
+    calls.clear()
+    parallel = build(4)
+    observed = parallel(cohort)
+
+    assert observed == expected
+    assert _parallel_evidence(parallel) == _parallel_evidence(single)
+    assert parallel.objective_evaluations == single.objective_evaluations
+    assert calls == [False]
+
+
+def test_llamea_cohort_falls_back_to_threads_for_unreconstructible_runner(
+    monkeypatch,
+):
+    calls = _record_parallel_calls(monkeypatch)
+
+    def run(operator, _problem, seed):
+        return MoeaResult(
+            front=np.array([[1.0, 2.0]]),
+            solutions=np.array([[0, 1]]),
+            evaluations=1,
+            generations=1,
+            requested_generations=1,
+            completed_generations=1,
+            population_size=1,
+            seed=seed,
+            initial_population=np.array([[0, 1]], dtype=np.int64),
+            initial_objectives=np.array([[1.0, 2.0]]),
+            status="completed",
+        )
+
+    context = EvaluationContext("threads", ("instance",), "moead", 2, "budget")
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": SimpleNamespace(n_var=2, n_obj=2)},
+        context,
+        run,
+        workers=4,
+    )
+    scores = evaluator(
+        (
+            EvaluationSubject("first", cycle_pair, "first-v1"),
+            EvaluationSubject("second", ordered_pair, "second-v1"),
+        )
+    )
+
+    assert all(np.isfinite(scores))
+    assert calls == [True]
+
+
 def test_llamea_evaluator_rejects_reused_identity_with_changed_content():
     context = EvaluationContext("identity", ("instance",), "moead", 2, "budget")
     problem = SimpleNamespace(n_var=2, n_obj=2)

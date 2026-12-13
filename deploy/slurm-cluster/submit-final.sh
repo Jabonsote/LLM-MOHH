@@ -1,0 +1,172 @@
+#!/bin/bash
+#
+# Launcher for the multi-node final evaluation (deploy/slurm-cluster/
+# final-multinode.slrm): ONE job, one instance shard per node. It sizes the
+# job from the cluster it runs on, logs the exact sbatch command under logs/
+# and never anchors to a fixed core count.
+#
+# Usage (login node):
+#   CONFIG=results/final-eval/final.json OUTPUT=results/final-eval \
+#   ARTIFACT_DIRS="results/ge-search results/llm-search" NODES=12 MERGE=1 \
+#   bash deploy/slurm-cluster/submit-final.sh
+#
+#   DRY_RUN=1 ...   print the sbatch command without submitting
+#   bash deploy/slurm-cluster/submit-final.sh status   # my jobs right now
+#
+# Options (environment):
+#   CONFIG          final-evaluation config; the job splits it into NODES shards
+#   OUTPUT          results root (required to submit; e.g. results/final-eval)
+#   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
+#   NODES           nodes = shards of the job (default 12, capped by sinfo)
+#   MERGE           1 = merge the shards at the end of the job (default 0)
+#   SHARD_DIR       shard directory (default $OUTPUT/shards)
+#   MERGED_OUT      merged tree (default $OUTPUT/merged)
+#   NODE_CORES      cores per node; read from sinfo when unset
+#   PARTITION       SLURM partition (default ixachi)
+#   TIME_FINAL      time limit (default 3-00:00:00)
+#   DRY_RUN=1       print the sbatch command without submitting
+#
+# The job (final-multinode.slrm) splits CONFIG into NODES balanced instance
+# shards if CONFIG is given, fails with a clear message if any shard file is
+# missing, runs one shard per node with every core of that node, and merges
+# afterwards when MERGE=1.
+
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$HERE/lib/ixachi.sh"
+
+if [ -n "${SLURM_JOB_ID:-}" ]; then
+    mohh_die "this launcher submits jobs; run it on the login node, not inside a job"
+fi
+
+MOHH="$(cd "$HERE/../.." && pwd)"
+cd "$MOHH"
+mkdir -p logs
+
+MODE="${1:-final}"
+NODES="${NODES:-12}"
+OUTPUT="${OUTPUT:-}"
+CONFIG="${CONFIG:-}"
+ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
+MERGE="${MERGE:-0}"
+SHARD_DIR="${SHARD_DIR:-}"
+MERGED_OUT="${MERGED_OUT:-}"
+PARTITION="${PARTITION:-ixachi}"
+TIME_FINAL="${TIME_FINAL:-3-00:00:00}"
+DRY_RUN="${DRY_RUN:-0}"
+JOB_SCRIPT="${JOB_SCRIPT:-$HERE/final-multinode.slrm}"
+
+LOG_FILE="logs/submissions-$(date '+%Y%m%d-%H%M%S').log"
+
+record() {
+    # Log the exact command and its job id: reproducibility starts here.
+    printf '%s\n' "$*" | tee -a "$LOG_FILE"
+}
+
+render() {
+    # Re-runnable form of a command: quote only the arguments that need it
+    # (ARTIFACT_DIRS is a space-separated list, so it stays one argument).
+    local argument out=""
+    for argument in "$@"; do
+        case "$argument" in
+            *[[:space:]]*) out+="\"$argument\" " ;;
+            *) out+="$argument " ;;
+        esac
+    done
+    printf '%s\n' "${out% }"
+}
+
+node_cores() {
+    # Cores per node of the partition, never hardcoded: NODE_CORES wins, then
+    # sinfo on the login node, then this machine's CPU count.
+    if [ -n "${NODE_CORES:-}" ]; then
+        echo "$NODE_CORES"
+        return
+    fi
+    local cores=""
+    if command -v sinfo >/dev/null 2>&1; then
+        cores="$(sinfo -h -p "$PARTITION" -o '%c' 2>/dev/null | sort -n | tail -1 || true)"
+    fi
+    if [ -z "$cores" ] || [ "$cores" -lt 1 ] 2>/dev/null; then
+        cores="$(nproc 2>/dev/null || echo 1)"
+        mohh_log "sinfo unavailable: sizing from nproc ($cores cores)" >&2
+    fi
+    echo "$cores"
+}
+
+partition_nodes() {
+    # Nodes in the partition, so the job never asks for more than exists.
+    if command -v sinfo >/dev/null 2>&1; then
+        sinfo -h -p "$PARTITION" -o '%D' 2>/dev/null | head -1 || true
+    fi
+}
+
+submit_final() {
+    local cores available
+    cores="$(node_cores)"
+    available="$(partition_nodes)"
+    if [ -n "$available" ] && [ "$available" -ge 1 ] 2>/dev/null && [ "$NODES" -gt "$available" ]; then
+        mohh_log "NODES=$NODES capped to $available (nodes in partition $PARTITION)"
+        NODES="$available"
+    fi
+    [ "$NODES" -ge 1 ] 2>/dev/null || mohh_die "NODES must be a positive integer (got '$NODES')"
+    [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
+    [ -f "$JOB_SCRIPT" ] || mohh_die "job script not found: $JOB_SCRIPT"
+
+    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE"
+    [ -n "$CONFIG" ] && export_vars+=",CONFIG=$CONFIG"
+    [ -n "$SHARD_DIR" ] && export_vars+=",SHARD_DIR=$SHARD_DIR"
+    [ -n "$MERGED_OUT" ] && export_vars+=",MERGED_OUT=$MERGED_OUT"
+
+    mohh_log "final evaluation: $NODES node(s) x $cores core(s), one shard per node"
+    mohh_log "  config    : ${CONFIG:-<none: shards must already exist>}"
+    mohh_log "  output    : $OUTPUT"
+    mohh_log "  artifacts : ${ARTIFACT_DIRS:-<none>}"
+    mohh_log "  merge     : $MERGE"
+
+    local command=(sbatch
+        --parsable
+        --job-name=mohh-final-multinode
+        --partition="$PARTITION"
+        --nodes="$NODES"
+        --ntasks-per-node=1
+        --cpus-per-task="$cores"
+        --exclusive
+        --mem=0
+        --time="$TIME_FINAL"
+        --export="$export_vars"
+        "$JOB_SCRIPT"
+    )
+    if [ "$DRY_RUN" = "1" ]; then
+        record "DRY-RUN final evaluation $NODES node(s)"
+        record "  $(render "${command[@]}")"
+        return 0
+    fi
+    local job
+    job="$("${command[@]}")"
+    record "final evaluation $NODES node(s): job $job"
+    mohh_log "submitted: job $job"
+    mohh_log "log       : logs/mohh-final-multinode-$job.out"
+    mohh_log "monitor   :"
+    mohh_log "  squeue -j $job"
+    mohh_log "  sacct -j $job --format=JobID,State,Elapsed,AllocNodes,AllocCPUS"
+    mohh_log "  tail -f \$(ls -t logs/mohh-final-multinode-*.out | head -1)"
+}
+
+case "$MODE" in
+    final) submit_final ;;
+    status)
+        squeue --user="$USER" --format='%.10i %.18j %.2t %.10M %.6D %.5C %R' \
+            || mohh_die "squeue not available (run on the cluster login node)"
+        ;;
+    *)
+        mohh_die "unknown mode '$MODE' (final|status)"
+        ;;
+esac
+
+if [ "$DRY_RUN" = "1" ]; then
+    mohh_log "dry run: nothing submitted"
+else
+    mohh_log "submission log: $LOG_FILE"
+fi

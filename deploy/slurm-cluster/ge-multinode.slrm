@@ -1,0 +1,141 @@
+#!/bin/bash
+#
+# Distributed GE search on a SLURM cluster: ONE evolutionary run spread over
+# several nodes / many tasks.
+#
+# Ranks: SLURM_PROCID 0 is the coordinator; every other task is a worker.
+# They talk through a queue directory on the shared filesystem
+# ($OUTPUT/queue). The backend lives in src/mohh/cluster/experimental/distributed
+# (separate, not part of the normal local flow):
+#
+#   coordinator (rank 0):
+#     python -m mohh.cluster.experimental.distributed.coordinator <queue_dir> \
+#         --config <ge.json> --output-dir <out> --workers <n>
+#   worker (ranks > 0):
+#     python -m mohh.cluster.experimental.distributed.worker <queue_dir>
+#
+# Extra backend flags: MOHH_COORDINATOR_ARGS / MOHH_WORKER_ARGS.
+# If the backend is not installed the job stops with a clear message.
+#
+# Sizing (never hardcoded): -c = cores per task from SLURM_CPUS_PER_TASK,
+# one task = one single-threaded process (OMP_NUM_THREADS=1), tasks per node
+# from SLURM_NTASKS_PER_NODE. The launcher overrides the header defaults:
+#
+#   bash deploy/slurm-cluster/submit-ge.sh ge 4 1     # 4 nodes, 1 replica
+#   NODES=4 TASKS_PER_NODE=8 bash deploy/slurm-cluster/submit-ge.sh ge
+#
+# or with a bare sbatch (a single node, single task by default):
+#   CONFIG=configs/train-100-ge.json OUTPUT=results/ge-multi \
+#   sbatch deploy/slurm-cluster/ge-multinode.slrm
+
+#SBATCH -J mohh-ge-multi
+#SBATCH -p ixachi
+#SBATCH -N 1
+#SBATCH --ntasks-per-node 1
+#SBATCH -c 1
+#SBATCH --time=3-00:00:00
+#SBATCH -o logs/mohh-ge-multi-%j.out
+#SBATCH -e logs/mohh-ge-multi-%j.err
+
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+
+CONFIG="${CONFIG:?define CONFIG=path/to/ge.json}"
+OUTPUT="${OUTPUT:?define OUTPUT=results/ge-multi}"
+QUEUE_DIR="${QUEUE_DIR:-$OUTPUT/queue}"
+TASKS="${SLURM_NTASKS:-1}"
+NODES="${SLURM_NNODES:-1}"
+CPUS="${SLURM_CPUS_PER_TASK:-$(mohh_available_workers 0)}"
+TPN="${SLURM_NTASKS_PER_NODE:-$(( (TASKS + NODES - 1) / NODES ))}"
+# SEED_BASE comes from the launcher; each replica (array task) shifts by its id.
+export MOHH_SEED="${MOHH_SEED:-$(( ${SEED_BASE:-0} + ${SLURM_ARRAY_TASK_ID:-0} ))}"
+
+cd "${SLURM_SUBMIT_DIR:-$PWD}"
+mkdir -p logs "$OUTPUT" "$OUTPUT/provenance" "$OUTPUT/launch"
+
+mohh_single_thread_blas
+export PYTHONUNBUFFERED=1
+
+mohh_activate
+mohh_banner
+mohh_log "config    : $CONFIG"
+mohh_log "output    : $OUTPUT"
+mohh_log "queue     : $QUEUE_DIR"
+mohh_log "layout    : $NODES node(s), $TASKS task(s), $TPN task(s)/node, $CPUS core(s)/task"
+mohh_log "workers   : $((TASKS - 1)) worker task(s) + 1 coordinator"
+mohh_log "seed      : ${MOHH_SEED:-config seed}"
+mohh_write_provenance "$OUTPUT/provenance"
+
+[ "$TASKS" -ge 2 ] \
+    || mohh_die "distributed GE needs at least 2 tasks (got $TASKS); use ge-node.slrm for single-node replicas"
+
+# Fail early and readably (no traceback) when the backend is not installed.
+mohh_require_python_module mohh.cluster.experimental.distributed.worker \
+    "the distributed search backend is not present in this checkout"
+mohh_require_python_module mohh.cluster.experimental.distributed.coordinator \
+    "the distributed search backend is not present in this checkout"
+
+mohh_require_command mohh "is the project installed in the environment?"
+
+mohh_log "validating GE configuration"
+mohh search ge validate "$CONFIG" || mohh_die "invalid GE configuration: $CONFIG"
+
+# Fresh queue per run: stale messages would desynchronise the ranks.
+[ -n "$QUEUE_DIR" ] && [ "$QUEUE_DIR" != "/" ] || mohh_die "refusing to clean QUEUE_DIR='$QUEUE_DIR'"
+rm -rf "$QUEUE_DIR"
+mkdir -p "$QUEUE_DIR"
+
+# Per-task entry point: rank 0 coordinates, the rest consume the queue.
+TASK_SCRIPT="$OUTPUT/launch/task.sh"
+cat > "$TASK_SCRIPT" <<'TASK'
+#!/bin/bash
+set -euo pipefail
+
+rank="${SLURM_PROCID:-0}"
+log() { printf '[%s] rank %s: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$rank" "$*"; }
+
+log "task $rank/${MOHH_TASKS} on $(hostname), ${SLURM_CPUS_PER_TASK:-unset} core(s), queue $MOHH_QUEUE_DIR"
+if [ "$rank" -eq 0 ]; then
+    log "coordinator"
+    python -m mohh.cluster.experimental.distributed.coordinator "$MOHH_QUEUE_DIR" \
+        --config "$MOHH_CONFIG" \
+        --output-dir "$MOHH_OUTPUT" \
+        --workers "$MOHH_WORKERS" \
+        ${MOHH_COORDINATOR_ARGS:-}
+    log "coordinator finished"
+else
+    log "worker"
+    exec python -m mohh.cluster.experimental.distributed.worker "$MOHH_QUEUE_DIR" ${MOHH_WORKER_ARGS:-}
+fi
+TASK
+chmod +x "$TASK_SCRIPT"
+
+export MOHH_TASKS="$TASKS"
+export MOHH_QUEUE_DIR="$QUEUE_DIR"
+export MOHH_CONFIG="$CONFIG"
+export MOHH_OUTPUT="$OUTPUT"
+export MOHH_WORKERS="$((TASKS - 1))"
+
+if command -v srun >/dev/null 2>&1 && [ -n "${SLURM_JOB_ID:-}" ]; then
+    # One step over every task of the allocation; srun places them node by node.
+    mohh_log "launching via srun"
+    srun --ntasks="$TASKS" --ntasks-per-node="$TPN" --cpus-per-task="$CPUS" \
+        --kill-on-bad-exit=1 --label bash "$TASK_SCRIPT"
+else
+    # No srun (single-host debugging): workers in the background, the
+    # coordinator in the foreground, workers stopped when it exits.
+    mohh_log "srun not available: launching $TASKS local process(es)"
+    pids=()
+    for ((rank = 1; rank < TASKS; rank++)); do
+        SLURM_PROCID="$rank" bash "$TASK_SCRIPT" \
+            > "$OUTPUT/launch/rank-$rank.log" 2>&1 &
+        pids+=("$!")
+    done
+    trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+    SLURM_PROCID=0 bash "$TASK_SCRIPT"
+    for pid in ${pids[@]:-}; do kill "$pid" 2>/dev/null || true; done
+    wait || true
+fi
+
+mohh_log "done"

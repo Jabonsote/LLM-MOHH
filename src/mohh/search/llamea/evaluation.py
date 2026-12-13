@@ -1,10 +1,17 @@
 """Adapt LLaMEA candidates to shared historical cohort evaluation."""
 
+import multiprocessing
+import pickle
 from collections.abc import Mapping
-from typing import Generic
+from dataclasses import dataclass
+from typing import Any, Generic
 
-from mohh.core.parallel import parallel_map
+import numpy as np
+from numpy.typing import NDArray
+
+from mohh.core.parallel import parallel_map, resolve_workers
 from mohh.evaluation import (
+    CandidateInstanceResult,
     EvaluationContext,
     EvaluationResult,
     EvaluationSubject,
@@ -13,6 +20,9 @@ from mohh.evaluation import (
 )
 from mohh.evaluation.permutation import MoeaRunner
 from mohh.evaluation.ranking_indicator import ranking_indicator as _ranking_indicator
+from mohh.moea.contracts import MoeaResult
+from mohh.moea.registry import MoeaRegistry
+from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
 from mohh.search.llamea._evaluation_caches import CohortCaches, snapshot_cohort_state
@@ -27,6 +37,150 @@ from mohh.search.llamea._evaluation_runner import evaluate_subject
 from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
 
 __all__ = ["PermutationCohortEvaluator", "permutation_cohort_evaluator"]
+
+
+@dataclass(frozen=True)
+class _RunnerSpec:
+    """Picklable recipe that rebuilds the configured MOEA runner in a worker."""
+
+    name: str
+    parameters: dict[str, object]
+    registry: MoeaRegistry
+
+    def __call__(
+        self, operator: PairOperator, problem: Problem, seed: int
+    ) -> MoeaResult:
+        """Run one MOEA exactly as the configured runner does in this process."""
+        from mohh.configuration.models import ComponentConfig
+        from mohh.experiments.moea_execution import execute_moea
+
+        return execute_moea(
+            ComponentConfig(self.name, self.parameters),
+            self.registry,
+            None,
+            operator,
+            problem,
+            seed,
+        )
+
+
+@dataclass(frozen=True)
+class _WorkerSpec:
+    """Evaluation inputs a worker process needs to run one cohort subject."""
+
+    parse: OperatorParser[Any]
+    instances: Mapping[str, Problem]
+    context: EvaluationContext
+    runner: _RunnerSpec
+
+
+@dataclass(frozen=True)
+class _ResultPayload:
+    """Picklable transport for one evaluation result across process boundaries.
+
+    ``EvaluationResult`` freezes its mappings as ``MappingProxyType`` values,
+    which cannot be pickled, so workers return the underlying data and the
+    parent rebuilds the validated result.
+    """
+
+    candidate_id: str
+    context: EvaluationContext
+    fronts: dict[str, NDArray[np.float64]]
+    evaluations: int
+    instance_results: dict[str, CandidateInstanceResult] | None
+    initial_populations: dict[str, InitialPopulationSnapshot] | None
+
+    @classmethod
+    def capture(cls, result: EvaluationResult) -> "_ResultPayload":
+        """Copy one result into plain, picklable containers."""
+        return cls(
+            result.candidate_id,
+            result.context,
+            dict(result.fronts),
+            result.evaluations,
+            None if result.instance_results is None else dict(result.instance_results),
+            None
+            if result.initial_populations is None
+            else dict(result.initial_populations),
+        )
+
+    def restore(self) -> EvaluationResult:
+        """Rebuild the validated result inside the parent process."""
+        return EvaluationResult(
+            self.candidate_id,
+            self.context,
+            self.fronts,
+            self.evaluations,
+            instance_results=self.instance_results,
+            initial_populations=self.initial_populations,
+        )
+
+
+_WORKER_STATE: _WorkerSpec | None = None
+
+
+def _initialize_worker(spec: _WorkerSpec | None) -> None:
+    """Install or clear the recipe forked workers inherit from this process."""
+    global _WORKER_STATE
+    _WORKER_STATE = spec
+
+
+def _evaluate_with(
+    spec: _WorkerSpec, subject: EvaluationSubject[Any]
+) -> _ResultPayload:
+    return _ResultPayload.capture(
+        evaluate_subject(subject, spec.parse, spec.instances, spec.context, spec.runner)
+    )
+
+
+def _evaluate_task(
+    task: tuple[EvaluationSubject[Any], _WorkerSpec],
+) -> _ResultPayload:
+    """Evaluate one subject from a fully pickled task."""
+    subject, spec = task
+    return _evaluate_with(spec, subject)
+
+
+def _evaluate_inherited(subject: EvaluationSubject[Any]) -> _ResultPayload:
+    """Evaluate one subject with the recipe inherited through ``fork``."""
+    spec = _WORKER_STATE
+    if spec is None:
+        raise RuntimeError("worker evaluation state was not initialized")
+    return _evaluate_with(spec, subject)
+
+
+def _runner_spec(run_moea: MoeaRunner) -> _RunnerSpec | None:
+    """Rebuild recipe of the standard configured runner, else ``None``.
+
+    Runners with a bound population plan or a custom sampling strategy cannot
+    be reconstructed faithfully, so callers keep the thread path for them.
+    """
+    config = getattr(run_moea, "_config", None)
+    registry = getattr(run_moea, "_registry", None)
+    if config is None or registry is None:
+        return None
+    if getattr(run_moea, "_population_plan", None) is not None:
+        return None
+    if getattr(run_moea, "_sampling", None) is not None:
+        return None
+    return _RunnerSpec(config.name, dict(config.parameters or {}), registry)
+
+
+def _is_picklable(value: object) -> bool:
+    """Report whether a value can cross a process boundary."""
+    try:
+        pickle.dumps(value)
+    except Exception:  # noqa: BLE001 - any failure keeps the thread path
+        return False
+    return True
+
+
+def _workers_inherit_state() -> bool:
+    """Whether new workers inherit this process's memory (``fork`` start)."""
+    try:
+        return multiprocessing.get_start_method() == "fork"
+    except ValueError:
+        return False
 
 
 class PermutationCohortEvaluator(Generic[Candidate]):
@@ -54,28 +208,23 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._ledger = HistoricalRankingLedger(context, _ranking_indicator(run_moea))
         self._caches = CohortCaches()
         self._ranking_snapshot: RankingSnapshot | None = None
+        self._worker_spec: _WorkerSpec | None = None
+        self._worker_spec_checked = False
 
     def __call__(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
     ) -> tuple[float, ...]:
         candidate_ids = validated_candidate_ids(cohort)
         self._caches.validate_fingerprints(cohort)
-        results = tuple(
-            parallel_map(
-                self._evaluate,
-                tuple(
-                    subject
-                    for subject in cohort
-                    if not self._ledger.contains(subject.candidate_id)
-                ),
-                workers=self._workers,
-                threads=True,
-            )
+        pending = tuple(
+            subject
+            for subject in cohort
+            if not self._ledger.contains(subject.candidate_id)
         )
         snapshot = publish_cohort(
             self._ledger,
             cohort,
-            results,
+            self._evaluate_pending(pending),
             candidate_ids,
             self._context,
             self._population_plan,
@@ -83,6 +232,65 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         )
         self._ranking_snapshot = snapshot
         return tuple(snapshot.fitness[candidate_id] for candidate_id in candidate_ids)
+
+    def _evaluate_pending(
+        self, pending: tuple[EvaluationSubject[Candidate], ...]
+    ) -> tuple[EvaluationResult, ...]:
+        """Evaluate pending subjects in processes when possible, else threads.
+
+        Process workers keep the same subjects, order, and per-instance seeds,
+        so only the execution medium changes.
+        """
+        if (
+            len(pending) > 1
+            and resolve_workers(self._workers) > 1
+            and _is_picklable(pending)
+        ):
+            spec = self._worker_spec_inputs()
+            if spec is not None:
+                payloads = self._process_map(pending, spec)
+                if payloads is not None:
+                    return tuple(payload.restore() for payload in payloads)
+        return tuple(
+            parallel_map(self._evaluate, pending, workers=self._workers, threads=True)
+        )
+
+    def _process_map(
+        self,
+        pending: tuple[EvaluationSubject[Candidate], ...],
+        spec: _WorkerSpec,
+    ) -> tuple[_ResultPayload, ...] | None:
+        """Run pending subjects in worker processes, or ``None`` if unavailable."""
+        if _workers_inherit_state():
+            _initialize_worker(spec)
+            try:
+                return parallel_map(
+                    _evaluate_inherited,
+                    pending,
+                    workers=self._workers,
+                    threads=False,
+                )
+            finally:
+                _initialize_worker(None)
+        if _is_picklable(spec):
+            return parallel_map(
+                _evaluate_task,
+                tuple((subject, spec) for subject in pending),
+                workers=self._workers,
+                threads=False,
+            )
+        return None
+
+    def _worker_spec_inputs(self) -> _WorkerSpec | None:
+        """Worker inputs when the runner can be rebuilt from its configuration."""
+        if not self._worker_spec_checked:
+            self._worker_spec_checked = True
+            runner = _runner_spec(self._run_moea)
+            if runner is not None:
+                self._worker_spec = _WorkerSpec(
+                    self._parse, self._instances, self._context, runner
+                )
+        return self._worker_spec
 
     def _evaluate(self, subject: EvaluationSubject[Candidate]) -> EvaluationResult:
         return evaluate_subject(
