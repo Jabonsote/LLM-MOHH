@@ -75,6 +75,8 @@ export MOHH_WORKERS="${MOHH_WORKERS:-$(mohh_search_workers)}"
 export MOHH_AUTO_MODELS=0
 export PYTHONUNBUFFERED=1
 export MOHH_OPENAI_ENDPOINT="http://127.0.0.1:${PORT}/v1"
+VLLM_LOG="${OUTPUT}.vllm-server.log"
+export VLLM_LOG
 
 mohh_activate
 mohh_banner
@@ -82,6 +84,7 @@ mohh_log "profile   : $MODEL_PROFILE"
 mohh_log "model     : $MODEL"
 mohh_log "endpoint  : $MOHH_OPENAI_ENDPOINT"
 mohh_log "workers   : $MOHH_WORKERS"
+mohh_log "vllm log  : $VLLM_LOG"
 
 # Reasoning/tool flags and env come from configs/reasoning.json through the
 # shared registry, so server and client always agree per model.
@@ -127,7 +130,7 @@ vllm serve "$MODEL_PATH" \
     --gpu-memory-utilization "$GPU_MEM_UTIL" \
     --tensor-parallel-size "$TENSOR_PARALLEL" \
     $MAXLEN_ARG $REASONING_ARGS ${EXTRA_VLLM_ARGS:-} \
-    > "$OUTPUT/vllm-server.log" 2>&1 &
+    > "$VLLM_LOG" 2>&1 &
 VLLM_PID=$!
 cleanup() {
     if [ -n "${VLLM_PID:-}" ]; then
@@ -152,7 +155,7 @@ print(f"vLLM ready: {endpoint}/models")
 PY
 then
     mohh_log "vLLM did not start; last log lines:"
-    tail -50 "$OUTPUT/vllm-server.log" >&2 || true
+    tail -50 "$VLLM_LOG" >&2 || true
     exit 1
 fi
 

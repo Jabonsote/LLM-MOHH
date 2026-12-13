@@ -108,7 +108,7 @@ JOB="$(MODEL="$MODEL" CONFIG="$CONFIG" OUTPUT="$OUTPUT" \
 echo "  job:    $JOB"
 echo "  log:    logs/mohh-llamea-gpu-${JOB}.out"
 echo "  err:    logs/mohh-llamea-gpu-${JOB}.err"
-echo "  vllm:   $OUTPUT/vllm-server.log"
+echo "  vllm:   $OUTPUT.vllm-server.log"
 
 if [ "${WAIT:-0}" = "1" ]; then
     echo "Waiting for job $JOB ..."
@@ -123,4 +123,4 @@ echo
 echo "Monitor with:"
 echo "  squeue -u \$USER"
 echo "  tail -f logs/mohh-llamea-gpu-${JOB}.out"
-echo "  tail -f $OUTPUT/vllm-server.log"
+echo "  tail -f $OUTPUT.vllm-server.log"
