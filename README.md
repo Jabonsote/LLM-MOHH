@@ -494,61 +494,101 @@ dataset folder is not available; tests requiring Docker are skipped when the
 daemon is not reachable. See `DEVELOPMENT.md` for the architecture, extension
 guide, seeds and commit conventions.
 
-### Cluster (SLURM, optional)
+### Cluster (SLURM, ixachi)
 
-Worker count follows the allocation: an explicit `workers` value, then
-`MOHH_WORKERS`, then `SLURM_CPUS_PER_TASK` / `SLURM_CPUS_ON_NODE`, then the CPU
-count. A job only needs to export one BLAS thread per worker and launch the CLI:
+The commands below assume the repository is already on LUSTRE:
 
 ```bash
-export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-export MOHH_WORKERS="$SLURM_CPUS_PER_TASK"
-uv run mohh search ge run configs/fast-medium-ge.json --output-dir "runs/$SLURM_JOB_ID"
+cd /LUSTRE/javier.ramirez/LLM-MOHH
 ```
 
-Both styles are supported: separate staged jobs and one job that does
-everything. Ready-to-use scripts live in `deploy/slurm/`.
+#### 1. Load the ixachi module and activate the project environment
 
-**Separate jobs** (inspect or resume each stage on its own):
-`ge-search.slrm`, `llm-search.slrm`, `final-evaluation.slrm` (job array) and
-`submit-pipeline.sh`, which chains the searches into the final evaluation with
-`--dependency=afterok`:
+The cluster module is `python/miniforge`, exactly as documented by ixachi.
+The Slurm scripts load it automatically, but load it explicitly on the login
+node before using the launchers:
 
 ```bash
-CONFIG_LLM=configs/llamea/cluster-experiment.json \
-CONFIG_GE=configs/ge/long-run.json \
-CONFIG_FINAL=configs/evaluation/final.json \
-./deploy/slurm/submit-pipeline.sh
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+module list
 ```
 
-**Canonical cluster sequence** (modules-based, on ixachi; each line is the
-whole command -- do not split or join them):
+The expected environment is:
+
+```text
+/LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+```
+
+Do not use `uv`, `.venv` or an environment under `$HOME` for cluster jobs.
+
+#### 2. GE search + shared final evaluation
+
+GE uses one independent search replica per ixachi node by default (`10`
+replicas). Each replica uses the CPUs of its exclusive node. After the GE
+jobs finish, build one final configuration from a completed GE run and submit
+the shared final evaluation across all available ixachi nodes:
 
 ```bash
-bash deploy/slurm/ixachi-setup-env.sh
+GE_REPLICAS=10 NODES=10 \
+bash deploy/slurm/submit-pipeline.sh ge
 ```
+
+After the GE jobs complete:
 
 ```bash
-CONFIG_GE=configs/train-100-ge.json OUTPUT=results/ge-final sbatch deploy/slurm/ge-final.slrm
+mkdir -p results/final-ge
+python scripts/analysis/final_ge_config.py \
+  results/ge-search/seed-0 \
+  --output results/final-ge/final.json \
+  --workers 0
+
+CONFIG=results/final-ge/final.json \
+OUTPUT=results/final-ge \
+ARTIFACT_DIRS=results/ge-search \
+NODES=10 MERGE=1 \
+bash deploy/slurm-cluster/submit-final.sh
 ```
+
+The final job creates one balanced shard per node, launches them with `srun`,
+uses all assigned CPUs (`52` per ixachi node), and merges the result under
+`results/final-ge/merged`.
+
+#### 3. LLaMEA search + shared final evaluation
+
+LLaMEA uses the available GPU nodes for independent replicas. Set
+`FINAL_EVAL=0` so that the GPU job does not run a separate one-node final
+evaluation; the final evaluation is submitted afterward as one shared
+multinode CPU job:
 
 ```bash
-bash deploy/slurm/llama-all.sh
+export FINAL_EVAL=0
+LLM_REPLICAS=2 \
+bash deploy/slurm/submit-pipeline.sh llm
 ```
 
-1. One-time environment setup on the login node: loads the cluster module
-   `python/miniforge` and creates the project-local `.conda-env/` on LUSTRE.
-   Jobs never use `uv`/`.venv`/`$HOME` installs.
-2. GE search (100 train instances) chained into its final evaluation
-   (GE vs classics, 46 test instances, 31 repetitions) in a single CPU job.
-3. LLaMEA in one login command: prepares the environment with vLLM on first
-   run, downloads the model weights only if missing (login node), then
-   submits one GPU job that serves vLLM, runs the search, and chains the
-   final evaluation (LLM vs classics) in the same job.
+After the LLaMEA jobs complete, create the final configuration from a
+completed LLaMEA run and submit the shared final evaluation:
 
-**One job** (avoids handing artifacts between jobs):
-`ge-final.slrm` runs GE and then the final evaluation over the GE operator it
-produced, building the final config from the GE `run.json`.
+```bash
+mkdir -p results/final-llm
+python scripts/analysis/final_llm_vs_classics.py \
+  results/llm-search/seed-0 \
+  --output results/final-llm/final.json \
+  --workers 0
+
+CONFIG=results/final-llm/final.json \
+OUTPUT=results/final-llm \
+ARTIFACT_DIRS=results/llm-search \
+NODES=10 MERGE=1 \
+bash deploy/slurm-cluster/submit-final.sh
+```
+
+The final LLaMEA results are merged under `results/final-llm/merged`.
+`NODES` is capped automatically by the number of nodes reported by `sinfo`;
+if the requested nodes are busy, Slurm leaves the job pending until the
+allocation is available.
 
 ## 15. References
 
