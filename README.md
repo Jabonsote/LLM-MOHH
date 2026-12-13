@@ -540,8 +540,9 @@ After the GE jobs complete:
 ```bash
 mkdir -p results/final-ge
 python scripts/analysis/final_ge_config.py \
-  results/ge-search/seed-0 \
+  results/ge-search/seed-42 \
   --output results/final-ge/final.json \
+  --instances 46 \
   --workers 0
 
 CONFIG=results/final-ge/final.json \
@@ -556,6 +557,10 @@ uses all assigned CPUs (`52` per ixachi node), and merges the result under
 `results/final-ge/merged`.
 
 #### 3. LLaMEA search + shared final evaluation
+
+The default configuration is
+`configs/llamea/cluster-100-experiment.json`: it uses the same 100 training
+instances as GE and resolves `workers: 0` from the Slurm allocation.
 
 LLaMEA uses the available GPU nodes for independent replicas. Set
 `FINAL_EVAL=0` so that the GPU job does not run a separate one-node final
@@ -574,8 +579,9 @@ completed LLaMEA run and submit the shared final evaluation:
 ```bash
 mkdir -p results/final-llm
 python scripts/analysis/final_llm_vs_classics.py \
-  results/llm-search/seed-0 \
+  results/llm-search/seed-42 \
   --output results/final-llm/final.json \
+  --instances 46 \
   --workers 0
 
 CONFIG=results/final-llm/final.json \

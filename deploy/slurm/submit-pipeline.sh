@@ -27,7 +27,7 @@
 #
 # Options (environment):
 #   CONFIG_GE       GE search config (default configs/train-100-ge.json)
-#   CONFIG_LLM      LLaMEA config (default configs/validation/llamea-cluster-experiment.json)
+#   CONFIG_LLM      LLaMEA config (default configs/llamea/cluster-100-experiment.json)
 #   CONFIG_FINAL    final-evaluation config (generated from the GE run if unset)
 #   GE_SEEDS        space-separated seeds, one replica per seed
 #   GE_REPLICAS     GE replicas when GE_SEEDS is unset (default: NODES)
@@ -171,7 +171,7 @@ submit_llm() {
         local output="$LLM_OUTPUT/seed-$seed"
         submit "LLaMEA replica seed=$seed -> $output" \
             --job-name="mohh-llamea-$seed" \
-            --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed" \
+            --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed",FINAL_EVAL=0 \
             --time="$TIME_LLM" \
             "$HERE/llamea-gpu.slrm"
         index=$((index + 1))
