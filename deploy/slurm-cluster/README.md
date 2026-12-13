@@ -58,10 +58,15 @@ Nota: `deploy/slurm-cluster/ge-node.slrm` lanza una réplica GE en un nodo (bús
 ### A) Búsqueda GE en nodos individuales (recomendado)
 
 ```bash
-# Una réplica (un nodo)
-CONFIG=configs/train-100-ge.json OUTPUT=results/ge-replicas MOHH_SEED=0 \
-  sbatch deploy/slurm-cluster/ge-node.slrm
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate ./.conda-env
+CONFIG=configs/train-100-ge.json OUTPUT=results/ge-one MOHH_SEED=0 sbatch deploy/slurm-cluster/ge-node.slrm
+```
 
+Más opciones:
+
+```bash
 # Varias réplicas como array (ej. 12, máximo 6 a la vez)
 CONFIG=configs/train-100-ge.json OUTPUT=results/ge-replicas SEED_BASE=0 \
   bash deploy/slurm-cluster/submit-ge.sh replica 6 12
