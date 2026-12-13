@@ -28,7 +28,11 @@
 
 set -euo pipefail
 
-source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+if [ -n "${SLURM_SUBMIT_DIR:-}" ] && [ -f "$SLURM_SUBMIT_DIR/deploy/slurm/lib/ixachi.sh" ]; then
+    source "$SLURM_SUBMIT_DIR/deploy/slurm/lib/ixachi.sh"
+else
+    source "$(dirname "${BASH_SOURCE[0]}")/lib/ixachi.sh"
+fi
 
 CONFIG="${CONFIG:?define CONFIG=path/to/ge.json}"
 OUTPUT="${OUTPUT:?define OUTPUT=results/ge-search}"

@@ -67,7 +67,7 @@ PYTHON="$(command -v python || command -v python3)" \
 
 MODE="${1:-all}"
 CONFIG_GE="${CONFIG_GE:-configs/train-100-ge.json}"
-CONFIG_LLM="${CONFIG_LLM:-configs/validation/llamea-cluster-experiment.json}"
+CONFIG_LLM="${CONFIG_LLM:-configs/llamea/cluster-100-experiment.json}"
 CONFIG_FINAL="${CONFIG_FINAL:-}"
 GE_SEEDS="${GE_SEEDS:-}"
 LLM_SEEDS="${LLM_SEEDS:-}"
