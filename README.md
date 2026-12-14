@@ -523,6 +523,30 @@ The expected environment is:
 
 Do not use `uv`, `.venv` or an environment under `$HOME` for cluster jobs.
 
+For LLaMEA with the local vLLM server, install the GPU extra once on the
+login node:
+
+```bash
+WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh
+```
+
+Reactivate the environment after the setup command and verify the installation
+before submitting a GPU job:
+
+```bash
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+which python
+python -c "import vllm; print(vllm.__version__)"
+```
+
+`which python` must point to `.conda-env/bin/python`. If setup reports
+`[Errno 28] No space left on device`, the vLLM installation is incomplete and
+the GPU jobs must not be submitted yet. Check the available space with
+`df -h` and `df -ih`, inspect the conda/pip caches, free space according to
+the cluster policy, and rerun the setup command.
+
 #### 2. GE search + shared final evaluation
 
 GE uses one independent search replica per ixachi node by default (`10`
