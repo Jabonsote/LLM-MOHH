@@ -218,11 +218,10 @@ def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
             metadata.moea,
             metadata.candidate_id,
             metadata.configuration_id,
-            metadata.run_id,
         )
         repetition = int(metadata.run_id)
         for indicator in INDICATORS:
-            grouped[key[:-1] + (indicator,)].append(
+            grouped[key + (indicator,)].append(
                 (repetition, float(record.result.indicator_values[indicator]))
             )
     by_cell: dict[

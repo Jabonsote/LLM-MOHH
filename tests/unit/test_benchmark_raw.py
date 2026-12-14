@@ -7,6 +7,7 @@ from mohh.analysis.pof.benchmark_raw import (
     EXPECTED_REPETITIONS,
     BenchmarkRawRecord,
     evaluate_raw,
+    indicator_runs,
     select_raw_medians,
     validate_raw_inputs,
 )
@@ -69,4 +70,15 @@ def test_raw_median_selection_is_per_indicator() -> None:
         for median in select_raw_medians(records)
     }
     assert medians == {"HV": 15, "Riesz": 15}
+
+
+def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
+    records, _ = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
+    runs = indicator_runs(records)
+    assert len(runs) == 2
+    assert {(run.moea, run.indicador) for run in runs} == {
+        ("NSGAII", "HV"),
+        ("NSGAII", "Riesz"),
+    }
+    assert all(len(run.valores) == 31 for run in runs)
 
