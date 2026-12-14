@@ -10,7 +10,7 @@
     "survival_strategy": "mu_plus_lambda",
     "elite_size": 0,
     "crossover_probability": 1.0,
-    "mutation_probability": 0.0,
+    "mutation_probability": 0.01,
     "codon_values": 256,
     "reject_duplicate_phenotypes": false
   },
