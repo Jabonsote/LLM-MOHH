@@ -38,13 +38,21 @@ def runs_from_indicator_values(
             f"pofs ({len(pofs)}) and results ({len(results)}) length mismatch"
         )
     grouped: dict[
-        tuple[str, int, int, str], dict[str, list[tuple[str, int, float]]]
+        tuple[str, int, int, str, str, str],
+        dict[str, list[tuple[str, int, float]]],
     ] = defaultdict(lambda: defaultdict(list))
     for pof, result in zip(pofs, results, strict=True):
         metadata = pof.metadata
         if metadata is None:
             continue
-        key = (metadata.mop, metadata.n_obj, metadata.population_size, metadata.moea)
+        key = (
+            metadata.mop,
+            metadata.n_obj,
+            metadata.population_size,
+            metadata.moea,
+            metadata.candidate_id,
+            metadata.configuration_id,
+        )
         order = _run_order(metadata.run_id, len(grouped[key]["HV"]))
         grouped[key]["HV"].append((metadata.run_id, order, float(result.hv)))
         grouped[key]["Riesz"].append(
@@ -52,7 +60,14 @@ def runs_from_indicator_values(
         )
 
     runs: list[IndicatorRun] = []
-    for (mop, m, population, moea), indicators in grouped.items():
+    for (
+        mop,
+        m,
+        population,
+        moea,
+        candidate,
+        configuration,
+    ), indicators in grouped.items():
         for indicator in ("HV", "Riesz"):
             values = sorted(indicators[indicator], key=lambda item: (item[1], item[0]))
             runs.append(
@@ -63,6 +78,8 @@ def runs_from_indicator_values(
                     moea=moea,
                     indicador=indicator,
                     valores=tuple(value for _, _, value in values),
+                    candidate_id=candidate,
+                    configuration_id=configuration,
                 )
             )
     return runs

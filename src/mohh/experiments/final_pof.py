@@ -36,6 +36,7 @@ def _median_metadata(
         frame_id=frame.frame_id,
         budget_id=frame.budget_id,
         candidate_id=median.candidate_id,
+        configuration_id=median.evaluation_configuration_id,
     )
 
 
@@ -51,6 +52,7 @@ def _observation_metadata(
         frame_id=frame.frame_id,
         budget_id=frame.budget_id,
         candidate_id=observation.candidate_id,
+        configuration_id=observation.evaluation_configuration_id,
     )
 
 

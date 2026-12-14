@@ -178,3 +178,47 @@ def test_runs_from_pofs_groups_all_repetitions_per_indicator() -> None:
         ("HV", (1.0, 2.0, 10.0)),
         ("Riesz", (101.0, 102.0, 110.0)),
     ]
+
+
+def test_runs_and_tables_keep_candidate_configuration_scopes_separate() -> None:
+    points = np.array([[0.1, 0.9], [0.9, 0.1]])
+    pofs = []
+    results = []
+    for candidate, configuration, value in (
+        ("candidate-a", "config-a", 0.8),
+        ("candidate-b", "config-b", 0.6),
+    ):
+        metadata = PofMetadata(
+            "P1",
+            2,
+            105,
+            "A",
+            "1",
+            "all",
+            "budget",
+            candidate,
+            configuration,
+        )
+        pofs.append(PofFile(Path(f"{candidate}.pof"), 2, 2, points, metadata))
+        results.append(
+            IndicatorResult(
+                hv=value,
+                riesz_energy=10.0 - value,
+                n_points=2,
+                n_obj=2,
+            )
+        )
+
+    runs = runs_from_indicator_values(pofs, results)
+    hv_runs = [run for run in runs if run.indicador == "HV"]
+    assert {(run.candidate_id, run.configuration_id) for run in hv_runs} == {
+        ("candidate-a", "config-a"),
+        ("candidate-b", "config-b"),
+    }
+
+    table = performance_table(hv_runs, "HV")
+    assert len(table.rows) == 2
+    assert {(row.candidate_id, row.configuration_id) for row in table.rows} == {
+        ("candidate-a", "config-a"),
+        ("candidate-b", "config-b"),
+    }

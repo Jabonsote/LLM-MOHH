@@ -49,9 +49,18 @@ class PofMetadata:
     frame_id: str = ""
     budget_id: str = ""
     candidate_id: str = ""
+    configuration_id: str = "default"
 
     def __post_init__(self) -> None:
-        text_fields = ("mop", "moea", "run_id", "frame_id", "budget_id", "candidate_id")
+        text_fields = (
+            "mop",
+            "moea",
+            "run_id",
+            "frame_id",
+            "budget_id",
+            "candidate_id",
+            "configuration_id",
+        )
         for name in text_fields:
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
@@ -73,6 +82,7 @@ class PofMetadata:
                 f"frame={self.frame_id}",
                 f"budget={self.budget_id}",
                 f"candidate={self.candidate_id}",
+                f"configuration={self.configuration_id}",
             )
         )
         return f"# mohh-pof {payload}"
@@ -163,8 +173,9 @@ def _parse_metadata(comment: str) -> PofMetadata:
         if not separator or key in fields or not value:
             raise ValueError("POF metadata is invalid")
         fields[key] = value
-    expected = {"mop", "m", "N", "moea", "run", "frame", "budget", "candidate"}
-    if set(fields) != expected:
+    legacy_fields = {"mop", "m", "N", "moea", "run", "frame", "budget", "candidate"}
+    current_fields = {*legacy_fields, "configuration"}
+    if set(fields) not in (legacy_fields, current_fields):
         raise ValueError("POF metadata is invalid")
     try:
         return PofMetadata(
@@ -176,6 +187,7 @@ def _parse_metadata(comment: str) -> PofMetadata:
             frame_id=fields["frame"],
             budget_id=fields["budget"],
             candidate_id=fields["candidate"],
+            configuration_id=fields.get("configuration", "default"),
         )
     except ValueError as error:
         raise ValueError("POF metadata is invalid") from error

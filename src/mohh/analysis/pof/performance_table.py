@@ -124,6 +124,8 @@ class IndicatorRun:
     moea: str
     indicador: str
     valores: tuple[float, ...]
+    candidate_id: str = ""
+    configuration_id: str = "default"
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,8 @@ class PerformanceRow:
     m: int
     N: int
     cells: dict[str, CellStats | None]
+    candidate_id: str = ""
+    configuration_id: str = "default"
 
 
 @dataclass(frozen=True)
@@ -173,6 +177,8 @@ class GlobalRankSummary:
     indicador: str
     sentido: Sense
     moeas: tuple[str, ...]
+    candidate_id: str
+    configuration_id: str
     scenario_ranks: tuple[tuple[tuple[str, int, int], dict[str, int]], ...]
     average_ranks: dict[str, float]
     friedman_statistic: float
@@ -201,21 +207,43 @@ def aggregate(valores: Sequence[float]) -> tuple[float, float]:
 
 def rank_runs(
     resultados: Sequence[IndicatorRun],
-) -> list[tuple[str, int, int, str, str, float, int]]:
-    """Rank MOEAs per (MOP, m, N) by mean, 1 = best, stable ties like R.
+) -> list[tuple[str, int, int, str, str, float, int, str, str]]:
+    """Rank scoped MOEAs by mean, 1 = best, stable ties like R.
 
-    Returns tuples ``(mop, m, N, indicador, moea, media, rank)``.
+    Returns tuples ``(mop, m, N, indicador, moea, media, rank, candidate,
+    configuration)``. The first seven fields preserve the legacy tuple layout.
     """
-    groups: dict[tuple[str, int, int, str], list[tuple[str, float]]] = {}
+    groups: dict[
+        tuple[str, int, int, str, str, str], list[tuple[str, float]]
+    ] = {}
     for item in resultados:
-        key = (item.mop, item.m, item.N, item.indicador)
+        key = (
+            item.mop,
+            item.m,
+            item.N,
+            item.indicador,
+            item.candidate_id,
+            item.configuration_id,
+        )
         groups.setdefault(key, []).append((item.moea, float(mean(item.valores))))
     rows = []
-    for (mop, m, n_pob, indicador), items in groups.items():
+    for (mop, m, n_pob, indicador, candidate, configuration), items in groups.items():
         sentido = CATALOGO[indicador].sentido
         ordered = sorted(items, key=lambda pair: pair[1], reverse=(sentido == "max"))
         for position, (moea, media) in enumerate(ordered, start=1):
-            rows.append((mop, m, n_pob, indicador, moea, media, position))
+            rows.append(
+                (
+                    mop,
+                    m,
+                    n_pob,
+                    indicador,
+                    moea,
+                    media,
+                    position,
+                    candidate,
+                    configuration,
+                )
+            )
     return rows
 
 
@@ -230,12 +258,28 @@ def significance(
     """
     from scipy.stats import mannwhitneyu  # type: ignore[import-untyped]
 
-    groups: dict[tuple[str, int, int, str], dict[str, list[float]]] = {}
+    groups: dict[
+        tuple[str, int, int, str, str, str], dict[str, list[float]]
+    ] = {}
     for item in resultados:
-        key = (item.mop, item.m, item.N, item.indicador)
+        key = (
+            item.mop,
+            item.m,
+            item.N,
+            item.indicador,
+            item.candidate_id,
+            item.configuration_id,
+        )
         groups.setdefault(key, {}).setdefault(item.moea, []).extend(item.valores)
     rows: list[dict[str, object]] = []
-    for (mop, m, n_pob, indicador), por_moea in groups.items():
+    for (
+        mop,
+        m,
+        n_pob,
+        indicador,
+        candidate,
+        configuration,
+    ), por_moea in groups.items():
         if len(por_moea) < 2:
             continue
         sentido = CATALOGO[indicador].sentido
@@ -263,6 +307,8 @@ def significance(
                     "m": m,
                     "N": n_pob,
                     "indicador": indicador,
+                    "candidate_id": candidate,
+                    "configuration_id": configuration,
                     "sentido": sentido,
                     "ganador": ganador,
                     "media_ganador": medias[ganador],
@@ -286,25 +332,61 @@ def performance_table(
     sentido = CATALOGO[ind_id].sentido
     moeas = tuple(dict.fromkeys(item.moea for item in subset))
     deviations = {
-        (item.mop, item.m, item.N, item.moea): aggregate(item.valores)[1]
+        (
+            item.mop,
+            item.m,
+            item.N,
+            item.candidate_id,
+            item.configuration_id,
+            item.moea,
+        ): aggregate(item.valores)[1]
         for item in subset
     }
-    stats: dict[tuple[str, int, int, str], CellStats] = {}
-    for mop, m, n_pob, _, moea, media, rank in rank_runs(subset):
-        stats[(mop, m, n_pob, moea)] = CellStats(
-            media=media, desv=deviations[(mop, m, n_pob, moea)], rank=rank, sig=False
+    stats: dict[tuple[str, int, int, str, str, str], CellStats] = {}
+    for (
+        mop,
+        m,
+        n_pob,
+        _,
+        moea,
+        media,
+        rank,
+        candidate,
+        configuration,
+    ) in rank_runs(subset):
+        key = (mop, m, n_pob, candidate, configuration, moea)
+        stats[key] = CellStats(
+            media=media, desv=deviations[key], rank=rank, sig=False
         )
     significant_pairs = {
-        (row["mop"], row["m"], row["N"], row["rival"])
+        (
+            row["mop"],
+            row["m"],
+            row["N"],
+            row["candidate_id"],
+            row["configuration_id"],
+            row["rival"],
+        )
         for row in significance(subset)
         if row["significativo"]
     }
-    combos = sorted({(item.mop, item.m, item.N) for item in subset})
+    combos = sorted(
+        {
+            (
+                item.mop,
+                item.m,
+                item.N,
+                item.candidate_id,
+                item.configuration_id,
+            )
+            for item in subset
+        }
+    )
     rows = []
-    for mop, m, n_pob in combos:
+    for mop, m, n_pob, candidate, configuration in combos:
         cells: dict[str, CellStats | None] = {}
         for moea in moeas:
-            cell = stats.get((mop, m, n_pob, moea))
+            cell = stats.get((mop, m, n_pob, candidate, configuration, moea))
             if cell is None:
                 cells[moea] = None
             else:
@@ -312,9 +394,26 @@ def performance_table(
                     media=cell.media,
                     desv=cell.desv,
                     rank=cell.rank,
-                    sig=(mop, m, n_pob, moea) in significant_pairs,
+                    sig=(
+                        mop,
+                        m,
+                        n_pob,
+                        candidate,
+                        configuration,
+                        moea,
+                    )
+                    in significant_pairs,
                 )
-        rows.append(PerformanceRow(mop, m, n_pob, cells))
+        rows.append(
+            PerformanceRow(
+                mop,
+                m,
+                n_pob,
+                cells,
+                candidate,
+                configuration,
+            )
+        )
     return PerformanceTable(ind_id, sentido, moeas, tuple(rows))
 
 
@@ -344,26 +443,33 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
     Requires ``\\usepackage{multirow}``, ``\\usepackage{colortbl}`` and the
     ``\\specialcell`` definition used by the reference document.
     """
-    ncols = 3 + len(table.moeas)
+    scoped = _has_scope(table)
+    scope_columns = 2 if scoped else 0
+    ncols = 3 + scope_columns + len(table.moeas)
+    scope_header = " & {\\bf Candidate} & {\\bf Configuration}" if scoped else ""
     lines = [
         f"% Tabla de desempeno: {CATALOGO[table.indicador].nombre} "
         f"(sentido: {table.sentido})",
         "\\begin{table}",
-        "\\begin{tabular}{|c|c|c|" + "c|" * len(table.moeas) + "}",
+        "\\begin{tabular}{|c|c|c|"
+        + "c|" * scope_columns
+        + "c|" * len(table.moeas)
+        + "}",
         "\\hline",
         "{\\bf MOP} & {\\bf m} & {\\bf N}"
+        + scope_header
         + "".join(" & {\\bf " + _esc(moea) + "}" for moea in table.moeas)
         + " \\\\",
         "\\hline",
     ]
-    blocks: list[tuple[tuple[str, int], list[PerformanceRow]]] = []
+    blocks: list[tuple[tuple[str, int, str, str], list[PerformanceRow]]] = []
     for row in table.rows:
-        key = (row.mop, row.m)
+        key = (row.mop, row.m, row.candidate_id, row.configuration_id)
         if blocks and blocks[-1][0] == key:
             blocks[-1][1].append(row)
         else:
             blocks.append((key, [row]))
-    for (mop, m), rows in blocks:
+    for (mop, m, candidate, configuration), rows in blocks:
         size = len(rows)
         for index, row in enumerate(rows):
             if index == 0:
@@ -371,10 +477,16 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
                     f"\\multirow{{{size}}}{{*}}{{{_esc(mop)}}}"
                     f" & \\multirow{{{size}}}{{*}}{{{m}}} & {row.N}"
                 )
+                if scoped:
+                    prefix += f" & {_esc(candidate)} & {_esc(configuration)}"
             else:
                 prefix = f"& & {row.N}"
+                if scoped:
+                    prefix += " & &"
             cells = "".join(_cell_latex(row.cells.get(moea)) for moea in table.moeas)
-            lines.append(f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}")
+            lines.append(
+                f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}"
+            )
         lines.append("\\hline")
         lines.append("\\hline")
     lines += [
@@ -391,19 +503,25 @@ def render_csv(table: PerformanceTable) -> str:
     """Long/tidy CSV: one row per (MOP, m, N, MOEA) cell."""
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["MOP", "m", "N", "MOEA", "media", "desv", "rank", "sig"])
+    scoped = _has_scope(table)
+    header = ["MOP", "m", "N"]
+    if scoped:
+        header.extend(["candidate", "configuration"])
+    header.extend(["MOEA", "media", "desv", "rank", "sig"])
+    writer.writerow(header)
     for row in table.rows:
         for moea in table.moeas:
             cell = row.cells.get(moea)
+            prefix = [row.mop, row.m, row.N]
+            if scoped:
+                prefix.extend([row.candidate_id, row.configuration_id])
+            prefix.append(moea)
             if cell is None:
-                writer.writerow([row.mop, row.m, row.N, moea, "", "", "", ""])
+                writer.writerow([*prefix, "", "", "", ""])
             else:
                 writer.writerow(
                     [
-                        row.mop,
-                        row.m,
-                        row.N,
-                        moea,
+                        *prefix,
                         f"{cell.media:.6e}",
                         f"{cell.desv:.6e}",
                         cell.rank,
@@ -415,13 +533,19 @@ def render_csv(table: PerformanceTable) -> str:
 
 def render_markdown(table: PerformanceTable) -> str:
     """Markdown table with the best mean of each row in bold."""
-    columns = ["MOP", "m", "N", *table.moeas]
+    scoped = _has_scope(table)
+    columns = ["MOP", "m", "N"]
+    if scoped:
+        columns.extend(["Candidate", "Configuration"])
+    columns.extend(table.moeas)
     lines = [
         "| " + " | ".join(columns) + " |",
         "| " + " | ".join("---" for _ in columns) + " |",
     ]
     for row in table.rows:
         values = [row.mop, str(row.m), str(row.N)]
+        if scoped:
+            values.extend([row.candidate_id, row.configuration_id])
         for moea in table.moeas:
             cell = row.cells.get(moea)
             if cell is None:
@@ -431,6 +555,12 @@ def render_markdown(table: PerformanceTable) -> str:
                 values.append(f"**{text}**" if cell.rank == 1 else text)
         lines.append("| " + " | ".join(values) + " |")
     return "\n".join(lines)
+
+
+def _has_scope(table: PerformanceTable) -> bool:
+    return any(
+        row.candidate_id or row.configuration_id != "default" for row in table.rows
+    )
 
 
 def average_rank(table: PerformanceTable) -> dict[str, float]:
@@ -447,6 +577,9 @@ def global_rank_summary(
     resultados: Sequence[IndicatorRun],
     ind_id: str,
     alpha: float = ALPHA,
+    *,
+    candidate_id: str | None = None,
+    configuration_id: str | None = None,
 ) -> GlobalRankSummary:
     """Compute Friedman/Nemenyi statistics over complete MOP scenarios.
 
@@ -458,6 +591,28 @@ def global_rank_summary(
     subset = indicator_runs(resultados, ind_id)
     if not subset:
         raise ValueError(f"no runs recorded for indicator '{ind_id}'")
+    scopes = {
+        (item.candidate_id, item.configuration_id) for item in subset
+    }
+    if candidate_id is None and configuration_id is None:
+        if len(scopes) != 1:
+            raise ValueError(
+                "global ranking requires one candidate/configuration scope"
+            )
+        candidate_id, configuration_id = next(iter(scopes))
+    else:
+        candidate_id = "" if candidate_id is None else candidate_id
+        configuration_id = (
+            "default" if configuration_id is None else configuration_id
+        )
+    subset = [
+        item
+        for item in subset
+        if item.candidate_id == candidate_id
+        and item.configuration_id == configuration_id
+    ]
+    if not subset:
+        raise ValueError("requested candidate/configuration scope has no runs")
     sentido = CATALOGO[ind_id].sentido
     available = tuple(dict.fromkeys(item.moea for item in subset))
     grouped: dict[tuple[str, int, int], dict[str, float]] = {}
@@ -535,6 +690,8 @@ def global_rank_summary(
         indicador=ind_id,
         sentido=sentido,
         moeas=available,
+        candidate_id=candidate_id,
+        configuration_id=configuration_id,
         scenario_ranks=tuple(scenario_ranks),
         average_ranks=average_ranks,
         friedman_statistic=float(statistic),
