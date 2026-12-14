@@ -41,9 +41,11 @@ def _load_from_root(root: Path, artifact_sha256: str) -> list[OperatorArtifact]:
     if nested_directory.is_symlink():
         raise ValueError("operator artifact directory cannot be a symlink")
     paths = (
-        nested_directory / f"{artifact_sha256}.json",
-        root / f"{artifact_sha256}.json",
+        list(nested_directory.rglob(f"{artifact_sha256}.json"))
+        if nested_directory.is_dir()
+        else []
     )
+    paths.append(root / f"{artifact_sha256}.json")
     artifacts = []
     seen_paths: set[Path] = set()
     for path in paths:

@@ -174,7 +174,9 @@ class GEExternalArchive:
                 for instance in context.instance_ids
             },
         }
-        path = self.directory / "records" / f"{candidate_id}.json"
+        records_directory = self.directory / "records" / f"generation-{generation:04d}"
+        records_directory.mkdir(parents=True, exist_ok=True)
+        path = records_directory / f"{candidate_id}.json"
         write_new_text(path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
         self._recorded.add(candidate_id)
 

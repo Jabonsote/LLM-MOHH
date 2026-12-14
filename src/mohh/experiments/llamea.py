@@ -118,7 +118,7 @@ def run_llamea_experiment(
                 for index, source in enumerate(setup.prior_sources, start=1)
             ),
         )
-        persist_operator(run, result.incumbent)
+        persist_operator(run, result.incumbent, generation=result.iterations)
         persist_result(run, result)
         persist_llm_ledger(run, ledger_path_value)
         run.publish_status(

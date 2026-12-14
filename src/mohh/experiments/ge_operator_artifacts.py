@@ -19,7 +19,11 @@ def publish_ge_operator_artifacts(directory: Path, result: dict[str, Any]) -> No
     operators = directory / "operators"
     if operators.is_symlink():
         raise ValueError("GE operator artifact directory cannot be a symlink")
-    operators.mkdir(exist_ok=True)
+    generation = result.get("generations")
+    if type(generation) is not int or generation < 0:
+        raise ValueError("GE result is missing a valid final generation")
+    operators = operators / f"generation-{generation:04d}"
+    operators.mkdir(parents=True, exist_ok=True)
     for artifact in artifacts.values():
         path = operators / f"{artifact.artifact_sha256}.json"
         content = _json_bytes(artifact.to_payload())
@@ -36,6 +40,10 @@ def verify_ge_operator_artifacts(directory: Path, result: dict[str, Any]) -> boo
     operators = directory / "operators"
     if operators.is_symlink() or not operators.is_dir():
         return False
+    generation = result.get("generations")
+    if type(generation) is not int or generation < 0:
+        return False
+    operators = operators / f"generation-{generation:04d}"
     expected_names = {
         f"{artifact.artifact_sha256}.json" for artifact in artifacts.values()
     }

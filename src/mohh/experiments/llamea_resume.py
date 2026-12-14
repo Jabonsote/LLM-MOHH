@@ -71,11 +71,15 @@ def _validate_screening_artifacts(
     ):
         raise ValueError("LLaMEA resume source has no strong-prior screening")
     for source_hash in (initial_hash, *prior_hashes):
-        path = run.directory / "operators" / f"{source_hash}.py"
-        if (
-            f"operators/{source_hash}.py" not in paths
-            or not path.is_file()
-            or hashlib.sha256(path.read_bytes()).hexdigest() != source_hash
+        matches = [
+            path
+            for path in run.directory.joinpath("operators").rglob(f"{source_hash}.py")
+            if path.is_file() and not path.is_symlink()
+        ]
+        if not matches or not any(
+            hashlib.sha256(path.read_bytes()).hexdigest() == source_hash
+            and path.relative_to(run.directory).as_posix() in paths
+            for path in matches
         ):
             raise ValueError("LLaMEA resume source operator integrity check failed")
     resolved = _read_json(run.directory / "raw" / "resolved-run.json")

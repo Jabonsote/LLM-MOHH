@@ -39,14 +39,24 @@ def persist_configured_provenance(
     )
 
 
-def persist_operator(run: ExperimentRun, artifact: PermutationSourceArtifact) -> None:
-    """Store operator source and its structured, content-addressed record."""
+def persist_operator(
+    run: ExperimentRun,
+    artifact: PermutationSourceArtifact,
+    *,
+    generation: int = 0,
+) -> None:
+    """Store an operator under its generation-scoped directory."""
+    if type(generation) is not int or generation < 0:
+        raise ValueError("operator generation must be a non-negative integer")
+    directory = f"generation-{generation:04d}"
     run.write_artifact(
-        "operators", f"{artifact.source_sha256}.py", artifact.source.encode("utf-8")
+        "operators",
+        f"{directory}/{artifact.source_sha256}.py",
+        artifact.source.encode("utf-8"),
     )
     run.write_artifact(
         "operators",
-        f"{artifact.artifact_sha256}.json",
+        f"{directory}/{artifact.artifact_sha256}.json",
         json_bytes(artifact.to_payload()),
     )
 
@@ -91,20 +101,22 @@ def persist_state_sources(
 ) -> None:
     """Ensure every source referenced by a checkpoint is persisted.
 
-    Every distinct operator is stored as ``<source_sha256>.py`` plus its
-    structured ``<artifact_sha256>.json`` record. The current best
+    Every operator is stored below ``operators/generation-XXXX/`` as
+    ``<source_sha256>.py`` plus its structured ``<artifact_sha256>.json``
+    record. The current best
     (incumbent) is additionally mirrored to ``best.py`` and updated whenever
     the incumbent changes, so it is always trivial to locate and import.
     """
-    candidates = (state.initial_candidate, state.incumbent, *state.proposals)
-    seen: set[str] = set()
-    for candidate in candidates:
+    candidates = (state.initial_candidate, *state.proposals)
+    seen: set[tuple[str, int]] = set()
+    for generation, candidate in enumerate(candidates):
         if not isinstance(candidate, PermutationSourceArtifact):
             raise TypeError("LLaMEA candidates must be permutation source artifacts")
-        if candidate.source_sha256 in seen:
+        identity = (candidate.source_sha256, generation)
+        if identity in seen:
             continue
-        seen.add(candidate.source_sha256)
-        persist_operator(run, candidate)
+        seen.add(identity)
+        persist_operator(run, candidate, generation=generation)
     incumbent = state.incumbent
     if not isinstance(incumbent, PermutationSourceArtifact):
         raise TypeError("LLaMEA candidates must be permutation source artifacts")

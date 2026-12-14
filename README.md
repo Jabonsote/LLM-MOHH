@@ -306,6 +306,13 @@ configured MOEA runner in `experiments/moea_runner.py`.
 
 Both persist checkpoints, operands and operators, and can be resumed.
 
+Generated operators and their audit records are stored in generation-scoped
+folders. GE uses `candidates/generation-XXXX/`, `archive/records/generation-XXXX/`
+and `operators/generation-XXXX/`; LLaMEA uses
+`operators/generation-XXXX/`, with `operators/best.py` retained as a pointer to
+the current incumbent. This keeps long searches readable without changing
+content-addressed identities or resume behavior.
+
 ## 7. Module configurations
 
 Configurations are JSON files validated by strict parsers. Examples are under

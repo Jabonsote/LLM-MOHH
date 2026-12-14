@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -43,7 +44,8 @@ def prepare_run(
 def make_candidate_observer(directory: Path) -> Any:
     """Return an observer that persists each evaluated candidate immediately.
 
-    Writes one JSON per candidate under ``candidates/`` (genome, phenotype
+    Writes one JSON per candidate under generation-scoped ``candidates/``
+    directories (genome, phenotype
     tokens, used codons, fitness after ranking, objective evaluations,
     per-instance front sizes) and appends one cost
     line to the run's cost tracker, so a long GE generation is inspectable
@@ -74,7 +76,10 @@ def _write_candidate(
 ) -> None:
     candidates = directory / "candidates"
     candidates.mkdir(parents=True, exist_ok=True)
-    path = candidates / f"{result.candidate_id}.json"
+    generation = _candidate_generation(result.candidate_id)
+    generation_directory = candidates / f"generation-{generation:04d}"
+    generation_directory.mkdir(parents=True, exist_ok=True)
+    path = generation_directory / f"{result.candidate_id}.json"
     if path.exists():
         return
     fronts = {
@@ -103,6 +108,12 @@ def _write_candidate(
         "fronts": fronts,
     }
     write_new_text(path, json.dumps(payload, indent=2) + "\n")
+
+
+def _candidate_generation(candidate_id: str) -> int:
+    """Return the generation folder for an immutable GE candidate record."""
+    match = re.match(r"^generation:(\d+):", candidate_id)
+    return int(match.group(1)) if match else 0
 
 
 def _record_candidate_cost(
