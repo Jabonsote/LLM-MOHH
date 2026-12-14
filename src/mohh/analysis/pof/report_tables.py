@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from pathlib import Path
 
 from mohh.analysis.pof.indicators import IndicatorResult
@@ -36,23 +37,43 @@ def runs_from_indicator_values(
         raise ValueError(
             f"pofs ({len(pofs)}) and results ({len(results)}) length mismatch"
         )
-    runs: list[IndicatorRun] = []
+    grouped: dict[
+        tuple[str, int, int, str], dict[str, list[tuple[str, int, float]]]
+    ] = defaultdict(lambda: defaultdict(list))
     for pof, result in zip(pofs, results, strict=True):
         metadata = pof.metadata
         if metadata is None:
             continue
-        for indicator, value in (("HV", result.hv), ("Riesz", result.riesz_energy)):
+        key = (metadata.mop, metadata.n_obj, metadata.population_size, metadata.moea)
+        order = _run_order(metadata.run_id, len(grouped[key]["HV"]))
+        grouped[key]["HV"].append((metadata.run_id, order, float(result.hv)))
+        grouped[key]["Riesz"].append(
+            (metadata.run_id, order, float(result.riesz_energy))
+        )
+
+    runs: list[IndicatorRun] = []
+    for (mop, m, population, moea), indicators in grouped.items():
+        for indicator in ("HV", "Riesz"):
+            values = sorted(indicators[indicator], key=lambda item: (item[1], item[0]))
             runs.append(
                 IndicatorRun(
-                    mop=metadata.mop,
-                    m=metadata.n_obj,
-                    N=metadata.population_size,
-                    moea=metadata.moea,
+                    mop=mop,
+                    m=m,
+                    N=population,
+                    moea=moea,
                     indicador=indicator,
-                    valores=(value,),
+                    valores=tuple(value for _, _, value in values),
                 )
             )
     return runs
+
+
+def _run_order(run_id: str, fallback: int) -> int:
+    """Order numeric repetitions naturally and retain input order otherwise."""
+    try:
+        return int(run_id)
+    except ValueError:
+        return fallback
 
 
 def build_performance_tables(

@@ -1,5 +1,7 @@
 """Median-run front selection for the final evaluation protocol."""
 
+from typing import Literal
+
 import numpy as np
 
 from mohh.evaluation.final_contracts import (
@@ -13,8 +15,12 @@ def select_median_fronts(
     observations: tuple[FinalObservation, ...],
     scores: tuple[FinalScore, ...],
     bounds: dict[str, tuple[tuple[float, ...], tuple[float, ...]]],
+    *,
+    indicator: Literal["HV", "Riesz"] = "HV",
 ) -> tuple[FinalMedianFront, ...]:
-    """Select the upper median run per candidate and instance, as in reference."""
+    """Select the observed median run for one indicator per candidate/instance."""
+    if indicator not in ("HV", "Riesz"):
+        raise ValueError(f"unsupported final median indicator: {indicator!r}")
     by_run = {
         (
             item.candidate_id,
@@ -39,10 +45,13 @@ def select_median_fronts(
         groups.items()
     ):
         ordered = sorted(runs, key=lambda item: item.repetition)
-        median_index = int(
-            np.argsort([item.hypervolume for item in ordered])[len(ordered) // 2]
+        metric = (
+            (lambda item: item.hypervolume)
+            if indicator == "HV"
+            else (lambda item: item.riesz_energy)
         )
-        score = ordered[median_index]
+        ranked = sorted(ordered, key=lambda item: (metric(item), item.repetition))
+        score = ranked[len(ranked) // 2]
         observation = by_run[
             (
                 candidate_id,
@@ -52,7 +61,9 @@ def select_median_fronts(
                 score.repetition,
             )
         ]
-        low, high = (np.asarray(values) for values in bounds[instance_id])
+        low, high = (
+            np.asarray(values, dtype=np.float64) for values in bounds[instance_id]
+        )
         normalized = (observation.front - low) / (high - low)
         selected.append(
             FinalMedianFront(
@@ -64,6 +75,8 @@ def select_median_fronts(
                 score.hypervolume,
                 observation.front,
                 normalized,
+                score.riesz_energy,
+                indicator,
             )
         )
     return tuple(selected)

@@ -67,18 +67,20 @@ def _payload_pof_files(payload):
             f"budgets/{budget}/norm/{instance}/{prefix}.pof",
             payload["normalized_consolidated_fronts"][instance_id],
         )
-    for median in payload["median_fronts"]:
-        instance = artifact_component(median["instance_id"])
-        prefix = (
-            f"{artifact_component(frame_id)}-{budget}-{instance}-median-"
-            f"{artifact_component(median['candidate_id'])}-"
-            f"{artifact_component(median['evaluator_moea_id'])}-{median['repetition']}"
-        )
-        yield f"budgets/{budget}/raw/{instance}/{prefix}.pof", median["raw_front"]
-        yield (
-            f"budgets/{budget}/norm/{instance}/{prefix}.pof",
-            median["normalized_front"],
-        )
+    for indicator, medians in payload["median_fronts_by_indicator"].items():
+        for median in medians:
+            instance = artifact_component(median["instance_id"])
+            prefix = (
+                f"{artifact_component(frame_id)}-{budget}-{instance}-median-"
+                f"{artifact_component(median['candidate_id'])}-"
+                f"{artifact_component(median['evaluator_moea_id'])}-"
+                f"{artifact_component(indicator)}-{median['repetition']}"
+            )
+            yield f"budgets/{budget}/raw/{instance}/{prefix}.pof", median["raw_front"]
+            yield (
+                f"budgets/{budget}/norm/{instance}/{prefix}.pof",
+                median["normalized_front"],
+            )
 
 
 def _assert_pof_line_by_line(run, name, rows):

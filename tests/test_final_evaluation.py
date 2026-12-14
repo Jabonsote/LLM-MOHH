@@ -115,7 +115,7 @@ def test_all_four_final_frames_have_the_expected_participants_and_artifacts():
             next(iter(frame.consolidated_fronts.values())).setflags(write=True)
         assert all(np.isfinite(score.hypervolume) for score in frame.scores)
         assert len(frame.median_fronts) == len(frame.candidate_ids) * 2
-    assert frame.protocol_version == "final-hv-v3"
+        assert frame.protocol_version == "final-hv-riesz-v4"
 
 
 def test_partial_evaluation_persists_raw_evidence_without_publishing_frames(tmp_path):

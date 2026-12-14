@@ -10,7 +10,7 @@ def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, A
     """Serialize one budget- and frame-specific result snapshot."""
     objectives = frame.observations[0].front.shape[1]
     return {
-        "schema": "final-frame-result-3",
+        "schema": "final-frame-result-4",
         "snapshot_id": frame.snapshot_id,
         **({"plan_id": frame.plan_id} if frame.plan_id is not None else {}),
         "frame_id": frame.frame_id,
@@ -33,8 +33,19 @@ def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, A
             for key, value in frame.normalized_consolidated_fronts.items()
         },
         "reference_point": [1.1] * objectives,
+        "riesz_parameters": {
+            "exponent": "m+1",
+            "normalization": "instance_bounds",
+            "kernel": "1 / euclidean_distance**(m+1)",
+            "duplicate_points": "zero_kernel",
+            "aggregation": "log1p(full_symmetric_kernel_sum)",
+        },
         "scores": [_score_payload(item) for item in frame.scores],
         "median_fronts": [_median_payload(item) for item in frame.median_fronts],
+        "median_fronts_by_indicator": {
+            indicator: [_median_payload(item) for item in medians]
+            for indicator, medians in sorted(frame.median_fronts_by_indicator.items())
+        },
     }
 
 
@@ -46,6 +57,7 @@ def _score_payload(item: FinalScore | FinalMedianFront) -> dict[str, Any]:
         "instance_id": item.instance_id,
         "repetition": item.repetition,
         "hypervolume": item.hypervolume,
+        "riesz_energy": item.riesz_energy,
     }
 
 
@@ -54,4 +66,5 @@ def _median_payload(item: FinalMedianFront) -> dict[str, Any]:
         **_score_payload(item),
         "raw_front": item.raw_front.tolist(),
         "normalized_front": item.normalized_front.tolist(),
+        "indicator": item.indicator,
     }

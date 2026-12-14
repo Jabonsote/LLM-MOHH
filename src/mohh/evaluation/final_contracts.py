@@ -10,7 +10,9 @@ from numpy.typing import NDArray
 from mohh.core.arrays import immutable_copy
 from mohh.evaluation.final_observation import FinalObservation
 
-FINAL_PROTOCOL_VERSION = "final-hv-v3"
+FINAL_PROTOCOL_VERSION = "final-hv-riesz-v4"
+FINAL_INDICATORS = ("HV", "Riesz")
+PRIMARY_FINAL_INDICATOR = "HV"
 
 #: Methods every declared final plan must include. ``ox`` is an additional
 #: classical crossover that plans may declare; it is not required, so older
@@ -50,6 +52,8 @@ __all__ = [
     "FINAL_FRAME_SPECS",
     "FRAME_METHODS",
     "FINAL_PROTOCOL_VERSION",
+    "FINAL_INDICATORS",
+    "PRIMARY_FINAL_INDICATOR",
     "REQUIRED_FINAL_METHODS",
     "FinalFrameResult",
     "FinalFrameSpec",
@@ -69,6 +73,7 @@ class FinalScore:
     instance_id: str
     repetition: int
     hypervolume: float
+    riesz_energy: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -83,6 +88,8 @@ class FinalMedianFront:
     hypervolume: float
     raw_front: NDArray[np.float64]
     normalized_front: NDArray[np.float64]
+    riesz_energy: float = 0.0
+    indicator: str = "HV"
 
     def __post_init__(self) -> None:
         for name in ("raw_front", "normalized_front"):
@@ -109,6 +116,9 @@ class FinalFrameResult:
     protocol_version: str = FINAL_PROTOCOL_VERSION
     instance_diagnostics: Mapping[str, str] = field(default_factory=dict)
     plan_id: str | None = None
+    median_fronts_by_indicator: Mapping[str, tuple[FinalMedianFront, ...]] = field(
+        default_factory=dict
+    )
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -120,6 +130,16 @@ class FinalFrameResult:
             self,
             "instance_diagnostics",
             MappingProxyType(dict(self.instance_diagnostics)),
+        )
+        medians = self.median_fronts_by_indicator or {
+            PRIMARY_FINAL_INDICATOR: self.median_fronts
+        }
+        object.__setattr__(
+            self,
+            "median_fronts_by_indicator",
+            MappingProxyType(
+                {key: tuple(value) for key, value in medians.items()}
+            ),
         )
         for name in ("consolidated_fronts", "normalized_consolidated_fronts"):
             values = getattr(self, name)

@@ -69,7 +69,7 @@ def test_degenerate_instance_diagnostic_is_persisted_without_losing_raw_data():
 
     payload = final_frame_payload(result, "raw-observations-hash")
 
-    assert payload["schema"] == "final-frame-result-3"
+    assert payload["schema"] == "final-frame-result-4"
     assert payload["instance_diagnostics"] == {
         "degenerate-instance": "invalid_zero_width_scale: objective_indices=[0, 1]"
     }

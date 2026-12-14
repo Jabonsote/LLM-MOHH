@@ -10,6 +10,7 @@ from mohh.analysis.pof.io import PofFile
 from mohh.analysis.pof.performance_table import (
     IndicatorRun,
     average_rank,
+    global_rank_summary,
     performance_table,
     rank_runs,
     render_csv,
@@ -83,6 +84,28 @@ def test_average_rank_matches_the_rank_means() -> None:
     assert average_rank(table) == {"A": 3.0, "B": 1.0, "C": 2.0}
 
 
+def test_global_rank_summary_is_computed_per_indicator() -> None:
+    runs = [
+        IndicatorRun("P1", 2, 10, "A", "HV", (0.9, 0.8)),
+        IndicatorRun("P1", 2, 10, "B", "HV", (0.5, 0.4)),
+        IndicatorRun("P2", 3, 20, "A", "HV", (0.7, 0.6)),
+        IndicatorRun("P2", 3, 20, "B", "HV", (0.6, 0.5)),
+        IndicatorRun("P1", 2, 10, "A", "Riesz", (1.0, 2.0)),
+        IndicatorRun("P1", 2, 10, "B", "Riesz", (3.0, 4.0)),
+        IndicatorRun("P2", 3, 20, "A", "Riesz", (2.0, 3.0)),
+        IndicatorRun("P2", 3, 20, "B", "Riesz", (1.0, 2.0)),
+    ]
+
+    hv = global_rank_summary(runs, "HV")
+    riesz = global_rank_summary(runs, "Riesz")
+
+    assert hv.average_ranks == {"A": 1.0, "B": 2.0}
+    assert riesz.average_ranks == {"A": 1.5, "B": 1.5}
+    assert hv.indicador == "HV"
+    assert riesz.sentido == "min"
+    assert len(hv.nemenyi) == 1
+
+
 def test_latex_rendering_keeps_the_reference_marks() -> None:
     latex = render_latex(performance_table(HV_RUNS, "HV"), "cap", "lab")
     assert "\\cellcolor[gray]{0.5}" in latex  # rank 1
@@ -124,3 +147,34 @@ def test_runs_from_pofs_use_explicit_metadata_only() -> None:
     tables = build_performance_tables([with_metadata, legacy], results)
     assert set(tables) == {"HV", "Riesz"}
     assert tables["HV"].rows[0].cells["A"].media == pytest.approx(0.9)
+
+
+def test_runs_from_pofs_groups_all_repetitions_per_indicator() -> None:
+    pofs = []
+    results = []
+    for run_id in ("10", "2", "1"):
+        metadata = PofMetadata("P1", 2, 105, "A", run_id, "all", "budget", "candidate")
+        pofs.append(
+            PofFile(
+                Path(f"run-{run_id}.pof"),
+                2,
+                2,
+                np.array([[0.1, 0.9], [0.9, 0.1]]),
+                metadata,
+            )
+        )
+        results.append(
+            IndicatorResult(
+                hv=float(run_id),
+                riesz_energy=float(run_id) + 100.0,
+                n_points=2,
+                n_obj=2,
+            )
+        )
+
+    runs = runs_from_indicator_values(pofs, results)
+
+    assert [(run.indicador, run.valores) for run in runs] == [
+        ("HV", (1.0, 2.0, 10.0)),
+        ("Riesz", (101.0, 102.0, 110.0)),
+    ]

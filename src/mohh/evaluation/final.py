@@ -8,6 +8,7 @@ from mohh.evaluation._final_scoring import FINAL_REFERENCE, score_observation
 from mohh.evaluation.final_budget_evidence import validate_final_budget_evidence
 from mohh.evaluation.final_contracts import (
     FINAL_FRAME_SPECS,
+    FINAL_INDICATORS,
     FRAME_METHODS,
     REQUIRED_FINAL_METHODS,
     FinalFrameResult,
@@ -169,7 +170,12 @@ def _evaluate_frame(
         for item in observations
         if item.instance_id in bounds
     )
-    medians = select_median_fronts(observations, scores, bounds)
+    medians_by_indicator = {
+        indicator: select_median_fronts(
+            observations, scores, bounds, indicator=indicator
+        )
+        for indicator in FINAL_INDICATORS
+    }
     context = observations[0]
     return FinalFrameResult(
         frame_id=frame_id,
@@ -188,6 +194,7 @@ def _evaluate_frame(
         normalized_consolidated_fronts=MappingProxyType(normalized_fronts),
         observations=observations,
         scores=scores,
-        median_fronts=medians,
+        median_fronts=medians_by_indicator["HV"],
+        median_fronts_by_indicator=medians_by_indicator,
         plan_id=plan.plan_id if plan is not None else None,
     )

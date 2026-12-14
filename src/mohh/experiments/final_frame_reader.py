@@ -18,7 +18,7 @@ from mohh.experiments.final_artifact_payloads import final_frame_payload, json_b
 from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments.final_plan_reader import read_final_evaluation_plan
 
-FRAME_SCHEMA = "final-frame-result-3"
+FRAME_SCHEMA = "final-frame-result-4"
 
 
 def verify_final_frame_artifact(

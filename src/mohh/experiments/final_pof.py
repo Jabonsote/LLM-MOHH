@@ -54,7 +54,7 @@ def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...
         normalized = frame.normalized_consolidated_fronts[instance_id]
         artifacts.append((f"{prefix}.pof", pof_bytes(front)))
         artifacts.append((f"{prefix}_norm.pof", pof_bytes(normalized)))
-    for median in sorted(frame.median_fronts, key=_median_sort):
+    for median in _all_medians(frame):
         prefix = _median_prefix(frame, budget, median)
         metadata = _median_metadata(frame, median)
         artifacts.append((f"{prefix}.pof", pof_bytes(median.raw_front, metadata)))
@@ -90,7 +90,7 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
                 pof_bytes(normalized),
             )
         )
-    for median in frame.median_fronts:
+    for median in _all_medians(frame):
         instance = artifact_component(median.instance_id)
         prefix = _median_prefix(frame, budget, median)
         metadata = _median_metadata(frame, median)
@@ -126,11 +126,22 @@ def artifact_component(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in value)
 
 
-def _median_sort(median: FinalMedianFront) -> tuple[str, str, str, int]:
+def _all_medians(frame: FinalFrameResult) -> tuple[FinalMedianFront, ...]:
+    """Return all indicator-specific medians in deterministic order."""
+    medians = [
+        median
+        for indicator in sorted(frame.median_fronts_by_indicator)
+        for median in frame.median_fronts_by_indicator[indicator]
+    ]
+    return tuple(sorted(medians, key=_median_sort))
+
+
+def _median_sort(median: FinalMedianFront) -> tuple[str, str, str, str, int]:
     return (
         median.instance_id,
         median.candidate_id,
         median.evaluator_moea_id,
+        median.indicator,
         median.repetition,
     )
 
@@ -142,5 +153,6 @@ def _median_prefix(
         f"{artifact_component(frame.frame_id)}-{budget}-"
         f"{artifact_component(median.instance_id)}-median-"
         f"{artifact_component(median.candidate_id)}-"
-        f"{artifact_component(median.evaluator_moea_id)}-{median.repetition}"
+        f"{artifact_component(median.evaluator_moea_id)}-"
+        f"{artifact_component(median.indicator)}-{median.repetition}"
     )

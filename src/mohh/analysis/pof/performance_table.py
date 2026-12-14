@@ -30,6 +30,9 @@ from typing import Literal, Sequence
 
 Sense = Literal["max", "min"]
 ALPHA = 0.05
+MIN_GLOBAL_SCENARIOS = 2
+MIN_FRIEDMAN_TREATMENTS = 3
+NEMENYI_VARIANCE_FACTOR = 6.0
 
 
 @dataclass(frozen=True)
@@ -151,6 +154,31 @@ class PerformanceTable:
     sentido: Sense
     moeas: tuple[str, ...]
     rows: tuple[PerformanceRow, ...]
+
+
+@dataclass(frozen=True)
+class RankComparison:
+    """Nemenyi comparison between two MOEAs."""
+
+    left: str
+    right: str
+    absolute_difference: float
+    significant: bool
+
+
+@dataclass(frozen=True)
+class GlobalRankSummary:
+    """Global per-indicator ranking and complete-block tests."""
+
+    indicador: str
+    sentido: Sense
+    moeas: tuple[str, ...]
+    scenario_ranks: tuple[tuple[tuple[str, int, int], dict[str, int]], ...]
+    average_ranks: dict[str, float]
+    friedman_statistic: float
+    friedman_p_value: float
+    critical_difference: float
+    nemenyi: tuple[RankComparison, ...]
 
 
 def indicator_runs(
@@ -413,3 +441,104 @@ def average_rank(table: PerformanceTable) -> dict[str, float]:
             if cell is not None:
                 ranks[moea].append(cell.rank)
     return {moea: float(mean(values)) for moea, values in ranks.items() if values}
+
+
+def global_rank_summary(
+    resultados: Sequence[IndicatorRun],
+    ind_id: str,
+    alpha: float = ALPHA,
+) -> GlobalRankSummary:
+    """Compute Friedman/Nemenyi statistics over complete MOP scenarios.
+
+    Each ``(MOP, m, N)`` is a block. Only blocks containing every MOEA are
+    included, so the Friedman test and Nemenyi critical difference operate on
+    a balanced matrix. This function is intentionally indicator-specific;
+    callers should invoke it separately for ``HV`` and ``Riesz``.
+    """
+    subset = indicator_runs(resultados, ind_id)
+    if not subset:
+        raise ValueError(f"no runs recorded for indicator '{ind_id}'")
+    sentido = CATALOGO[ind_id].sentido
+    available = tuple(dict.fromkeys(item.moea for item in subset))
+    grouped: dict[tuple[str, int, int], dict[str, float]] = {}
+    for item in subset:
+        grouped.setdefault((item.mop, item.m, item.N), {})[item.moea] = float(
+            mean(item.valores)
+        )
+    scenarios = tuple(
+        sorted(
+            (scenario, values)
+            for scenario, values in grouped.items()
+            if set(values) == set(available)
+        )
+    )
+    if len(available) < 2 or len(scenarios) < MIN_GLOBAL_SCENARIOS:
+        raise ValueError("Friedman/Nemenyi requires two MOEAs and two scenarios")
+
+    scenario_ranks: list[tuple[tuple[str, int, int], dict[str, int]]] = []
+    rank_matrix: dict[str, list[int]] = {moea: [] for moea in available}
+    for scenario, values in scenarios:
+        ordered = sorted(
+            available,
+            key=lambda moea: (
+                -values[moea] if sentido == "max" else values[moea],
+                available.index(moea),
+            ),
+        )
+        ranks = {moea: rank for rank, moea in enumerate(ordered, start=1)}
+        scenario_ranks.append((scenario, ranks))
+        for moea in available:
+            rank_matrix[moea].append(ranks[moea])
+
+    average_ranks = {
+        moea: float(mean(ranks)) for moea, ranks in rank_matrix.items()
+    }
+    from scipy.stats import friedmanchisquare, studentized_range  # type: ignore[import-untyped]
+
+    moea_count = len(available)
+    if moea_count >= MIN_FRIEDMAN_TREATMENTS:
+        statistic, p_value = friedmanchisquare(
+            *(rank_matrix[moea] for moea in available)
+        )
+    else:
+        # SciPy's Friedman implementation requires at least three treatments;
+        # the rank matrix and Nemenyi comparison remain meaningful for two.
+        statistic, p_value = math.nan, math.nan
+    scenario_count = len(scenarios)
+    critical_quantile = float(
+        studentized_range.ppf(1.0 - alpha, moea_count, math.inf)
+    )
+    critical_difference = critical_quantile * math.sqrt(
+        moea_count * (moea_count + 1)
+        / (NEMENYI_VARIANCE_FACTOR * scenario_count)
+    )
+    nemenyi = tuple(
+        RankComparison(
+            left=available[left_index],
+            right=available[right_index],
+            absolute_difference=abs(
+                average_ranks[available[left_index]]
+                - average_ranks[available[right_index]]
+            ),
+            significant=(
+                abs(
+                    average_ranks[available[left_index]]
+                    - average_ranks[available[right_index]]
+                )
+                > critical_difference
+            ),
+        )
+        for left_index in range(moea_count)
+        for right_index in range(left_index + 1, moea_count)
+    )
+    return GlobalRankSummary(
+        indicador=ind_id,
+        sentido=sentido,
+        moeas=available,
+        scenario_ranks=tuple(scenario_ranks),
+        average_ranks=average_ranks,
+        friedman_statistic=float(statistic),
+        friedman_p_value=float(p_value),
+        critical_difference=float(critical_difference),
+        nemenyi=nemenyi,
+    )
