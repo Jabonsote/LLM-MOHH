@@ -313,6 +313,14 @@ Saving is incremental, not generation-only:
 - `progress.txt` + `costs.json`: one cost line per evaluated candidate
   (cumulative objective evaluations, RSS, disk, elapsed), then the usual
   per-generation line at each checkpoint.
+- `progress.status.txt`: one-line live status, replaced after every completed
+  GE generation or LLaMEA iteration. This is the file to inspect while a job
+  runs:
+
+  ```bash
+  cat results/ge-search/seed-42/progress.status.txt
+  cat results/llm-search/seed-42/progress.status.txt
+  ```
 - `checkpoints/generation-XXXX.json`: full resumable snapshot per
   generation (unchanged schema), plus `run.json` with the final ranking at
   the end.

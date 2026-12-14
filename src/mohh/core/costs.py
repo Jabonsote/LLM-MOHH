@@ -261,6 +261,25 @@ class CostTracker:
         )
         return path
 
+    def write_status(
+        self,
+        generation: int,
+        *,
+        target: int | None = None,
+        phase: str = "running",
+        **fields: object,
+    ) -> Path | None:
+        """Replace a small live status file for cluster monitoring."""
+        if self.run_directory is None:
+            return None
+        values = [f"phase={phase}", f"generation={int(generation)}"]
+        if target is not None:
+            values.append(f"target={int(target)}")
+        values.extend(f"{key}={_compact(value)}" for key, value in fields.items())
+        path = Path(self.run_directory) / "progress.status.txt"
+        path.write_text(" ".join(values) + "\n", encoding="utf-8")
+        return path
+
     def _append_progress(self, sample: CostSample) -> None:
         if self._progress_path is None:
             return

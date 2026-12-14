@@ -352,8 +352,10 @@ one plan, one fitness and one table module (`experiments/final_evaluation.py`,
   `nvidia-smi` exposes them, CPU clock/cores, LLM calls split into
   input/output/thinking tokens, and MOEA evaluation counts with an explicit
   operations proxy (operations/second; not a hardware FLOP counter) — and
-  maintains `costs.json` totals/peaks. Sampling is best-effort and never
-  feeds fitness, ranking or acceptance.
+  maintains `costs.json` totals/peaks and replaces `progress.status.txt` at
+  every completed generation/iteration. On the cluster, inspect that one-line
+  file with `cat results/<run>/progress.status.txt`. Sampling is best-effort
+  and never feeds fitness, ranking or acceptance.
 
 Operator resolution is the only method-dependent step
 (`experiments/final_operator_resolver.py`): GE artifacts are interpreted from

@@ -209,6 +209,19 @@ class LLaMEACheckpointWriter:
                 ),
             )
             self._costs.write_summary()
+            phase = (
+                "completed"
+                if completed >= self._target_iterations
+                else "running"
+            )
+            self._costs.write_status(
+                completed,
+                target=self._target_iterations,
+                phase=phase,
+                llm_attempts=len(attempts),
+                objective_evaluations=objective_evaluations,
+                incumbent=state.incumbent_id,
+            )
         self._run.publish_status(
             "running",
             {

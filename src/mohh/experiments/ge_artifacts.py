@@ -156,6 +156,20 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
             note=f"best={best_id}",
         )
         tracker.write_summary()
+        target = getattr(getattr(snapshot, "search_config", None), "generations", None)
+        phase = (
+            "completed"
+            if target is not None and int(snapshot.generation) >= int(target)
+            else "running"
+        )
+        tracker.write_status(
+            int(snapshot.generation),
+            target=target,
+            phase=phase,
+            evaluations=evaluations,
+            population=len(population),
+            best=best_id or "-",
+        )
     except Exception:  # noqa: BLE001 - observability must never fail a search
         return
 
