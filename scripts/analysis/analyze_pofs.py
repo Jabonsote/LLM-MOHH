@@ -29,10 +29,14 @@ from mohh.analysis.pof import (
     write_markdown,
     write_performance_tables,
 )
+from mohh.analysis.pof.benchmark_raw import (
+    evaluate_raw,
+    write_raw_report,
+)
 from mohh.analysis.pof.indicators import HV_MODOS
 
 
-def main() -> None:
+def main() -> None:  # noqa: C901
     parser = argparse.ArgumentParser(
         description="Analyze .pof files with HV and Riesz Energy."
     )
@@ -79,6 +83,11 @@ def main() -> None:
         default=None,
         help="Final evaluation config: order tables by its declared budgets.",
     )
+    parser.add_argument(
+        "--normalized-only",
+        action="store_true",
+        help="Do not run the raw BenchmarkApp protocol (default runs both).",
+    )
 
     args = parser.parse_args()
 
@@ -101,6 +110,15 @@ def main() -> None:
     if not pofs:
         print(f"No .pof files found under {args.pof_root}")
         return
+    raw_pofs = [pof for pof in pofs if _is_raw_run_pof(pof)]
+    analysis_pofs = pofs
+    if not args.normalized_only:
+        if not raw_pofs:
+            raise ValueError(
+                "default dual analysis requires metadata-bearing raw run POFs; "
+                "use --normalized-only for a normalized-only directory"
+            )
+        analysis_pofs = raw_pofs
 
     hv_punto_fijo = (
         np.asarray(args.hv_punto_fijo, dtype=np.float64) if args.hv_punto_fijo else None
@@ -117,18 +135,23 @@ def main() -> None:
             hv_punto_fijo=hv_punto_fijo,
             filter_nondominated=not args.no_filter_nondominated,
         )
-        for pof in pofs
+        for pof in analysis_pofs
     ]
-    rows = build_indicator_table(pofs, results)
+    rows = build_indicator_table(analysis_pofs, results)
 
-    args.out.mkdir(parents=True, exist_ok=True)
-    csv_path = write_csv(rows, args.out / "indicators.csv")
-    md_path = write_markdown(rows, args.out / "indicators.md")
-    performance_tables = build_performance_tables(pofs, results)
-    tables_path = write_performance_tables(performance_tables, args.out / "performance")
-    report_results = rescope_hv(pofs, results)
-    runs = runs_from_indicator_values(pofs, report_results)
-    global_rank_paths = write_global_rank_reports(runs, args.out / "global-ranks")
+    normalized_root = args.out / "final-normalized"
+    normalized_root.mkdir(parents=True, exist_ok=True)
+    csv_path = write_csv(rows, normalized_root / "indicators.csv")
+    md_path = write_markdown(rows, normalized_root / "indicators.md")
+    performance_tables = build_performance_tables(analysis_pofs, results)
+    tables_path = write_performance_tables(
+        performance_tables, normalized_root / "performance"
+    )
+    report_results = rescope_hv(analysis_pofs, results)
+    runs = runs_from_indicator_values(analysis_pofs, report_results)
+    global_rank_paths = write_global_rank_reports(
+        runs, normalized_root / "global-ranks"
+    )
 
     print(f"\nWrote {csv_path}")
     print(f"Wrote {md_path}")
@@ -145,10 +168,50 @@ def main() -> None:
             "(population size and MOEA are not inferred from filenames)."
         )
 
+    if not args.normalized_only:
+        raw_records, raw_references = evaluate_raw(raw_pofs)
+        scopes = sorted(
+            {
+                (
+                    record.pof.metadata.candidate_id,
+                    record.pof.metadata.configuration_id,
+                )
+                for record in raw_records
+                if record.pof.metadata is not None
+            }
+        )
+        for candidate_id, configuration_id in scopes:
+            write_raw_report(
+                [
+                    record
+                    for record in raw_records
+                    if record.pof.metadata is not None
+                    and record.pof.metadata.candidate_id == candidate_id
+                    and record.pof.metadata.configuration_id == configuration_id
+                ],
+                raw_references,
+                args.out / "moeas-benchmark-raw" / candidate_id / configuration_id,
+                candidate_id=candidate_id,
+                configuration_id=configuration_id,
+            )
+
+
     print(f"\n{'Label':<60} {'HV':>14} {'Riesz':>14}")
     print("-" * 90)
     for r in rows:
         print(f"{r.label[:60]:<60} {r.hv:>14.6e} {r.riesz_energy:>14.6e}")
+
+
+def _is_raw_run_pof(pof) -> bool:
+    """Accept raw run POFs, including legacy files, but exclude norm paths."""
+    metadata = pof.metadata
+    if metadata is None or metadata.artifact_kind != "run":
+        return False
+    parts = {part.lower() for part in pof.path.parts}
+    stem = pof.path.stem.lower()
+    if "norm" in parts or "normalized" in parts or stem.endswith("_norm"):
+        return False
+    return metadata.coordinate_space == "raw"
 
 
 if __name__ == "__main__":

@@ -446,6 +446,327 @@ def write_raw_medians(
     return tuple(paths)
 
 
+def write_raw_figures(  # noqa: C901
+    records: Iterable[BenchmarkRawRecord],
+    medians: Iterable[BenchmarkRawMedian],
+    tables: object,
+    directory: str | Path,
+) -> dict[str, tuple[Path, ...]]:
+    """Write BenchmarkApp-style figures from raw values only.
+
+    The plots intentionally consume :class:`BenchmarkRawRecord` and raw
+    median POFs directly.  No normalized fronts, final scores or normalized
+    indicator values enter this function.  ``tables`` is accepted as part of
+    the report API so callers can keep figures and tables from one scope.
+    """
+    del tables
+    import matplotlib.pyplot as plt
+
+    materialized = list(records)
+    median_items = list(medians)
+    root = Path(directory)
+    paths: dict[str, tuple[Path, ...]] = {}
+
+    for indicator in INDICATORS:
+        values_by_moea: dict[str, list[float]] = defaultdict(list)
+        for record in materialized:
+            metadata = record.pof.metadata
+            assert metadata is not None
+            values_by_moea[metadata.moea].append(
+                float(record.result.indicator_values[indicator])
+            )
+        if not values_by_moea:
+            continue
+        output = root / indicator / "boxplot.png"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        fig, axis = plt.subplots(figsize=(9, 5))
+        labels = sorted(values_by_moea)
+        axis.boxplot(
+            [values_by_moea[label] for label in labels],
+            tick_labels=labels,
+            patch_artist=True,
+        )
+        axis.set_title(f"{indicator} raw values by MOEA")
+        axis.set_xlabel("MOEA")
+        axis.set_ylabel(indicator)
+        axis.grid(axis="y", alpha=0.25)
+        fig.tight_layout()
+        fig.savefig(output, dpi=180)
+        plt.close(fig)
+        paths[indicator] = (output,)
+
+    scatter_paths: list[Path] = []
+    scatter2d = [item for item in median_items if item.pof.n_obj >= 2]
+    if scatter2d:
+        output = root / "scatter-2d.png"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        fig, axes = plt.subplots(1, len(INDICATORS), figsize=(12, 5), squeeze=False)
+        colors = _moea_colors(scatter2d)
+        for column, indicator in enumerate(INDICATORS):
+            axis = axes[0, column]
+            for item in scatter2d:
+                if item.indicator != indicator:
+                    continue
+                metadata = item.pof.metadata
+                assert metadata is not None
+                axis.scatter(
+                    item.pof.points[:, 0],
+                    item.pof.points[:, 1],
+                    s=14,
+                    alpha=0.55,
+                    label=metadata.moea,
+                    color=colors[metadata.moea],
+                )
+            axis.set_title(f"{indicator} median raw POF")
+            axis.set_xlabel("Objective 1")
+            axis.set_ylabel("Objective 2")
+            _deduplicate_legend(axis)
+        fig.tight_layout()
+        fig.savefig(output, dpi=180)
+        plt.close(fig)
+        scatter_paths.append(output)
+    paths["scatter"] = tuple(scatter_paths)
+
+    scatter3d = [item for item in median_items if item.pof.n_obj >= 3]
+    if scatter3d:
+        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+
+        output = root / "scatter-3d.png"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        fig = plt.figure(figsize=(12, 5))
+        colors = _moea_colors(scatter3d)
+        for index, indicator in enumerate(INDICATORS, start=1):
+            axis = fig.add_subplot(1, len(INDICATORS), index, projection="3d")
+            for item in scatter3d:
+                if item.indicator != indicator:
+                    continue
+                metadata = item.pof.metadata
+                assert metadata is not None
+                axis.scatter(
+                    item.pof.points[:, 0],
+                    item.pof.points[:, 1],
+                    item.pof.points[:, 2],
+                    s=12,
+                    alpha=0.55,
+                    label=metadata.moea,
+                    color=colors[metadata.moea],
+                )
+            axis.set_title(f"{indicator} median raw POF")
+            axis.set_xlabel("Objective 1")
+            axis.set_ylabel("Objective 2")
+            axis.set_zlabel("Objective 3")
+            _deduplicate_legend(axis)
+        fig.tight_layout()
+        fig.savefig(output, dpi=180)
+        plt.close(fig)
+        paths["scatter"] = (*paths["scatter"], output)
+
+    means = _raw_means_by_moea_scenario(materialized)
+    for indicator in INDICATORS:
+        indicator_means = {
+            key: value[indicator]
+            for key, value in means.items()
+            if indicator in value
+        }
+        if not indicator_means:
+            continue
+        heatmap = _write_raw_heatmap(indicator, indicator_means, root)
+        bubble = _write_raw_bubble(indicator, indicator_means, root)
+        paths[indicator] = (*paths.get(indicator, ()), heatmap, bubble)
+
+    radar = _write_raw_radar(means, root)
+    if radar is not None:
+        paths["radar"] = (radar,)
+    parallel = _write_raw_parallel(median_items, root)
+    if parallel is not None:
+        paths["parallel"] = (parallel,)
+    return paths
+
+
+def _moea_colors(medians: Iterable[BenchmarkRawMedian]) -> dict[str, object]:
+    import matplotlib.pyplot as plt
+
+    names = sorted(
+        {
+            item.pof.metadata.moea
+            for item in medians
+            if item.pof.metadata is not None
+        }
+    )
+    palette = plt.get_cmap("tab10")
+    return {name: palette(index % 10) for index, name in enumerate(names)}
+
+
+def _deduplicate_legend(axis: object) -> None:
+    handles, labels = axis.get_legend_handles_labels()  # type: ignore[attr-defined]
+    unique = dict(zip(labels, handles, strict=False))
+    if unique:
+        axis.legend(unique.values(), unique.keys(), fontsize="small")  # type: ignore[attr-defined]
+
+
+def _raw_means_by_moea_scenario(
+    records: Iterable[BenchmarkRawRecord],
+) -> dict[tuple[str, str], dict[str, float]]:
+    cells: dict[tuple[str, str], dict[str, list[float]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for record in records:
+        metadata = record.pof.metadata
+        assert metadata is not None
+        scenario = "|".join(
+            (metadata.mop, str(metadata.n_obj), str(metadata.population_size))
+        )
+        key = (scenario, metadata.moea)
+        for indicator in INDICATORS:
+            cells[key][indicator].append(
+                float(record.result.indicator_values[indicator])
+            )
+    return {
+        key: {indicator: float(np.mean(values)) for indicator, values in cell.items()}
+        for key, cell in cells.items()
+    }
+
+
+def _write_raw_heatmap(
+    indicator: str,
+    values: dict[tuple[str, str], float],
+    root: Path,
+) -> Path:
+    import matplotlib.pyplot as plt
+
+    scenarios = sorted({scenario for scenario, _ in values})
+    moeas = sorted({moea for _, moea in values})
+    matrix = np.full((len(scenarios), len(moeas)), np.nan)
+    for (scenario, moea), value in values.items():
+        matrix[scenarios.index(scenario), moeas.index(moea)] = value
+    output = root / indicator / "heatmap.png"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig, axis = plt.subplots(
+        figsize=(max(7, len(moeas) * 1.2), max(5, len(scenarios) * 0.35))
+    )
+    image = axis.imshow(matrix, aspect="auto", cmap="viridis")
+    axis.set_title(f"Mean raw {indicator} by scenario and MOEA")
+    axis.set_xticks(range(len(moeas)), moeas, rotation=45, ha="right")
+    axis.set_yticks(range(len(scenarios)), scenarios)
+    axis.set_xlabel("MOEA")
+    axis.set_ylabel("Scenario (MOP | m | N)")
+    fig.colorbar(image, ax=axis, label=f"Mean raw {indicator}")
+    fig.tight_layout()
+    fig.savefig(output, dpi=180)
+    plt.close(fig)
+    return output
+
+
+def _write_raw_bubble(
+    indicator: str,
+    values: dict[tuple[str, str], float],
+    root: Path,
+) -> Path:
+    import matplotlib.pyplot as plt
+
+    scenarios = sorted({scenario for scenario, _ in values})
+    moeas = sorted({moea for _, moea in values})
+    output = root / indicator / "bubble.png"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fig, axis = plt.subplots(figsize=(10, 5))
+    for moea_index, moea in enumerate(moeas):
+        points = [
+            (scenarios.index(scenario), value)
+            for (scenario, name), value in values.items()
+            if name == moea
+        ]
+        if points:
+            x, y = zip(*points, strict=False)
+            axis.scatter(x, y, s=90, alpha=0.65, label=moea)
+    axis.set_title(f"Mean raw {indicator} bubble view")
+    axis.set_xlabel("Scenario")
+    axis.set_ylabel(f"Mean raw {indicator}")
+    axis.set_xticks(range(len(scenarios)), scenarios, rotation=45, ha="right")
+    axis.legend(fontsize="small")
+    axis.grid(alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(output, dpi=180)
+    plt.close(fig)
+    return output
+
+
+def _write_raw_radar(
+    means: dict[tuple[str, str], dict[str, float]], root: Path
+) -> Path | None:
+    import matplotlib.pyplot as plt
+
+    moeas = sorted({moea for _, moea in means})
+    if not moeas:
+        return None
+    indicators = list(INDICATORS)
+    angles = np.linspace(0, 2 * np.pi, len(indicators), endpoint=False).tolist()
+    angles.append(angles[0])
+    output = root / "radar.png"
+    root.mkdir(parents=True, exist_ok=True)
+    fig, axis = plt.subplots(figsize=(7, 7), subplot_kw={"polar": True})
+    for moea in moeas:
+        values = []
+        for indicator in indicators:
+            values.append(
+                float(
+                    np.mean(
+                        [
+                            cell[indicator]
+                            for (_, name), cell in means.items()
+                            if name == moea
+                        ]
+                    )
+                )
+            )
+        values.append(values[0])
+        axis.plot(angles, values, label=moea)
+        axis.fill(angles, values, alpha=0.08)
+    axis.set_xticks(angles[:-1], indicators)
+    axis.set_title("Mean raw indicator profile")
+    axis.legend(loc="upper right", bbox_to_anchor=(1.25, 1.1), fontsize="small")
+    fig.tight_layout()
+    fig.savefig(output, dpi=180)
+    plt.close(fig)
+    return output
+
+
+def _write_raw_parallel(
+    medians: Iterable[BenchmarkRawMedian], root: Path
+) -> Path | None:
+    import matplotlib.pyplot as plt
+
+    items = list(medians)
+    if not items:
+        return None
+    dimensions = max(item.pof.n_obj for item in items)
+    if dimensions < 2:
+        return None
+    output = root / "parallel-coordinates.png"
+    root.mkdir(parents=True, exist_ok=True)
+    colors = _moea_colors(items)
+    axes = np.arange(dimensions)
+    fig, axis = plt.subplots(figsize=(11, 6))
+    for item in items:
+        metadata = item.pof.metadata
+        assert metadata is not None
+        points = item.pof.points
+        for row in points:
+            axis.plot(axes[: row.size], row, color=colors[metadata.moea], alpha=0.18)
+    axis.set_xticks(axes, [f"Objective {index + 1}" for index in axes])
+    axis.set_title("Raw median POFs in parallel coordinates")
+    axis.set_ylabel("Raw objective value")
+    handles = [
+        plt.Line2D([], [], color=colors[name], label=name)
+        for name in sorted(colors)
+    ]
+    axis.legend(handles=handles, fontsize="small")
+    axis.grid(alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(output, dpi=180)
+    plt.close(fig)
+    return output
+
+
 def write_raw_report(
     records: Iterable[BenchmarkRawRecord],
     references: dict[ScenarioKey, np.ndarray],
@@ -473,14 +794,21 @@ def write_raw_report(
         configuration_id=configuration_id,
     )
     table_paths = write_performance_tables(tables, root / "tables")
-    runs = indicator_runs(
+    scoped_records = [
         record
         for record in materialized
         if record.pof.metadata is not None
         and record.pof.metadata.candidate_id == candidate_id
         and record.pof.metadata.configuration_id == configuration_id
-    )
+    ]
+    runs = indicator_runs(scoped_records)
     rank_paths = write_global_rank_reports(runs, root / "global-ranks")
+    figure_paths = write_raw_figures(
+        scoped_records,
+        medians,
+        tables,
+        root / "figures",
+    )
     return {
         "protocol": PROTOCOL_ID,
         "values": values_path,
@@ -488,6 +816,7 @@ def write_raw_report(
         "medians": median_paths,
         "tables": table_paths,
         "global_ranks": rank_paths,
+        "figures": figure_paths,
     }
 
 
@@ -505,6 +834,7 @@ __all__ = [
     "validate_raw_inputs",
     "write_raw_references",
     "write_raw_medians",
+    "write_raw_figures",
     "write_raw_report",
     "write_raw_values",
 ]

@@ -417,12 +417,18 @@ MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run fast/final.json \
   --operator-artifact-dir fast/ge/run1 \
   --operator-artifact-dir fast/llm/run1/<run-id>
 
-# 3. Indicator tables from the published .pof fronts. This writes the legacy
-#    per-POF CSV/Markdown tables plus, for metadata-carrying POFs, one ranked
-#    table and one global critical-difference report per indicator under
-#    performance/ and global-ranks/ respectively.
+# 3. Both clearly separated indicator protocols. The default writes the
+#    normalized platform analysis under final-normalized/ and the raw
+#    BenchmarkApp analysis under moeas-benchmark-raw/<candidate>/<config>/.
 uv run python scripts/analysis/analyze_pofs.py fast/final --out fast/final/analysis
 ```
+
+Use `--normalized-only` only when the input directory intentionally contains
+no complete raw-run sample. The raw report includes separate HV/Riesz boxplots,
+2D/3D median-front scatter plots when the objective dimension permits them,
+parallel coordinates, radar, bubble and heatmap figures, plus the existing
+critical-difference diagrams. Every figure is generated from raw values or raw
+median POFs and is stored under the raw report directory.
 
 The final evaluation can be resumed with
 `uv run mohh evaluate final resume <run_dir> --output-dir <out> --operator-artifact-dir ...`.

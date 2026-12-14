@@ -10,6 +10,7 @@ from mohh.analysis.pof.benchmark_raw import (
     indicator_runs,
     select_raw_medians,
     validate_raw_inputs,
+    write_raw_report,
 )
 from mohh.analysis.pof.indicator_results import IndicatorResult
 from mohh.analysis.pof.io import PofFile
@@ -81,4 +82,38 @@ def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
         ("NSGAII", "Riesz"),
     }
     assert all(len(run.valores) == 31 for run in runs)
+
+
+def test_raw_report_writes_2d_figure_families(tmp_path) -> None:
+    records, references = evaluate_raw(
+        [_pof(run) for run in EXPECTED_REPETITIONS]
+    )
+    written = write_raw_report(
+        records,
+        references,
+        tmp_path,
+        candidate_id="candidate",
+        configuration_id="cfg",
+    )
+    figures = written["figures"]
+    assert any(
+        path.name == "boxplot.png" for paths in figures.values() for path in paths
+    )
+    assert any(
+        path.name == "heatmap.png" for paths in figures.values() for path in paths
+    )
+    assert any(
+        path.name == "bubble.png" for paths in figures.values() for path in paths
+    )
+    assert any(
+        path.name == "scatter-2d.png"
+        for paths in figures.values()
+        for path in paths
+    )
+    assert any(
+        path.name == "parallel-coordinates.png"
+        for paths in figures.values()
+        for path in paths
+    )
+    assert any(path.name == "radar.png" for paths in figures.values() for path in paths)
 

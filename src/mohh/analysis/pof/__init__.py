@@ -12,6 +12,24 @@ RVEA.
 
 from __future__ import annotations
 
+from mohh.analysis.pof.benchmark_raw import (
+    EXPECTED_REPETITIONS,
+    PROTOCOL_ID,
+    BenchmarkRawMedian,
+    BenchmarkRawRecord,
+    build_raw_performance_tables,
+    evaluate_raw,
+    select_raw_medians,
+    validate_raw_inputs,
+    write_raw_figures,
+    write_raw_medians,
+    write_raw_references,
+    write_raw_report,
+    write_raw_values,
+)
+from mohh.analysis.pof.benchmark_raw import (
+    indicator_runs as benchmark_indicator_runs,
+)
 from mohh.analysis.pof.indicators import (
     HV_MODOS,
     RIESZ_DISTANCES,
@@ -27,21 +45,6 @@ from mohh.analysis.pof.indicators import (
     shared_hv_reference,
 )
 from mohh.analysis.pof.io import PofFile, discover_pofs, read_pof, read_pof_directory
-from mohh.analysis.pof.benchmark_raw import (
-    BenchmarkRawMedian,
-    BenchmarkRawRecord,
-    EXPECTED_REPETITIONS,
-    PROTOCOL_ID,
-    build_raw_performance_tables,
-    evaluate_raw,
-    indicator_runs as benchmark_indicator_runs,
-    select_raw_medians,
-    validate_raw_inputs,
-    write_raw_medians,
-    write_raw_references,
-    write_raw_report,
-    write_raw_values,
-)
 from mohh.analysis.pof.performance_table import (
     CATALOGO,
     GlobalRankSummary,
@@ -131,6 +134,7 @@ __all__ = [
     "write_performance_tables",
     "write_critical_difference_plot",
     "write_raw_medians",
+    "write_raw_figures",
     "write_raw_references",
     "write_raw_report",
     "write_raw_values",
