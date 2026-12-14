@@ -4,12 +4,7 @@ import math
 from dataclasses import dataclass
 
 from mohh.grammar import Grammar, MappingResult, map_genome, map_genome_morales
-from mohh.moea.profile import (
-    GE_GENERATIONS,
-    GE_OFFSPRING_SIZE,
-    GE_POPULATION_SIZE,
-    MOEAD_ELITE_SIZE,
-)
+from mohh.moea.profile import GE_GENERATIONS, GE_OFFSPRING_SIZE, GE_POPULATION_SIZE
 
 VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
 
@@ -70,12 +65,16 @@ class GESearchConfig:
         _validate_selection(self)
 
     def effective_elite_size(self) -> int:
-        """Return the representative elite size for this configuration."""
+        """Return the protected-parent count used during survival selection."""
         if self.elite_size is not None:
             return self.elite_size
-        if self.offspring_size == self.population_size:
-            return min(self.population_size, MOEAD_ELITE_SIZE)
-        return self.population_size - self.offspring_size
+        return 0
+
+    def effective_representative_size(self) -> int:
+        """Return the population slice used for Best/Middle/Worst artifacts."""
+        if self.elite_size is not None and self.elite_size > 0:
+            return self.elite_size
+        return self.population_size
 
 
 def _validate_dimensions(config: GESearchConfig) -> None:
@@ -95,7 +94,7 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         raise ValueError("offspring size must fit the population")
     if config.elite_size is not None and (
         type(config.elite_size) is not int
-        or not 1 <= config.elite_size <= config.population_size
+        or not 0 <= config.elite_size <= config.population_size
     ):
         raise ValueError("elite size must fit the population")
     if type(config.codon_values) is not int or config.codon_values < 1:

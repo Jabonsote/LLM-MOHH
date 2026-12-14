@@ -988,7 +988,8 @@ def test_ge_default_config_is_canonical():
     assert config.population_size == 50
     assert config.generations == 30
     assert config.offspring_size == 50
-    assert config.effective_elite_size() == 15
+    assert config.effective_elite_size() == 0
+    assert config.effective_representative_size() == 50
 
 
 def test_ge_explicit_elite_size_controls_representatives():
@@ -1003,7 +1004,7 @@ def test_ge_explicit_elite_size_controls_representatives():
     assert config.effective_elite_size() == 10
 
 
-@pytest.mark.parametrize("elite_size", [0, True, 60])
+@pytest.mark.parametrize("elite_size", [True, 60])
 def test_ge_rejects_invalid_explicit_elite_size(elite_size):
     with pytest.raises(ValueError, match="elite size"):
         GESearchConfig(
@@ -1127,7 +1128,7 @@ def test_resume_rejects_a_different_snapshot_seed():
         )
 
 
-def test_replacement_keeps_best_parent_count_and_every_child():
+def test_replacement_without_elitism_keeps_global_best_candidates():
     grammar = parse_bnf("<start> ::= cx")
     parents = tuple(
         _evaluated_individual(grammar, f"parent-{index}", index, float(index))
@@ -1143,16 +1144,15 @@ def test_replacement_keeps_best_parent_count_and_every_child():
     assert {item.candidate_id for item in result} == {
         "parent-0",
         "parent-1",
-        "child-0",
-        "child-1",
+        "parent-2",
+        "parent-3",
     }
     assert tuple(item.candidate_id for item in result) == (
         "parent-0",
         "parent-1",
-        "child-0",
-        "child-1",
+        "parent-2",
+        "parent-3",
     )
-    assert all(item.fitness >= 100.0 for item in result[-2:])
 
 
 def test_replacement_truncates_elite_plus_children_to_population_size():
@@ -1177,6 +1177,27 @@ def test_replacement_truncates_elite_plus_children_to_population_size():
     assert all(item.candidate_id.startswith("child-") for item in result[15:])
 
 
+def test_replacement_without_elitism_selects_best_global_cohort():
+    grammar = parse_bnf("<start> ::= cx")
+    parents = tuple(
+        _evaluated_individual(grammar, f"parent-{index}", index, 10.0 + index)
+        for index in range(4)
+    )
+    children = tuple(
+        _evaluated_individual(grammar, f"child-{index}", index + 10, float(index))
+        for index in range(2)
+    )
+
+    result = replace_population(parents, children, elite_size=0)
+
+    assert tuple(item.candidate_id for item in result) == (
+        "child-0",
+        "child-1",
+        "parent-0",
+        "parent-1",
+    )
+
+
 def test_ge_default_population_stays_fixed_at_generation_boundaries():
     grammar = parse_bnf("<start> ::= cx | pmx")
     config = _search_config(
@@ -1184,7 +1205,7 @@ def test_ge_default_population_stays_fixed_at_generation_boundaries():
         genome_length=4,
         generations=2,
         offspring_size=50,
-        elite_size=15,
+        elite_size=0,
         reject_duplicate_phenotypes=False,
     )
     cohorts = []
@@ -1279,10 +1300,10 @@ def test_ge_does_not_recalculate_fitness_after_replacement():
     assert {item.candidate_id for item in result.population} == {
         "initial:0",
         "initial:1",
-        "generation:1:offspring:0",
-        "generation:1:offspring:1",
+        "initial:2",
+        "initial:3",
     }
-    assert tuple(item.fitness for item in result.population) == (0.0, 1.0, 100.0, 100.0)
+    assert tuple(item.fitness for item in result.population) == (0.0, 1.0, 2.0, 3.0)
 
 
 def test_ge_evaluation_failure_does_not_publish_partial_generation():

@@ -166,7 +166,7 @@ Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
 | `population_size` | 50 | `moea/profile.py` |
 | `generations` | 30 | `moea/profile.py` |
 | `offspring_size` | 50 | `moea/profile.py` |
-| `elite_size` | 15 | `moea/profile.py` |
+| `elite_size` | 0 | `search/ge/configuration.py` |
 | `genome_length` | 16 | `search/ge/configuration.py` |
 | `tournament_size` | 2 | `search/ge/configuration.py` |
 | `crossover_probability` | 1.0 | `search/ge/configuration.py` |
@@ -181,6 +181,25 @@ mapped phenotype is a tuple of primitive names interpreted by
 shared evaluator. GE persists its population, ranking, representatives
 (`Best`, `Middle`, `Worst`) and content-addressed operator artifacts, plus a
 versioned checkpoint per generation that supports resume.
+
+#### GE survival policy
+
+The canonical GE run uses generational ``(mu + lambda)`` truncation without
+protected-parent elitism:
+
+```text
+50 parents + 50 offspring
+        -> evaluate the 100-candidate cohort
+        -> rank all 100 candidates globally
+        -> publish the best 50 candidates
+```
+
+Every generation boundary therefore contains exactly 50 individuals, while
+each subsequent generation evaluates 100 candidates. ``elite_size = 0`` records
+this policy explicitly. The ``Best``, ``Middle`` and ``Worst`` artifacts remain
+available as representatives of the published population; they are not
+protected parents. A nonzero ``elite_size`` remains available only for
+controlled compatibility experiments.
 
 ### 4.2 LLaMEA
 

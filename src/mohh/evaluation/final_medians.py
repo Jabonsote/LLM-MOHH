@@ -1,7 +1,5 @@
 """Median-run front selection for the final evaluation protocol."""
 
-from typing import Literal
-
 import numpy as np
 
 from mohh.evaluation.final_contracts import (
@@ -16,11 +14,9 @@ def select_median_fronts(
     scores: tuple[FinalScore, ...],
     bounds: dict[str, tuple[tuple[float, ...], tuple[float, ...]]],
     *,
-    indicator: Literal["HV", "Riesz"] = "HV",
+    indicator: str = "HV",
 ) -> tuple[FinalMedianFront, ...]:
     """Select the observed median run for one indicator per candidate/instance."""
-    if indicator not in ("HV", "Riesz"):
-        raise ValueError(f"unsupported final median indicator: {indicator!r}")
     by_run = {
         (
             item.candidate_id,
@@ -45,12 +41,15 @@ def select_median_fronts(
         groups.items()
     ):
         ordered = sorted(runs, key=lambda item: item.repetition)
-        metric = (
-            (lambda item: item.hypervolume)
-            if indicator == "HV"
-            else (lambda item: item.riesz_energy)
-        )
-        ranked = sorted(ordered, key=lambda item: (metric(item), item.repetition))
+        try:
+            ranked = sorted(
+                ordered,
+                key=lambda item: (item.indicator_values[indicator], item.repetition),
+            )
+        except KeyError as error:
+            raise ValueError(
+                f"indicator {indicator!r} is not available in final scores"
+            ) from error
         score = ranked[len(ranked) // 2]
         observation = by_run[
             (
@@ -77,6 +76,7 @@ def select_median_fronts(
                 normalized,
                 score.riesz_energy,
                 indicator,
+                score.indicator_values,
             )
         )
     return tuple(selected)

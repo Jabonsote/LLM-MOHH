@@ -2,8 +2,14 @@
 
 from typing import Any
 
+import numpy as np
+
 from mohh.evaluation.final import FinalFrameResult
-from mohh.evaluation.final_contracts import FinalMedianFront, FinalScore
+from mohh.evaluation.final_contracts import (
+    FinalMedianFront,
+    FinalObservation,
+    FinalScore,
+)
 
 
 def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, Any]:
@@ -41,6 +47,10 @@ def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, A
             "aggregation": "log1p(full_symmetric_kernel_sum)",
         },
         "scores": [_score_payload(item) for item in frame.scores],
+        "run_fronts": [
+            _run_front_payload(frame, item) for item in frame.observations
+            if item.instance_id in frame.instance_bounds
+        ],
         "median_fronts": [_median_payload(item) for item in frame.median_fronts],
         "median_fronts_by_indicator": {
             indicator: [_median_payload(item) for item in medians]
@@ -58,6 +68,7 @@ def _score_payload(item: FinalScore | FinalMedianFront) -> dict[str, Any]:
         "repetition": item.repetition,
         "hypervolume": item.hypervolume,
         "riesz_energy": item.riesz_energy,
+        "indicator_values": dict(item.indicator_values),
     }
 
 
@@ -67,4 +78,23 @@ def _median_payload(item: FinalMedianFront) -> dict[str, Any]:
         "raw_front": item.raw_front.tolist(),
         "normalized_front": item.normalized_front.tolist(),
         "indicator": item.indicator,
+    }
+
+
+def _run_front_payload(
+    frame: FinalFrameResult, item: FinalObservation
+) -> dict[str, Any]:
+    low, high = (
+        np.asarray(values, dtype=np.float64)
+        for values in frame.instance_bounds[item.instance_id]
+    )
+    normalized = (item.front - low) / (high - low)
+    return {
+        "candidate_id": item.candidate_id,
+        "evaluator_moea_id": item.evaluator_moea_id,
+        "evaluation_configuration_id": item.evaluation_configuration_id,
+        "instance_id": item.instance_id,
+        "repetition": item.repetition,
+        "raw_front": item.front.tolist(),
+        "normalized_front": normalized.tolist(),
     }

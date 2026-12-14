@@ -23,8 +23,10 @@ def result_payload(
     context = ranking.evaluation_context
     if context is None:
         raise ValueError("ranking snapshot is missing its evaluation context")
-    elite_size = GESearchConfig(**config["search"]).effective_elite_size()
-    best, middle, worst = search.elite_representatives(elite_size)
+    search_config = GESearchConfig(**config["search"])
+    elite_size = search_config.effective_elite_size()
+    representative_size = search_config.effective_representative_size()
+    best, middle, worst = search.elite_representatives(representative_size)
     representatives = {"Best": best, "Middle": middle, "Worst": worst}
     return {
         "experiment_id": experiment_id,

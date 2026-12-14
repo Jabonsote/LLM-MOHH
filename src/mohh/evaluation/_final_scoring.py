@@ -18,6 +18,7 @@ def score_observation(
     normalized = (item.front - low) / (high - low)
     value = hypervolume(normalized, np.full(normalized.shape[1], FINAL_REFERENCE))
     riesz = potential_energy(normalized)
+    indicator_values = {"HV": value, "Riesz": riesz}
     return FinalScore(
         item.candidate_id,
         item.evaluator_moea_id,
@@ -26,4 +27,5 @@ def score_observation(
         item.repetition,
         value,
         riesz,
+        indicator_values,
     )

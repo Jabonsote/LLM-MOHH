@@ -74,6 +74,15 @@ class FinalScore:
     repetition: int
     hypervolume: float
     riesz_energy: float = 0.0
+    indicator_values: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        values = {
+            "HV": self.hypervolume,
+            "Riesz": self.riesz_energy,
+            **self.indicator_values,
+        }
+        object.__setattr__(self, "indicator_values", MappingProxyType(values))
 
 
 @dataclass(frozen=True)
@@ -90,11 +99,18 @@ class FinalMedianFront:
     normalized_front: NDArray[np.float64]
     riesz_energy: float = 0.0
     indicator: str = "HV"
+    indicator_values: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         for name in ("raw_front", "normalized_front"):
             points = immutable_copy(getattr(self, name), dtype=np.float64)
             object.__setattr__(self, name, points)
+        values = {
+            "HV": self.hypervolume,
+            "Riesz": self.riesz_energy,
+            **self.indicator_values,
+        }
+        object.__setattr__(self, "indicator_values", MappingProxyType(values))
 
 
 @dataclass(frozen=True)

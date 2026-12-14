@@ -18,6 +18,7 @@ MOEAD_ENERGY_SEED = 1
 GE_POPULATION_SIZE = 50
 GE_GENERATIONS = 30
 GE_OFFSPRING_SIZE = 50
+GE_ELITE_SIZE = 0
 LLM_ITERATIONS = 1500
 DEFAULT_SEARCH_MOEA = "moead"
 FINAL_EXPERIMENT_SEEDS = tuple(range(31))
@@ -64,7 +65,7 @@ def moead_profile_payload() -> dict[str, Any]:
                 "population_size": GE_POPULATION_SIZE,
                 "generations": GE_GENERATIONS,
                 "offspring_size": GE_OFFSPRING_SIZE,
-                "elite_size": MOEAD_ELITE_SIZE,
+                "elite_size": GE_ELITE_SIZE,
             },
             "llamea": {
                 "iterations": LLM_ITERATIONS,

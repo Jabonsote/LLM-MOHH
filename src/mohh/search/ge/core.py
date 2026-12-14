@@ -115,12 +115,10 @@ def replace(
 ) -> tuple[Individual, ...]:
     """Survival: the best ``elite_size`` parents are kept unconditionally.
 
-    The candidate pool is the protected elite plus the offspring, then it is
-    truncated back to the parent population size.  Thus a configuration such
-    as population=50, offspring=50, elite=15 evaluates a 100-candidate cohort
-    but publishes exactly 50 survivors: the 15 protected parents and the 35
-    best remaining candidates.  With ``elite_size=0`` this is the plain
-    (mu+lambda) truncation.
+    With protected elitism, the candidate pool is the elite plus the offspring
+    and is truncated back to the parent population size. With
+    ``elite_size=0``, the complete parent-plus-offspring cohort is ranked and
+    truncated, which is the plain ``(mu + lambda)`` policy.
     """
     if len(children) > len(parents):
         raise ValueError("children cannot exceed parent population size")
@@ -128,10 +126,10 @@ def replace(
         raise ValueError("elite size must fit the parent population")
     ranked_parents = sorted(parents, key=_fitness_key)
     if elite_size:
-        survivors = ranked_parents[:elite_size]
+        candidate_pool = (*ranked_parents[:elite_size], *children)
     else:
-        survivors = ranked_parents[: len(parents) - len(children)]
-    ranked = sorted((*survivors, *children), key=_fitness_key)
+        candidate_pool = (*parents, *children)
+    ranked = sorted(candidate_pool, key=_fitness_key)
     return tuple(ranked[: len(parents)])
 
 

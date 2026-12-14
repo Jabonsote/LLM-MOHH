@@ -17,8 +17,10 @@ def representatives_match(
     if not isinstance(search, dict) or not isinstance(population, list):
         return False
     try:
-        elite_size = GESearchConfig(**search).effective_elite_size()
-        indices = elite_representative_indices(len(population), elite_size)
+        search_config = GESearchConfig(**search)
+        elite_size = search_config.effective_elite_size()
+        representative_size = search_config.effective_representative_size()
+        indices = elite_representative_indices(len(population), representative_size)
     except (TypeError, ValueError):
         return False
     expected = {
