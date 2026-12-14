@@ -70,6 +70,28 @@ mohh_single_thread_blas() {
     export NUMEXPR_NUM_THREADS=1
 }
 
+# Fail early with a readable message when a job dependency is not installed
+# in the active project environment. This must live in both Slurm helper
+# copies because GPU jobs use deploy/slurm while cluster jobs use
+# deploy/slurm-cluster.
+mohh_require_python_module() {
+    local module_name="$1" hint="${2:-}"
+    if python - "$module_name" <<'PY' 2>/dev/null
+import importlib.util
+import sys
+
+try:
+    found = importlib.util.find_spec(sys.argv[1]) is not None
+except ModuleNotFoundError:
+    found = False
+sys.exit(0 if found else 1)
+PY
+    then
+        return 0
+    fi
+    mohh_die "python module '$module_name' is not available${hint:+ ($hint)}"
+}
+
 # --- Resource sizing -------------------------------------------------------
 
 # Usable workers: explicit request wins, then MOHH_WORKERS, then the SLURM
