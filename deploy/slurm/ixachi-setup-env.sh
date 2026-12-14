@@ -17,6 +17,15 @@ cd "$PROJECT_DIR"
 
 echo "Project: $PROJECT_DIR"
 
+# vLLM pulls a very large dependency stack. Keep pip's temporary extraction
+# files on LUSTRE and avoid filling the login node's /tmp or $HOME cache.
+PIP_TMP_DIR="${PIP_TMP_DIR:-$PROJECT_DIR/.pip-tmp}"
+mkdir -p "$PIP_TMP_DIR"
+export TMPDIR="$PIP_TMP_DIR"
+export PIP_NO_CACHE_DIR=1
+export PIP_DISABLE_PIP_VERSION_CHECK=1
+echo "pip temp: $TMPDIR (no pip cache)"
+
 command -v module >/dev/null 2>&1 || {
     echo "ERROR: 'module' not available; run this on the ixachi login node." >&2
     exit 1
@@ -35,10 +44,10 @@ if [ ! -d "$ENV_PREFIX" ]; then
 fi
 
 conda activate "$ENV_PREFIX"
-python -m pip install -U pip
-python -m pip install -e ".[llamea]"
+python -m pip install --no-cache-dir -U pip
+python -m pip install --no-cache-dir -e ".[llamea]"
 if [ "${WITH_VLLM:-0}" = "1" ]; then
-    python -m pip install -e ".[vllm]"
+    python -m pip install --no-cache-dir -e ".[vllm]"
 fi
 
 mkdir -p logs results models

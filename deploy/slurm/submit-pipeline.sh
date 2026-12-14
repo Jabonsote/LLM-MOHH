@@ -33,6 +33,9 @@
 #   GE_REPLICAS     GE replicas when GE_SEEDS is unset (default: NODES)
 #   LLM_SEEDS       space-separated seeds, one replica per seed
 #   LLM_REPLICAS    LLaMEA GPU replicas when LLM_SEEDS is unset (default: 2)
+#   LLM_CPUS        CPUs per LLaMEA GPU replica (default: 52)
+#   LLM_WORKERS     evaluation workers per LLaMEA replica (default: 50)
+#   LLM_MEM         memory per LLaMEA GPU replica (default: 96G)
 #   NODES           ixachi nodes used by GE replicas/final shards (default 10)
 #   SHARDS          final-evaluation shards (default NODES)
 #   TIME_GE, TIME_LLM, TIME_FINAL   SLURM time limits
@@ -74,6 +77,9 @@ LLM_SEEDS="${LLM_SEEDS:-}"
 NODES="${NODES:-10}"
 GE_REPLICAS="${GE_REPLICAS:-$NODES}"
 LLM_REPLICAS="${LLM_REPLICAS:-2}"
+LLM_CPUS="${LLM_CPUS:-52}"
+LLM_WORKERS="${LLM_WORKERS:-50}"
+LLM_MEM="${LLM_MEM:-96G}"
 SHARDS="${SHARDS:-$NODES}"
 TIME_GE="${TIME_GE:-3-00:00:00}"
 TIME_LLM="${TIME_LLM:-1-00:00:00}"
@@ -171,7 +177,12 @@ submit_llm() {
         local output="$LLM_OUTPUT/seed-$seed"
         submit "LLaMEA replica seed=$seed -> $output" \
             --job-name="mohh-llamea-$seed" \
-            --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed",FINAL_EVAL=0 \
+            --nodes=1 \
+            --cpus-per-task="$LLM_CPUS" \
+            --gres=gpu:1 \
+            --exclusive \
+            --mem="$LLM_MEM" \
+            --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed",MOHH_WORKERS="$LLM_WORKERS",FINAL_EVAL=0 \
             --time="$TIME_LLM" \
             "$HERE/llamea-gpu.slrm"
         index=$((index + 1))

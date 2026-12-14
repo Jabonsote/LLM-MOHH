@@ -30,11 +30,71 @@ bash deploy/slurm/ixachi-setup-env.sh                 # CPU env (GE/final)
 WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh      # + vLLM serving
 ```
 
+For the first GPU/LLaMEA setup from `/LUSTRE/javier.ramirez/LLM-MOHH`, use
+the following complete sequence so pip uses temporary space on LUSTRE rather
+than filling `/tmp` or the home directory:
+
+```bash
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+
+export TMPDIR=/LUSTRE/javier.ramirez/LLM-MOHH/.pip-tmp
+mkdir -p "$TMPDIR"
+export PIP_NO_CACHE_DIR=1
+export PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh
+```
+
+When it finishes, verify the environment before submitting a GPU job:
+
+```bash
+conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+which python
+python -c "import vllm; print(vllm.__version__)"
+```
+
+Expected result: Python comes from `.conda-env/bin/python`, `mohh OK` is
+printed by setup, and the vLLM import reports its installed version.
+
 `ixachi-setup-env.sh` loads the module, creates `.conda-env/` if needed,
 installs the package editable with the `llamea` extra (low-weight: the
 search providers + `huggingface_hub` for one-time downloads), adds the
 heavy `vllm` extra only with `WITH_VLLM=1`, creates `logs/`, `results/` and
 `models/`, and verifies `mohh`, `huggingface_hub` and (optionally) `vllm`.
+
+### Disk-space check before installing vLLM
+
+The vLLM extra is large and can exhaust either the filesystem quota or the
+inode quota. Before retrying an installation that reported `No space left on
+device`, run these commands from the project root:
+
+```bash
+df -h
+df -ih
+du -sh ~/.cache/pip .conda-env 2>/dev/null
+df -h /tmp "$PWD" "$HOME"
+df -ih /tmp "$PWD" "$HOME"
+```
+
+Do not submit a GPU LLaMEA job until the installation completes and the
+active environment verifies vLLM:
+
+```bash
+module load python/miniforge
+eval "$(conda shell.bash hook)"
+conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+python -c "import vllm; print(vllm.__version__)"
+```
+
+The setup script places pip's temporary files in `.pip-tmp/` on LUSTRE and
+disables pip's download cache. If a previous failed installation left large
+temporary files there, inspect them before retrying:
+
+```bash
+du -sh .pip-tmp .conda-env 2>/dev/null
+```
 
 You rarely run this by hand: the single command below creates the
 environment automatically on the very first run.
@@ -95,6 +155,21 @@ bash deploy/slurm/submit-pipeline.sh all     # searches (+ final when its config
 bash deploy/slurm/submit-pipeline.sh status  # my jobs right now
 DRY_RUN=1 ...                               # print the sbatch commands
 ```
+
+By default, the LLaMEA launcher submits two independent exclusive GPU
+replicas, with 52 CPUs and 50 evaluation workers per replica (approximately
+100 workers total):
+
+```bash
+bash deploy/slurm/submit-pipeline.sh llm
+```
+
+The defaults can be overridden with `LLM_REPLICAS`, `LLM_CPUS`,
+`LLM_WORKERS`, `LLM_MEM` and `TIME_LLM`. `--exclusive` makes the replicas
+request separate GPU nodes. GE remains on the `ixachi` partition, so these GPU
+allocations do not reuse its CPU nodes. The cluster QOS may still limit the
+number of simultaneous nodes; in that case Slurm leaves excess jobs pending
+with `QOSMaxNodePerUserLimit`.
 
 | Stage | Script | Partition | Notes |
 |---|---|---|---|

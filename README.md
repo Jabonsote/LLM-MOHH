@@ -593,9 +593,13 @@ multinode CPU job:
 
 ```bash
 export FINAL_EVAL=0
-LLM_REPLICAS=2 \
 bash deploy/slurm/submit-pipeline.sh llm
 ```
+
+The default LLaMEA launcher submits two exclusive GPU replicas with 52 CPUs
+and 50 evaluation workers per replica (approximately 100 workers total).
+Override these resources with `LLM_REPLICAS`, `LLM_CPUS`, `LLM_WORKERS`,
+`LLM_MEM` or `TIME_LLM` when needed.
 
 After the LLaMEA jobs complete, create the final configuration from a
 completed LLaMEA run and submit the shared final evaluation:
