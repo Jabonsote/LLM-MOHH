@@ -16,8 +16,7 @@ data/mqap/
   kc/original/          22 original Knowles–Corne instances (.txt)
   generated/
     train/              100 synthetic instances used for training
-    test/               22 synthetic instances reserved for final testing
-    test/hard/          6 hard instances (dimension and size stress)
+    test/               26 generated instances reserved for final testing
 ```
 
 ## Original KC instances (22)
@@ -66,18 +65,17 @@ objective) and a `metadata.csv` records `type, n, K, ρ, seed, file`.
   moved from the old test split. Their names remain unique across splits
   (`KC64-2fl-1rl-test` disambiguates one historical duplicate). **Unchanged by
   the test redesign below.**
-### Test redesign (46 total, regenerated)
+### Test redesign (48 total, regenerated)
 
 - **KC (22, unchanged)**: original Knowles–Corne as above.
-- **Generated `K = 2` (10)**: `n` by Latin hypercube sampling over `[10, 100]`
-  (5 `uni` + 5 `rl`).
-- **Generated `K = 3` (10)**: `n` by Latin hypercube sampling over `[10, 100]`
-  (5 `uni` + 5 `rl`).
-- **Generated scaled `n = 100` (4 files)**: one `uni` base instance (single
-  seed, single distance matrix) expanded to `K = 4, 5, 8, 10` by prefixing
+- **Generated `K = 2` (11)** and **`K = 3` (11)**: independent two-dimensional
+  Latin hypercubes over `n in [10, 100]` and `rho in [-1, 1]`, alternating the
+  `uni` and `rl` generators as in the training design.
+- **Hard/scaled `n = 100` (4 files)**: one `uni` base instance with `rho = 0`
+  and one shared distance matrix, expanded to `K = 4, 5, 8, 10` by prefixing
   the same flow stream.
 
-Together with the 22 original KC instances, the test split contains **46
+Together with the 22 original KC instances, the test split contains **48
 instances**. The previous layout (22 generated + 6 `hard/`, including the
 `n = 200` stress pair) is retired; do not mix the two definitions in one
 evaluation.
@@ -85,7 +83,7 @@ evaluation.
 Per-instance parameters are recorded in `test/metadata.csv`
 (`class, file, family, n, K, rho, seed, sha256`) and the split manifest
 (`data/mqap/test-manifest.json`, canonical schema `id/path/split/sha256`)
-hashes all 46 files. Verify with:
+hashes all 48 files. Verify with:
 
 ```bash
 uv run mohh dataset-verify data/mqap/test-manifest.json --root .

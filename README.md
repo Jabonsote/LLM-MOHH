@@ -68,8 +68,7 @@ data/mqap/
   kc/original/          22 original Knowles-Corne instances
   generated/
     train/              100 synthetic instances for training
-    test/               22 synthetic instances for final testing
-    test/hard/          6 hard instances (dimension and size stress)
+    test/               26 generated instances for final testing
 ```
 
 - **Original KC (22)**: 8 instances with `n = 10, K = 2`, 8 with `n = 20, K = 2`
@@ -78,19 +77,16 @@ data/mqap/
 - **Generated train (100)**: drawn by Latin hypercube sampling over
   `n in [10, 100]`, `K in [2, 5]` and `rho in [-1, 1]` (families `uni`/`rl`),
   with deterministic seeds; 20 instances were moved from the old test split.
-- **Generated test (24)**: three explicit classes:
-  - 10 instances with `K = 2`, `n` drawn by Latin hypercube sampling over
-    `[10, 100]` (5 `uni` + 5 `rl`);
-  - 10 instances with `K = 3`, `n` drawn by Latin hypercube sampling over
-    `[10, 100]` (5 `uni` + 5 `rl`);
-  - one base instance with `n = 100` expanded to `K = 4, 5, 8, 10` (4 files,
-    same distance matrix). The train split (100 instances) is unchanged.
+- **Generated test (26)**: 11 instances with `K = 2` and 11 with `K = 3`,
+  using Latin hypercube sampling of `n` over `[10, 100]` and `rho` over
+  `[-1, 1]`, mixing the `uni` and `rl` generator families as in training;
+  plus one `n = 100`, `rho = 0` base instance expanded to `K = 4, 5, 8, 10`.
 
 The test split is the union of the original KC and generated instances:
-**46 instances** (22 KC + 24 generated). Per-instance parameters
+**48 instances** (22 KC + 22 LHS-generated + 4 scaled hard). Per-instance parameters
 (`class`, `n`, `K`, family, `rho`, seed) are recorded in
 `data/mqap/generated/test/metadata.csv`, and `data/mqap/test-manifest.json`
-hashes all 46 files (verify with `uv run mohh dataset-verify
+hashes all 48 files (verify with `uv run mohh dataset-verify
 data/mqap/test-manifest.json --root .`). The previous 50-instance layout
 (22 generated + 6 `hard/`) is retired and must not be mixed with this
 definition in one evaluation.
@@ -666,7 +662,7 @@ mkdir -p results/final-ge
 python scripts/analysis/final_ge_config.py \
   results/ge-search/seed-42 \
   --output results/final-ge/final.json \
-  --instances 46 \
+  --instances 48 \
   --workers 0
 
 CONFIG=results/final-ge/final.json \
@@ -711,7 +707,7 @@ mkdir -p results/final-llm
 python scripts/analysis/final_llm_vs_classics.py \
   results/llm-search/seed-42 \
   --output results/final-llm/final.json \
-  --instances 46 \
+  --instances 48 \
   --workers 0
 
 CONFIG=results/final-llm/final.json \
