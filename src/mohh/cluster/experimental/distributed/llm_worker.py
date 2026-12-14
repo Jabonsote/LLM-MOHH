@@ -7,8 +7,8 @@ import os
 import time
 from pathlib import Path
 
-from mohh.cluster.experimental.distributed.pickle_queue import consume
 from mohh.cluster.experimental.distributed.llm_tasks import evaluate_task
+from mohh.cluster.experimental.distributed.pickle_queue import consume
 
 
 def main() -> int:
@@ -19,7 +19,11 @@ def main() -> int:
     while not (args.root / "STOP").exists():
         queues = sorted(
             path for path in args.root.iterdir()
-            if path.is_dir() and (path / "READY").exists() and not (path / "STOPPED").exists()
+            if (
+                path.is_dir()
+                and (path / "READY").exists()
+                and not (path / "STOPPED").exists()
+            )
         )
         if not queues:
             time.sleep(0.5)
@@ -28,7 +32,11 @@ def main() -> int:
             try:
                 consume(queue, evaluate_task)
             except Exception as error:  # visible in the Slurm error log
-                print(f"LLaMEA worker {os.environ.get('SLURM_PROCID', '?')} failed: {error}", flush=True)
+                print(
+                    f"LLaMEA worker {os.environ.get('SLURM_PROCID', '?')} "
+                    f"failed: {error}",
+                    flush=True,
+                )
                 return 1
             (queue / "STOPPED").touch()
     return 0

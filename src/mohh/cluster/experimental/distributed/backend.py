@@ -23,13 +23,6 @@ from pathlib import Path
 
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 
-from mohh.configuration.models import ComponentConfig
-from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
-from mohh.experiments.moea_execution import execute_moea
-from mohh.grammar import interpret_permutation
-from mohh.moea.composition import default_moea_registry
-from mohh.moea.contracts import MoeaResult
-from mohh.problems.contracts import Problem
 from mohh.cluster.experimental.distributed.file_queue import QueueDir
 from mohh.cluster.experimental.distributed.task import (
     MoeaTask,
@@ -39,6 +32,13 @@ from mohh.cluster.experimental.distributed.task import (
     result_from_payload,
     task_identity,
 )
+from mohh.configuration.models import ComponentConfig
+from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
+from mohh.experiments.moea_execution import execute_moea
+from mohh.grammar import interpret_permutation
+from mohh.moea.composition import default_moea_registry
+from mohh.moea.contracts import MoeaResult
+from mohh.problems.contracts import Problem
 from mohh.search.ge.core import Individual
 
 DEFAULT_STALE_AFTER = 1800.0
@@ -199,6 +199,8 @@ def _meta(
             "budget_id": context.budget_id,
         },
         "candidates": [item.candidate_id for item in population],
-        "instances": {key: describe_instance(value) for key, value in instances.items()},
+        "instances": {
+            key: describe_instance(value) for key, value in instances.items()
+        },
         "moea": {"name": moea.name, "parameters": dict(moea.parameters or {})},
     }

@@ -112,7 +112,8 @@ def assemble_result(
         fronts[instance] = result.front
         details[instance] = CandidateInstanceResult(
             result.solutions, len(result.solutions),
-            len(np.unique(result.solutions, axis=0)), len(np.unique(result.front, axis=0)),
+            len(np.unique(result.solutions, axis=0)),
+            len(np.unique(result.front, axis=0)),
         )
         population, objectives = result.initial_population, result.initial_objectives
         if population is not None and objectives is not None:
@@ -124,7 +125,8 @@ def assemble_result(
 
 def describe_instance(problem: Problem) -> dict[str, Any]:
     """Constructor arguments a worker needs to rebuild one instance."""
-    distance, flows = getattr(problem, "distance", None), getattr(problem, "flows", None)
+    distance = getattr(problem, "distance", None)
+    flows = getattr(problem, "flows", None)
     if distance is None or flows is None:
         raise ValueError("distributed workers cannot rebuild this problem type")
     parameters = {"distance": distance.tolist(), "flows": flows.tolist()}

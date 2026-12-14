@@ -268,11 +268,15 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         """Shard one LLaMEA cohort by instance, keeping one search owner."""
         from mohh.cluster.experimental.distributed.llm_tasks import problem_payload
         from mohh.cluster.experimental.distributed.pickle_queue import create, wait
-        from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
+        from mohh.infrastructure.permutation_source_artifact import (
+            PermutationSourceArtifact,
+        )
         from mohh.infrastructure.sandbox import SandboxPolicy
 
         spec = _runner_spec(self._run_moea)
-        if spec is None or not all(isinstance(item.candidate, PermutationSourceArtifact) for item in pending):
+        if spec is None or not all(
+            isinstance(item.candidate, PermutationSourceArtifact) for item in pending
+        ):
             return None
         if not _is_picklable(spec.registry):
             return None
@@ -304,11 +308,15 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
         create(queue, tasks)
         outcomes = wait(queue, len(tasks))
-        grouped: dict[str, list[tuple[str, MoeaResult]]] = {item.candidate_id: [] for item in pending}
+        grouped: dict[str, list[tuple[str, MoeaResult]]] = {
+            item.candidate_id: [] for item in pending
+        }
         for candidate_id, instance_id, result in outcomes:
             grouped[candidate_id].append((instance_id, result))
         return tuple(
-            _assemble_instance_results(item.candidate_id, grouped[item.candidate_id], self._context)
+            _assemble_instance_results(
+                item.candidate_id, grouped[item.candidate_id], self._context
+            )
             for item in pending
         )
 
@@ -433,7 +441,9 @@ def _assemble_instance_results(
     evaluations = 0
     for instance_id in context.instance_ids:
         result = ordered[instance_id]
-        if result.status != "completed" or result.seed != context.seed_for_instance(instance_id):
+        if result.status != "completed" or result.seed != context.seed_for_instance(
+            instance_id
+        ):
             raise ValueError(f"invalid distributed MOEA result for {instance_id!r}")
         fronts[instance_id] = result.front
         details[instance_id] = CandidateInstanceResult(
@@ -441,7 +451,10 @@ def _assemble_instance_results(
             len(np.unique(result.solutions, axis=0)),
             len(np.unique(result.front, axis=0)),
         )
-        if result.initial_population is not None and result.initial_objectives is not None:
+        if (
+            result.initial_population is not None
+            and result.initial_objectives is not None
+        ):
             initial[instance_id] = InitialPopulationSnapshot(
                 result.initial_population, result.initial_objectives
             )

@@ -36,7 +36,10 @@ def consume(root: str | Path, handler) -> int:
     while True:
         claimed = None
         for task_path in sorted((root / "pending").glob("*.pkl")):
-            if (root / "done" / task_path.name).exists() or (root / "failed" / task_path.name).exists():
+            if (
+                (root / "done" / task_path.name).exists()
+                or (root / "failed" / task_path.name).exists()
+            ):
                 continue
             claim = root / "claims" / task_path.stem
             try:

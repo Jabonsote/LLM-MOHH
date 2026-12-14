@@ -9,16 +9,22 @@ from mohh.infrastructure.sandboxed_permutation import sandboxed_permutation_cros
 
 def evaluate_task(task):
     from mohh.configuration.models import ComponentConfig
-    from mohh.evaluation.permutation import evaluate_permutation_operator
     from mohh.experiments.moea_execution import execute_moea
+    from mohh.infrastructure.permutation_source_artifact import (
+        PermutationSourceArtifact,
+    )
     from mohh.problems import default_problem_registry
-    from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
 
     artifact = PermutationSourceArtifact.from_payload(task["artifact"])
-    instance = default_problem_registry().build(task["problem"]["name"], **task["problem"]["parameters"])
+    instance = default_problem_registry().build(
+        task["problem"]["name"], **task["problem"]["parameters"]
+    )
     sandbox = sandbox_from_environment()
     operator = sandboxed_permutation_crossover(
-        artifact.source, sandbox, task["sandbox_policy"], function_name=artifact.function_name
+        artifact.source,
+        sandbox,
+        task["sandbox_policy"],
+        function_name=artifact.function_name,
     )
     result = execute_moea(
         ComponentConfig(task["moea_name"], task["moea_parameters"]),
