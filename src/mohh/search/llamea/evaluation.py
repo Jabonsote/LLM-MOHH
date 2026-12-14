@@ -274,6 +274,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         spec = _runner_spec(self._run_moea)
         if spec is None or not all(isinstance(item.candidate, PermutationSourceArtifact) for item in pending):
             return None
+        if not _is_picklable(spec.registry):
+            return None
         policy = next(
             (cell.cell_contents for cell in (getattr(self._parse, "__closure__", None) or ())
              if isinstance(cell.cell_contents, SandboxPolicy)),
@@ -291,6 +293,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     "seed": self._context.seed_for_instance(instance_id),
                     "moea_name": spec.name,
                     "moea_parameters": spec.parameters,
+                    "moea_registry": spec.registry,
                     "sandbox_policy": policy,
                 })
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"

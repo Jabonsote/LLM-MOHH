@@ -24,6 +24,10 @@ cd "$ROOT"
 mkdir -p logs "$OUTPUT" "$QUEUE_ROOT"
 rm -f "$QUEUE_ROOT/STOP"
 
+# Activate the project environment before srun so every evaluation worker
+# inherits the same Python/module environment as the coordinator.
+mohh_activate
+
 export MOHH_CONFIG="$CONFIG" MOHH_OUTPUT="$OUTPUT" MOHH_QUEUE_ROOT="$QUEUE_ROOT"
 export MOHH_TASKS="${SLURM_NTASKS:-1}"
 export MOHH_WORKERS="$(( MOHH_TASKS - 1 ))"
