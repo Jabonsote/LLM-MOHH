@@ -34,7 +34,8 @@ fi
 
 CONFIG="${CONFIG:?define CONFIG=path/to/ge.json}"
 OUTPUT="${OUTPUT:?define OUTPUT=results/ge-multi}"
-QUEUE_DIR="${QUEUE_DIR:-$OUTPUT/queue}"
+QUEUE_DIR="${QUEUE_DIR:-${OUTPUT}.queue}"
+CONTROL_DIR="${CONTROL_DIR:-${OUTPUT}.control}"
 TASKS="${SLURM_NTASKS:-1}"
 NODES="${SLURM_NNODES:-1}"
 CPUS="${SLURM_CPUS_PER_TASK:-1}"
@@ -43,7 +44,7 @@ TPN="${SLURM_NTASKS_PER_NODE:-$(( (TASKS + NODES - 1) / NODES ))}"
 export MOHH_SEED="${MOHH_SEED:-$(( ${SEED_BASE:-0} + ${SLURM_ARRAY_TASK_ID:-0} ))}"
 
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
-mkdir -p logs "$OUTPUT" "$OUTPUT/provenance" "$OUTPUT/launch"
+mkdir -p logs "$CONTROL_DIR" "$CONTROL_DIR/provenance" "$CONTROL_DIR/launch"
 
 mohh_single_thread_blas
 export PYTHONUNBUFFERED=1
@@ -56,7 +57,7 @@ mohh_log "queue     : $QUEUE_DIR"
 mohh_log "layout    : $NODES node(s), $TASKS task(s), $TPN task(s)/node, $CPUS core(s)/task"
 mohh_log "workers   : $((TASKS - 1)) evaluation worker process(es) + 1 GE coordinator"
 mohh_log "seed      : ${MOHH_SEED:-config seed}"
-mohh_write_provenance "$OUTPUT/provenance"
+mohh_write_provenance "$CONTROL_DIR/provenance"
 
 [ "$TASKS" -ge 2 ] \
     || mohh_die "distributed GE needs at least 2 tasks (got $TASKS); use ge-node.slrm for single-node replicas"
@@ -72,7 +73,7 @@ rm -rf "$QUEUE_DIR"
 mkdir -p "$QUEUE_DIR"
 
 # Per-task entry point: rank 0 runs one GE search, the rest consume queues.
-TASK_SCRIPT="$OUTPUT/launch/task.sh"
+TASK_SCRIPT="$CONTROL_DIR/launch/task.sh"
 cat > "$TASK_SCRIPT" <<'TASK'
 #!/bin/bash
 set -euo pipefail
@@ -112,7 +113,7 @@ else
     pids=()
     for ((rank = 1; rank < TASKS; rank++)); do
         SLURM_PROCID="$rank" bash "$TASK_SCRIPT" \
-            > "$OUTPUT/launch/rank-$rank.log" 2>&1 &
+            > "$CONTROL_DIR/launch/rank-$rank.log" 2>&1 &
         pids+=("$!")
     done
     trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
@@ -121,4 +122,6 @@ else
     wait || true
 fi
 
+mkdir -p "$OUTPUT/provenance"
+mohh_write_provenance "$OUTPUT/provenance"
 mohh_log "done"
