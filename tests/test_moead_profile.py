@@ -34,9 +34,9 @@ def test_profile_payload_locks_canonical_moead_values():
         "population_size": 50,
         "generations": 30,
         "offspring_size": 50,
-        "elite_size": 15,
+        "elite_size": 0,
     }
-    assert payload["search_defaults"]["llamea"] == {"iterations": 1500}
+    assert payload["search_defaults"]["llamea"] == {"iterations": 1550}
 
 
 def test_external_profile_json_matches_canonical_seeds():

@@ -69,10 +69,10 @@
       "population_size": 50,
       "generations": 30,
       "offspring_size": 50,
-      "elite_size": 15
+      "elite_size": 0
     },
     "llamea": {
-      "iterations": 1500
+      "iterations": 1550
     }
   },
   "search_moea": {

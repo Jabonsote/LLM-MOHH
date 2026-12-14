@@ -208,7 +208,7 @@ Configuration (`configs/fast-medium-llamea.json`,
 
 | Field | Canonical default | Notes |
 |---|---|---|
-| `iterations` | 1500 | `moea/profile.py` |
+| `iterations` | 1550 | `moea/profile.py` |
 | `accept_equal` | false | |
 | `generation_retries` | 0 | local configs use 2 |
 | `provider` | `ollama` | endpoint `http://127.0.0.1:11434` |
