@@ -127,12 +127,17 @@ class HistoricalPermutationEvaluator:
             self._caches,
             self.evaluation_count,
             self._population_plan_id,
+            self._ledger.indicator,
         )
 
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore and validate historical state before a resumed search."""
         restored = restore_evaluator_state(
-            state, self._context, self._population_plan_id, self._population_plan
+            state,
+            self._context,
+            self._population_plan_id,
+            self._population_plan,
+            self._ledger.indicator,
         )
         self._ledger.restore(restored.archives)
         self._caches.apply(restored)

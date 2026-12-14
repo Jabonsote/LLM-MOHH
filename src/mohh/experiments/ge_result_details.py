@@ -32,16 +32,32 @@ def matches_instance_results(result: dict[str, Any], ranking: Any) -> bool:
 
 
 def _matches_instance(record: Any, instance: str, context: Any, ranking: Any) -> bool:
-    fields = {"archive_id", "seed", "nadir", "hypervolumes", "ranks"}
-    if not isinstance(record, dict) or set(record) != fields:
+    if not isinstance(record, dict):
         return False
+    legacy = set(record) == {"archive_id", "seed", "nadir", "hypervolumes", "ranks"}
+    current = set(record) == {
+        "archive_id",
+        "seed",
+        "nadir",
+        "indicator",
+        "indicator_values",
+        "ranks",
+    }
+    if not legacy and not current:
+        return False
+    if legacy and ranking.indicator != "hypervolume":
+        return False
+    values_key = "hypervolumes" if legacy else "indicator_values"
+    expected_values = ranking.instance_indicator_values[instance]
     return (
         record["archive_id"] == ranking.instance_archive_ids[instance]
         and type(record["seed"]) is int
         and record["seed"] == context.seed_for_instance(instance)
+        and (legacy or record["indicator"] == ranking.indicator)
         and _matches_numeric_list(record["nadir"], ranking.instance_nadirs[instance])
         and _matches_metrics(
-            record["hypervolumes"], ranking.instance_hypervolumes[instance]
+            record[values_key],
+            expected_values,
         )
         and _matches_metrics(record["ranks"], ranking.instance_ranks[instance])
     )

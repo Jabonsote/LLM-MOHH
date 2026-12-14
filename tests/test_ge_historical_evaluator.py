@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -219,7 +220,7 @@ def test_initial_population_checkpoint_round_trip_preserves_identity_and_arrays(
     )
     evaluator((candidate,))
     state = json.loads(json.dumps(evaluator.snapshot_state()))
-    assert state["schema"] == "ge-historical-evaluator-8"
+    assert state["schema"] == "ge-historical-evaluator-with-ranking-indicator-v1"
     assert list(state["initial_populations"]) == ["train-1"]
     resolved = resolve_initial_population(
         state,
@@ -572,7 +573,7 @@ def test_checkpoint_resolves_candidate_instance_solutions_without_rounding(dtype
         "train-1",
     )
 
-    assert state["schema"] == "ge-historical-evaluator-8"
+    assert state["schema"] == "ge-historical-evaluator-with-ranking-indicator-v1"
     assert np.array_equal(resolved.solutions, solutions)
     assert resolved.solutions.dtype == solutions.dtype
     assert resolved.weak_non_dominated == 1
@@ -665,6 +666,44 @@ def test_checkpoint_resume_restores_historical_ranking_without_replaying_prefix(
     assert len(resumed_calls) == 4
     assert len(continuous_calls) == 10
     assert resumed_evaluator.evaluation_count == continuous_evaluator.evaluation_count
+
+
+def test_riesz_indicator_is_persisted_and_checked_on_restore():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    context = EvaluationContext("run", ("train-1",), "moead", 7, "budget-v1")
+
+    def runner(operator, instance, seed):
+        return MoeaResult(
+            np.array([[1.0, 2.0]]),
+            np.array([[0, 1]]),
+            1,
+            1,
+            1,
+            1,
+            1,
+            seed,
+            "completed",
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
+        )
+
+    runner._config = SimpleNamespace(
+        name="test-runner", parameters={"ranking_indicator": "riesz"}
+    )
+    runner._population_plan = object()
+    candidate = Individual((0, 0), map_genome(parse_bnf("<start> ::= cx"), (0, 0)))
+    source = HistoricalPermutationEvaluator({"train-1": problem}, context, runner)
+    source((candidate,))
+    state = source.snapshot_state()
+
+    assert state["ranking_indicator"] == "riesz"
+    target = HistoricalPermutationEvaluator({"train-1": problem}, context, runner)
+    target.restore_state(state)
+    assert target.ranking_snapshot is not None
+    assert target.ranking_snapshot.indicator == "riesz"
 
 
 @pytest.mark.parametrize(

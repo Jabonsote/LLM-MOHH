@@ -7,8 +7,8 @@ from typing import cast
 from mohh.evaluation import EvaluationContext
 from mohh.search.ge._evaluator_checkpoint_restore import _matches_context
 
-SCHEMA = "ge-historical-evaluator-8"
-_PREVIOUS_SCHEMA = "ge-historical-evaluator-7"
+SCHEMA = "ge-historical-evaluator-with-ranking-indicator-v1"
+_PREVIOUS_SCHEMAS = {"ge-historical-evaluator-7", "ge-historical-evaluator-8"}
 _LEGACY_VERIFICATION_SCHEMA = "ge-historical-evaluator-5"
 _LEGACY_COMPACT_SCHEMA = "ge-historical-evaluator-6"
 
@@ -24,6 +24,7 @@ class EvaluatorPayload:
     initial_populations: Mapping[object, object]
     legacy_verification: bool
     legacy_compact: bool
+    ranking_indicator: str
 
 
 def read_payload(
@@ -38,7 +39,8 @@ def read_payload(
     )
     legacy_compact = allow_legacy_verification and schema == _LEGACY_COMPACT_SCHEMA
     if (
-        schema not in {SCHEMA, _PREVIOUS_SCHEMA}
+        schema != SCHEMA
+        and schema not in _PREVIOUS_SCHEMAS
         and not legacy_verification
         and not legacy_compact
     ):
@@ -63,7 +65,16 @@ def read_payload(
         cast(Mapping[object, object], raw["initial_populations"]),
         legacy_verification,
         legacy_compact,
+        _ranking_indicator(state.get("ranking_indicator"), schema == SCHEMA),
     )
+
+
+def _ranking_indicator(value: object, required: bool) -> str:
+    if value is None and not required:
+        return "hypervolume"
+    if value not in {"hypervolume", "riesz"}:
+        raise ValueError("historical evaluator ranking indicator is invalid")
+    return str(value)
 
 
 def validate_plan_identity(plan_id: object) -> None:
@@ -81,6 +92,7 @@ def _raw_fields(state: Mapping[str, object]) -> dict[str, object]:
         "active_cohort": state.get("active_cohort"),
         "candidate_instance_results": state.get("candidate_instance_results", {}),
         "initial_populations": state.get("initial_populations", {}),
+        "ranking_indicator": state.get("ranking_indicator"),
     }
     if (
         not isinstance(raw["archives"], Mapping)

@@ -100,7 +100,10 @@ def _instance_results(
             "archive_id": ranking.instance_archive_ids[instance],
             "seed": context.seed_for_instance(instance),
             "nadir": ranking.instance_nadirs[instance].tolist(),
-            "hypervolumes": dict(ranking.instance_hypervolumes[instance]),
+            "indicator": ranking.indicator,
+            "indicator_values": dict(
+                ranking.instance_indicator_values[instance]
+            ),
             "ranks": dict(ranking.instance_ranks[instance]),
         }
         for instance in context.instance_ids

@@ -45,6 +45,12 @@ class SnapshotLike(Protocol):
 def validate_snapshot(snapshot: SnapshotLike) -> None:
     _validate_metadata(snapshot)
     _validate_population(snapshot.population)
+    if snapshot.search_config is not None and len(snapshot.population) != (
+        snapshot.search_config.population_size
+    ):
+        raise ValueError(
+            "snapshot population size must match the configured population"
+        )
     if len(snapshot.variation_events) != snapshot.generation:
         raise ValueError("snapshot variation history is incomplete")
     if tuple(event.generation for event in snapshot.variation_events) != tuple(

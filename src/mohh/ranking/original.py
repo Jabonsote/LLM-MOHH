@@ -88,6 +88,12 @@ def rank_evaluations(results: tuple[EvaluationResult, ...]) -> RankingSnapshot:
             }
         ),
         instance_nadirs=MappingProxyType(instance_nadirs),
+        instance_indicator_values=MappingProxyType(
+            {
+                instance: MappingProxyType(values)
+                for instance, values in instance_hypervolumes.items()
+            }
+        ),
     )
 
 

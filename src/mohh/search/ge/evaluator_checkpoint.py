@@ -38,6 +38,7 @@ def encode_state(
     instance_results_by_candidate: Mapping[str, Mapping[str, CandidateInstanceResult]],
     initial_populations: Mapping[str, InitialPopulationSnapshot],
     population_plan_id: str | None,
+    ranking_indicator: str,
 ) -> Mapping[str, object]:
     """Return a detached state document suitable for checkpoint serialization."""
     return {
@@ -56,6 +57,7 @@ def encode_state(
         "active_cohort": list(active_cohort),
         "initial_populations": encode_initial_populations(initial_populations),
         "population_plan_id": population_plan_id,
+        "ranking_indicator": ranking_indicator,
         "candidate_instance_results": _encode_instance_results(
             instance_results_by_candidate
         ),
@@ -98,7 +100,11 @@ def decode_state(
         and set(initial_populations) != set(context.instance_ids)
     ):
         raise ValueError("initial population snapshots are incomplete")
-    ranking = rank_archives(context, archives, active_cohort) if active_cohort else None
+    ranking = (
+        rank_archives(context, archives, active_cohort, payload.ranking_indicator)
+        if active_cohort
+        else None
+    )
     return (
         archives,
         genomes,

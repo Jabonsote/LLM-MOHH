@@ -63,6 +63,7 @@ def snapshot_evaluator_state(
     caches: EvaluatorCaches,
     evaluation_count: int,
     population_plan_id: str | None,
+    ranking_indicator: str,
 ) -> Mapping[str, object]:
     """Serialize ranking history without provider or executable objects."""
     return encode_state(
@@ -75,6 +76,7 @@ def snapshot_evaluator_state(
         caches.instance_results,
         caches.initial_populations,
         population_plan_id,
+        ranking_indicator,
     )
 
 
@@ -83,6 +85,7 @@ def restore_evaluator_state(
     context: EvaluationContext,
     expected_population_plan_id: str | None,
     population_plan: InitialPopulationPlan | None,
+    expected_ranking_indicator: str,
 ) -> RestoredEvaluatorState:
     """Reject mismatched plans before rebuilding checkpointed evaluator state."""
     recorded_plan_id = (
@@ -91,5 +94,7 @@ def restore_evaluator_state(
     if recorded_plan_id != expected_population_plan_id:
         raise ValueError("historical evaluator population plan does not match")
     decoded = decode_state(state, context)
+    if decoded[-1] is not None and decoded[-1].indicator != expected_ranking_indicator:
+        raise ValueError("historical evaluator ranking indicator does not match")
     validate_restored_population_plan(decoded[4], population_plan, decoded[1])
     return RestoredEvaluatorState(*decoded)

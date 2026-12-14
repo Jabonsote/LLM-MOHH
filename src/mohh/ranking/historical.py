@@ -44,7 +44,9 @@ def rank_archives(
     if indicator not in ("hypervolume", "riesz"):
         raise ValueError(f"unsupported ranking indicator: {indicator!r}")
     candidates = cohort_ids
-    ranks, hypervolumes, nadirs = _per_instance_values(archives, candidates, indicator)
+    ranks, indicator_values, nadirs = _per_instance_values(
+        archives, candidates, indicator
+    )
     fitness = {
         candidate: sum(ranks[instance][candidate] for instance in context.instance_ids)
         / len(context.instance_ids)
@@ -66,13 +68,14 @@ def rank_archives(
         MappingProxyType(fitness),
         instance_ranks=freeze_nested(ranks),
         evaluation_context=context,
-        instance_hypervolumes=freeze_nested(hypervolumes),
+        instance_hypervolumes=freeze_nested(indicator_values),
         instance_nadirs=MappingProxyType(nadirs),
         instance_archive_ids=MappingProxyType(
             {instance: _archive_id(archive) for instance, archive in archives.items()}
         ),
         indicator=indicator,
         indicator_values=MappingProxyType(fitness),
+        instance_indicator_values=freeze_nested(indicator_values),
     )
 
 
@@ -131,7 +134,7 @@ def _per_instance_values(
     dict[str, dict[str, float]],
     dict[str, NDArray[np.float64]],
 ]:
-    ranks, hypervolumes, nadirs = {}, {}, {}
+    ranks, indicator_values, nadirs = {}, {}, {}
     for instance, archive in archives.items():
         if indicator == "riesz":
             values = {
@@ -145,7 +148,7 @@ def _per_instance_values(
                 for candidate in cohort_ids
             }
             positions = descending_positions(tuple(values.values()))
-        hypervolumes[instance] = values
+        indicator_values[instance] = values
         ranks[instance] = dict(zip(values, positions, strict=True))
         nadirs[instance] = archive.nadir
-    return ranks, hypervolumes, nadirs
+    return ranks, indicator_values, nadirs

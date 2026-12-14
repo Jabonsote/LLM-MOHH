@@ -51,7 +51,7 @@ def generate_offspring(
     """Resample invalid children until the configured offspring count is met."""
     parents: list[Individual] = []
     children: list[Individual] = []
-    parent_phenotypes = {
+    seen_phenotypes = {
         item.mapping.phenotype
         for item in population
         if not item.mapping.invalid and item.mapping.phenotype is not None
@@ -93,11 +93,16 @@ def generate_offspring(
                 continue
             if (
                 config.reject_duplicate_phenotypes
-                and child.mapping.phenotype in parent_phenotypes
+                and child.mapping.phenotype in seen_phenotypes
             ):
                 parent_duplicates += 1
                 continue
             accepted.append(child)
+            if (
+                config.reject_duplicate_phenotypes
+                and child.mapping.phenotype is not None
+            ):
+                seen_phenotypes.add(child.mapping.phenotype)
         if accepted:
             parents.extend(pair)
             children.extend(

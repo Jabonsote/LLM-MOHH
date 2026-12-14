@@ -36,7 +36,7 @@ def _search_config(**values):
 
 
 def test_ge_runs_generations_with_reproducible_evaluation_count():
-    grammar = parse_bnf("<start> ::= cx | pmx | ox")
+    grammar = parse_bnf("<start> ::= cx | pmx | ox | ns")
 
     def evaluate(population):
         return tuple(float(index) for index, _ in enumerate(population))
@@ -393,8 +393,8 @@ def test_ge_offspring_rejects_phenotypes_in_parent_population(monkeypatch):
     assert children[0].mapping.phenotype == ("pmx",)
 
 
-def test_ge_preserves_reference_policy_for_duplicate_siblings(monkeypatch):
-    grammar = parse_bnf("<start> ::= cx | pmx | ox")
+def test_ge_rejects_duplicate_siblings_when_duplicate_policy_is_enabled(monkeypatch):
+    grammar = parse_bnf("<start> ::= cx | pmx | ox | ns")
     parents = tuple(
         Individual(
             genome,
@@ -405,10 +405,11 @@ def test_ge_preserves_reference_policy_for_duplicate_siblings(monkeypatch):
         for index, genome in enumerate(((0, 0), (1, 0)))
     )
     sibling = Individual((2, 0), map_genome(grammar, (2, 0)))
+    novel = Individual((3, 0), map_genome(grammar, (3, 0)))
+    attempts = iter(((sibling, sibling), (novel, novel)))
     monkeypatch.setattr(
         offspring_generation_module,
-        "make_children",
-        lambda *args, **kwargs: (sibling, sibling),
+        "make_children", lambda *args, **kwargs: next(attempts)
     )
     config = GESearchConfig(
         population_size=2,
@@ -416,6 +417,7 @@ def test_ge_preserves_reference_policy_for_duplicate_siblings(monkeypatch):
         generations=1,
         offspring_size=2,
         reject_duplicate_phenotypes=True,
+        variation_profile="modern",
     )
 
     _, children = offspring_generation_module.generate_offspring(
@@ -423,7 +425,7 @@ def test_ge_preserves_reference_policy_for_duplicate_siblings(monkeypatch):
     )
 
     assert len(children) == 2
-    assert children[0].mapping.phenotype == children[1].mapping.phenotype
+    assert children[0].mapping.phenotype != children[1].mapping.phenotype
     assert children[0].candidate_id != children[1].candidate_id
 
 
@@ -543,6 +545,24 @@ def test_ge_generation_snapshot_validates_and_freezes_state():
     )
     with pytest.raises(TypeError):
         snapshots[0].rng_state["new"] = 1
+
+
+def test_ge_snapshot_rejects_population_size_mismatch():
+    grammar = parse_bnf("<start> ::= cx")
+    config = _search_config(population_size=4, genome_length=2, generations=1)
+    snapshots = []
+    run_ge(
+        grammar,
+        config,
+        seed=3,
+        evaluate=lambda population: tuple(float(i) for i, _ in enumerate(population)),
+        on_generation=snapshots.append,
+    )
+    with pytest.raises(ValueError, match="population size"):
+        replace(
+            snapshots[0],
+            population=snapshots[0].population[:-1],
+        )
 
 
 def test_ge_snapshot_rejects_incomplete_variation_history():
