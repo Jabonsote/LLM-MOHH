@@ -133,6 +133,7 @@ class GEExternalArchive:
         payload: dict[str, Any] = {
             "schema": "ge-external-archive-record-1",
             "candidate_id": candidate_id,
+            "generation": generation,
             "generation_seen": generation,
             "seed": self.seed,
             "source": "initial" if candidate_id.startswith("initial:") else "offspring",
@@ -157,6 +158,7 @@ class GEExternalArchive:
             "indicator_value": ranking.indicator_values[candidate_id],
             "evaluation_context": _context_payload(context),
             "objective_evaluations_at_observation": objective_evaluations,
+            "objective_evaluations": objective_evaluations,
             "per_instance": {
                 instance: {
                     "indicator_value": ranking.instance_indicator_values[instance][
