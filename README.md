@@ -617,7 +617,8 @@ uses all assigned CPUs (`52` per ixachi node), and merges the result under
 
 The default configuration is
 `configs/llamea/cluster-100-experiment.json`: it uses the same 100 training
-instances as GE and resolves `workers: 0` from the Slurm allocation.
+instances as GE, runs for `1550` LLaMEA iterations, and resolves `workers: 0`
+from the Slurm allocation.
 
 LLaMEA is also one run: one GPU/vLLM coordinator and evaluation workers on two
 allocated nodes. Set `FINAL_EVAL=0` so the final evaluation is submitted

@@ -1,7 +1,7 @@
 {
   "schema_version": "llamea-experiment-1",
   "search": {
-    "iterations": 50,
+    "iterations": 1550,
     "accept_equal": false,
     "generation_retries": 2,
     "workers": 0,
