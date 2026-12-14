@@ -276,11 +276,16 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             return None
         if not _is_picklable(spec.registry):
             return None
-        policy = next(
-            (cell.cell_contents for cell in (getattr(self._parse, "__closure__", None) or ())
-             if isinstance(cell.cell_contents, SandboxPolicy)),
-            SandboxPolicy(),
-        )
+        policy = SandboxPolicy()
+        for cell in getattr(self._parse, "__closure__", None) or ():
+            value = cell.cell_contents
+            if isinstance(value, SandboxPolicy):
+                policy = value
+                break
+            configured_policy = getattr(value, "sandbox", None)
+            if isinstance(configured_policy, SandboxPolicy):
+                policy = configured_policy
+                break
         tasks = []
         for subject in pending:
             artifact = subject.candidate.to_payload()
