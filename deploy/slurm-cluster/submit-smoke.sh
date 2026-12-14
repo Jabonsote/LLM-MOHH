@@ -17,7 +17,7 @@ SMOKE_NODES="${SMOKE_NODES:-2}"
 SMOKE_TASKS_PER_NODE="${SMOKE_TASKS_PER_NODE:-52}"
 SMOKE_TIME="${SMOKE_TIME:-1-00:00:00}"
 SMOKE_OUTPUT="${SMOKE_OUTPUT:-results/smoke/$MODE}"
-FINAL_OUTPUT="${FINAL_OUTPUT:-$SMOKE_OUTPUT/final-evaluation}"
+FINAL_OUTPUT_REQUESTED="${FINAL_OUTPUT:-}"
 
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
 record() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
@@ -25,9 +25,25 @@ record() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
 [ "$MODE" = ge ] || [ "$MODE" = llm ] || die "usage: $0 ge|llm"
 LOG_FILE="logs/submissions-smoke-$(date '+%Y%m%d-%H%M%S').log"
 
+next_available_path() {
+    local base="$1" candidate="$1" suffix=1
+    while [ -e "$candidate" ]; do
+        candidate="${base}-${suffix}"
+        suffix=$((suffix + 1))
+    done
+    printf '%s\n' "$candidate"
+}
+
 if [ "$DRY_RUN" != 1 ]; then
-    [ ! -e "$SMOKE_OUTPUT/search" ] || die "search output already exists: $SMOKE_OUTPUT/search; choose a new SMOKE_OUTPUT"
-    [ ! -e "$FINAL_OUTPUT" ] || die "final output already exists: $FINAL_OUTPUT; choose a new FINAL_OUTPUT"
+    original_smoke_output="$SMOKE_OUTPUT"
+    SMOKE_OUTPUT="$(next_available_path "$SMOKE_OUTPUT")"
+    if [ -n "$FINAL_OUTPUT_REQUESTED" ]; then
+        FINAL_OUTPUT="$(next_available_path "$FINAL_OUTPUT_REQUESTED")"
+    else
+        FINAL_OUTPUT="$SMOKE_OUTPUT/final-evaluation"
+    fi
+else
+    FINAL_OUTPUT="${FINAL_OUTPUT_REQUESTED:-$SMOKE_OUTPUT/final-evaluation}"
 fi
 
 submit() {
@@ -95,6 +111,10 @@ case "$MODE" in
         record "LLaMEA smoke pipeline: search -> final evaluation -> reports"
         ;;
 esac
+
+if [ "$DRY_RUN" != 1 ] && [ "$SMOKE_OUTPUT" != "$original_smoke_output" ]; then
+    record "existing output detected; allocated: $SMOKE_OUTPUT"
+fi
 
 if [ "$DRY_RUN" = 1 ]; then
     record "dry run: no jobs submitted"

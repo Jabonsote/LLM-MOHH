@@ -754,7 +754,9 @@ Use `DRY_RUN=1` to inspect the exact `sbatch` commands without submitting.
 Smoke outputs are isolated under `results/smoke/ge` or
 `results/smoke/llm`; the final job builds its config only after the search
 finishes, validates it, runs the tables, and writes the raw and normalized
-analysis reports.
+analysis reports. If that output already exists, the launcher automatically
+uses the next available suffix (`ge-1`, `ge-2`, or `llm-1`, `llm-2`) instead of
+overwriting a previous experiment.
 
 ## 15. References
 
