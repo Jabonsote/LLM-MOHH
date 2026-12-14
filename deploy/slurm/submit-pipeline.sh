@@ -26,13 +26,12 @@
 #   CONFIG_GE       GE search config (default configs/train-100-ge.json)
 #   CONFIG_LLM      LLaMEA config (default configs/llamea/cluster-100-experiment.json)
 #   CONFIG_FINAL    final-evaluation config (generated from the GE run if unset)
-#   GE_SEEDS        space-separated seeds, one replica per seed
-#   GE_REPLICAS     GE replicas when GE_SEEDS is unset (default: NODES)
-#   LLM_SEEDS       space-separated seeds, one replica per seed
-#   LLM_REPLICAS    LLaMEA GPU replicas when LLM_SEEDS is unset (default: 2)
-#   LLM_CPUS        CPUs per LLaMEA GPU replica (default: 52)
-#   LLM_WORKERS     evaluation workers per LLaMEA replica (default: 50)
-#   LLM_MEM         memory per LLaMEA GPU replica (default: 96G)
+#   GE_SEEDS        single GE seed (default: seed in config)
+#   GE_REPLICAS     must remain 1 in the single-run launcher
+#   LLM_SEEDS       single LLaMEA seed (default: seed in config)
+#   LLM_REPLICAS    must remain 1 in the single-run launcher
+#   LLM_CPUS/LLM_WORKERS are retained for the single-node legacy script
+#   LLM_MEM         memory per LLaMEA allocation (default: 96G)
 #   NODES           ixachi nodes used by GE replicas/final shards (default 10)
 #   SHARDS          final-evaluation shards (default NODES)
 #   TIME_GE, TIME_LLM, TIME_FINAL   SLURM time limits
