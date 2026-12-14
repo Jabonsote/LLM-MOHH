@@ -14,7 +14,7 @@ from mohh.evaluation.final_contracts import FinalObservation
 
 
 def _median_metadata(
-    frame: FinalFrameResult, median: FinalMedianFront
+    frame: FinalFrameResult, median: FinalMedianFront, coordinate_space: str
 ) -> PofMetadata | None:
     """Return the real population recorded for the median run, if unique."""
     populations = {
@@ -37,11 +37,14 @@ def _median_metadata(
         budget_id=frame.budget_id,
         candidate_id=median.candidate_id,
         configuration_id=median.evaluation_configuration_id,
+        coordinate_space=coordinate_space,
+        artifact_kind="median",
+        selection_indicator=median.indicator,
     )
 
 
 def _observation_metadata(
-    frame: FinalFrameResult, observation: FinalObservation
+    frame: FinalFrameResult, observation: FinalObservation, coordinate_space: str
 ) -> PofMetadata:
     return PofMetadata(
         mop=observation.instance_id,
@@ -53,6 +56,8 @@ def _observation_metadata(
         budget_id=frame.budget_id,
         candidate_id=observation.candidate_id,
         configuration_id=observation.evaluation_configuration_id,
+        coordinate_space=coordinate_space,
+        artifact_kind="run",
     )
 
 
@@ -86,16 +91,23 @@ def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...
         if observation.instance_id not in frame.instance_bounds:
             continue
         prefix = _observation_prefix(frame, budget, observation)
-        metadata = _observation_metadata(frame, observation)
+        metadata = _observation_metadata(frame, observation, "raw")
         normalized = _normalized_front(frame, observation)
         artifacts.append((f"{prefix}.pof", pof_bytes(observation.front, metadata)))
-        artifacts.append((f"{prefix}_norm.pof", pof_bytes(normalized, metadata)))
+        norm_metadata = _observation_metadata(frame, observation, "normalized")
+        artifacts.append((f"{prefix}_norm.pof", pof_bytes(normalized, norm_metadata)))
     for median in _all_medians(frame):
         prefix = _median_prefix(frame, budget, median)
-        metadata = _median_metadata(frame, median)
+        metadata = _median_metadata(frame, median, "raw")
         artifacts.append((f"{prefix}.pof", pof_bytes(median.raw_front, metadata)))
         artifacts.append(
-            (f"{prefix}_norm.pof", pof_bytes(median.normalized_front, metadata))
+            (
+                f"{prefix}_norm.pof",
+                pof_bytes(
+                    median.normalized_front,
+                    _median_metadata(frame, median, "normalized"),
+                ),
+            )
         )
     return tuple(artifacts)
 
@@ -131,7 +143,7 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             continue
         instance = artifact_component(observation.instance_id)
         prefix = _observation_prefix(frame, budget, observation)
-        metadata = _observation_metadata(frame, observation)
+        metadata = _observation_metadata(frame, observation, "raw")
         normalized = _normalized_front(frame, observation)
         key = (
             instance,
@@ -153,13 +165,15 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             (
                 key,
                 f"budgets/{budget}/norm/{instance}/{prefix}.pof",
-                pof_bytes(normalized, metadata),
+                pof_bytes(
+                    normalized, _observation_metadata(frame, observation, "normalized")
+                ),
             )
         )
     for median in _all_medians(frame):
         instance = artifact_component(median.instance_id)
         prefix = _median_prefix(frame, budget, median)
-        metadata = _median_metadata(frame, median)
+        metadata = _median_metadata(frame, median, "raw")
         key = (
             instance,
             2,
@@ -180,7 +194,10 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             (
                 key,
                 f"budgets/{budget}/norm/{instance}/{prefix}.pof",
-                pof_bytes(median.normalized_front, metadata),
+                pof_bytes(
+                    median.normalized_front,
+                    _median_metadata(frame, median, "normalized"),
+                ),
             )
         )
     placed.sort(key=lambda item: item[0])

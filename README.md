@@ -356,7 +356,9 @@ one plan, one fitness and one table module (`experiments/final_evaluation.py`,
   `N`, MOEA, run, frame, budget and candidate; the header still means
   “number of points × objectives”. Legacy/consolidated POFs without that
   comment remain readable, but performance tables do not invent their
-  population or MOEA from the filename or point count.
+  population or MOEA from the filename or point count. Metadata also records
+  `space=raw|normalized`, `artifact=run|median|consolidated`, and
+  `selection=HV|Riesz` for indicator-specific medians.
 - **Classic crossovers**: all six follow the Chips-n-Salsa definitions
   (checked against its worked examples):
   `cx` exchanges exactly one random cycle (Oliver et al. 1987);
@@ -484,6 +486,42 @@ The final evaluation can be resumed with
   critical difference. The result record exposes an immutable generic
   `indicator_values` mapping so adding a catalogued indicator does not require
   duplicating the grouping or report pipeline.
+
+### 11.1 Raw benchmark protocol
+
+The repository keeps a separate `moeas_benchmark_raw` protocol for reproducing
+the raw-front part of `moeas-BenchMarkApp`. It must not be mixed with the final
+evaluation's normalized protocol.
+
+- Input POFs must be metadata-bearing `artifact=run, space=raw` files. Median,
+  consolidated and normalized POFs are rejected instead of being counted.
+- Each `(MOP, m, N, MOEA, candidate_id, configuration_id)` group must contain
+  exactly repetitions `0..30` (31 files), with no duplicate repetition.
+- HV uses the same scenario reference for every run in `(MOP, m, N)`, computed
+  from the union of all raw points as
+  `nadir + 0.1 * (nadir - ideal)`.
+- Riesz is computed independently as pairwise raw s-energy (`s=2`, Euclidean,
+  `normalize=False`). It does not use HV values or normalized coordinates.
+- Statistics use all 31 run values. Medians are separate representative POFs
+  selected independently for HV and Riesz and are never substituted for the
+  31-run sample. Tables and global ranks require one candidate/configuration
+  scope at a time.
+
+Run it with:
+
+```bash
+uv run python scripts/analysis/analyze_benchmark_raw.py \
+  <raw-run-pof-directory> \
+  --candidate-id <candidate> \
+  --configuration-id <configuration> \
+  --out <output-directory>
+```
+
+The report writes `per-run-values/HV.csv`, `per-run-values/Riesz.csv` and the
+combined audit CSV, common scenario references, indicator-specific raw medians,
+HV/Riesz performance tables and critical-difference reports. The normal
+`analyze_pofs.py` command remains the
+entry point for the existing normalized/final analysis.
 
 ## 12. Extending the platform
 

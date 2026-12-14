@@ -50,6 +50,9 @@ class PofMetadata:
     budget_id: str = ""
     candidate_id: str = ""
     configuration_id: str = "default"
+    coordinate_space: str = "raw"
+    artifact_kind: str = "run"
+    selection_indicator: str = ""
 
     def __post_init__(self) -> None:
         text_fields = (
@@ -60,6 +63,8 @@ class PofMetadata:
             "budget_id",
             "candidate_id",
             "configuration_id",
+            "coordinate_space",
+            "artifact_kind",
         )
         for name in text_fields:
             value = getattr(self, name)
@@ -69,6 +74,14 @@ class PofMetadata:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
                 raise ValueError(f"POF metadata {name} must be a positive integer")
+        if self.coordinate_space not in {"raw", "normalized"}:
+            raise ValueError("POF coordinate_space must be 'raw' or 'normalized'")
+        if self.artifact_kind not in {"run", "median", "consolidated"}:
+            raise ValueError("POF artifact_kind is not supported")
+        if self.artifact_kind == "median" and not self.selection_indicator:
+            raise ValueError("median POF metadata needs selection_indicator")
+        if self.artifact_kind != "median" and self.selection_indicator:
+            raise ValueError("selection_indicator is only valid for median POFs")
 
     def to_comment(self) -> str:
         """Render this metadata as one deterministic ``# mohh-pof {...}`` line."""
@@ -83,6 +96,9 @@ class PofMetadata:
                 f"budget={self.budget_id}",
                 f"candidate={self.candidate_id}",
                 f"configuration={self.configuration_id}",
+                f"space={self.coordinate_space}",
+                f"artifact={self.artifact_kind}",
+                f"selection={self.selection_indicator}",
             )
         )
         return f"# mohh-pof {payload}"
@@ -170,12 +186,13 @@ def _parse_metadata(comment: str) -> PofMetadata:
     fields: dict[str, str] = {}
     for part in parts[2].split(","):
         key, separator, value = part.partition("=")
-        if not separator or key in fields or not value:
+        if not separator or key in fields or (not value and key != "selection"):
             raise ValueError("POF metadata is invalid")
         fields[key] = value
     legacy_fields = {"mop", "m", "N", "moea", "run", "frame", "budget", "candidate"}
     current_fields = {*legacy_fields, "configuration"}
-    if set(fields) not in (legacy_fields, current_fields):
+    extended_fields = {*current_fields, "space", "artifact", "selection"}
+    if set(fields) not in (legacy_fields, current_fields, extended_fields):
         raise ValueError("POF metadata is invalid")
     try:
         return PofMetadata(
@@ -188,6 +205,9 @@ def _parse_metadata(comment: str) -> PofMetadata:
             budget_id=fields["budget"],
             candidate_id=fields["candidate"],
             configuration_id=fields.get("configuration", "default"),
+            coordinate_space=fields.get("space", "raw"),
+            artifact_kind=fields.get("artifact", "run"),
+            selection_indicator=fields.get("selection", ""),
         )
     except ValueError as error:
         raise ValueError("POF metadata is invalid") from error

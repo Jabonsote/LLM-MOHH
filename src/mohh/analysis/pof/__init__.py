@@ -27,6 +27,21 @@ from mohh.analysis.pof.indicators import (
     shared_hv_reference,
 )
 from mohh.analysis.pof.io import PofFile, discover_pofs, read_pof, read_pof_directory
+from mohh.analysis.pof.benchmark_raw import (
+    BenchmarkRawMedian,
+    BenchmarkRawRecord,
+    EXPECTED_REPETITIONS,
+    PROTOCOL_ID,
+    build_raw_performance_tables,
+    evaluate_raw,
+    indicator_runs as benchmark_indicator_runs,
+    select_raw_medians,
+    validate_raw_inputs,
+    write_raw_medians,
+    write_raw_references,
+    write_raw_report,
+    write_raw_values,
+)
 from mohh.analysis.pof.performance_table import (
     CATALOGO,
     GlobalRankSummary,
@@ -66,6 +81,9 @@ from mohh.indicators.riesz import potential_energy, riesz_kernel
 
 __all__ = [
     "CATALOGO",
+    "BenchmarkRawMedian",
+    "BenchmarkRawRecord",
+    "EXPECTED_REPETITIONS",
     "HV_MODOS",
     "RIESZ_DISTANCES",
     "IndicatorMeta",
@@ -76,12 +94,14 @@ __all__ = [
     "PerformanceTable",
     "RankComparison",
     "PofFile",
+    "PROTOCOL_ID",
     "ScenarioKey",
     "average_rank",
     "global_rank_summary",
     "render_global_rank_json",
     "render_global_rank_markdown",
     "build_indicator_table",
+    "build_raw_performance_tables",
     "build_performance_tables",
     "compute_hv",
     "compute_hv_reference",
@@ -89,6 +109,7 @@ __all__ = [
     "discover_pofs",
     "evaluate_front",
     "evaluate_fronts",
+    "evaluate_raw",
     "performance_table",
     "potential_energy",
     "rescope_hv",
@@ -101,6 +122,7 @@ __all__ = [
     "render_performance_markdown",
     "scenario_key",
     "scenario_references",
+    "select_raw_medians",
     "shared_hv_reference",
     "significance",
     "write_csv",
@@ -108,4 +130,10 @@ __all__ = [
     "write_markdown",
     "write_performance_tables",
     "write_critical_difference_plot",
+    "write_raw_medians",
+    "write_raw_references",
+    "write_raw_report",
+    "write_raw_values",
+    "validate_raw_inputs",
+    "benchmark_indicator_runs",
 ]
