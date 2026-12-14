@@ -66,7 +66,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ge_run_dir", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--instances", type=int, default=5)
+    parser.add_argument(
+        "--instances",
+        type=int,
+        default=48,
+        help="all 48 test instances from the canonical manifest (default: 48)",
+    )
     parser.add_argument(
         "--repetitions",
         type=int,

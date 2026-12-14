@@ -722,6 +722,14 @@ The final LLaMEA results are merged under `results/final-llm/merged`.
 if the requested nodes are busy, Slurm leaves the job pending until the
 allocation is available.
 
+The final GE and LLaMEA comparisons use the same dataset contract: both
+searches use the 100-instance training split (`configs/train-100-ge.json` and
+`configs/llamea/cluster-100-experiment.json`), and both final-evaluation
+builders default to all 48 instances in `data/mqap/test-manifest.json`. They
+also share the canonical 31 repetitions (seeds `0..30`) and MOEA profile.
+Smoke configurations are intentionally separate and use only their explicit
+small subsets.
+
 #### 4. Smoke end-to-end: search, final evaluation and reports
 
 Smoke configurations are separate from the global experiments and do not

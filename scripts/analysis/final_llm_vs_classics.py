@@ -15,7 +15,7 @@ config next to the run so the evaluation can be reproduced with:
 
 Usage:
     python scripts/analysis/final_llm_vs_classics.py <llm_run_dir> \
-        [--instances 46] [--repetitions 31] [--workers 0]
+        [--instances 48] [--repetitions 31] [--workers 0]
 """
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ def main() -> None:
     parser.add_argument(
         "--instances",
         type=int,
-        default=46,
-        help="test instances of the reserved split (canonical default: 46)",
+        default=48,
+        help="all 48 test instances of the reserved split (canonical default: 48)",
     )
     parser.add_argument(
         "--repetitions",
