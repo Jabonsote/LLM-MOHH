@@ -165,8 +165,9 @@ bash deploy/slurm/submit-pipeline.sh ge
 bash deploy/slurm/submit-pipeline.sh llm
 ```
 
-The defaults are `GE_NODES=2`, `GE_TASKS_PER_NODE=52`, `LLM_NODES=2` and
-`LLM_TASKS_PER_NODE=52`. Values greater than one for `GE_REPLICAS` or
+The defaults are `GE_NODES=2`, `GE_TASKS_PER_NODE=52`, `LLM_NODES=2`,
+`LLM_TASKS_PER_NODE=52` and `SHARDS=2` for the final evaluation. Values
+greater than one for `GE_REPLICAS` or
 `LLM_REPLICAS` are rejected because they would be independent experiments,
 not acceleration. Slurm may still leave a job pending because of QOS limits.
 

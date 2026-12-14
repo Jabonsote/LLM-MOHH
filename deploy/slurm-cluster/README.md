@@ -6,7 +6,8 @@ Ejecución en cluster (SLURM) para GE y evaluación final con uso de varios nodo
 | Script | Rol |
 | --- | --- |
 | `ge-node.slrm` | Array job: una réplica GE independiente por tarea, en su propio nodo (`MOHH_SEED = SEED_BASE + id de tarea`) |
-| `ge-multinode.slrm` | UNA corrida GE distribuida sobre N nodos (experimental; ver abajo) |
+| `ge-multinode.slrm` | UNA corrida GE distribuida sobre N nodos: un coordinador y workers de evaluación |
+| `llamea-multinode.slrm` | UNA corrida LLaMEA distribuida: un coordinador GPU/vLLM y workers de evaluación |
 | `submit-ge.sh` | Lanzador GE: calcula el job desde el cluster, registra el `sbatch` exacto, `DRY_RUN=1` |
 | `final-multinode.slrm` | UNA evaluación final sobre N nodos (un shard por nodo), merge opcional |
 | `submit-final.sh` | Lanzador evaluación final, `DRY_RUN=1`, `status` |
@@ -72,19 +73,32 @@ CONFIG=configs/train-100-ge.json OUTPUT=results/ge-replicas SEED_BASE=0 \
   bash deploy/slurm-cluster/submit-ge.sh replica 6 12
 ```
 
-### B) GE distribuido sobre varios nodos (experimental)
+### B) GE distribuido sobre varios nodos (una sola corrida)
 
 ```bash
 # Ver comandos sin enviar
-DRY_RUN=1 bash deploy/slurm-cluster/submit-ge.sh ge 4 2
+DRY_RUN=1 bash deploy/slurm-cluster/submit-ge.sh ge 2
 
-# Enviar: 4 nodos, 1 réplica
-bash deploy/slurm-cluster/submit-ge.sh ge 4 1
+# Enviar: 2 nodos, una sola trayectoria científica
+bash deploy/slurm-cluster/submit-ge.sh ge 2
 ```
 
-Requiere el backend experimental `src/mohh/cluster/experimental/distributed` en el checkout compartido (mismo árbol en todos los nodos). Si no está, el job falla con un mensaje claro (`mohh.cluster.experimental.distributed.worker` no disponible).
+El proceso rank 0 conserva la búsqueda GE, el archivo histórico y el ranking.
+Los demás procesos solo consumen las colas de evaluaciones por generación.
+El checkout compartido debe contener `src/mohh/cluster/experimental/distributed`.
 
-### C) Evaluación final (tras tener artefactos de operadores)
+### C) Búsqueda LLaMEA distribuida
+
+```bash
+DRY_RUN=1 bash deploy/slurm/submit-pipeline.sh llm
+FINAL_EVAL=0 bash deploy/slurm/submit-pipeline.sh llm
+```
+
+Es una sola corrida LLaMEA en dos nodos GPU: un único servidor vLLM y un
+único proceso de búsqueda; las evaluaciones de cada operador se reparten en
+la cola compartida. `LLM_REPLICAS` debe permanecer en `1`.
+
+### D) Evaluación final (tras tener artefactos de operadores)
 
 ```bash
 CONFIG=results/final-eval/final.json OUTPUT=results/final-eval \
@@ -129,7 +143,11 @@ No hay números fijos en el código: los scripts leen la asignación SLURM.
 - GE distribuido (`ge-multinode.slrm`): `-c` = `SLURM_CPUS_PER_TASK`, 1 tarea = 1 proceso; workers = tareas − 1 coordinador. Nada hardcodeado.
 - Evaluación final multinodo (`final-multinode.slrm`): 1 shard por nodo, `srun --ntasks=N --ntasks-per-node=1`, `MOHH_WORKERS = SLURM_CPUS_PER_TASK` (núcleos del nodo). Escalas con `NODES` (y la partición disponible).
 
-En la práctica: una corrida GE serial entre generaciones no se reparte entre nodos en el flujo estándar; el paralelismo es **dentro** del nodo (procesos) y **entre réplicas** (array/nodos). El modo multinodo experimental es para el backend distribuido de evaluación GE cuando esté habilitado.
+En la práctica, una corrida GE o LLaMEA conserva un solo proceso de búsqueda
+entre generaciones; el paralelismo multinodo se aplica a las evaluaciones
+independientes de cada generación/iteración. Las réplicas independientes solo
+existen en el modo explícito `replica`, fuera del launcher científico
+predeterminado.
 
 ## Logs y resultados
 
