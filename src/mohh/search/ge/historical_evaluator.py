@@ -107,6 +107,16 @@ class HistoricalPermutationEvaluator:
         """Latest immutable ranking for the active cohort."""
         return self._ranking
 
+    def rank_all_candidates(self) -> RankingSnapshot:
+        """Return the current ranking for every cached candidate.
+
+        This is deliberately non-mutating: reporting archives may inspect the
+        complete historical ranking without changing the active evolutionary
+        cohort or the fitness values used by replacement.
+        """
+        candidate_ids = tuple(self._caches.genomes)
+        return rank_active_cohort(self._ledger, self._caches.genomes, candidate_ids)
+
     @property
     def candidate_instance_results(
         self,

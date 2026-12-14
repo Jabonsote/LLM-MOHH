@@ -16,6 +16,7 @@ from mohh.experiments.ge_artifacts import (
     publish_run,
     record_failure,
 )
+from mohh.experiments.ge_external_archive import GEExternalArchive
 from mohh.experiments.ge_result_payload import result_payload
 from mohh.experiments.ge_resume_output import prepare_resume_output
 from mohh.experiments.ge_resume_state import (
@@ -24,6 +25,8 @@ from mohh.experiments.ge_resume_state import (
 )
 from mohh.infrastructure.checkpoints import CheckpointIdentity
 from mohh.operators.primitives import default_primitive_registry
+from mohh.search.ge.core import Individual
+from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
 
 
 def resume_ge_run(source: Path, output: Path) -> GESearchExperimentResult:
@@ -51,6 +54,27 @@ def _resume_search(
     identity: CheckpointIdentity,
 ) -> tuple[GESearchExperimentResult, tuple[int, str]]:
     checkpoints: list[tuple[int, str]] = []
+    archive = GEExternalArchive(
+        output / "archive",
+        size=15,
+        seed=run.config.seed,
+        generations=run.config.search.generations,
+    )
+
+    def observe_cohort(
+        generation: int,
+        cohort: tuple[Individual, ...],
+        evaluator: HistoricalPermutationEvaluator,
+    ) -> None:
+        archive.update(
+            generation,
+            cohort,
+            evaluator.rank_all_candidates(),
+            evaluator.candidate_instance_results,
+            evaluator.objective_evaluations,
+            context,
+        )
+
     try:
         result = resume_configured_ge(
             run.grammar,
@@ -65,6 +89,7 @@ def _resume_search(
             on_generation=lambda item: checkpoints.append(
                 publish_checkpoint(output, identity, item)
             ),
+            on_cohort=observe_cohort,
         )
     except Exception as error:
         record_failure(output, "resume", error)

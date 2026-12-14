@@ -5,7 +5,7 @@ from collections.abc import Callable
 import numpy as np
 
 from mohh.grammar import Grammar, fingerprint_grammar
-from mohh.search.ge.contracts import Evaluator, GenerationObserver
+from mohh.search.ge.contracts import CohortObserver, Evaluator, GenerationObserver
 from mohh.search.ge.core import Individual, initialize, replace
 from mohh.search.ge.fitness import _evaluate, _objective_evaluations
 from mohh.search.ge.generation_snapshot import _generation_snapshot
@@ -20,6 +20,7 @@ def run_ge(
     seed: int,
     evaluate: Evaluator,
     on_generation: GenerationObserver | None = None,
+    on_cohort: CohortObserver | None = None,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> GESearchResult:
     """Run GE using an injected evaluator and lower fitness as better."""
@@ -37,6 +38,8 @@ def run_ge(
         variation_profile=config.variation_profile,
     )
     population, evaluations = _evaluate(population, evaluate)
+    if on_cohort is not None:
+        on_cohort(0, population)
     if on_generation is not None:
         on_generation(
             _generation_snapshot(
@@ -61,6 +64,7 @@ def run_ge(
         rng,
         evaluate,
         on_generation,
+        on_cohort,
         seed,
         candidate_validator,
     )
@@ -81,6 +85,7 @@ def _continue_ge(
     rng: np.random.Generator,
     evaluate: Evaluator,
     on_generation: GenerationObserver | None,
+    on_cohort: CohortObserver | None,
     seed: int,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None,
 ) -> GESearchResult:
@@ -102,10 +107,13 @@ def _continue_ge(
         )
         evaluated_parents = evaluated_cohort[: len(population)]
         evaluated_children = evaluated_cohort[len(population) :]
+        if on_cohort is not None:
+            on_cohort(generation + 1, evaluated_cohort)
         population = replace(
             evaluated_parents,
             evaluated_children,
             elite_size=config.effective_elite_size(),
+            survival_strategy=config.effective_survival_strategy(),
         )
         evaluations += evaluated_count
         if on_generation is not None:

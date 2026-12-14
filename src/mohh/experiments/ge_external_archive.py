@@ -1,0 +1,200 @@
+"""Independent, immutable reporting archive for GE search runs.
+
+The archive is deliberately outside the evolutionary state.  It records all
+observed candidates and publishes a top-k view after each ranked cohort, but
+it is never consulted by parent selection, replacement, or resume.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from mohh.core.storage import write_new_text
+from mohh.evaluation import EvaluationContext
+from mohh.evaluation.contracts import CandidateInstanceResult
+from mohh.ranking import RankingSnapshot
+from mohh.search.ge.core import Individual
+
+
+class GEExternalArchive:
+    """Persist every observed candidate and immutable top-k snapshots."""
+
+    def __init__(
+        self,
+        directory: Path,
+        *,
+        size: int = 15,
+        seed: int,
+        generations: int,
+    ) -> None:
+        if type(size) is not int or size < 1:
+            raise ValueError("archive size must be positive")
+        if type(seed) is not int or seed < 0:
+            raise ValueError("archive seed must be non-negative")
+        if type(generations) is not int or generations < 0:
+            raise ValueError("archive generations must be non-negative")
+        self.directory = directory
+        self.size = size
+        self.seed = seed
+        self.generations = generations
+        (directory / "records").mkdir(parents=True, exist_ok=True)
+        self._recorded: set[str] = set()
+
+    def update(
+        self,
+        generation: int,
+        cohort: tuple[Individual, ...],
+        ranking: RankingSnapshot,
+        instance_results: Mapping[str, Mapping[str, CandidateInstanceResult]],
+        objective_evaluations: int,
+        context: EvaluationContext,
+    ) -> None:
+        """Record the cohort, then publish the current global top-k view."""
+        if generation < 0 or generation > self.generations:
+            raise ValueError("archive generation is outside the configured budget")
+        if type(objective_evaluations) is not int or objective_evaluations < 0:
+            raise ValueError("objective evaluations must be non-negative")
+        for individual in cohort:
+            if individual.candidate_id not in ranking.fitness:
+                raise ValueError("archive cohort is missing ranking values")
+            self._record_candidate(
+                generation,
+                individual,
+                ranking,
+                instance_results,
+                objective_evaluations,
+                context,
+            )
+
+        ordered = sorted(
+            ranking.candidate_ids,
+            key=lambda candidate_id: (
+                ranking.fitness[candidate_id],
+                candidate_id,
+            ),
+        )[: self.size]
+        payload = {
+            "schema": "ge-external-archive-1",
+            "generation": generation,
+            "seed": self.seed,
+            "configured_generations": self.generations,
+            "archive_size": self.size,
+            "ranking_indicator": ranking.indicator,
+            "ranking_snapshot_id": ranking.snapshot_id,
+            "evaluation_context": _context_payload(context),
+            "objective_evaluations": objective_evaluations,
+            "candidate_ids": ordered,
+            "entries": [
+                {
+                    "candidate_id": candidate_id,
+                    "fitness": ranking.fitness[candidate_id],
+                    "rank": ranking.ranks[candidate_id],
+                    "indicator_value": ranking.indicator_values[candidate_id],
+                    "instance_indicator_values": {
+                        instance: values[candidate_id]
+                        for instance, values in (
+                            ranking.instance_indicator_values.items()
+                        )
+                        if candidate_id in values
+                    },
+                    "instance_ranks": {
+                        instance: values[candidate_id]
+                        for instance, values in ranking.instance_ranks.items()
+                        if candidate_id in values
+                    },
+                }
+                for candidate_id in ordered
+            ],
+        }
+        path = self.directory / f"generation-{generation:04d}-top{self.size}.json"
+        write_new_text(path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
+        if generation == self.generations:
+            write_new_text(
+                self.directory / f"final-top{self.size}.json",
+                json.dumps(payload, indent=2, allow_nan=False) + "\n",
+            )
+
+    def _record_candidate(
+        self,
+        generation: int,
+        individual: Individual,
+        ranking: RankingSnapshot,
+        instance_results: Mapping[str, Mapping[str, CandidateInstanceResult]],
+        objective_evaluations: int,
+        context: EvaluationContext,
+    ) -> None:
+        candidate_id = individual.candidate_id
+        if candidate_id in self._recorded:
+            return
+        mapping = individual.mapping
+        payload: dict[str, Any] = {
+            "schema": "ge-external-archive-record-1",
+            "candidate_id": candidate_id,
+            "generation_seen": generation,
+            "seed": self.seed,
+            "source": "initial" if candidate_id.startswith("initial:") else "offspring",
+            "genome": list(individual.genome),
+            "phenotype": list(mapping.phenotype or ()),
+            "mapping": {
+                "used_codons": mapping.used_codons,
+                "codon_cursor": mapping.codon_cursor,
+                "unique_codon_positions_used": list(
+                    mapping.unique_codon_positions_used
+                ),
+                "expansions": mapping.expansions,
+                "nodes": mapping.nodes,
+                "wraps": mapping.wraps,
+                "depth": mapping.depth,
+                "invalid": mapping.invalid,
+                "failure_reason": mapping.failure_reason,
+            },
+            "fitness": ranking.fitness[candidate_id],
+            "rank": ranking.ranks[candidate_id],
+            "ranking_indicator": ranking.indicator,
+            "indicator_value": ranking.indicator_values[candidate_id],
+            "evaluation_context": _context_payload(context),
+            "objective_evaluations_at_observation": objective_evaluations,
+            "per_instance": {
+                instance: {
+                    "indicator_value": ranking.instance_indicator_values[instance][
+                        candidate_id
+                    ],
+                    "rank": ranking.instance_ranks[instance][candidate_id],
+                    "archive_id": ranking.instance_archive_ids[instance],
+                    "nadir": ranking.instance_nadirs[instance].tolist(),
+                    "solutions": _instance_solution_metadata(
+                        instance_results.get(candidate_id, {}).get(instance)
+                    ),
+                }
+                for instance in context.instance_ids
+            },
+        }
+        path = self.directory / "records" / f"{candidate_id}.json"
+        write_new_text(path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
+        self._recorded.add(candidate_id)
+
+
+def _context_payload(context: EvaluationContext) -> dict[str, Any]:
+    return {
+        "context_id": context.context_id,
+        "instance_ids": list(context.instance_ids),
+        "moea_id": context.moea_id,
+        "seed": context.seed,
+        "budget_id": context.budget_id,
+    }
+
+
+def _instance_solution_metadata(
+    result: CandidateInstanceResult | None,
+) -> dict[str, int] | None:
+    if result is None:
+        return None
+    return {
+        "solutions": int(result.solutions.shape[0]),
+        "weak_non_dominated": int(result.weak_non_dominated),
+        "unique_solutions": int(result.unique_solutions),
+        "strong_non_dominated": int(result.strong_non_dominated),
+    }

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -147,13 +148,19 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
         if tracker is None:
             tracker = CostTracker(directory)
             _GE_COSTS[key] = tracker
-        evaluations = int(getattr(snapshot, "evaluations", 0) or 0)
+        cohort_entries = int(getattr(snapshot, "evaluations", 0) or 0)
+        state = getattr(snapshot, "evaluation_state", None)
+        evaluations = (
+            int(state.get("evaluation_count", 0))
+            if isinstance(state, Mapping)
+            else cohort_entries
+        )
         population = getattr(snapshot, "population", ()) or ()
         best_id = getattr(population[0], "candidate_id", "") if population else ""
         tracker.record(
             int(snapshot.generation),
             objective_evaluations=evaluations,
-            note=f"best={best_id}",
+            note=f"best={best_id} cohort_entries={cohort_entries}",
         )
         tracker.write_summary()
         target = getattr(getattr(snapshot, "search_config", None), "generations", None)
@@ -167,6 +174,7 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
             target=target,
             phase=phase,
             evaluations=evaluations,
+            cohort_entries=cohort_entries,
             population=len(population),
             best=best_id or "-",
         )

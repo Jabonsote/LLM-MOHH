@@ -8,6 +8,7 @@ from mohh.search.ge.models import GEGenerationSnapshot
 
 Evaluator = Callable[[tuple[Individual, ...]], tuple[float, ...]]
 GenerationObserver = Callable[[GEGenerationSnapshot], None]
+CohortObserver = Callable[[int, tuple[Individual, ...]], None]
 
 
 @runtime_checkable

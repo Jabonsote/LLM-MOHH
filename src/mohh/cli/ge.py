@@ -23,6 +23,7 @@ from mohh.experiments.ge_artifacts import (
     record_failure,
 )
 from mohh.experiments.ge_configuration import load_ge_configuration
+from mohh.experiments.ge_external_archive import GEExternalArchive
 from mohh.experiments.ge_result_payload import result_payload
 from mohh.experiments.ge_resume import resume_ge_run
 from mohh.experiments.ge_verification import verify_run
@@ -30,6 +31,8 @@ from mohh.grammar import Grammar
 from mohh.infrastructure.checkpoints import CheckpointIdentity
 from mohh.operators.primitives import default_primitive_registry
 from mohh.problems.contracts import Problem
+from mohh.search.ge.core import Individual
+from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
 
 
 def run_ge_command(args: argparse.Namespace) -> None:
@@ -93,6 +96,27 @@ def _run_search(
         config.seed,
         moea_budget_id(config.moea),
     )
+    archive = GEExternalArchive(
+        output / "archive",
+        size=15,
+        seed=config.seed,
+        generations=config.search.generations,
+    )
+
+    def observe_cohort(
+        generation: int,
+        cohort: tuple[Individual, ...],
+        evaluator: HistoricalPermutationEvaluator,
+    ) -> None:
+        archive.update(
+            generation,
+            cohort,
+            evaluator.rank_all_candidates(),
+            evaluator.candidate_instance_results,
+            evaluator.objective_evaluations,
+            context,
+        )
+
     result = run_configured_ge(
         grammar,
         config.search,
@@ -106,6 +130,7 @@ def _run_search(
             publish_checkpoint(output, identity, snap)
         ),
         on_candidate=make_candidate_observer(output),
+        on_cohort=observe_cohort,
     )
     return result, checkpoints[-1]
 

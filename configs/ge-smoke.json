@@ -6,6 +6,7 @@
     "generations": 2,
     "tournament_size": 2,
     "offspring_size": 2,
+    "survival_strategy": "mu_plus_lambda",
     "crossover_probability": 1.0,
     "mutation_probability": 0.05,
     "codon_values": 256,

@@ -166,6 +166,7 @@ Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
 | `population_size` | 50 | `moea/profile.py` |
 | `generations` | 30 | `moea/profile.py` |
 | `offspring_size` | 50 | `moea/profile.py` |
+| `survival_strategy` | `mu_plus_lambda` | `search/ge/configuration.py` |
 | `elite_size` | 0 | `search/ge/configuration.py` |
 | `genome_length` | 16 | `search/ge/configuration.py` |
 | `tournament_size` | 2 | `search/ge/configuration.py` |
@@ -195,11 +196,23 @@ protected-parent elitism:
 ```
 
 Every generation boundary therefore contains exactly 50 individuals, while
-each subsequent generation evaluates 100 candidates. ``elite_size = 0`` records
-this policy explicitly. The ``Best``, ``Middle`` and ``Worst`` artifacts remain
-available as representatives of the published population; they are not
-protected parents. A nonzero ``elite_size`` remains available only for
-controlled compatibility experiments.
+each subsequent generation evaluates a 100-entry cohort. The cache reuses the
+50 parents, so only 50 new scientific candidate evaluations are required per
+generation. ``elite_size = 0`` records this policy explicitly. The
+``Best``, ``Middle`` and ``Worst`` artifacts remain available as representatives
+of the published population; they are not protected parents. Set
+``survival_strategy = "protected_elitism"`` and a positive ``elite_size`` only
+for controlled compatibility experiments. For a comma-strategy ``(mu, lambda)``
+generation, select ``survival_strategy = "lambda_only"`` and configure
+``offspring_size >= population_size``. These policies are validated in the
+configuration and can be changed without modifying the evolutionary loop.
+
+Each run publishes an independent archive under `archive/`: immutable
+candidate records are stored in `archive/records/`, and global top-15 views are
+written as `generation-XXXX-top15.json` plus `final-top15.json`. The archive
+uses the same historical indicator context and includes candidates discarded
+from the GE population; it never feeds candidates back into evolution or
+resume.
 
 ### 4.2 LLaMEA
 

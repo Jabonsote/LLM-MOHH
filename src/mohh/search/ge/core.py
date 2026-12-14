@@ -112,21 +112,37 @@ def replace(
     children: tuple[Individual, ...],
     *,
     elite_size: int = 0,
+    survival_strategy: str | None = None,
 ) -> tuple[Individual, ...]:
-    """Survival: the best ``elite_size`` parents are kept unconditionally.
+    """Apply a configurable survival policy and return exactly ``mu`` parents.
 
-    With protected elitism, the candidate pool is the elite plus the offspring
-    and is truncated back to the parent population size. With
-    ``elite_size=0``, the complete parent-plus-offspring cohort is ranked and
-    truncated, which is the plain ``(mu + lambda)`` policy.
+    ``mu_plus_lambda`` ranks the complete parent-plus-offspring cohort and
+    truncates it to ``mu``. ``lambda_only`` ranks offspring only and requires
+    at least ``mu`` offspring. ``protected_elitism`` first protects the best
+    ``elite_size`` parents, then ranks the protected parents plus offspring.
+    An omitted strategy preserves the direct-call API: a positive elite size
+    selects protected elitism.
     """
-    if len(children) > len(parents):
-        raise ValueError("children cannot exceed parent population size")
     if not 0 <= elite_size <= len(parents):
         raise ValueError("elite size must fit the parent population")
+    selected_strategy = survival_strategy or (
+        "protected_elitism" if elite_size else "mu_plus_lambda"
+    )
+    if selected_strategy not in {
+        "mu_plus_lambda",
+        "lambda_only",
+        "protected_elitism",
+    }:
+        raise ValueError("unsupported GE survival strategy")
     ranked_parents = sorted(parents, key=_fitness_key)
-    if elite_size:
+    if selected_strategy == "protected_elitism":
+        if elite_size == 0:
+            raise ValueError("protected elitism requires a positive elite size")
         candidate_pool = (*ranked_parents[:elite_size], *children)
+    elif selected_strategy == "lambda_only":
+        if len(children) < len(parents):
+            raise ValueError("lambda_only requires at least mu offspring")
+        candidate_pool = children
     else:
         candidate_pool = (*parents, *children)
     ranked = sorted(candidate_pool, key=_fitness_key)

@@ -7,6 +7,9 @@ from mohh.grammar import Grammar, MappingResult, map_genome, map_genome_morales
 from mohh.moea.profile import GE_GENERATIONS, GE_OFFSPRING_SIZE, GE_POPULATION_SIZE
 
 VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
+SURVIVAL_STRATEGIES = frozenset(
+    {"mu_plus_lambda", "lambda_only", "protected_elitism"}
+)
 
 MORALES_VARIATION_PROFILE = "morales-operator-distributions-v1"
 # Morales production mapping limits: no wraps, depth 90 (see mapping_morales).
@@ -51,6 +54,7 @@ class GESearchConfig:
     tournament_size: int = 3
     offspring_size: int = GE_OFFSPRING_SIZE
     elite_size: int | None = None
+    survival_strategy: str | None = None
     crossover_probability: float = 1.0
     mutation_probability: float = 0.01
     codon_values: int = 256
@@ -69,6 +73,12 @@ class GESearchConfig:
         if self.elite_size is not None:
             return self.elite_size
         return 0
+
+    def effective_survival_strategy(self) -> str:
+        """Return the survival policy used by the evolutionary loop."""
+        if self.survival_strategy is not None:
+            return self.survival_strategy
+        return "protected_elitism" if self.elite_size else "mu_plus_lambda"
 
     def effective_representative_size(self) -> int:
         """Return the population slice used for Best/Middle/Worst artifacts."""
@@ -89,7 +99,7 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         raise ValueError("generations must be positive")
     if (
         type(config.offspring_size) is not int
-        or not 1 <= config.offspring_size <= config.population_size
+        or config.offspring_size < 1
     ):
         raise ValueError("offspring size must fit the population")
     if config.elite_size is not None and (
@@ -132,3 +142,13 @@ def _validate_probabilities(config: GESearchConfig) -> None:
 def _validate_selection(config: GESearchConfig) -> None:
     if type(config.tournament_size) is not int or config.tournament_size < 1:
         raise ValueError("tournament size must be a positive integer")
+    if config.survival_strategy is not None and (
+        config.survival_strategy not in SURVIVAL_STRATEGIES
+    ):
+        raise ValueError("GE survival strategy is unsupported")
+    if config.effective_survival_strategy() == "lambda_only" and (
+        config.offspring_size < config.population_size
+    ):
+        raise ValueError(
+            "lambda_only requires offspring_size to be at least population_size"
+        )

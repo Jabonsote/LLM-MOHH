@@ -6,6 +6,7 @@ from collections.abc import Callable
 from mohh.grammar import Grammar, fingerprint_grammar
 from mohh.search.ge.configuration import map_genome_for_profile
 from mohh.search.ge.contracts import (
+    CohortObserver,
     Evaluator,
     GenerationObserver,
 )
@@ -23,6 +24,7 @@ def resume_ge(
     seed: int,
     evaluate: Evaluator,
     on_generation: GenerationObserver | None = None,
+    on_cohort: CohortObserver | None = None,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> GESearchResult:
     """Resume GE from a validated generation snapshot."""
@@ -55,6 +57,7 @@ def resume_ge(
         rng,
         evaluate,
         on_generation,
+        on_cohort,
         seed,
         candidate_validator,
     )
@@ -115,5 +118,6 @@ def _dynamics(config: GESearchConfig) -> tuple[int | float | bool | str, ...]:
         config.codon_values,
         config.rejection_attempt_factor,
         config.reject_duplicate_phenotypes,
+        config.survival_strategy,
         config.variation_profile,
     )

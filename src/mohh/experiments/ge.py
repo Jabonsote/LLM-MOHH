@@ -28,6 +28,8 @@ from mohh.search.ge import (
     run_ge,
 )
 from mohh.search.ge.candidate_validation import is_functionally_valid
+from mohh.search.ge.core import Individual
+from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
 
 
 def run_configured_ge(
@@ -45,6 +47,10 @@ def run_configured_ge(
     search_split: str | None = None,
     repetition: int | None = None,
     on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
+    on_cohort: Callable[
+        [int, tuple[Individual, ...], HistoricalPermutationEvaluator], None
+    ]
+    | None = None,
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
         | None = None,
 ) -> GESearchExperimentResult:
@@ -69,6 +75,11 @@ def run_configured_ge(
         seed=seed,
         evaluate=evaluator,
         on_generation=on_generation,
+        on_cohort=(
+            (lambda generation, cohort: on_cohort(generation, cohort, evaluator))
+            if on_cohort is not None
+            else None
+        ),
         candidate_validator=lambda phenotype: is_functionally_valid(
             phenotype, primitives
         ),
@@ -92,6 +103,10 @@ def resume_configured_ge(
     search_split: str | None = None,
     repetition: int | None = None,
     on_generation: Callable[[GEGenerationSnapshot], None] | None = None,
+    on_cohort: Callable[
+        [int, tuple[Individual, ...], HistoricalPermutationEvaluator], None
+    ]
+    | None = None,
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
         | None = None,
 ) -> GESearchExperimentResult:
@@ -117,6 +132,11 @@ def resume_configured_ge(
         seed=seed,
         evaluate=evaluator,
         on_generation=on_generation,
+        on_cohort=(
+            (lambda generation, cohort: on_cohort(generation, cohort, evaluator))
+            if on_cohort is not None
+            else None
+        ),
         candidate_validator=lambda phenotype: is_functionally_valid(
             phenotype, primitives
         ),
