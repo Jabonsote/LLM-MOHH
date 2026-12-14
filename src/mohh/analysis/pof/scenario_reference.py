@@ -70,10 +70,12 @@ def _rescope_group(
         return
     reference, filtered = shared
     for index, pof in zip(indices, group_pofs, strict=True):
+        hv = compute_hv(_front_points(pof, filtered), reference=reference)
         rescoped[index] = replace(
             results[index],
-            hv=compute_hv(_front_points(pof, filtered), reference=reference),
+            hv=hv,
             hv_reference=reference,
+            indicator_values={**results[index].indicator_values, "HV": hv},
         )
 
 

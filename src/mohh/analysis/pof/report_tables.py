@@ -10,7 +10,11 @@ from mohh.analysis.pof.io import PofFile
 from mohh.analysis.pof.performance_table import (
     IndicatorRun,
     PerformanceTable,
+    global_rank_summary,
     performance_table,
+    render_global_rank_json,
+    render_global_rank_markdown,
+    write_critical_difference_plot,
 )
 from mohh.analysis.pof.performance_table import (
     render_csv as render_performance_csv,
@@ -54,10 +58,8 @@ def runs_from_indicator_values(
             metadata.configuration_id,
         )
         order = _run_order(metadata.run_id, len(grouped[key]["HV"]))
-        grouped[key]["HV"].append((metadata.run_id, order, float(result.hv)))
-        grouped[key]["Riesz"].append(
-            (metadata.run_id, order, float(result.riesz_energy))
-        )
+        for indicator, value in result.indicator_values.items():
+            grouped[key][indicator].append((metadata.run_id, order, float(value)))
 
     runs: list[IndicatorRun] = []
     for (
@@ -68,7 +70,7 @@ def runs_from_indicator_values(
         candidate,
         configuration,
     ), indicators in grouped.items():
-        for indicator in ("HV", "Riesz"):
+        for indicator in sorted(indicators):
             values = sorted(indicators[indicator], key=lambda item: (item[1], item[0]))
             runs.append(
                 IndicatorRun(
@@ -114,7 +116,7 @@ def build_performance_tables(
         results = rescope_hv(pofs, results)
     runs = runs_from_indicator_values(pofs, results)
     tables = {}
-    for indicator in ("HV", "Riesz"):
+    for indicator in sorted({run.indicador for run in runs}):
         subset = [run for run in runs if run.indicador == indicator]
         if subset:
             tables[indicator] = performance_table(subset, indicator)
@@ -169,8 +171,72 @@ def write_performance_tables(
     return written
 
 
+def write_global_rank_reports(
+    resultados: list[IndicatorRun],
+    directory: str | Path,
+    *,
+    alpha: float = 0.05,
+) -> dict[str, dict[str, Path]]:
+    """Write JSON, Markdown and CD-plot reports per indicator and scope."""
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    written: dict[str, dict[str, Path]] = {}
+    scopes = sorted(
+        {(item.candidate_id, item.configuration_id) for item in resultados}
+    )
+    for candidate, configuration in scopes:
+        scoped = [
+            item
+            for item in resultados
+            if item.candidate_id == candidate
+            and item.configuration_id == configuration
+        ]
+        suffix = ""
+        if len(scopes) > 1:
+            suffix = (
+                f"-{_artifact_component(candidate)}"
+                f"-{_artifact_component(configuration)}"
+            )
+        for indicator in sorted({item.indicador for item in scoped}):
+            try:
+                summary = global_rank_summary(
+                    scoped,
+                    indicator,
+                    alpha=alpha,
+                    candidate_id=candidate,
+                    configuration_id=configuration,
+                )
+            except ValueError:
+                continue
+            stem = f"{indicator.lower()}-global-ranks{suffix}"
+            paths = {
+                "json": root / f"{stem}.json",
+                "markdown": root / f"{stem}.md",
+                "plot": root / f"{stem}-cd.png",
+            }
+            paths["json"].write_text(
+                render_global_rank_json(summary), encoding="utf-8"
+            )
+            paths["markdown"].write_text(
+                render_global_rank_markdown(summary), encoding="utf-8"
+            )
+            write_critical_difference_plot(summary, paths["plot"])
+            written[f"{indicator}:{candidate}:{configuration}"] = paths
+    return written
+
+
+def _artifact_component(value: str) -> str:
+    """Return a safe filename component for a candidate/configuration id."""
+    safe = "".join(
+        character if character.isalnum() or character in "._-" else "-"
+        for character in value
+    )
+    return safe or "default"
+
+
 __all__ = [
     "build_performance_tables",
     "runs_from_indicator_values",
     "write_performance_tables",
+    "write_global_rank_reports",
 ]

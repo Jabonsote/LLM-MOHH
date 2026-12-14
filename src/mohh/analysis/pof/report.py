@@ -12,6 +12,7 @@ from mohh.analysis.pof.ordering import pof_order_key
 from mohh.analysis.pof.report_tables import (  # noqa: F401 - re-exported
     build_performance_tables,
     runs_from_indicator_values,
+    write_global_rank_reports,
     write_performance_tables,
 )
 from mohh.analysis.pof.scenario_reference import rescope_hv
@@ -115,6 +116,7 @@ __all__ = [
     "build_performance_tables",
     "runs_from_indicator_values",
     "write_csv",
+    "write_global_rank_reports",
     "write_markdown",
     "write_performance_tables",
 ]

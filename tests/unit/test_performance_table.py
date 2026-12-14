@@ -21,6 +21,7 @@ from mohh.analysis.pof.performance_table import (
 from mohh.analysis.pof.report import (
     build_performance_tables,
     runs_from_indicator_values,
+    write_global_rank_reports,
 )
 from mohh.core.pof_format import PofMetadata
 
@@ -222,3 +223,37 @@ def test_runs_and_tables_keep_candidate_configuration_scopes_separate() -> None:
         ("candidate-a", "config-a"),
         ("candidate-b", "config-b"),
     }
+
+
+def test_indicator_result_keeps_future_indicators_in_generic_mapping() -> None:
+    result = IndicatorResult(
+        hv=0.8,
+        riesz_energy=2.0,
+        n_points=2,
+        n_obj=2,
+        indicator_values={"Novel": 1.25},
+    )
+
+    assert dict(result.indicator_values) == {"HV": 0.8, "Riesz": 2.0, "Novel": 1.25}
+
+
+def test_global_rank_reports_are_separate_for_hv_and_riesz(tmp_path: Path) -> None:
+    runs = []
+    for mop, population in (("P1", 10), ("P2", 20)):
+        for moea, hv, riesz in (("A", 0.8, 1.0), ("B", 0.6, 2.0)):
+            runs.extend(
+                (
+                    IndicatorRun(mop, 2, population, moea, "HV", (hv, hv + 0.01)),
+                    IndicatorRun(
+                        mop, 2, population, moea, "Riesz", (riesz, riesz + 0.1)
+                    ),
+                )
+            )
+
+    written = write_global_rank_reports(runs, tmp_path)
+
+    assert set(written) == {"HV::default", "Riesz::default"}
+    assert written["HV::default"]["plot"].name == "hv-global-ranks-cd.png"
+    assert written["Riesz::default"]["plot"].name == "riesz-global-ranks-cd.png"
+    assert written["HV::default"]["plot"].exists()
+    assert written["Riesz::default"]["plot"].exists()

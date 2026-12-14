@@ -402,8 +402,9 @@ MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run fast/final.json \
   --operator-artifact-dir fast/llm/run1/<run-id>
 
 # 3. Indicator tables from the published .pof fronts. This writes the legacy
-#    per-POF CSV/Markdown tables plus, for metadata-carrying POFs, ranked
-#    HV/Riesz performance tables (LaTeX, CSV and Markdown) under performance/.
+#    per-POF CSV/Markdown tables plus, for metadata-carrying POFs, one ranked
+#    table and one global critical-difference report per indicator under
+#    performance/ and global-ranks/ respectively.
 uv run python scripts/analysis/analyze_pofs.py fast/final --out fast/final/analysis
 ```
 
@@ -449,13 +450,26 @@ The final evaluation can be resumed with
   does not alter the scientific RNG state.
 - **Comparative tables**: the port in `analysis/pof/performance_table.py`
   follows `moeas-BenchMarkApp`/`createIndicatorTable.R`: one table per
-  indicator, rows grouped by (MOP, m, N), mean and sample standard deviation
-  per MOEA, rank by mean with ties broken by declaration order, and a
+  indicator, rows grouped by (MOP, m, N, candidate, configuration), mean and
+  sample standard deviation per MOEA, rank by mean with ties broken by
+  declaration order, and a
   one-sided Mann-Whitney U test of the winner against each rival at α = 0.05
   (independent runs, no multiple-testing correction). LaTeX output preserves
   the reference cell marks (`0.5` gray for rank 1, `0.8` for rank 2, `\#` when
   significant) and renders missing cells as `N/A`; CSV and Markdown expose the
   same structured table.
+- **31 repetitions**: all run values remain in one statistical record per
+  indicator and scope; the median POF is only an additional representative
+  artifact. HV and Riesz are selected and reported independently from the same
+  run fronts. A scope is never silently merged with another candidate or
+  evaluation configuration.
+- **Global comparison**: `analyze_pofs.py` writes separate `HV` and `Riesz`
+  global-rank JSON/Markdown reports and critical-difference PNG diagrams.
+  Each report ranks MOEAs per complete `(MOP, m, N)` scenario, then records
+  average ranks, Friedman (when applicable), Nemenyi comparisons and the
+  critical difference. The result record exposes an immutable generic
+  `indicator_values` mapping so adding a catalogued indicator does not require
+  duplicating the grouping or report pipeline.
 
 ## 12. Extending the platform
 

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
+from types import MappingProxyType
+from typing import Mapping, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -26,6 +28,38 @@ class IndicatorResult:
     riesz_s: float = 2.0
     riesz_definition: str = "potential_energy_normalized"
     riesz_bounds: tuple[tuple[float, ...], tuple[float, ...]] | None = None
+    indicator_values: Mapping[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        """Expose named and future indicators through one immutable mapping."""
+        values = {"HV": float(self.hv), "Riesz": float(self.riesz_energy)}
+        for name, value in self.indicator_values.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("indicator names must be non-empty strings")
+            numeric_value = float(value)
+            if name in values and numeric_value != values[name]:
+                raise ValueError(f"indicator_values conflicts with {name}")
+            values[name] = numeric_value
+        object.__setattr__(self, "indicator_values", MappingProxyType(values))
+
+    def __getstate__(self) -> dict[str, object]:
+        """Make the immutable indicator map pickle-compatible."""
+        return {
+            item.name: (
+                dict(self.indicator_values)
+                if item.name == "indicator_values"
+                else getattr(self, item.name)
+            )
+            for item in fields(self)
+        }
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        """Restore the immutable indicator map after unpickling."""
+        for name, value in state.items():
+            if name == "indicator_values":
+                indicator_values = cast(Mapping[str, float], value)
+                value = MappingProxyType(dict(indicator_values))
+            object.__setattr__(self, name, value)
 
 
 def uses_generic_energy(

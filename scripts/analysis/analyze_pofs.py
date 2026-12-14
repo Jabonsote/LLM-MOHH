@@ -22,7 +22,10 @@ from mohh.analysis.pof import (
     build_performance_tables,
     evaluate_front,
     read_pof_directory,
+    rescope_hv,
+    runs_from_indicator_values,
     write_csv,
+    write_global_rank_reports,
     write_markdown,
     write_performance_tables,
 )
@@ -123,11 +126,17 @@ def main() -> None:
     md_path = write_markdown(rows, args.out / "indicators.md")
     performance_tables = build_performance_tables(pofs, results)
     tables_path = write_performance_tables(performance_tables, args.out / "performance")
+    report_results = rescope_hv(pofs, results)
+    runs = runs_from_indicator_values(pofs, report_results)
+    global_rank_paths = write_global_rank_reports(runs, args.out / "global-ranks")
 
     print(f"\nWrote {csv_path}")
     print(f"Wrote {md_path}")
     if performance_tables:
         for indicator, paths in sorted(tables_path.items()):
+            for path in paths.values():
+                print(f"Wrote {path}")
+        for paths in global_rank_paths.values():
             for path in paths.values():
                 print(f"Wrote {path}")
     else:

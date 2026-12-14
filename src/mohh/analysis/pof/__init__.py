@@ -38,7 +38,10 @@ from mohh.analysis.pof.performance_table import (
     average_rank,
     global_rank_summary,
     performance_table,
+    render_global_rank_json,
+    render_global_rank_markdown,
     significance,
+    write_critical_difference_plot,
 )
 from mohh.analysis.pof.performance_table import (
     render_csv as render_performance_csv,
@@ -54,6 +57,7 @@ from mohh.analysis.pof.report import (
     build_performance_tables,
     runs_from_indicator_values,
     write_csv,
+    write_global_rank_reports,
     write_markdown,
     write_performance_tables,
 )
@@ -75,6 +79,8 @@ __all__ = [
     "ScenarioKey",
     "average_rank",
     "global_rank_summary",
+    "render_global_rank_json",
+    "render_global_rank_markdown",
     "build_indicator_table",
     "build_performance_tables",
     "compute_hv",
@@ -98,6 +104,8 @@ __all__ = [
     "shared_hv_reference",
     "significance",
     "write_csv",
+    "write_global_rank_reports",
     "write_markdown",
     "write_performance_tables",
+    "write_critical_difference_plot",
 ]

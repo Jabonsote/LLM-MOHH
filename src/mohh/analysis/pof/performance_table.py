@@ -22,9 +22,11 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import math
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from statistics import mean, stdev
 from typing import Literal, Sequence
 
@@ -648,7 +650,7 @@ def global_rank_summary(
     average_ranks = {
         moea: float(mean(ranks)) for moea, ranks in rank_matrix.items()
     }
-    from scipy.stats import friedmanchisquare, studentized_range  # type: ignore[import-untyped]
+    from scipy.stats import friedmanchisquare, studentized_range
 
     moea_count = len(available)
     if moea_count >= MIN_FRIEDMAN_TREATMENTS:
@@ -699,3 +701,103 @@ def global_rank_summary(
         critical_difference=float(critical_difference),
         nemenyi=nemenyi,
     )
+
+
+def render_global_rank_markdown(summary: GlobalRankSummary) -> str:
+    """Render one indicator's global rank summary for human inspection."""
+    lines = [
+        f"# Global ranks: {summary.indicador}",
+        "",
+        f"- Direction: `{summary.sentido}`",
+        f"- Candidate: `{summary.candidate_id or 'unscoped'}`",
+        f"- Configuration: `{summary.configuration_id}`",
+        f"- Friedman statistic: `{summary.friedman_statistic:.6g}`",
+        f"- Friedman p-value: `{summary.friedman_p_value:.6g}`",
+        f"- Critical difference: `{summary.critical_difference:.6g}`",
+        "",
+        "| MOEA | Average rank |",
+        "|---|---:|",
+    ]
+    lines.extend(
+        f"| {moea} | {summary.average_ranks[moea]:.6f} |"
+        for moea in summary.moeas
+    )
+    lines.extend(
+        ("", "| Pair | Absolute difference | Significant |", "|---|---:|:---:|")
+    )
+    lines.extend(
+        f"| {item.left} vs {item.right} | {item.absolute_difference:.6f} | "
+        f"{'yes' if item.significant else 'no'} |"
+        for item in summary.nemenyi
+    )
+    return "\n".join(lines) + "\n"
+
+
+def render_global_rank_json(summary: GlobalRankSummary) -> str:
+    """Render a stable JSON representation of a global rank summary."""
+    payload = {
+        "indicator": summary.indicador,
+        "direction": summary.sentido,
+        "candidate_id": summary.candidate_id,
+        "configuration_id": summary.configuration_id,
+        "moeas": list(summary.moeas),
+        "scenario_ranks": [
+            {
+                "mop": mop,
+                "m": m,
+                "N": population,
+                "ranks": ranks,
+            }
+            for (mop, m, population), ranks in summary.scenario_ranks
+        ],
+        "average_ranks": summary.average_ranks,
+        "friedman_statistic": summary.friedman_statistic,
+        "friedman_p_value": summary.friedman_p_value,
+        "critical_difference": summary.critical_difference,
+        "nemenyi": [
+            {
+                "left": item.left,
+                "right": item.right,
+                "absolute_difference": item.absolute_difference,
+                "significant": item.significant,
+            }
+            for item in summary.nemenyi
+        ],
+    }
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def write_critical_difference_plot(
+    summary: GlobalRankSummary, path: str | Path
+) -> Path:
+    """Write a compact critical-difference diagram for one indicator."""
+    import matplotlib.pyplot as plt
+
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    ordered = sorted(summary.average_ranks.items(), key=lambda item: (item[1], item[0]))
+    figure, axis = plt.subplots(figsize=(max(6.0, 1.7 * len(ordered)), 3.2))
+    ranks = [rank for _, rank in ordered]
+    axis.scatter(ranks, [0.0] * len(ranks), color="#1f4e79", zorder=3)
+    for index, (moea, rank) in enumerate(ordered):
+        axis.text(rank, 0.08 + (index % 2) * 0.14, moea, ha="center", va="bottom")
+    y = -0.12
+    for comparison in summary.nemenyi:
+        if comparison.significant:
+            continue
+        left = summary.average_ranks[comparison.left]
+        right = summary.average_ranks[comparison.right]
+        axis.plot([left, right], [y, y], color="#777777", linewidth=2.0)
+        y -= 0.06
+    axis.set_title(
+        f"{summary.indicador} critical-difference diagram "
+        f"(CD = {summary.critical_difference:.4g})"
+    )
+    axis.set_xlabel("Average rank (lower is better)")
+    axis.set_yticks([])
+    axis.set_xlim(0.5, max(1.5, len(ordered) + 0.5))
+    axis.grid(axis="x", alpha=0.25)
+    figure.subplots_adjust(left=0.08, right=0.98, bottom=0.25, top=0.78)
+    figure.savefig(destination, dpi=180)
+    plt.close(figure)
+    return destination
