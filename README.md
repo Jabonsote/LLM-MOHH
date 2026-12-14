@@ -202,7 +202,7 @@ generation. ``elite_size = 0`` records this policy explicitly. The
 ``Best``, ``Middle`` and ``Worst`` artifacts remain available as representatives
 of the published population; they are not protected parents. Set
 ``survival_strategy = "protected_elitism"`` and a positive ``elite_size`` only
-for controlled compatibility experiments. For a comma-strategy ``(mu, lambda)``
+for controlled compatibility experiments. For a ``(mu, lambda)`` strategy
 generation, select ``survival_strategy = "lambda_only"`` and configure
 ``offspring_size >= population_size``. These policies are validated in the
 configuration and can be changed without modifying the evolutionary loop.
