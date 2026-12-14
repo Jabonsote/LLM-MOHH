@@ -1,0 +1,74 @@
+{
+  "schema_version": "llamea-experiment-1",
+  "profile": "smoke",
+  "search": {
+    "iterations": 30,
+    "accept_equal": false,
+    "generation_retries": 2,
+    "workers": 0,
+    "diversity": true,
+    "operator_memory": 12,
+    "prior_every": 10,
+    "prompt_history": 8,
+    "summary_every": 10,
+    "prompt_template": "cluster",
+    "operator_policy": "cluster"
+  },
+  "generation": {
+    "provider": "vllm",
+    "model": "openai/gpt-oss-20b",
+    "parameters": {"temperature": 0, "max_tokens": 16384},
+    "max_requests": 200
+  },
+  "instances": [
+    {
+      "id": "KC100-3fl-1rl",
+      "problem": {
+        "name": "mqap",
+        "parameters": {"path": "data/mqap/generated/train/KC100-3fl-1rl.txt"}
+      }
+    },
+    {
+      "id": "KC100-5fl-1un",
+      "problem": {
+        "name": "mqap",
+        "parameters": {"path": "data/mqap/generated/train/KC100-5fl-1un.txt"}
+      }
+    },
+    {
+      "id": "KC11-2fl-1rl",
+      "problem": {
+        "name": "mqap",
+        "parameters": {"path": "data/mqap/generated/train/KC11-2fl-1rl.txt"}
+      }
+    }
+  ],
+  "moea": {
+    "name": "moead",
+    "parameters": {
+      "population_size": 105,
+      "generations": 300,
+      "direction_method": "energy",
+      "neighbors": 10,
+      "prob_neighbor_mating": 0.9,
+      "mutation_enabled": false,
+      "mutation_probability": 0
+    }
+  },
+  "evaluation": {"context_id": "smoke-llamea-3x30", "dataset_split": "train"},
+  "initial_source": "llamea-local/initial.py",
+  "strong_priors": [
+    "llamea-cluster/prior-cx.py",
+    "llamea-cluster/prior-pmx.py",
+    "llamea-cluster/prior-ox.py",
+    "llamea-cluster/prior-pbx.py",
+    "llamea-cluster/prior-uobx.py"
+  ],
+  "seed": 42,
+  "feedback": {"policy": "ranking"},
+  "sandbox": {
+    "max_seconds": 30,
+    "max_output_bytes": 65536,
+    "max_memory_bytes": 268435456
+  }
+}

@@ -74,6 +74,10 @@ SHARD_DIR="${SHARD_DIR:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
 MERGED_OUT="${MERGED_OUT:-}"
+BUILD_FINAL="${BUILD_FINAL:-}"
+SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
+FINAL_INSTANCES="${FINAL_INSTANCES:-}"
+FINAL_REPS="${FINAL_REPS:-}"
 
 [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
 SHARD_DIR="${SHARD_DIR:-$OUTPUT/shards}"
@@ -170,6 +174,27 @@ fi
 NODES="${SLURM_NNODES:-${NODES:-1}}"
 [ "$NODES" -ge 1 ] 2>/dev/null || mohh_die "NODES must be a positive integer (got '$NODES')"
 
+if [ -z "$CONFIG" ] && [ -n "$BUILD_FINAL" ]; then
+    [ -n "$SEARCH_OUTPUT" ] || mohh_die "BUILD_FINAL requires SEARCH_OUTPUT"
+    CONFIG="$OUTPUT/final.json"
+    instances="${FINAL_INSTANCES:-3}"
+    repetitions="${FINAL_REPS:-3}"
+    mohh_log "building smoke final config: $BUILD_FINAL"
+    case "$BUILD_FINAL" in
+        ge)
+            python scripts/analysis/final_ge_config.py "$SEARCH_OUTPUT" \
+                --output "$CONFIG" --instances "$instances" \
+                --repetitions "$repetitions" --workers 0
+            ;;
+        llm)
+            python scripts/analysis/final_llm_vs_classics.py "$SEARCH_OUTPUT" \
+                --output "$CONFIG" --instances "$instances" \
+                --repetitions "$repetitions" --workers 0
+            ;;
+        *) mohh_die "unknown BUILD_FINAL=$BUILD_FINAL (expected ge or llm)" ;;
+    esac
+fi
+
 mohh_log "multinode : ${SLURM_JOB_ID:-local} on $NODES node(s)"
 mohh_log "config    : ${CONFIG:-<none: shards must exist>}"
 mohh_log "shards    : $SHARD_DIR ($NODES expected, one per node)"
@@ -208,6 +233,11 @@ if [ "$MERGE" = "1" ]; then
     mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
     python scripts/analysis/merge_final_shards.py "$OUTPUT" --out "$MERGED_OUT"
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
+    if [ -n "$BUILD_FINAL" ]; then
+        mohh_log "analyzing merged smoke POFs"
+        python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
+            --out "$OUTPUT/analysis" --final-config "$CONFIG"
+    fi
 else
     mohh_log "MERGE=0: merge afterwards with"
     mohh_log "  python scripts/analysis/merge_final_shards.py $OUTPUT --out $MERGED_OUT"

@@ -1,0 +1,57 @@
+{
+  "profile": "smoke",
+  "grammar": "grammars/morales-naturals.bnf",
+  "search": {
+    "population_size": 10,
+    "genome_length": 100,
+    "generations": 30,
+    "external_archive_size": 15,
+    "tournament_size": 3,
+    "offspring_size": 5,
+    "survival_strategy": "mu_plus_lambda",
+    "elite_size": 0,
+    "crossover_probability": 1.0,
+    "mutation_probability": 0.01,
+    "codon_values": 256,
+    "reject_duplicate_phenotypes": true,
+    "workers": 0,
+    "variation_profile": "morales-operator-distributions-v1"
+  },
+  "instances": [
+    {
+      "id": "KC100-3fl-1rl",
+      "problem": {
+        "name": "mqap",
+        "parameters": {"path": "data/mqap/generated/train/KC100-3fl-1rl.txt"}
+      }
+    },
+    {
+      "id": "KC100-5fl-1un",
+      "problem": {
+        "name": "mqap",
+        "parameters": {"path": "data/mqap/generated/train/KC100-5fl-1un.txt"}
+      }
+    },
+    {
+      "id": "KC11-2fl-1rl",
+      "problem": {
+        "name": "mqap",
+        "parameters": {"path": "data/mqap/generated/train/KC11-2fl-1rl.txt"}
+      }
+    }
+  ],
+  "moea": {
+    "name": "moead",
+    "parameters": {
+      "population_size": 105,
+      "generations": 300,
+      "direction_method": "energy",
+      "neighbors": 10,
+      "prob_neighbor_mating": 0.9,
+      "mutation_enabled": false,
+      "mutation_probability": 0.0
+    }
+  },
+  "evaluation": {"context_id": "smoke-ge-3x10"},
+  "seed": 42
+}
