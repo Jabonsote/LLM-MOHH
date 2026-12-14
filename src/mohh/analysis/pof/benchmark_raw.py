@@ -28,7 +28,11 @@ from mohh.analysis.pof.report_tables import (
     write_performance_tables,
 )
 from mohh.analysis.pof.riesz_indicators import compute_riesz_energy
-from mohh.analysis.pof.scenarios import ScenarioKey, scenario_key
+from mohh.analysis.pof.scenarios import (
+    ScenarioKey,
+    _filter_nondominated,
+    scenario_key,
+)
 from mohh.core.pof_format import PofMetadata, pof_bytes
 
 PROTOCOL_ID = "moeas_benchmark_raw_v1"
@@ -77,6 +81,7 @@ def validate_raw_inputs(  # noqa: C901
             )
         if metadata.artifact_kind != "run" or metadata.selection_indicator:
             raise ValueError(f"raw benchmark accepts only run POFs: {pof.path}")
+        _validate_raw_front(pof)
         key = (
             scenario_key(pof),
             metadata.moea,
@@ -102,6 +107,17 @@ def validate_raw_inputs(  # noqa: C901
                 f"missing={missing}, extra={extra}"
             )
     return items
+
+
+def _validate_raw_front(pof: PofFile) -> None:
+    """Reject duplicates or dominated points before raw indicator evaluation."""
+    points = np.asarray(pof.points, dtype=np.float64)
+    unique = np.unique(points, axis=0)
+    if len(unique) != len(points):
+        raise ValueError(f"raw POF contains duplicate points: {pof.path}")
+    nondominated = _filter_nondominated(unique)
+    if len(nondominated) != len(unique):
+        raise ValueError(f"raw POF contains dominated points: {pof.path}")
 
 
 def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, np.ndarray]:

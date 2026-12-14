@@ -35,6 +35,34 @@ def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
         validate_raw_inputs([_pof(0, space="normalized")])
 
 
+def test_raw_protocol_rejects_duplicate_or_dominated_front_points() -> None:
+    pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
+    dominated = _pof(0)
+    dominated_points = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+    dominated = PofFile(
+        dominated.path,
+        3,
+        2,
+        dominated_points,
+        dominated.metadata,
+    )
+    pofs[0] = dominated
+    with pytest.raises(ValueError, match="dominated"):
+        validate_raw_inputs(pofs)
+
+    duplicate = _pof(0)
+    duplicate_points = np.vstack((duplicate.points, duplicate.points[0]))
+    pofs[0] = PofFile(
+        duplicate.path,
+        3,
+        2,
+        duplicate_points,
+        duplicate.metadata,
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        validate_raw_inputs(pofs)
+
+
 def test_raw_protocol_uses_one_reference_and_raw_riesz() -> None:
     records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
     assert set(references) == {("P1", 2, 50)}
