@@ -63,10 +63,9 @@ def resume_ge(
 def _validate_snapshot(
     grammar: Grammar, snapshot: GEGenerationSnapshot, config: GESearchConfig
 ) -> None:
-    if snapshot.generation == 0:
-        expected_size = config.population_size
-    else:
-        expected_size = config.effective_elite_size() + config.offspring_size
+    # Every generation boundary stores the published survivor population, not
+    # the transient parent+offspring evaluation cohort.
+    expected_size = config.population_size
     if len(snapshot.population) != expected_size:
         raise ValueError(
             "snapshot population size must match the configured population"

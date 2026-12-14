@@ -20,12 +20,10 @@ def matches_budget(
     if not isinstance(search, dict):
         return False
     expected_config = GESearchConfig(**search)
-    if state.generation == 0:
-        expected_size = expected_config.population_size
-    else:
-        expected_size = (
-            expected_config.effective_elite_size() + expected_config.offspring_size
-        )
+    # Checkpoints contain the survivor population.  The transient evaluation
+    # cohort can be larger (parents + offspring), but is never published as
+    # the generation population.
+    expected_size = expected_config.population_size
     return bool(
         state.search_config == expected_config
         and type(result.get("generations")) is int

@@ -115,21 +115,24 @@ def replace(
 ) -> tuple[Individual, ...]:
     """Survival: the best ``elite_size`` parents are kept unconditionally.
 
-    Morales kept the elite side of the population unconditionally and
-    appended the offspring (transient N + offspring, then back to N).
-    The accepted deviation here is generating a full population of new
-    children each generation, so the elite is preserved externally:
-    best ``elite_size`` parents + all children, sorted by fitness.
-    With ``elite_size=0`` this is the plain (mu+lambda) truncation.
+    The candidate pool is the protected elite plus the offspring, then it is
+    truncated back to the parent population size.  Thus a configuration such
+    as population=50, offspring=50, elite=15 evaluates a 100-candidate cohort
+    but publishes exactly 50 survivors: the 15 protected parents and the 35
+    best remaining candidates.  With ``elite_size=0`` this is the plain
+    (mu+lambda) truncation.
     """
     if len(children) > len(parents):
         raise ValueError("children cannot exceed parent population size")
+    if not 0 <= elite_size <= len(parents):
+        raise ValueError("elite size must fit the parent population")
     ranked_parents = sorted(parents, key=_fitness_key)
     if elite_size:
         survivors = ranked_parents[:elite_size]
     else:
         survivors = ranked_parents[: len(parents) - len(children)]
-    return tuple(sorted((*survivors, *children), key=_fitness_key))
+    ranked = sorted((*survivors, *children), key=_fitness_key)
+    return tuple(ranked[: len(parents)])
 
 
 def _fitness_key(individual: Individual) -> float:

@@ -1135,6 +1135,59 @@ def test_replacement_keeps_best_parent_count_and_every_child():
     assert all(item.fitness >= 100.0 for item in result[-2:])
 
 
+def test_replacement_truncates_elite_plus_children_to_population_size():
+    grammar = parse_bnf("<start> ::= cx")
+    parents = tuple(
+        _evaluated_individual(grammar, f"parent-{index}", index, float(index))
+        for index in range(50)
+    )
+    children = tuple(
+        _evaluated_individual(
+            grammar, f"child-{index}", index + 50, 100.0 + index
+        )
+        for index in range(50)
+    )
+
+    result = replace_population(parents, children, elite_size=15)
+
+    assert len(result) == 50
+    assert tuple(item.candidate_id for item in result[:15]) == tuple(
+        f"parent-{index}" for index in range(15)
+    )
+    assert all(item.candidate_id.startswith("child-") for item in result[15:])
+
+
+def test_ge_default_population_stays_fixed_at_generation_boundaries():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    config = _search_config(
+        population_size=50,
+        genome_length=4,
+        generations=2,
+        offspring_size=50,
+        elite_size=15,
+        reject_duplicate_phenotypes=False,
+    )
+    cohorts = []
+    snapshots = []
+
+    def evaluate(population):
+        cohorts.append(len(population))
+        return tuple(float(index) for index in range(len(population)))
+
+    result = run_ge(
+        grammar,
+        config,
+        seed=42,
+        evaluate=evaluate,
+        on_generation=snapshots.append,
+    )
+
+    assert cohorts == [50, 100, 100]
+    assert [len(snapshot.population) for snapshot in snapshots] == [50, 50, 50]
+    assert len(result.population) == config.population_size
+    assert result.evaluations == 250
+
+
 @pytest.mark.parametrize(("generations", "offspring_size"), [(1, 2), (2, 3)])
 def test_ge_budget_counts_initial_and_generation_cohorts(generations, offspring_size):
     grammar = parse_bnf("<start> ::= cx | pmx")
