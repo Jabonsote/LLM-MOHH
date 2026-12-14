@@ -79,6 +79,8 @@ VLLM_LOG="${OUTPUT}.vllm-server.log"
 export VLLM_LOG
 
 mohh_activate
+mohh_require_python_module vllm \
+    "install the GPU extra first: WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh"
 mohh_banner
 mohh_log "profile   : $MODEL_PROFILE"
 mohh_log "model     : $MODEL"
@@ -123,7 +125,7 @@ fi
 
 # vLLM in the background; the search waits for its endpoint below.
 # shellcheck disable=SC2086
-vllm serve "$MODEL_PATH" \
+python -m vllm.entrypoints.cli.main serve "$MODEL_PATH" \
     --served-model-name "$MODEL" \
     --host 127.0.0.1 \
     --port "$PORT" \
