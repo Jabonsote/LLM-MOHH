@@ -32,8 +32,8 @@
 #   LLM_REPLICAS    must remain 1 in the single-run launcher
 #   LLM_CPUS/LLM_WORKERS are retained for the single-node legacy script
 #   LLM_MEM         memory per LLaMEA allocation (default: 96G)
-#   NODES           ixachi nodes used by GE replicas/final shards (default 10)
-#   SHARDS          final-evaluation shards (default NODES)
+#   NODES           retained for explicit final overrides (default 10)
+#   SHARDS          final-evaluation shards/nodes (default 2)
 #   TIME_GE, TIME_LLM, TIME_FINAL   SLURM time limits
 #   DRY_RUN=1       print the sbatch commands without submitting
 #   WAIT=1          wait for every submitted job and tail its log
