@@ -14,9 +14,9 @@
 # Sizing (the point of this script):
 #   - GE is ONE evolutionary process. Its candidate/instance MOEA evaluations
 #     are distributed over two Ixachi nodes; no independent replicas are made.
-#   - A LLaMEA generation is 1 operator x 100 instances: the LLM proposes one
-#     operator per iteration and only its 100 evaluations run in parallel.
-#     One GPU node is enough; replicas give independent runs.
+#   - LLaMEA is ONE search process and ONE vLLM server.  Its evaluation workers
+#     use a second CPU node through a shared LUSTRE queue; the GPU quota is not
+#     multiplied by the number of nodes. Replicas give independent runs.
 #   - The final evaluation is the big sweep: 31 repetitions x 5 solvers x
 #     test instances x candidates independent cells. It is split into
 #     balanced instance shards (final_shards.py), one node per shard, and
@@ -156,21 +156,57 @@ submit_ge() {
 
 submit_llm() {
     [ "$LLM_REPLICAS" -eq 1 ] || mohh_die "LLaMEA uses one distributed scientific run; set LLM_REPLICAS=1"
-    local seed output
+    [ "$LLM_NODES" -eq 2 ] || mohh_die "LLaMEA single-run mode uses exactly 2 nodes: one GPU coordinator and one ixachi worker"
+    local seed output queue_root worker_job coordinator_job
     seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
     output="$LLM_OUTPUT/seed-$seed"
-    submit "LLaMEA single run: $LLM_NODES nodes x $LLM_TASKS_PER_NODE processes" \
-        --job-name="mohh-llamea-$seed" \
-        --nodes="$LLM_NODES" \
+    queue_root="$output/queue-${seed}-$(date '+%Y%m%d-%H%M%S')"
+    if [ "$DRY_RUN" != "1" ]; then
+        mkdir -p "$queue_root"
+    fi
+
+    # One CPU-only Ixachi node supplies the evaluation workers.  Keeping this
+    # allocation separate from the GPU allocation avoids requesting one GPU
+    # per node (--gres is per node in Slurm) and therefore avoids
+    # QOSMaxGRESPerUser on clusters with a one-GPU user limit.
+    submit "LLaMEA evaluation workers: 1 ixachi node x $LLM_TASKS_PER_NODE processes" \
+        --job-name="mohh-llm-workers-$seed" \
+        --partition=ixachi \
+        --nodes=1 \
         --ntasks-per-node="$LLM_TASKS_PER_NODE" \
         --cpus-per-task=1 \
+        --exclusive \
+        --mem=0 \
+        --export=ALL,QUEUE_ROOT="$queue_root",OUTPUT="$output" \
+        --time="$TIME_LLM" \
+        "$HERE/../slurm-cluster/llamea-workers.slrm"
+    if [ "$DRY_RUN" = "1" ]; then
+        worker_job=dry-run
+    else
+        worker_job="${SUBMITTED[${#SUBMITTED[@]}-1]}"
+    fi
+
+    # One GPU node hosts the sole vLLM server and sole LLaMEA coordinator.
+    submit "LLaMEA coordinator: 1 gpu node, 1 GPU, $LLM_CPUS CPU cores" \
+        --job-name="mohh-llamea-$seed" \
+        --partition=gpu \
+        --nodes=1 \
+        --cpus-per-task="$LLM_CPUS" \
         --gres=gpu:1 \
         --exclusive \
         --mem="$LLM_MEM" \
-        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE - 1))",FINAL_EVAL=0 \
+        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$LLM_TASKS_PER_NODE",FINAL_EVAL=0 \
         --time="$TIME_LLM" \
-        "$HERE/../slurm-cluster/llamea-multinode.slrm"
+        "$HERE/llamea-gpu.slrm"
+    if [ "$DRY_RUN" = "1" ]; then
+        coordinator_job=dry-run
+    else
+        coordinator_job="${SUBMITTED[${#SUBMITTED[@]}-1]}"
+    fi
     mohh_log "LLaMEA single distributed run submitted: $output"
+    mohh_log "  worker job: $worker_job"
+    mohh_log "  coordinator job: $coordinator_job"
+    mohh_log "  shared queue: $queue_root"
 }
 
 # --- Final evaluation ------------------------------------------------------

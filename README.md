@@ -596,7 +596,9 @@ bash deploy/slurm/submit-pipeline.sh llm
 ```
 
 The defaults are `LLM_NODES=2`, `LLM_TASKS_PER_NODE=52` and `SHARDS=2` for
-the final evaluation. Keep
+the final evaluation. LLaMEA uses one `gpu` node for the sole vLLM/search
+coordinator and one CPU-only `ixachi` node for the 52 evaluation workers; it
+does not request two GPUs. Keep
 `LLM_REPLICAS=1`; values greater than one are rejected because they are
 independent experiments, not acceleration.
 

@@ -166,14 +166,18 @@ bash deploy/slurm/submit-pipeline.sh llm
 ```
 
 The defaults are `GE_NODES=2`, `GE_TASKS_PER_NODE=52`, `LLM_NODES=2`,
-`LLM_TASKS_PER_NODE=52` and `SHARDS=2` for the final evaluation. Values
+`LLM_TASKS_PER_NODE=52` and `SHARDS=2` for the final evaluation. LLaMEA uses
+one `gpu` node for its sole vLLM/search coordinator and one CPU-only `ixachi`
+node for the evaluation workers; it does not request two GPUs. Values
 greater than one for `GE_REPLICAS` or
 `LLM_REPLICAS` are rejected because they would be independent experiments,
 not acceleration. Slurm may still leave a job pending because of QOS limits.
 
 | Stage | Script | Partition | Notes |
 |---|---|---|---|
-| LLaMEA, one run over two nodes | `deploy/slurm-cluster/llamea-multinode.slrm` | `gpu` | one vLLM/search coordinator plus evaluation workers |
+| LLaMEA coordinator, one run | `deploy/slurm/llamea-gpu.slrm` | `gpu` | sole vLLM/search process; paired with one CPU worker job |
+| LLaMEA evaluation workers | `deploy/slurm-cluster/llamea-workers.slrm` | `ixachi` | one process per core, shared LUSTRE queue |
+| LLaMEA, combined allocation (optional) | `deploy/slurm-cluster/llamea-multinode.slrm` | `gpu` | requires one GPU per node; not the default |
 | LLaMEA, single GPU job | `deploy/slurm/llamea-gpu.slrm` | `gpu` | normal single-node path |
 | vLLM persistent server | `deploy/slurm/vllm-server.slrm` | `gpu` | separate, reused server |
 | LLaMEA search vs external server | `deploy/slurm/llm-search.slrm` | `ixachi` | `LLAMEA_SERVER_HOST=<node>` |

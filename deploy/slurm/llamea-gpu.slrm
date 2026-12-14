@@ -78,6 +78,16 @@ export MOHH_OPENAI_ENDPOINT="http://127.0.0.1:${PORT}/v1"
 VLLM_LOG="${OUTPUT}.vllm-server.log"
 export VLLM_LOG
 
+# A separate CPU worker allocation may be attached to this single search.
+# Touching STOP on every exit prevents those workers from waiting forever if
+# vLLM or the coordinator fails before the search completes.
+QUEUE_ROOT="${QUEUE_ROOT:-${MOHH_SLURM_QUEUE_ROOT:-}}"
+if [ -n "$QUEUE_ROOT" ]; then
+    mkdir -p "$QUEUE_ROOT"
+    trap 'touch "$QUEUE_ROOT/STOP"' EXIT TERM INT
+    export MOHH_SLURM_QUEUE_ROOT="$QUEUE_ROOT"
+fi
+
 mohh_activate
 mohh_require_python_module vllm \
     "install the GPU extra first: WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh"

@@ -17,7 +17,7 @@
 # Options (environment):
 #   CONFIG          GE config (default configs/train-100-ge.json)
 #   OUTPUT          results root (default results/ge-multi or results/ge-replicas)
-#   TASKS_PER_NODE  tasks per node for `ge` (default 4)
+#   TASKS_PER_NODE  tasks per node for `ge` (default 52 on ixachi)
 #   NODE_CORES      cores per node; read from sinfo when unset
 #   PARTITION       SLURM partition (default ixachi)
 #   TIME_GE         time limit (default 3-00:00:00)

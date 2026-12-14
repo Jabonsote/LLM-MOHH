@@ -1,0 +1,44 @@
+#!/bin/bash
+# CPU-only evaluation workers attached to one LLaMEA coordinator.
+#
+# This is deliberately a separate allocation: Ixachi may limit a user to one
+# GPU, while the single vLLM coordinator needs only that one GPU.  The worker
+# allocation uses one complete ixachi CPU node and consumes the coordinator's
+# shared queue on LUSTRE.  It is one scientific run, not a replica.
+
+#SBATCH -J mohh-llm-workers
+#SBATCH -p ixachi
+#SBATCH -N 1
+#SBATCH --ntasks-per-node=52
+#SBATCH -c 1
+#SBATCH --exclusive
+#SBATCH --mem=0
+#SBATCH --time=1-00:00:00
+#SBATCH -o logs/mohh-llm-workers-%j.out
+#SBATCH -e logs/mohh-llm-workers-%j.err
+
+set -euo pipefail
+
+ROOT="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+source "$ROOT/deploy/slurm-cluster/lib/ixachi.sh"
+QUEUE_ROOT="${QUEUE_ROOT:?define QUEUE_ROOT=<shared LUSTRE queue directory>}"
+cd "$ROOT"
+
+mohh_single_thread_blas
+export PYTHONUNBUFFERED=1
+export MOHH_SLURM_QUEUE_ROOT="$QUEUE_ROOT"
+mohh_activate
+mohh_banner
+mohh_log "queue     : $QUEUE_ROOT"
+mohh_log "workers   : ${SLURM_NTASKS:-1} evaluation process(es)"
+
+TASKS="${SLURM_NTASKS:-1}"
+TPN="${SLURM_NTASKS_PER_NODE:-$TASKS}"
+CPUS="${SLURM_CPUS_PER_TASK:-1}"
+[ "$TASKS" -ge 1 ] || mohh_die "worker allocation has no tasks"
+
+srun --ntasks="$TASKS" --ntasks-per-node="$TPN" --cpus-per-task="$CPUS" \
+    --kill-on-bad-exit=1 --label \
+    python -m mohh.cluster.experimental.distributed.llm_worker "$QUEUE_ROOT"
+
+mohh_log "LLaMEA worker allocation finished"

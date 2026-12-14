@@ -7,7 +7,8 @@ Ejecución en cluster (SLURM) para GE y evaluación final con uso de varios nodo
 | --- | --- |
 | `ge-node.slrm` | Array job: una réplica GE independiente por tarea, en su propio nodo (`MOHH_SEED = SEED_BASE + id de tarea`) |
 | `ge-multinode.slrm` | UNA corrida GE distribuida sobre N nodos: un coordinador y workers de evaluación |
-| `llamea-multinode.slrm` | UNA corrida LLaMEA distribuida: un coordinador GPU/vLLM y workers de evaluación |
+| `llamea-workers.slrm` | Workers CPU-only de una corrida LLaMEA, compartiendo la cola en LUSTRE |
+| `llamea-multinode.slrm` | UNA corrida LLaMEA en una asignación combinada; opcional si hay GPU por nodo |
 | `submit-ge.sh` | Lanzador GE: calcula el job desde el cluster, registra el `sbatch` exacto, `DRY_RUN=1` |
 | `final-multinode.slrm` | UNA evaluación final sobre N nodos (un shard por nodo), merge opcional |
 | `submit-final.sh` | Lanzador evaluación final, `DRY_RUN=1`, `status` |
@@ -94,9 +95,21 @@ DRY_RUN=1 bash deploy/slurm/submit-pipeline.sh llm
 FINAL_EVAL=0 bash deploy/slurm/submit-pipeline.sh llm
 ```
 
-Es una sola corrida LLaMEA en dos nodos GPU: un único servidor vLLM y un
-único proceso de búsqueda; las evaluaciones de cada operador se reparten en
-la cola compartida. `LLM_REPLICAS` debe permanecer en `1`.
+Es una sola corrida LLaMEA en dos nodos: un nodo `gpu` con un único servidor
+vLLM/proceso de búsqueda y un nodo `ixachi` CPU-only con 52 workers. Ambas
+asignaciones usan la misma cola compartida en LUSTRE. Esto evita pedir una
+GPU por cada nodo y evita `QOSMaxGRESPerUser` en Ixachi. `LLM_REPLICAS` debe
+permanecer en `1`.
+
+El launcher envía dos jobs coordinados y muestra sus IDs. El worker puede
+iniciar antes y esperar a que el coordinador cree las colas; si el coordinador
+falla, deja `STOP` para liberar el worker.
+
+```bash
+squeue -u "$USER" -o "%.18i %.24j %.10T %.6D %.8C %R"
+tail -f results/llm-search/seed-42/progress.status.txt
+tail -f results/llm-search/seed-42.vllm-server.log
+```
 
 ### D) Evaluación final (tras tener artefactos de operadores)
 
@@ -141,6 +154,7 @@ squeue -u "$USER"
 No hay números fijos en el código: los scripts leen la asignación SLURM.
 - GE en nodo individual (`ge-node.slrm`): usa `SLURM_CPUS_ON_NODE` y deja `MOHH_WORKERS` = cores del nodo menos reserva (~5%), con `OMP_NUM_THREADS=1`.
 - GE distribuido (`ge-multinode.slrm`): `-c` = `SLURM_CPUS_PER_TASK`, 1 tarea = 1 proceso; workers = tareas − 1 coordinador. Nada hardcodeado.
+- LLaMEA multinodo: `llamea-gpu.slrm` es el único coordinador/vLLM en un nodo GPU y `llamea-workers.slrm` lanza un proceso por core en un nodo `ixachi`; ambos comparten la cola en LUSTRE.
 - Evaluación final multinodo (`final-multinode.slrm`): 1 shard por nodo, `srun --ntasks=N --ntasks-per-node=1`, `MOHH_WORKERS = SLURM_CPUS_PER_TASK` (núcleos del nodo). Escalas con `NODES` (y la partición disponible).
 
 En la práctica, una corrida GE o LLaMEA conserva un solo proceso de búsqueda
