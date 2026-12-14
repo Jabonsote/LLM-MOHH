@@ -25,6 +25,11 @@ record() { printf '%s\n' "$*" | tee -a "$LOG_FILE"; }
 [ "$MODE" = ge ] || [ "$MODE" = llm ] || die "usage: $0 ge|llm"
 LOG_FILE="logs/submissions-smoke-$(date '+%Y%m%d-%H%M%S').log"
 
+if [ "$DRY_RUN" != 1 ]; then
+    [ ! -e "$SMOKE_OUTPUT/search" ] || die "search output already exists: $SMOKE_OUTPUT/search; choose a new SMOKE_OUTPUT"
+    [ ! -e "$FINAL_OUTPUT" ] || die "final output already exists: $FINAL_OUTPUT; choose a new FINAL_OUTPUT"
+fi
+
 submit() {
     local description="$1"; shift
     local command=(sbatch --parsable "$@")
@@ -60,7 +65,6 @@ final_job() {
 case "$MODE" in
     ge)
         output="$SMOKE_OUTPUT/search"
-        [ "$DRY_RUN" = 1 ] || mkdir -p "$output"
         search_job="$(submit 'GE smoke search: one run' \
             --job-name=mohh-smoke-ge \
             --partition=ixachi --nodes="$SMOKE_NODES" \
@@ -73,8 +77,7 @@ case "$MODE" in
         ;;
     llm)
         output="$SMOKE_OUTPUT/search"
-        queue="$output/queue-42-$(date '+%Y%m%d-%H%M%S')"
-        [ "$DRY_RUN" = 1 ] || mkdir -p "$queue"
+        queue="$SMOKE_OUTPUT/queue-42-$(date '+%Y%m%d-%H%M%S')"
         worker_job="$(submit 'LLaMEA smoke workers: two CPU nodes' \
             --job-name=mohh-smoke-llm-workers --partition=ixachi --nodes="$SMOKE_NODES" \
             --ntasks-per-node="$SMOKE_TASKS_PER_NODE" --cpus-per-task=1 \
