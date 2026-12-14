@@ -98,7 +98,7 @@ def _run_search(
     )
     archive = GEExternalArchive(
         output / "archive",
-        size=15,
+        size=config.search.external_archive_size,
         seed=config.seed,
         generations=config.search.generations,
     )

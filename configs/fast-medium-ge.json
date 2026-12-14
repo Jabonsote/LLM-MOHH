@@ -4,6 +4,7 @@
     "population_size": 50,
     "genome_length": 16,
     "generations": 3,
+    "external_archive_size": 15,
     "tournament_size": 2,
     "offspring_size": 50,
     "survival_strategy": "mu_plus_lambda",

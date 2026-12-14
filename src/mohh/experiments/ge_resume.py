@@ -56,7 +56,7 @@ def _resume_search(
     checkpoints: list[tuple[int, str]] = []
     archive = GEExternalArchive(
         output / "archive",
-        size=15,
+        size=run.config.search.external_archive_size,
         seed=run.config.seed,
         generations=run.config.search.generations,
     )

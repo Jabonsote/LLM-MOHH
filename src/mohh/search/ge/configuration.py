@@ -51,6 +51,7 @@ class GESearchConfig:
     population_size: int = GE_POPULATION_SIZE
     genome_length: int = 16
     generations: int = GE_GENERATIONS
+    external_archive_size: int = 15
     tournament_size: int = 3
     offspring_size: int = GE_OFFSPRING_SIZE
     elite_size: int | None = None
@@ -152,3 +153,8 @@ def _validate_selection(config: GESearchConfig) -> None:
         raise ValueError(
             "lambda_only requires offspring_size to be at least population_size"
         )
+    if (
+        type(config.external_archive_size) is not int
+        or config.external_archive_size < 1
+    ):
+        raise ValueError("external archive size must be positive")

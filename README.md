@@ -165,6 +165,7 @@ Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
 |---|---|---|
 | `population_size` | 50 | `moea/profile.py` |
 | `generations` | 30 | `moea/profile.py` |
+| `external_archive_size` | 15 | `search/ge/configuration.py` |
 | `offspring_size` | 50 | `moea/profile.py` |
 | `survival_strategy` | `mu_plus_lambda` | `search/ge/configuration.py` |
 | `elite_size` | 0 | `search/ge/configuration.py` |
