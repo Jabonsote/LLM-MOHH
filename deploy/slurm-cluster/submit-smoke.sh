@@ -104,7 +104,7 @@ case "$MODE" in
             --job-name=mohh-smoke-llm --partition=gpu --nodes=1 \
             --cpus-per-task="$SMOKE_TASKS_PER_NODE" --gres=gpu:1 \
             --exclusive --mem=96G --time="$SMOKE_TIME" \
-            --export="ALL,CONFIG=configs/validation/smoke-llamea-3x30.json,OUTPUT=$output,QUEUE_ROOT=$queue,MOHH_SEED=42,MOHH_WORKERS=$((SMOKE_NODES * SMOKE_TASKS_PER_NODE)),FINAL_EVAL=0" \
+            --export="ALL,CONFIG=configs/validation/smoke-llamea-3x30.json,OUTPUT=$output,QUEUE_ROOT=$queue,MOHH_SEED=42,MOHH_WORKERS=$((SMOKE_NODES * SMOKE_TASKS_PER_NODE)),GPU_MEM_UTIL=0.9,MAX_MODEL_LEN=16384,FINAL_EVAL=0" \
             "$ROOT/deploy/slurm/llamea-gpu.slrm")"
         dependency="$worker_job:$coordinator_job"
         final_job "$dependency" llm >/dev/null

@@ -743,7 +743,10 @@ evaluator.
 
 Each command submits one search run, never replicas, followed by a dependent
 two-node CPU final evaluation. For LLaMEA, the search uses two CPU nodes for
-MOEA evaluations plus one GPU node for the single vLLM coordinator.
+MOEA evaluations plus one GPU node for the single vLLM coordinator. The smoke
+coordinator uses `GPU_MEM_UTIL=0.9` and `MAX_MODEL_LEN=16384` so the gpt-oss-20b
+KV cache fits on the allocated GPU; these are smoke-only runtime limits and do
+not change the global LLaMEA configuration.
 
 ```bash
 # GE: 2 CPU nodes for search, then 2 CPU nodes for final evaluation
