@@ -172,7 +172,7 @@ Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
 | `genome_length` | 16 | `search/ge/configuration.py` |
 | `tournament_size` | 2 | `search/ge/configuration.py` |
 | `crossover_probability` | 1.0 | `search/ge/configuration.py` |
-| `mutation_probability` | 0.01 | `search/ge/configuration.py` |
+| `search.mutation_probability` | 0.01 | GE externo: mutación de codones, `search/ge/configuration.py` |
 | `codon_values` | 256 | `search/ge/configuration.py` |
 | `reject_duplicate_phenotypes` | true | `search/ge/configuration.py` |
 | `variation_profile` | `modern` | `search/ge/configuration.py` |
@@ -183,6 +183,15 @@ mapped phenotype is a tuple of primitive names interpreted by
 shared evaluator. GE persists its population, ranking, representatives
 (`Best`, `Middle`, `Worst`) and content-addressed operator artifacts, plus a
 versioned checkpoint per generation that supports resume.
+
+The two mutation probabilities must not be confused:
+
+- `search.mutation_probability` is the outer GE probability. It applies
+  Morales' `BitFlipMutation` to genome codons and is `0.01` in the canonical
+  GE configuration.
+- `moea.parameters.mutation_probability` is the inner MOEA probability. The
+  canonical MOEA profile disables inner permutation mutation (`0.0`); this
+  does not disable GE codon mutation.
 
 #### GE survival policy
 
@@ -689,7 +698,7 @@ bash deploy/slurm/submit-pipeline.sh llm
 
 The defaults are `LLM_NODES=2`, `LLM_TASKS_PER_NODE=52` and `SHARDS=2` for
 the final evaluation. LLaMEA uses one `gpu` node for the sole vLLM/search
-coordinator and one CPU-only `ixachi` node for the 52 evaluation workers; it
+coordinator and two CPU-only `ixachi` nodes for 104 evaluation workers; it
 does not request two GPUs. Keep
 `LLM_REPLICAS=1`; values greater than one are rejected because they are
 independent experiments, not acceleration.
@@ -716,6 +725,36 @@ The final LLaMEA results are merged under `results/final-llm/merged`.
 `NODES` is capped automatically by the number of nodes reported by `sinfo`;
 if the requested nodes are busy, Slurm leaves the job pending until the
 allocation is available.
+
+#### 4. Smoke end-to-end: search, final evaluation and reports
+
+Smoke configurations are separate from the global experiments and do not
+alter them. They use the first three training instances, three test
+instances, three final repetitions, and the real MOEA/D parameters
+(population 105, 300 generations, energy directions, 10 neighbors, no
+mutation). GE additionally uses a small search population of 10 and five
+offspring per generation. LLaMEA has no population or μ+λ survivor step; its
+smoke budget is 30 LLaMEA iterations while preserving its real MOEA/D
+evaluator.
+
+Each command submits one search run, never replicas, followed by a dependent
+two-node CPU final evaluation. For LLaMEA, the search uses two CPU nodes for
+MOEA evaluations plus one GPU node for the single vLLM coordinator.
+
+```bash
+# GE: 2 CPU nodes for search, then 2 CPU nodes for final evaluation
+bash deploy/slurm-cluster/submit-smoke.sh ge
+
+# LLaMEA: 2 CPU nodes for evaluations + 1 GPU coordinator,
+# then 2 CPU nodes for final evaluation
+bash deploy/slurm-cluster/submit-smoke.sh llm
+```
+
+Use `DRY_RUN=1` to inspect the exact `sbatch` commands without submitting.
+Smoke outputs are isolated under `results/smoke/ge` or
+`results/smoke/llm`; the final job builds its config only after the search
+finishes, validates it, runs the tables, and writes the raw and normalized
+analysis reports.
 
 ## 15. References
 

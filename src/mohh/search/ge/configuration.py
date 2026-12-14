@@ -57,6 +57,7 @@ class GESearchConfig:
     elite_size: int | None = None
     survival_strategy: str | None = None
     crossover_probability: float = 1.0
+    # GE externo: probabilidad de mutar cada codón con BitFlipMutation de Morales.
     mutation_probability: float = 0.01
     codon_values: int = 256
     rejection_attempt_factor: int = 30
