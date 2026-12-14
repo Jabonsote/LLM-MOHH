@@ -34,7 +34,7 @@
 #SBATCH --time=3-00:00:00
 #SBATCH -o logs/mohh-final-%A_%a.out
 #SBATCH -e logs/mohh-final-%A_%a.err
-#SBATCH --array=0-11
+#SBATCH --array=0-1
 
 set -euo pipefail
 
