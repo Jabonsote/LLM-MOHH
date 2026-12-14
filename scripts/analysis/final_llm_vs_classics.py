@@ -79,7 +79,11 @@ def main() -> None:
     )
     parser.add_argument("--workers", type=int, default=0)
     parser.add_argument("--output", type=Path, default=None)
-    parser.add_argument("--dataset-root", default=".")
+    parser.add_argument(
+        "--dataset-root",
+        default=str(Path.cwd().resolve()),
+        help="dataset root (default: current repository directory)",
+    )
     parser.add_argument("--manifest", default="data/mqap/test-manifest.json")
     args = parser.parse_args()
 
