@@ -156,24 +156,24 @@ bash deploy/slurm/submit-pipeline.sh status  # my jobs right now
 DRY_RUN=1 ...                               # print the sbatch commands
 ```
 
-By default, the LLaMEA launcher submits two independent exclusive GPU
-replicas, with 52 CPUs and 50 evaluation workers per replica (approximately
-100 workers total):
+By default, each search is one scientific run. The coordinator keeps the
+single seed, archive and ranking, while independent candidate/instance MOEA
+evaluations are distributed across two nodes:
 
 ```bash
+bash deploy/slurm/submit-pipeline.sh ge
 bash deploy/slurm/submit-pipeline.sh llm
 ```
 
-The defaults can be overridden with `LLM_REPLICAS`, `LLM_CPUS`,
-`LLM_WORKERS`, `LLM_MEM` and `TIME_LLM`. `--exclusive` makes the replicas
-request separate GPU nodes. GE remains on the `ixachi` partition, so these GPU
-allocations do not reuse its CPU nodes. The cluster QOS may still limit the
-number of simultaneous nodes; in that case Slurm leaves excess jobs pending
-with `QOSMaxNodePerUserLimit`.
+The defaults are `GE_NODES=2`, `GE_TASKS_PER_NODE=52`, `LLM_NODES=2` and
+`LLM_TASKS_PER_NODE=52`. Values greater than one for `GE_REPLICAS` or
+`LLM_REPLICAS` are rejected because they would be independent experiments,
+not acceleration. Slurm may still leave a job pending because of QOS limits.
 
 | Stage | Script | Partition | Notes |
 |---|---|---|---|
-| LLaMEA, single GPU job (recommended) | `deploy/slurm/llamea-gpu.slrm` | `gpu` | via `llama-all.sh` |
+| LLaMEA, one run over two nodes | `deploy/slurm-cluster/llamea-multinode.slrm` | `gpu` | one vLLM/search coordinator plus evaluation workers |
+| LLaMEA, single GPU job | `deploy/slurm/llamea-gpu.slrm` | `gpu` | normal single-node path |
 | vLLM persistent server | `deploy/slurm/vllm-server.slrm` | `gpu` | separate, reused server |
 | LLaMEA search vs external server | `deploy/slurm/llm-search.slrm` | `ixachi` | `LLAMEA_SERVER_HOST=<node>` |
 | GE search | `deploy/slurm/ge-search.slrm` | `ixachi` | CPU |
@@ -201,12 +201,11 @@ wide final evaluation. Requesting one core per independent task is the
 wrong model for the searches:
 
 - **GE**: a generation is 50 candidates x 100 instances = 5000 independent
-  MOEA tasks, but they feed ONE evolutionary process. One node with all its
-  cores saturates it; 5000 cores would be neither possible nor useful. More
-  search capacity = more replicas, one node each, each with `MOHH_SEED`.
-- **LLaMEA**: a generation is 1 operator x 100 instances: the LLM proposes one
-  operator per iteration and only 100 evaluations run in parallel. One GPU
-  node; replicas for independent runs.
+  MOEA tasks. Rank 0 remains the single evolutionary process and shared
+  historical ledger; workers on two nodes consume those tasks from LUSTRE.
+- **LLaMEA**: each iteration proposes one operator and evaluates it on 100
+  instances. The GPU coordinator is the only LLM/search process; workers on
+  the allocation consume those 100 MOEA tasks.
 - **Final evaluation**: the real sweep (31 repetitions x 5 solvers x test
   instances x candidates). It is split into balanced instance shards
   (`scripts/analysis/final_shards.py`), one node per shard, merged afterwards
@@ -215,6 +214,9 @@ wrong model for the searches:
 Node shapes are read from the allocation (`SLURM_CPUS_PER_TASK`), never
 hardcoded: `workers: 0` in a config resolves to the assigned cores, so the
 same configuration runs on a laptop, a 52-core node or a 110-core allocation.
+The distributed path is opt-in through the SLURM scripts and
+`MOHH_SLURM_QUEUE_ROOT`; when that variable is absent, normal local process
+and thread execution is unchanged.
 
 ### Persistence during a GE run
 

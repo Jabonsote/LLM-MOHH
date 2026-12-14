@@ -551,13 +551,11 @@ the cluster policy, and rerun the setup command.
 
 #### 2. GE search + shared final evaluation
 
-GE uses one independent search replica per ixachi node by default (`10`
-replicas). Each replica uses the CPUs of its exclusive node. After the GE
-jobs finish, build one final configuration from a completed GE run and submit
-the shared final evaluation across all available ixachi nodes:
+GE is one evolutionary run. Its single coordinator keeps the seed, archive
+and ranking, while evaluation tasks use two Ixachi nodes (52 processes per
+node). No independent replicas are created:
 
 ```bash
-GE_REPLICAS=10 NODES=10 \
 bash deploy/slurm/submit-pipeline.sh ge
 ```
 
@@ -588,20 +586,18 @@ The default configuration is
 `configs/llamea/cluster-100-experiment.json`: it uses the same 100 training
 instances as GE and resolves `workers: 0` from the Slurm allocation.
 
-LLaMEA uses the available GPU nodes for independent replicas. Set
-`FINAL_EVAL=0` so that the GPU job does not run a separate one-node final
-evaluation; the final evaluation is submitted afterward as one shared
-multinode CPU job:
+LLaMEA is also one run: one GPU/vLLM coordinator and evaluation workers on two
+allocated nodes. Set `FINAL_EVAL=0` so the final evaluation is submitted
+afterward as one shared multinode CPU job:
 
 ```bash
 export FINAL_EVAL=0
 bash deploy/slurm/submit-pipeline.sh llm
 ```
 
-The default LLaMEA launcher submits two exclusive GPU replicas with 52 CPUs
-and 50 evaluation workers per replica (approximately 100 workers total).
-Override these resources with `LLM_REPLICAS`, `LLM_CPUS`, `LLM_WORKERS`,
-`LLM_MEM` or `TIME_LLM` when needed.
+The defaults are `LLM_NODES=2` and `LLM_TASKS_PER_NODE=52`. Keep
+`LLM_REPLICAS=1`; values greater than one are rejected because they are
+independent experiments, not acceleration.
 
 After the LLaMEA jobs complete, create the final configuration from a
 completed LLaMEA run and submit the shared final evaluation:

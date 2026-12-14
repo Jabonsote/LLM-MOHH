@@ -5,9 +5,9 @@
 # and never anchors to a fixed core count.
 #
 # Usage (login node):
-#   bash deploy/slurm-cluster/submit-ge.sh ge [NODES] [REPLICAS]
-#       One GE run spread over NODES nodes (default 2); REPLICAS independent
-#       replicas (default 1) as a job array, one GE run per array task.
+#   bash deploy/slurm-cluster/submit-ge.sh ge [NODES]
+#       One GE run spread over NODES nodes (default 2). This mode never
+#       creates independent replicas.
 #   bash deploy/slurm-cluster/submit-ge.sh replica [SLOTS] [REPLICAS]
 #       REPLICAS independent single-node replicas (array tasks), at most
 #       SLOTS running at once, one whole node each.
@@ -46,7 +46,7 @@ REPLICAS="${3:-${REPLICAS:-1}}"
 CONFIG="${CONFIG:-configs/train-100-ge.json}"
 OUTPUT_MULTI="${OUTPUT_MULTI:-results/ge-multi}"
 OUTPUT_REPLICA="${OUTPUT_REPLICA:-results/ge-replicas}"
-TASKS_PER_NODE="${TASKS_PER_NODE:-4}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-52}"
 PARTITION="${PARTITION:-ixachi}"
 TIME_GE="${TIME_GE:-3-00:00:00}"
 SEED="${SEED:-}"
@@ -122,22 +122,17 @@ submit_ge() {
     local first_seed="${SEED:-$(config_seed)}"
     mohh_log "GE multi-node: config $CONFIG"
     mohh_log "  $NODES node(s) x $TASKS_PER_NODE task(s) = $tasks task(s), $per_task core(s)/task"
-    mohh_log "  replicas: $REPLICAS (seeds $first_seed..$(( first_seed + REPLICAS - 1 )))"
-    local array=()
-    if [ "$REPLICAS" -gt 1 ]; then
-        array=(--array="0-$(( REPLICAS - 1 ))")
-    fi
+    [ "$REPLICAS" -eq 1 ] || mohh_die "GE distributed mode is one scientific run; use replica mode explicitly for independent runs"
     local output="$OUTPUT_MULTI"
     [ "$DRY_RUN" = "1" ] || mkdir -p "$output"
-    submit "GE multi-node $NODES node(s), $tasks task(s), $REPLICAS replica(s)" \
+    submit "GE single run, $NODES node(s), $tasks evaluation processes" \
         --job-name=mohh-ge-multi \
         --partition="$PARTITION" \
         --nodes="$NODES" \
         --ntasks="$tasks" \
         --ntasks-per-node="$TASKS_PER_NODE" \
         --cpus-per-task="$per_task" \
-        "${array[@]}" \
-        --export=ALL,CONFIG="$CONFIG",OUTPUT="$output",SEED_BASE="$first_seed" \
+        --export=ALL,CONFIG="$CONFIG",OUTPUT="$output",MOHH_SEED="$first_seed" \
         --time="$TIME_GE" \
         "$HERE/ge-multinode.slrm"
     monitor_commands "$output" mohh-ge-multi

@@ -1,0 +1,79 @@
+"""Small shared-filesystem queue for non-GE evaluation payloads."""
+
+from __future__ import annotations
+
+import os
+import pickle
+import shutil
+import time
+from pathlib import Path
+from uuid import uuid4
+
+
+def _write(path: Path, value: object) -> None:
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid4().hex}.tmp")
+    temporary.write_bytes(pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL))
+    os.replace(temporary, path)
+
+
+def create(root: str | Path, tasks: list[object]) -> None:
+    root = Path(root)
+    if root.exists():
+        raise FileExistsError(root)
+    for name in ("pending", "claims", "done", "failed"):
+        (root / name).mkdir(parents=True)
+    for index, task in enumerate(tasks):
+        _write(root / "pending" / f"{index:06d}.pkl", task)
+    (root / "READY").touch()
+
+
+def consume(root: str | Path, handler) -> int:
+    root = Path(root)
+    while not (root / "READY").exists():
+        time.sleep(0.1)
+    ran = 0
+    total = len(list((root / "pending").glob("*.pkl")))
+    while True:
+        claimed = None
+        for task_path in sorted((root / "pending").glob("*.pkl")):
+            if (root / "done" / task_path.name).exists() or (root / "failed" / task_path.name).exists():
+                continue
+            claim = root / "claims" / task_path.stem
+            try:
+                claim.mkdir()
+            except FileExistsError:
+                continue
+            claimed = (task_path, claim)
+            break
+        if claimed is None:
+            claims = list((root / "claims").iterdir())
+            done = list((root / "done").glob("*.pkl"))
+            if len(done) >= total and not claims:
+                return ran
+            time.sleep(0.2)
+            continue
+        task_path, claim = claimed
+        try:
+            result = handler(pickle.loads(task_path.read_bytes()))
+            _write(root / "done" / task_path.name, result)
+            ran += 1
+        except Exception as error:  # noqa: BLE001
+            _write(root / "failed" / task_path.name, f"{type(error).__name__}: {error}")
+            shutil.rmtree(claim, ignore_errors=True)
+            raise
+        shutil.rmtree(claim, ignore_errors=True)
+
+
+def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[object]:
+    root = Path(root)
+    deadline = time.monotonic() + timeout
+    while True:
+        failed = list((root / "failed").glob("*.pkl"))
+        if failed:
+            raise RuntimeError(pickle.loads(failed[0].read_bytes()))
+        done = sorted((root / "done").glob("*.pkl"))
+        if len(done) == expected:
+            return [pickle.loads(path.read_bytes()) for path in done]
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"distributed queue timed out: {root}")
+        time.sleep(0.2)

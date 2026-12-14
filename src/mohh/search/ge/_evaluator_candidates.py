@@ -1,6 +1,9 @@
 """Candidate validation and pending evaluation for the GE historical evaluator."""
 
+import os
+import uuid
 from collections.abc import Mapping
+from pathlib import Path
 
 import numpy as np
 
@@ -61,6 +64,25 @@ def pending_results(
         return [], identities
     resolved = resolve_workers(workers)
     spec = _runner_spec(run_moea)
+    queue_root = os.environ.get("MOHH_SLURM_QUEUE_ROOT")
+    if queue_root and spec is not None:
+        from mohh.cluster.experimental.distributed.backend import (
+            evaluate_population_distributed,
+        )
+        from mohh.configuration.models import ComponentConfig
+
+        # One queue per evaluation batch.  The GE process remains the only
+        # owner of the evolutionary state; SLURM workers execute only the
+        # candidate/instance MOEA calls and results are reassembled here.
+        generation_queue = Path(queue_root) / f"batch-{uuid.uuid4().hex}"
+        results = evaluate_population_distributed(
+            tuple(item for item, _ in pending),
+            instances,
+            context,
+            ComponentConfig(spec[0], spec[1]),
+            generation_queue,
+        )
+        return results, identities
     if resolved > 1 and spec is not None:
         moea_name, moea_parameters = spec
         tasks = tuple(

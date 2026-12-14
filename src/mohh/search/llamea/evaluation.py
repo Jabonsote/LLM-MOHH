@@ -1,9 +1,12 @@
 """Adapt LLaMEA candidates to shared historical cohort evaluation."""
 
 import multiprocessing
+import os
 import pickle
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Generic
 
 import numpy as np
@@ -241,6 +244,10 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         Process workers keep the same subjects, order, and per-instance seeds,
         so only the execution medium changes.
         """
+        if os.environ.get("MOHH_SLURM_QUEUE_ROOT"):
+            distributed = self._distributed_map(pending)
+            if distributed is not None:
+                return distributed
         if (
             len(pending) > 1
             and resolve_workers(self._workers) > 1
@@ -253,6 +260,48 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     return tuple(payload.restore() for payload in payloads)
         return tuple(
             parallel_map(self._evaluate, pending, workers=self._workers, threads=True)
+        )
+
+    def _distributed_map(
+        self, pending: tuple[EvaluationSubject[Candidate], ...]
+    ) -> tuple[EvaluationResult, ...] | None:
+        """Shard one LLaMEA cohort by instance, keeping one search owner."""
+        from mohh.cluster.experimental.distributed.llm_tasks import problem_payload
+        from mohh.cluster.experimental.distributed.pickle_queue import create, wait
+        from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
+        from mohh.infrastructure.sandbox import SandboxPolicy
+
+        spec = _runner_spec(self._run_moea)
+        if spec is None or not all(isinstance(item.candidate, PermutationSourceArtifact) for item in pending):
+            return None
+        policy = next(
+            (cell.cell_contents for cell in (getattr(self._parse, "__closure__", None) or ())
+             if isinstance(cell.cell_contents, SandboxPolicy)),
+            SandboxPolicy(),
+        )
+        tasks = []
+        for subject in pending:
+            artifact = subject.candidate.to_payload()
+            for instance_id in self._context.instance_ids:
+                tasks.append({
+                    "candidate_id": subject.candidate_id,
+                    "artifact": artifact,
+                    "instance_id": instance_id,
+                    "problem": problem_payload(self._instances[instance_id]),
+                    "seed": self._context.seed_for_instance(instance_id),
+                    "moea_name": spec.name,
+                    "moea_parameters": spec.parameters,
+                    "sandbox_policy": policy,
+                })
+        queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
+        create(queue, tasks)
+        outcomes = wait(queue, len(tasks))
+        grouped: dict[str, list[tuple[str, MoeaResult]]] = {item.candidate_id: [] for item in pending}
+        for candidate_id, instance_id, result in outcomes:
+            grouped[candidate_id].append((instance_id, result))
+        return tuple(
+            _assemble_instance_results(item.candidate_id, grouped[item.candidate_id], self._context)
+            for item in pending
         )
 
     def _process_map(
@@ -301,6 +350,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     def ranking_snapshot(self) -> RankingSnapshot | None:
         """Expose the last published active-cohort ranking."""
         return self._ranking_snapshot
+
 
     @property
     def objective_evaluations(self) -> int:
@@ -360,3 +410,35 @@ def permutation_cohort_evaluator(
 ) -> PermutationCohortEvaluator[Candidate]:
     """Build the stateful evaluator used by LLaMEA and other cohort searches."""
     return PermutationCohortEvaluator(parse, instances, context, run_moea, workers)
+
+
+def _assemble_instance_results(
+    candidate_id: str,
+    parts: list[tuple[str, MoeaResult]],
+    context: EvaluationContext,
+) -> EvaluationResult:
+    """Reassemble one LLaMEA candidate after instance-level sharding."""
+    ordered = dict(parts)
+    fronts: dict[str, Any] = {}
+    details: dict[str, CandidateInstanceResult] = {}
+    initial: dict[str, InitialPopulationSnapshot] = {}
+    evaluations = 0
+    for instance_id in context.instance_ids:
+        result = ordered[instance_id]
+        if result.status != "completed" or result.seed != context.seed_for_instance(instance_id):
+            raise ValueError(f"invalid distributed MOEA result for {instance_id!r}")
+        fronts[instance_id] = result.front
+        details[instance_id] = CandidateInstanceResult(
+            result.solutions, len(result.solutions),
+            len(np.unique(result.solutions, axis=0)),
+            len(np.unique(result.front, axis=0)),
+        )
+        if result.initial_population is not None and result.initial_objectives is not None:
+            initial[instance_id] = InitialPopulationSnapshot(
+                result.initial_population, result.initial_objectives
+            )
+        evaluations += result.evaluations
+    return EvaluationResult(
+        candidate_id, context, fronts, evaluations,
+        instance_results=details, initial_populations=initial,
+    )

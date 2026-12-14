@@ -123,6 +123,10 @@ class QueueDir:
     def done_ids(self) -> set[str]:
         return {path.stem for path in self.done.glob("*.json")}
 
+    def has_tasks(self) -> bool:
+        """Whether the coordinator has published at least one task."""
+        return self.meta_path.exists() and any(self.pending.glob("*.json"))
+
     def read_done(self, task_id: str) -> dict[str, Any]:
         value: Any = json.loads((self.done / f"{task_id}.json").read_text("utf-8"))
         if not isinstance(value, dict):

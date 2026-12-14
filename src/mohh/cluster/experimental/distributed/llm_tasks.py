@@ -1,0 +1,32 @@
+"""One-instance LLaMEA evaluation payloads for the SLURM worker layer."""
+
+from __future__ import annotations
+
+from mohh.cluster.experimental.distributed.task import describe_instance
+from mohh.infrastructure.sandbox_backends import sandbox_from_environment
+from mohh.infrastructure.sandboxed_permutation import sandboxed_permutation_crossover
+
+
+def evaluate_task(task):
+    from mohh.configuration.models import ComponentConfig
+    from mohh.evaluation.permutation import evaluate_permutation_operator
+    from mohh.experiments.moea_execution import execute_moea
+    from mohh.moea.composition import default_moea_registry
+    from mohh.problems import default_problem_registry
+    from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
+
+    artifact = PermutationSourceArtifact.from_payload(task["artifact"])
+    instance = default_problem_registry().build(task["problem"]["name"], **task["problem"]["parameters"])
+    sandbox = sandbox_from_environment()
+    operator = sandboxed_permutation_crossover(
+        artifact.source, sandbox, task["sandbox_policy"], function_name=artifact.function_name
+    )
+    result = execute_moea(
+        ComponentConfig(task["moea_name"], task["moea_parameters"]),
+        default_moea_registry(), None, operator, instance, task["seed"]
+    )
+    return task["candidate_id"], task["instance_id"], result
+
+
+def problem_payload(problem):
+    return describe_instance(problem)

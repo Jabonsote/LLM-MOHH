@@ -1,0 +1,59 @@
+#!/bin/bash
+# One LLaMEA search with one GPU/vLLM coordinator and evaluation workers on
+# the allocated nodes.  Rank 0 is the only search process; other ranks never
+# generate proposals or rank candidates.
+
+#SBATCH -J mohh-llm-multi
+#SBATCH -p gpu
+#SBATCH -N 2
+#SBATCH --ntasks-per-node=52
+#SBATCH -c 1
+#SBATCH --gres=gpu:1
+#SBATCH --exclusive
+#SBATCH --time=2-00:00:00
+#SBATCH -o logs/mohh-llm-multi-%j.out
+#SBATCH -e logs/mohh-llm-multi-%j.err
+
+set -euo pipefail
+ROOT="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+source "$ROOT/deploy/slurm-cluster/lib/ixachi.sh"
+CONFIG="${CONFIG:?define CONFIG=path/to/llamea.json}"
+OUTPUT="${OUTPUT:-results/llm-search}"
+QUEUE_ROOT="${QUEUE_ROOT:-$OUTPUT/queue-${SLURM_JOB_ID:-manual}}"
+cd "$ROOT"
+mkdir -p logs "$OUTPUT" "$QUEUE_ROOT"
+rm -f "$QUEUE_ROOT/STOP"
+
+export MOHH_CONFIG="$CONFIG" MOHH_OUTPUT="$OUTPUT" MOHH_QUEUE_ROOT="$QUEUE_ROOT"
+export MOHH_TASKS="${SLURM_NTASKS:-1}"
+export MOHH_WORKERS="$(( MOHH_TASKS - 1 ))"
+export MOHH_SLURM_QUEUE_ROOT="$QUEUE_ROOT"
+export FINAL_EVAL=0
+export PYTHONUNBUFFERED=1
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
+
+TASK_SCRIPT="$OUTPUT/launch-llm-task.sh"
+mkdir -p "$OUTPUT"
+cat > "$TASK_SCRIPT" <<'TASK'
+#!/bin/bash
+set -euo pipefail
+rank="${SLURM_PROCID:-0}"
+if [ "$rank" -eq 0 ]; then
+    exec bash "$MOHH_ROOT/deploy/slurm/llamea-gpu.slrm"
+else
+    exec python -m mohh.cluster.experimental.distributed.llm_worker "$MOHH_QUEUE_ROOT"
+fi
+TASK
+chmod +x "$TASK_SCRIPT"
+export MOHH_ROOT="$ROOT"
+
+if [ "${SLURM_NTASKS:-1}" -lt 2 ]; then
+    mohh_die "LLaMEA multinode mode needs at least two SLURM tasks"
+fi
+
+srun --ntasks="$SLURM_NTASKS" --ntasks-per-node="${SLURM_NTASKS_PER_NODE:-52}" \
+    --cpus-per-task="${SLURM_CPUS_PER_TASK:-1}" --kill-on-bad-exit=1 \
+    --label bash "$TASK_SCRIPT"
+
+touch "$QUEUE_ROOT/STOP"
+mohh_log "single LLaMEA search finished: $OUTPUT"

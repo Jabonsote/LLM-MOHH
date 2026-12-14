@@ -12,11 +12,8 @@
 #   bash deploy/slurm/submit-pipeline.sh status    # my jobs right now
 #
 # Sizing (the point of this script):
-#   - One search = ONE node. A GE generation is 50 candidates x 100 instances
-#     = 5000 independent MOEA tasks, but they feed a single evolutionary
-#     process: one node with all its cores saturates it. Asking 5000 cores is
-#     neither possible nor useful. More search capacity = more replicas
-#     (independent jobs, each with a different MOHH_SEED), one node each.
+#   - GE is ONE evolutionary process. Its candidate/instance MOEA evaluations
+#     are distributed over two Ixachi nodes; no independent replicas are made.
 #   - A LLaMEA generation is 1 operator x 100 instances: the LLM proposes one
 #     operator per iteration and only its 100 evaluations run in parallel.
 #     One GPU node is enough; replicas give independent runs.
@@ -75,8 +72,12 @@ CONFIG_FINAL="${CONFIG_FINAL:-}"
 GE_SEEDS="${GE_SEEDS:-}"
 LLM_SEEDS="${LLM_SEEDS:-}"
 NODES="${NODES:-10}"
-GE_REPLICAS="${GE_REPLICAS:-$NODES}"
-LLM_REPLICAS="${LLM_REPLICAS:-2}"
+GE_NODES="${GE_NODES:-2}"
+GE_TASKS_PER_NODE="${GE_TASKS_PER_NODE:-52}"
+GE_REPLICAS="${GE_REPLICAS:-1}"
+LLM_NODES="${LLM_NODES:-2}"
+LLM_TASKS_PER_NODE="${LLM_TASKS_PER_NODE:-52}"
+LLM_REPLICAS="${LLM_REPLICAS:-1}"
 LLM_CPUS="${LLM_CPUS:-52}"
 LLM_WORKERS="${LLM_WORKERS:-50}"
 LLM_MEM="${LLM_MEM:-96G}"
@@ -136,58 +137,41 @@ PY
 # --- GE search -------------------------------------------------------------
 
 submit_ge() {
-    mohh_log "GE search: config $CONFIG_GE"
-    local seed index=0 base_seed
-    if [ -n "$GE_SEEDS" ]; then
-        GE_RUN_SEEDS="$(seeds "$GE_SEEDS" "$CONFIG_GE" 42)"
-    else
-        base_seed="$(seeds "" "$CONFIG_GE" 42)"
-        GE_RUN_SEEDS=""
-        for ((replica = 0; replica < GE_REPLICAS; replica++)); do
-            GE_RUN_SEEDS+="${GE_RUN_SEEDS:+$'\n'}$((base_seed + replica))"
-        done
-    fi
-    while IFS= read -r seed; do
-        local output="$GE_OUTPUT/seed-$seed"
-        submit "GE replica seed=$seed -> $output" \
-            --job-name="mohh-ge-$seed" \
-            --export=ALL,CONFIG="$CONFIG_GE",OUTPUT="$output",MOHH_SEED="$seed" \
-            --time="$TIME_GE" \
-            "$HERE/ge-search.slrm"
-        index=$((index + 1))
-    done <<< "$GE_RUN_SEEDS"
-    mohh_log "GE replicas submitted: $index (one full ixachi node each)"
+    [ "$GE_REPLICAS" -eq 1 ] || mohh_die "GE uses one distributed scientific run; set GE_REPLICAS=1"
+    local seed output
+    seed="$(seeds "$GE_SEEDS" "$CONFIG_GE" 42)"
+    output="$GE_OUTPUT/seed-$seed"
+    submit "GE single run: $GE_NODES nodes x $GE_TASKS_PER_NODE processes" \
+        --job-name="mohh-ge-$seed" \
+        --nodes="$GE_NODES" \
+        --ntasks-per-node="$GE_TASKS_PER_NODE" \
+        --cpus-per-task=1 \
+        --exclusive \
+        --export=ALL,CONFIG="$CONFIG_GE",OUTPUT="$output",MOHH_SEED="$seed" \
+        --time="$TIME_GE" \
+        "$HERE/../slurm-cluster/ge-multinode.slrm"
+    mohh_log "GE single distributed run submitted: $output"
 }
 
 # --- LLaMEA search (GPU, vLLM served on the same node) ---------------------
 
 submit_llm() {
-    mohh_log "LLaMEA search: config $CONFIG_LLM"
-    local seed index=0 base_seed
-    if [ -n "$LLM_SEEDS" ]; then
-        LLM_RUN_SEEDS="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
-    else
-        base_seed="$(seeds "" "$CONFIG_LLM" 42)"
-        LLM_RUN_SEEDS=""
-        for ((replica = 0; replica < LLM_REPLICAS; replica++)); do
-            LLM_RUN_SEEDS+="${LLM_RUN_SEEDS:+$'\n'}$((base_seed + replica))"
-        done
-    fi
-    while IFS= read -r seed; do
-        local output="$LLM_OUTPUT/seed-$seed"
-        submit "LLaMEA replica seed=$seed -> $output" \
-            --job-name="mohh-llamea-$seed" \
-            --nodes=1 \
-            --cpus-per-task="$LLM_CPUS" \
-            --gres=gpu:1 \
-            --exclusive \
-            --mem="$LLM_MEM" \
-            --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed",MOHH_WORKERS="$LLM_WORKERS",FINAL_EVAL=0 \
-            --time="$TIME_LLM" \
-            "$HERE/llamea-gpu.slrm"
-        index=$((index + 1))
-    done <<< "$LLM_RUN_SEEDS"
-    mohh_log "LLaMEA replicas submitted: $index (one GPU node each)"
+    [ "$LLM_REPLICAS" -eq 1 ] || mohh_die "LLaMEA uses one distributed scientific run; set LLM_REPLICAS=1"
+    local seed output
+    seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
+    output="$LLM_OUTPUT/seed-$seed"
+    submit "LLaMEA single run: $LLM_NODES nodes x $LLM_TASKS_PER_NODE processes" \
+        --job-name="mohh-llamea-$seed" \
+        --nodes="$LLM_NODES" \
+        --ntasks-per-node="$LLM_TASKS_PER_NODE" \
+        --cpus-per-task=1 \
+        --gres=gpu:1 \
+        --exclusive \
+        --mem="$LLM_MEM" \
+        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE - 1))",FINAL_EVAL=0 \
+        --time="$TIME_LLM" \
+        "$HERE/../slurm-cluster/llamea-multinode.slrm"
+    mohh_log "LLaMEA single distributed run submitted: $output"
 }
 
 # --- Final evaluation ------------------------------------------------------
