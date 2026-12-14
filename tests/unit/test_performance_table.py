@@ -77,6 +77,7 @@ def test_performance_table_has_one_row_and_three_cells() -> None:
     row = table.rows[0]
     assert row.cells["A"].rank == 1
     assert row.cells["A"].media == pytest.approx(0.85)
+    assert row.cells["A"].n == 3
     assert row.cells["B"].rank == 2
 
 
@@ -119,7 +120,7 @@ def test_latex_rendering_keeps_the_reference_marks() -> None:
 def test_csv_and_markdown_renderings() -> None:
     table = performance_table(HV_RUNS, "HV")
     csv_text = render_csv(table)
-    assert csv_text.splitlines()[0] == "MOP,m,N,MOEA,media,desv,rank,sig"
+    assert csv_text.splitlines()[0] == "MOP,m,N,MOEA,media,desv,n,rank,sig"
     assert len(csv_text.splitlines()) == 1 + 3
     markdown = render_markdown(table)
     assert markdown.splitlines()[0].startswith("| MOP | m | N | A | B | C |")

@@ -136,6 +136,7 @@ class CellStats:
 
     media: float
     desv: float
+    n: int
     rank: int
     sig: bool
 
@@ -333,7 +334,7 @@ def performance_table(
         raise ValueError(f"no runs recorded for indicator '{ind_id}'")
     sentido = CATALOGO[ind_id].sentido
     moeas = tuple(dict.fromkeys(item.moea for item in subset))
-    deviations = {
+    values_by_key = {
         (
             item.mop,
             item.m,
@@ -341,9 +342,10 @@ def performance_table(
             item.candidate_id,
             item.configuration_id,
             item.moea,
-        ): aggregate(item.valores)[1]
+        ): item.valores
         for item in subset
     }
+    deviations = {key: aggregate(values)[1] for key, values in values_by_key.items()}
     stats: dict[tuple[str, int, int, str, str, str], CellStats] = {}
     for (
         mop,
@@ -358,7 +360,11 @@ def performance_table(
     ) in rank_runs(subset):
         key = (mop, m, n_pob, candidate, configuration, moea)
         stats[key] = CellStats(
-            media=media, desv=deviations[key], rank=rank, sig=False
+            media=media,
+            desv=deviations[key],
+            n=len(values_by_key[key]),
+            rank=rank,
+            sig=False,
         )
     significant_pairs = {
         (
@@ -395,6 +401,7 @@ def performance_table(
                 cells[moea] = CellStats(
                     media=cell.media,
                     desv=cell.desv,
+                    n=cell.n,
                     rank=cell.rank,
                     sig=(
                         mop,
@@ -430,7 +437,7 @@ def _cell_latex(cell: CellStats | None) -> str:
     mark = "\\#" if (cell.rank != 1 and cell.sig) else ""
     body = (
         f"\\specialcell{{{cell.media:.3e}$^{{{cell.rank}}}${mark} "
-        f"\\\\ ({cell.desv:.3e})}}"
+        f"\\\\ ({cell.desv:.3e}; n={cell.n})}}"
     )
     if cell.rank == 1:
         return " & \\cellcolor[gray]{0.5} " + body
@@ -509,7 +516,7 @@ def render_csv(table: PerformanceTable) -> str:
     header = ["MOP", "m", "N"]
     if scoped:
         header.extend(["candidate", "configuration"])
-    header.extend(["MOEA", "media", "desv", "rank", "sig"])
+    header.extend(["MOEA", "media", "desv", "n", "rank", "sig"])
     writer.writerow(header)
     for row in table.rows:
         for moea in table.moeas:
@@ -519,13 +526,14 @@ def render_csv(table: PerformanceTable) -> str:
                 prefix.extend([row.candidate_id, row.configuration_id])
             prefix.append(moea)
             if cell is None:
-                writer.writerow([*prefix, "", "", "", ""])
+                writer.writerow([*prefix, "", "", "", "", ""])
             else:
                 writer.writerow(
                     [
                         *prefix,
                         f"{cell.media:.6e}",
                         f"{cell.desv:.6e}",
+                        cell.n,
                         cell.rank,
                         cell.sig,
                     ]
@@ -553,7 +561,7 @@ def render_markdown(table: PerformanceTable) -> str:
             if cell is None:
                 values.append("N/A")
             else:
-                text = f"{cell.media:.3e} ({cell.desv:.3e})"
+                text = f"{cell.media:.3e} ({cell.desv:.3e}; n={cell.n})"
                 values.append(f"**{text}**" if cell.rank == 1 else text)
         lines.append("| " + " | ".join(values) + " |")
     return "\n".join(lines)

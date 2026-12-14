@@ -451,7 +451,7 @@ The final evaluation can be resumed with
 - **Comparative tables**: the port in `analysis/pof/performance_table.py`
   follows `moeas-BenchMarkApp`/`createIndicatorTable.R`: one table per
   indicator, rows grouped by (MOP, m, N, candidate, configuration), mean and
-  sample standard deviation per MOEA, rank by mean with ties broken by
+  sample standard deviation and `n` per MOEA, rank by mean with ties broken by
   declaration order, and a
   one-sided Mann-Whitney U test of the winner against each rival at α = 0.05
   (independent runs, no multiple-testing correction). LaTeX output preserves
