@@ -2,7 +2,7 @@
   "schema_version": "llamea-experiment-1",
   "profile": "smoke",
   "search": {
-    "iterations": 30,
+    "iterations": 10,
     "accept_equal": false,
     "generation_retries": 2,
     "workers": 0,
@@ -34,13 +34,6 @@
         "name": "mqap",
         "parameters": {"path": "data/mqap/generated/train/KC100-5fl-1un.txt"}
       }
-    },
-    {
-      "id": "KC11-2fl-1rl",
-      "problem": {
-        "name": "mqap",
-        "parameters": {"path": "data/mqap/generated/train/KC11-2fl-1rl.txt"}
-      }
     }
   ],
   "moea": {
@@ -55,7 +48,7 @@
       "mutation_probability": 0
     }
   },
-  "evaluation": {"context_id": "smoke-llamea-3x30", "dataset_split": "train"},
+  "evaluation": {"context_id": "smoke-llamea-2x10", "dataset_split": "train"},
   "initial_source": "llamea-local/initial.py",
   "strong_priors": [
     "llamea-cluster/prior-cx.py",

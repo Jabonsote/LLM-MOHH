@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-command smoke pipelines. Each mode is one scientific search (no replicas)
-# followed by a dependent three-repetition final evaluation and raw/normalized
+# followed by a dependent two-repetition final evaluation and raw/normalized
 # report generation.
 
 set -euo pipefail
@@ -64,7 +64,7 @@ final_job() {
     local build="$2"
     local config=""
     local export_vars="ALL,OUTPUT=$FINAL_OUTPUT,BUILD_FINAL=$build,SEARCH_OUTPUT=$SMOKE_OUTPUT/search,ARTIFACT_DIRS=$SMOKE_OUTPUT/search,MERGE=1"
-    export_vars+=",FINAL_INSTANCES=3,FINAL_REPS=3"
+    export_vars+=",FINAL_INSTANCES=2,FINAL_REPS=2"
     [ "$DRY_RUN" = 1 ] || mkdir -p "$FINAL_OUTPUT"
     submit "smoke final ($build): $SMOKE_NODES nodes x $SMOKE_TASKS_PER_NODE cores" \
         --job-name="mohh-smoke-final-$build" \

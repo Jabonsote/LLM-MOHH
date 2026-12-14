@@ -733,8 +733,8 @@ small subsets.
 #### 4. Smoke end-to-end: search, final evaluation and reports
 
 Smoke configurations are separate from the global experiments and do not
-alter them. They use the first three training instances, three test
-instances, three final repetitions, and the real MOEA/D parameters
+alter them. They use the first two training instances, two test
+instances, two final repetitions, and the real MOEA/D parameters
 (population 105, 300 generations, energy directions, 10 neighbors, no
 mutation). GE additionally uses a small search population of 10 and five
 offspring per generation. LLaMEA has no population or μ+λ survivor step; its
