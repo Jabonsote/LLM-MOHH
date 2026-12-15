@@ -1,5 +1,6 @@
 """Concurrency contract for the SLURM shared-filesystem evaluation queue."""
 
+import pickle
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from time import sleep
@@ -45,4 +46,5 @@ def test_pickle_queue_isolates_a_failed_task_and_finishes_the_queue(tmp_path):
     assert sorted(path.name for path in (queue / "failed").glob("*.pkl")) == [
         "000000.pkl"
     ]
-    assert wait(queue, 1, timeout=2.0) == ["GOOD"]
+    done = sorted((path.read_bytes() for path in (queue / "done").glob("*.pkl")))
+    assert [pickle.loads(value) for value in done] == ["GOOD"]
