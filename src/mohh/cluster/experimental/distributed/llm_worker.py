@@ -47,10 +47,22 @@ def main() -> int:
                 if path.name not in failed_before
             )
             if failed_after:
+                failure_log_dir = queue / "failure-logs"
+                failure_log_dir.mkdir(exist_ok=True)
+                new_failures = []
+                for name in failed_after:
+                    try:
+                        (failure_log_dir / name).mkdir()
+                    except FileExistsError:
+                        continue
+                    new_failures.append(name)
+            else:
+                new_failures = []
+            if new_failures:
                 print(
                     f"LLaMEA worker {os.environ.get('SLURM_PROCID', '?')} "
-                    f"isolated {len(failed_after)} failed task(s) in {queue}: "
-                    f"{', '.join(failed_after)}",
+                    f"isolated {len(new_failures)} failed task(s) in {queue}: "
+                    f"{', '.join(new_failures)}",
                     flush=True,
                 )
             (queue / "STOPPED").touch()

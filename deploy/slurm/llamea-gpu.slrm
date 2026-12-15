@@ -84,9 +84,16 @@ export VLLM_LOG
 QUEUE_ROOT="${QUEUE_ROOT:-${MOHH_SLURM_QUEUE_ROOT:-}}"
 if [ -n "$QUEUE_ROOT" ]; then
     mkdir -p "$QUEUE_ROOT"
-    trap 'touch "$QUEUE_ROOT/STOP"' EXIT TERM INT
     export MOHH_SLURM_QUEUE_ROOT="$QUEUE_ROOT"
 fi
+stop_workers() {
+    if [ -n "${QUEUE_ROOT:-}" ]; then
+        touch "$QUEUE_ROOT/STOP"
+    fi
+}
+# Install this before vLLM/module setup so every coordinator failure releases
+# the separate CPU allocation, including failures during early initialization.
+trap stop_workers EXIT TERM INT
 
 mohh_activate
 mohh_require_python_module vllm \
@@ -145,6 +152,7 @@ python -m vllm.entrypoints.cli.main serve "$MODEL_PATH" \
     > "$VLLM_LOG" 2>&1 &
 VLLM_PID=$!
 cleanup() {
+    stop_workers
     if [ -n "${VLLM_PID:-}" ]; then
         kill "$VLLM_PID" 2>/dev/null || true
         wait "$VLLM_PID" 2>/dev/null || true
