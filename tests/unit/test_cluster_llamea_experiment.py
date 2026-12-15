@@ -7,7 +7,10 @@ import pytest
 
 from mohh.analysis.pof.io import PofFile
 from mohh.core.pof_format import PofMetadata
-from mohh.experiments.llamea_persistence import persist_search_summary
+from mohh.experiments.llamea_persistence import (
+    persist_search_summary,
+    write_progress_status,
+)
 from mohh.experiments.store import ExperimentStore
 from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
@@ -130,8 +133,38 @@ def test_persist_state_sources_mirrors_best_py(tmp_path) -> None:
     assert best.read_bytes() == state.incumbent.source.encode("utf-8")
     # Every distinct individual source is also present as .py.
     assert (
-        run.directory / "operators" / f"{state.initial_candidate.source_sha256}.py"
+        run.directory
+        / "operators"
+        / "generation-0000"
+        / f"{state.initial_candidate.source_sha256}.py"
     ).exists()
+
+
+def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=1)
+    state = _state()
+
+    class Snapshot:
+        indicator = "hypervolume"
+        snapshot_id = "ranking-snapshot-test"
+        ranks = {"llamea:initial": 1.0, "llamea:proposal:1": 2.0}
+        fitness = {"llamea:initial": 1.0, "llamea:proposal:1": 1.5}
+
+    write_progress_status(
+        run,
+        state,
+        target_iterations=50,
+        ranking_snapshot=Snapshot(),
+    )
+    status = (run.directory / "progress.status.txt").read_text(encoding="utf-8")
+    assert "phase=running" in status
+    assert "iteration=1" in status
+    assert "operator_id=llamea:proposal:1" in status
+    assert "operator_family=cycle" in status
+    assert "accepted=false" in status
+    assert "incumbent_rank=1.0" in status
+    assert "proposal_rank=2.0" in status
+    assert "ranking_snapshot=ranking-snapshot-test" in status
 
 
 def test_explicit_metadata_from_pof_is_available_to_analysis() -> None:

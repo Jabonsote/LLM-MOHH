@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -16,6 +17,91 @@ from mohh.infrastructure.permutation_source_artifact import (
 )
 from mohh.search.llamea.priors import PriorScreening
 from mohh.search.llamea.state import LLaMEASearchState
+
+
+def write_progress_status(
+    run: ExperimentRun,
+    state: LLaMEASearchState[PermutationSourceArtifact],
+    *,
+    target_iterations: int,
+    ranking_snapshot: object | None = None,
+) -> None:
+    """Publish a compact, atomically replaced LLaMEA progress line.
+
+    The file is intentionally a single human-readable status record so a
+    cluster user can monitor it with ``tail -f`` without parsing checkpoints.
+    Ranking data is read from the evaluator's latest cohort snapshot and is
+    observability only; it never changes the search decision.
+    """
+    completed = state.completed_iterations
+    proposal = state.proposals[-1] if state.proposals else None
+    proposal_id = f"llamea:proposal:{completed}" if proposal is not None else "-"
+    family = (
+        state.operator_families[-1]
+        if state.operator_families
+        else "initial"
+    )
+    accepted = state.accepted[-1] if state.accepted else True
+    operator_file = "-"
+    operator_sha256 = "-"
+    if proposal is not None:
+        operator_sha256 = proposal.source_sha256
+        operator_file = (
+            f"operators/generation-{completed:04d}/{operator_sha256}.py"
+        )
+    if completed == 0 and proposal is None:
+        operator_id = state.incumbent_id
+        operator_file = (
+            "operators/generation-0000/" + state.incumbent.source_sha256 + ".py"
+        )
+        operator_sha256 = state.incumbent.source_sha256
+    else:
+        operator_id = proposal_id
+
+    ranks: Mapping[str, object] = {}
+    fitness: Mapping[str, object] = {}
+    indicator = "-"
+    snapshot_id = "-"
+    if ranking_snapshot is not None:
+        ranks = getattr(ranking_snapshot, "ranks", {}) or {}
+        fitness = getattr(ranking_snapshot, "fitness", {}) or {}
+        indicator = str(getattr(ranking_snapshot, "indicator", "-"))
+        snapshot_id = str(getattr(ranking_snapshot, "snapshot_id", "-"))
+
+    evaluations = state.evaluator_state or {}
+    objective_evaluations = evaluations.get("objective_evaluations", 0)
+    fields = {
+        "phase": "completed" if completed >= target_iterations else "running",
+        "iteration": completed,
+        "target": target_iterations,
+        "operator_id": operator_id,
+        "operator_family": family,
+        "operator_sha256": operator_sha256,
+        "operator_file": operator_file,
+        "accepted": str(bool(accepted)).lower(),
+        "incumbent": state.incumbent_id,
+        "incumbent_score": state.incumbent_score,
+        "incumbent_rank": ranks.get(state.incumbent_id, "-"),
+        "proposal_score": (
+            fitness.get(proposal_id, "-") if proposal is not None else "-"
+        ),
+        "proposal_rank": ranks.get(proposal_id, "-") if proposal is not None else "-",
+        "indicator": indicator,
+        "ranking_snapshot": snapshot_id,
+        "objective_evaluations": objective_evaluations,
+        "generation_failures": len(state.generation_failures),
+    }
+    line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
+    path = run.directory / "progress.status.txt"
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(line + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _status_value(value: object) -> str:
+    """Render one status value without allowing whitespace into the record."""
+    text = str(value)
+    return text.replace("\n", "\\n").replace("\r", "\\r").replace(" ", "_")
 
 
 def persist_configured_provenance(

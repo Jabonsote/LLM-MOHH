@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -22,6 +23,7 @@ from mohh.experiments.llamea_persistence import (
     persist_prior_screening,
     persist_search_summary,
     persist_state_sources,
+    write_progress_status,
 )
 from mohh.experiments.moea_runner import build_configured_moea_runner
 from mohh.experiments.store import ExperimentRun
@@ -96,7 +98,10 @@ def run_search(
         generation_config=generation,
     )
     checkpoint_writer = LLaMEACheckpointWriter(
-        run, config.search.iterations, config.search.summary_every
+        run,
+        config.search.iterations,
+        config.search.summary_every,
+        evaluator=evaluator,
     )
     feedback_factory = build_feedback_factory(config, evaluator)
     return run_llamea(
@@ -158,7 +163,12 @@ class LLaMEACheckpointWriter:
     """Persist each completed LLaMEA boundary with a stable sequence number."""
 
     def __init__(
-        self, run: ExperimentRun, target_iterations: int, summary_every: int = 0
+        self,
+        run: ExperimentRun,
+        target_iterations: int,
+        summary_every: int = 0,
+        *,
+        evaluator: object | None = None,
     ) -> None:
         from mohh.core.costs import CostTracker
 
@@ -169,9 +179,16 @@ class LLaMEACheckpointWriter:
         self._summarized: set[int] = set()
         self._costs = CostTracker(run.directory)
         self._last_completed = -1
+        self._evaluator = evaluator
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
         persist_state_sources(self._run, state)
+        write_progress_status(
+            self._run,
+            state,
+            target_iterations=self._target_iterations,
+            ranking_snapshot=getattr(self._evaluator, "ranking_snapshot", None),
+        )
         content = checkpoint_bytes(self._run.experiment_id, state)
         checkpoint_name = f"checkpoint-{self._sequence:06d}.json"
         self._sequence += 1
@@ -195,7 +212,7 @@ class LLaMEACheckpointWriter:
             attempts = _recent_llm_attempts(self._run, completed)
             evaluations = getattr(state, "evaluator_state", None) or {}
             objective_evaluations = 0
-            if isinstance(evaluations, dict):
+            if isinstance(evaluations, Mapping):
                 objective_evaluations = int(
                     evaluations.get("objective_evaluations") or 0
                 )
