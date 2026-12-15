@@ -81,6 +81,11 @@ LLM_CPUS="${LLM_CPUS:-52}"
 LLM_WORKERS="${LLM_WORKERS:-50}"
 LLM_MEM="${LLM_MEM:-96G}"
 SHARDS="${SHARDS:-2}"
+FINAL_NODES="${FINAL_NODES:-2}"
+FINAL_TASKS_PER_NODE="${FINAL_TASKS_PER_NODE:-52}"
+FINAL_INSTANCES="${FINAL_INSTANCES:-48}"
+FINAL_REPS="${FINAL_REPS:-31}"
+FINAL_SEED="${FINAL_SEED:-0}"
 TIME_GE="${TIME_GE:-3-00:00:00}"
 TIME_LLM="${TIME_LLM:-1-00:00:00}"
 TIME_FINAL="${TIME_FINAL:-3-00:00:00}"
@@ -88,6 +93,8 @@ DRY_RUN="${DRY_RUN:-0}"
 WAIT="${WAIT:-0}"
 GE_OUTPUT="${GE_OUTPUT:-results/ge-search}"
 LLM_OUTPUT="${LLM_OUTPUT:-results/llm-search}"
+GE_FINAL_OUTPUT="${GE_FINAL_OUTPUT:-results/ge-final}"
+LLM_FINAL_OUTPUT="${LLM_FINAL_OUTPUT:-results/llm-final}"
 FINAL_OUTPUT="${FINAL_OUTPUT:-results/final-eval}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 
@@ -256,6 +263,22 @@ submit_final() {
     mohh_log "  python scripts/analysis/analyze_pofs.py $FINAL_OUTPUT/merged --out $FINAL_OUTPUT/analysis"
 }
 
+submit_dependent_final() {
+    local build="$1" dependency="$2" search_output="$3" output="$4"
+    local artifacts="$search_output"
+    submit "${build} search -> final evaluation: ${FINAL_NODES} nodes" \
+        --job-name="mohh-final-${build}" \
+        --partition=ixachi \
+        --nodes="$FINAL_NODES" \
+        --ntasks-per-node=1 \
+        --cpus-per-task="$FINAL_TASKS_PER_NODE" \
+        --exclusive --mem=0 \
+        --dependency="afterok:$dependency" \
+        --export="ALL,OUTPUT=$output,BUILD_FINAL=$build,SEARCH_OUTPUT=$search_output,ARTIFACT_DIRS=$artifacts,FINAL_INSTANCES=$FINAL_INSTANCES,FINAL_REPS=$FINAL_REPS,FINAL_SEED=$FINAL_SEED,MERGE=1" \
+        --time="$TIME_FINAL" \
+        "$HERE/../slurm-cluster/final-multinode.slrm"
+}
+
 # --- Dispatch --------------------------------------------------------------
 
 case "$MODE" in
@@ -263,21 +286,27 @@ case "$MODE" in
     llm) submit_llm ;;
     final) submit_final ;;
     all)
-        # Searches first. The final evaluation is chained only when its config
-        # already exists (it is derived from a finished search otherwise).
+        # Submit both searches and create one dependent final job per search.
+        # final-multinode.slrm builds each final config only after its search
+        # succeeds, so generated operator artifacts always exist first.
+        ge_seed="$(seeds "$GE_SEEDS" "$CONFIG_GE" 42)"
+        llm_seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
         submit_ge
+        ge_job="${SUBMITTED[0]:-dry-run}"
         submit_llm
-        if [ -n "$CONFIG_FINAL" ] && [ -f "$CONFIG_FINAL" ]; then
-            chain=""
-            for job in "${SUBMITTED[@]}"; do
-                chain+="${chain:+:}$job"
-            done
-            mohh_log "chaining the final evaluation after: $chain"
-            submit_final "$chain"
-        else
-            mohh_log "no CONFIG_FINAL yet: after the searches finish, run"
-            mohh_log "  bash deploy/slurm/submit-pipeline.sh final"
-        fi
+        llm_workers_job="${SUBMITTED[1]:-dry-run}"
+        llm_coordinator_job="${SUBMITTED[2]:-dry-run}"
+        submit_dependent_final \
+            ge \
+            "$ge_job" \
+            "$GE_OUTPUT/seed-$ge_seed" \
+            "$GE_FINAL_OUTPUT/seed-$ge_seed"
+        submit_dependent_final \
+            llm \
+            "$llm_workers_job:$llm_coordinator_job" \
+            "$LLM_OUTPUT/seed-$llm_seed" \
+            "$LLM_FINAL_OUTPUT/seed-$llm_seed"
+        mohh_log "complete pipeline: GE search + final, LLaMEA search + final"
         ;;
     status)
         squeue --user="$USER" --format='%.10i %.14j %.2t %.10M %.6D %.4C %R'

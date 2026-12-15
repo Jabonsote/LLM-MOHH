@@ -175,10 +175,19 @@ predeterminado.
 Encadena búsquedas y evaluación final con dependencias:
 
 ```bash
-CONFIG_LLM=configs/llamea/long-run.json \
-CONFIG_GE=configs/ge/long-run.json \
-CONFIG_FINAL=configs/evaluation/final.json \
-./deploy/slurm/submit-pipeline.sh
+CONFIG_GE=configs/train-100-ge.json \
+CONFIG_LLM=configs/llamea/cluster-100-experiment.json \
+./deploy/slurm/submit-pipeline.sh all
 ```
+
+El modo `all` envía, en una sola orden, una búsqueda GE y una búsqueda
+LLaMEA sin réplicas. Después crea un job final dependiente para cada búsqueda:
+GE final depende del job GE; LLaMEA final depende simultáneamente del worker
+CPU y del coordinador GPU. Cada job final construye su `final.json` a partir
+del operador que acaba de producir la búsqueda, divide las 48 instancias test
+en dos shards, ejecuta el merge y genera el análisis. Los valores globales son
+31 repeticiones, seeds 0--30 y 48 instancias test. Los resultados se escriben
+en `results/ge-search`, `results/ge-final`, `results/llm-search` y
+`results/llm-final`.
 
 Ver también `docs/CLUSTER.md` para detalles del clúster (nodos, particiones, SMT).
