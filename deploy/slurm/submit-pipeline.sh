@@ -8,7 +8,9 @@
 #   bash deploy/slurm/submit-pipeline.sh ge        # GE search
 #   bash deploy/slurm/submit-pipeline.sh llm       # LLaMEA search (vLLM + search, GPU)
 #   bash deploy/slurm/submit-pipeline.sh final     # final evaluation, sharded
-#   bash deploy/slurm/submit-pipeline.sh all       # searches chained into the final
+#   bash deploy/slurm/submit-pipeline.sh ge-all   # GE search + GE final
+#   bash deploy/slurm/submit-pipeline.sh llm-all  # LLaMEA search + LLaMEA final
+#   bash deploy/slurm/submit-pipeline.sh all      # both complete pipelines
 #   bash deploy/slurm/submit-pipeline.sh status    # my jobs right now
 #
 # Sizing (the point of this script):
@@ -284,6 +286,29 @@ submit_dependent_final() {
 case "$MODE" in
     ge) submit_ge ;;
     llm) submit_llm ;;
+    ge-all)
+        ge_seed="$(seeds "$GE_SEEDS" "$CONFIG_GE" 42)"
+        submit_ge
+        ge_job="${SUBMITTED[0]:-dry-run}"
+        submit_dependent_final \
+            ge \
+            "$ge_job" \
+            "$GE_OUTPUT/seed-$ge_seed" \
+            "$GE_FINAL_OUTPUT/seed-$ge_seed"
+        mohh_log "complete GE pipeline: search + final evaluation"
+        ;;
+    llm-all)
+        llm_seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
+        submit_llm
+        llm_workers_job="${SUBMITTED[0]:-dry-run}"
+        llm_coordinator_job="${SUBMITTED[1]:-dry-run}"
+        submit_dependent_final \
+            llm \
+            "$llm_workers_job:$llm_coordinator_job" \
+            "$LLM_OUTPUT/seed-$llm_seed" \
+            "$LLM_FINAL_OUTPUT/seed-$llm_seed"
+        mohh_log "complete LLaMEA pipeline: search + final evaluation"
+        ;;
     final) submit_final ;;
     all)
         # Submit both searches and create one dependent final job per search.
@@ -312,7 +337,7 @@ case "$MODE" in
         squeue --user="$USER" --format='%.10i %.14j %.2t %.10M %.6D %.4C %R'
         ;;
     *)
-        mohh_die "unknown mode '$MODE' (ge|llm|final|all|status)"
+        mohh_die "unknown mode '$MODE' (ge|llm|ge-all|llm-all|final|all|status)"
         ;;
 esac
 
