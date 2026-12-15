@@ -46,37 +46,42 @@ def evaluate_permutation_operator(
     instance_results = {}
     initial_populations = {}
     evaluations = 0
-    for instance_id in context.instance_ids:
-        seed = context.seed_for_instance(instance_id)
-        instance_runner = getattr(run_moea, "for_instance", None)
-        selected_runner = (
-            instance_runner(instance_id, instances[instance_id])
-            if callable(instance_runner)
-            else run_moea
-        )
-        result = selected_runner(operator, instances[instance_id], seed)
-        if result.status != "completed":
-            raise RuntimeError(
-                f"MOEA evaluation for instance {instance_id!r} "
-                f"ended with status {result.status!r}"
+    try:
+        for instance_id in context.instance_ids:
+            seed = context.seed_for_instance(instance_id)
+            instance_runner = getattr(run_moea, "for_instance", None)
+            selected_runner = (
+                instance_runner(instance_id, instances[instance_id])
+                if callable(instance_runner)
+                else run_moea
             )
-        if result.seed != seed:
-            raise ValueError("MOEA result seed does not match the requested seed")
-        fronts[instance_id] = result.front
-        instance_results[instance_id] = CandidateInstanceResult(
-            solutions=result.solutions,
-            weak_non_dominated=len(result.solutions),
-            unique_solutions=len(np.unique(result.solutions, axis=0)),
-            strong_non_dominated=len(np.unique(result.front, axis=0)),
-        )
-        if (
-            result.initial_population is not None
-            and result.initial_objectives is not None
-        ):
-            initial_populations[instance_id] = InitialPopulationSnapshot(
-                result.initial_population, result.initial_objectives
+            result = selected_runner(operator, instances[instance_id], seed)
+            if result.status != "completed":
+                raise RuntimeError(
+                    f"MOEA evaluation for instance {instance_id!r} "
+                    f"ended with status {result.status!r}"
+                )
+            if result.seed != seed:
+                raise ValueError("MOEA result seed does not match the requested seed")
+            fronts[instance_id] = result.front
+            instance_results[instance_id] = CandidateInstanceResult(
+                solutions=result.solutions,
+                weak_non_dominated=len(result.solutions),
+                unique_solutions=len(np.unique(result.solutions, axis=0)),
+                strong_non_dominated=len(np.unique(result.front, axis=0)),
             )
-        evaluations += result.evaluations
+            if (
+                result.initial_population is not None
+                and result.initial_objectives is not None
+            ):
+                initial_populations[instance_id] = InitialPopulationSnapshot(
+                    result.initial_population, result.initial_objectives
+                )
+            evaluations += result.evaluations
+    finally:
+        close = getattr(operator, "close", None)
+        if callable(close):
+            close()
     return EvaluationResult(
         candidate_id,
         context,

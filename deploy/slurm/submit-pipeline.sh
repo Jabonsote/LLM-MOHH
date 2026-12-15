@@ -165,14 +165,14 @@ submit_llm() {
         mkdir -p "$queue_root"
     fi
 
-    # One CPU-only Ixachi node supplies the evaluation workers.  Keeping this
+    # Two CPU-only Ixachi nodes supply the evaluation workers.  Keeping this
     # allocation separate from the GPU allocation avoids requesting one GPU
-    # per node (--gres is per node in Slurm) and therefore avoids
-    # QOSMaxGRESPerUser on clusters with a one-GPU user limit.
-    submit "LLaMEA evaluation workers: 1 ixachi node x $LLM_TASKS_PER_NODE processes" \
+    # per node (--gres is per node in Slurm). This remains one scientific run:
+    # CPU nodes evaluate different instances, never independent replicas.
+    submit "LLaMEA evaluation workers: $LLM_NODES ixachi nodes x $LLM_TASKS_PER_NODE processes" \
         --job-name="mohh-llm-workers-$seed" \
         --partition=ixachi \
-        --nodes=1 \
+        --nodes="$LLM_NODES" \
         --ntasks-per-node="$LLM_TASKS_PER_NODE" \
         --cpus-per-task=1 \
         --exclusive \
@@ -195,7 +195,7 @@ submit_llm() {
         --gres=gpu:1 \
         --exclusive \
         --mem="$LLM_MEM" \
-        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$LLM_TASKS_PER_NODE",FINAL_EVAL=0 \
+        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE))",FINAL_EVAL=0 \
         --time="$TIME_LLM" \
         "$HERE/llamea-gpu.slrm"
     if [ "$DRY_RUN" = "1" ]; then

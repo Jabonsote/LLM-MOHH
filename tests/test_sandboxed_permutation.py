@@ -22,6 +22,34 @@ class StubSandbox:
         return self.result
 
 
+class StubSession:
+    def __init__(self) -> None:
+        self.requests = []
+        self.closed = False
+
+    def execute(self, payload: str) -> SandboxResult:
+        self.requests.append(payload)
+        return SandboxResult(
+            b"__MOHH_OPERATOR_RESULT__[[[1, 0], [0, 1]]]\n", b"", 0
+        )
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class SessionSandbox:
+    def __init__(self) -> None:
+        self.session = StubSession()
+        self.opened = []
+
+    def open_session(self, source, policy, function_name="crossover"):
+        self.opened.append((source, policy, function_name))
+        return self.session
+
+    def execute(self, source, policy):
+        raise AssertionError("persistent sandbox should not use one-shot execute")
+
+
 def test_sandboxed_crossover_passes_copied_parents_and_parses_two_children():
     sandbox = StubSandbox(
         SandboxResult(b"__MOHH_OPERATOR_RESULT__[[[1, 0], [0, 1]]]\n", b"", 0)
@@ -43,6 +71,26 @@ def test_sandboxed_crossover_passes_copied_parents_and_parses_two_children():
     assert "([0, 1], [1, 0], 4058335883)" in sandbox.source
     assert np.array_equal(first, [0, 1])
     assert np.array_equal(second, [1, 0])
+
+
+def test_sandboxed_crossover_reuses_one_persistent_session():
+    sandbox = SessionSandbox()
+    crossover = sandboxed_permutation_crossover(
+        "def crossover(x, y, random_seed):\n    return y, x\n",
+        sandbox,
+        SandboxPolicy(),
+    )
+    first = np.asarray([0, 1], dtype=np.int64)
+    second = np.asarray([1, 0], dtype=np.int64)
+
+    crossover(first, second, np.random.default_rng(1))
+    crossover(first, second, np.random.default_rng(2))
+
+    assert len(sandbox.opened) == 1
+    assert len(sandbox.session.requests) == 2
+    assert '"inputs"' in sandbox.session.requests[0]
+    crossover.close()
+    assert sandbox.session.closed is True
 
 
 @pytest.mark.parametrize(

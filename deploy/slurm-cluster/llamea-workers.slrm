@@ -2,13 +2,13 @@
 # CPU-only evaluation workers attached to one LLaMEA coordinator.
 #
 # This is deliberately a separate allocation: Ixachi may limit a user to one
-# GPU, while the single vLLM coordinator needs only that one GPU.  The worker
-# allocation uses one complete ixachi CPU node and consumes the coordinator's
-# shared queue on LUSTRE.  It is one scientific run, not a replica.
+# GPU, while the single vLLM coordinator needs only that one GPU. The worker
+# allocation can span multiple complete ixachi CPU nodes and consumes the
+# coordinator's shared queue on LUSTRE. It is one scientific run, not replicas.
 
 #SBATCH -J mohh-llm-workers
 #SBATCH -p ixachi
-#SBATCH -N 1
+#SBATCH -N 2
 #SBATCH --ntasks-per-node=52
 #SBATCH -c 1
 #SBATCH --exclusive

@@ -706,6 +706,12 @@ does not request two GPUs. Keep
 `LLM_REPLICAS=1`; values greater than one are rejected because they are
 independent experiments, not acceleration.
 
+Generated crossovers remain isolated with Bubblewrap. The cluster path keeps
+one Bubblewrap namespace per operator evaluation and forks a fresh bounded
+child for each crossover batch, avoiding repeated namespace and interpreter
+startup while preserving process isolation and the configured CPU, memory and
+output limits.
+
 After the LLaMEA jobs complete, create the final configuration from a
 completed LLaMEA run and submit the shared final evaluation:
 

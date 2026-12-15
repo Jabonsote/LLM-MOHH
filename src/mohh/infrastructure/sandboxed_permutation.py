@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 
 import numpy as np
@@ -52,6 +53,7 @@ class SandboxedPermutationCrossover:
         self._executor = executor
         self._policy = policy
         self._function_name = function_name
+        self._session: object | None = None
 
     def __call__(
         self, first: Permutation, second: Permutation, rng: object
@@ -73,13 +75,35 @@ class SandboxedPermutationCrossover:
             if len(first) != size:
                 raise ValueError("all parent pairs in a batch must have equal size")
         seeds = tuple(next_operator_seed(rng) for _ in parent_pairs)
-        payload = build_batch_source(
-            self.source,
-            self._function_name,
-            parent_pairs,
-            seeds,
-        )
-        result = self._executor.execute(payload, self._policy)
+        session_factory = getattr(self._executor, "open_session", None)
+        if callable(session_factory):
+            if self._session is None:
+                self._session = session_factory(
+                    self.source, self._policy, self._function_name
+                )
+            request = json.dumps(
+                {
+                    "inputs": [
+                        (first.tolist(), second.tolist(), seed)
+                        for (first, second), seed in zip(
+                            parent_pairs, seeds, strict=True
+                        )
+                    ],
+                    "max_cpu_seconds": max(1, int(self._policy.max_seconds)),
+                    "max_memory_bytes": self._policy.max_memory_bytes,
+                    "max_output_bytes": self._policy.max_output_bytes,
+                },
+                separators=(",", ":"),
+            )
+            result = self._session.execute(request)
+        else:
+            payload = build_batch_source(
+                self.source,
+                self._function_name,
+                parent_pairs,
+                seeds,
+            )
+            result = self._executor.execute(payload, self._policy)
         stdout = getattr(result, "stdout", None)
         returncode = getattr(result, "returncode", None)
         if type(stdout) is not bytes or type(returncode) is not int:
@@ -97,6 +121,13 @@ class SandboxedPermutationCrossover:
             )
             for children in results
         )
+
+    def close(self) -> None:
+        """Release a persistent sandbox session, if one was opened."""
+        session = self._session
+        self._session = None
+        if session is not None:
+            session.close()
 
 
 def sandboxed_permutation_crossover(
