@@ -26,10 +26,15 @@ def evaluate_task(task):
         task["sandbox_policy"],
         function_name=artifact.function_name,
     )
-    result = execute_moea(
-        ComponentConfig(task["moea_name"], task["moea_parameters"]),
-        task["moea_registry"], None, operator, instance, task["seed"]
-    )
+    try:
+        result = execute_moea(
+            ComponentConfig(task["moea_name"], task["moea_parameters"]),
+            task["moea_registry"], None, operator, instance, task["seed"]
+        )
+    finally:
+        close = getattr(operator, "close", None)
+        if callable(close):
+            close()
     return task["candidate_id"], task["instance_id"], result
 
 
