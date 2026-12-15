@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -189,8 +190,51 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
             population=len(population),
             best=best_id or "-",
         )
+        _write_ge_progress_status(directory, snapshot, evaluations)
     except Exception:  # noqa: BLE001 - observability must never fail a search
         return
+
+
+def _write_ge_progress_status(
+    directory: Path, snapshot: GEGenerationSnapshot, evaluations: int
+) -> None:
+    """Replace the concise GE status record after each generation boundary."""
+    population = getattr(snapshot, "population", ()) or ()
+    best = population[0] if population else None
+    target = getattr(getattr(snapshot, "search_config", None), "generations", "-")
+    generation = int(snapshot.generation)
+    state = getattr(snapshot, "evaluation_state", None)
+    indicator = (
+        state.get("ranking_indicator", "-")
+        if isinstance(state, Mapping)
+        else "-"
+    )
+    best_id = getattr(best, "candidate_id", "-") if best is not None else "-"
+    best_fitness = getattr(best, "fitness", "-") if best is not None else "-"
+    genome = getattr(best, "genome", ()) if best is not None else ()
+    fields = {
+        "phase": "completed" if generation >= int(target) else "running",
+        "generation": generation,
+        "target": target,
+        "population": len(population),
+        "best_id": best_id,
+        "best_genome": ",".join(str(codon) for codon in genome) or "-",
+        "best_rank": 1 if best is not None else "-",
+        "best_score": best_fitness,
+        "ranking_indicator": indicator,
+        "evaluations": evaluations,
+        "cohort_entries": getattr(snapshot, "evaluations", 0),
+    }
+    line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
+    path = directory / "progress.status.txt"
+    temporary = directory / ".progress.status.txt.tmp"
+    temporary.write_text(line + "\n", encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def _status_value(value: object) -> str:
+    """Keep the status record parseable as one line."""
+    return str(value).replace("\n", "\\n").replace("\r", "\\r").replace(" ", "_")
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
