@@ -66,7 +66,8 @@ def run_iterations(
         reset(config.operator_memory)
         for family in state.operator_families[-config.operator_memory :]:
             remember(config.operator_memory, family)
-    for iteration in range(state.completed_iterations, stop_at):
+    iteration = state.completed_iterations
+    while iteration < stop_at:
         if config.patience and iteration - state.best_iteration >= config.patience:
             break
         ensure_retry_budget(state, iteration, config)
@@ -148,6 +149,10 @@ def run_iterations(
                 True,
             )
             notify_checkpoint(observer, state)
+            # Evaluation failures do not complete an iteration.  Retry the
+            # same proposal identity/iteration so checkpoint identities stay
+            # aligned with the accepted trace.
+            iteration = state.completed_iterations
             continue
         state = _accept_or_reject(
             state,
@@ -161,6 +166,7 @@ def run_iterations(
             generate_with_context or generate_with_feedback or generate,
         )
         notify_checkpoint(observer, state)
+        iteration = state.completed_iterations
     return state
 
 

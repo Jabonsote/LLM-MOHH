@@ -1260,6 +1260,31 @@ def test_evaluation_failure_preserves_last_valid_incumbent_without_fitness():
     assert checkpoint.proposals == (3.0,)
 
 
+def test_first_evaluation_failure_retries_the_same_iteration_identity():
+    attempts = iter(("failed", "valid"))
+
+    def evaluate(cohort):
+        if len(cohort) == 1:
+            return (4.0,)
+        if next(attempts) == "failed":
+            raise OSError("MOEA worker stopped")
+        return (4.0, 3.0)
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=lambda _candidate, _iteration: 3.0,
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert result.proposals == (3.0,)
+    assert result.accepted == (True,)
+    assert result.incumbent_id == "llamea:proposal:1"
+    assert len(result.generation_failures) == 1
+
+
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):
     proposals = iter(("bad", 1.0))
     captured = []
