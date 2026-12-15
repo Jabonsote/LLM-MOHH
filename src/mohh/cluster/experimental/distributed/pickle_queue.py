@@ -51,7 +51,8 @@ def consume(root: str | Path, handler) -> int:
         if claimed is None:
             claims = list((root / "claims").iterdir())
             done = list((root / "done").glob("*.pkl"))
-            if len(done) >= total and not claims:
+            failed = list((root / "failed").glob("*.pkl"))
+            if len(done) + len(failed) >= total and not claims:
                 return ran
             time.sleep(0.2)
             continue
@@ -63,7 +64,9 @@ def consume(root: str | Path, handler) -> int:
         except Exception as error:  # noqa: BLE001
             _write(root / "failed" / task_path.name, f"{type(error).__name__}: {error}")
             shutil.rmtree(claim, ignore_errors=True)
-            raise
+            # The failure belongs to this task.  Keep the worker alive so
+            # independent generated operators can still be evaluated.
+            continue
         shutil.rmtree(claim, ignore_errors=True)
 
 

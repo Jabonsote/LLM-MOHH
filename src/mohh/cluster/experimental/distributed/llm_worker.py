@@ -29,6 +29,9 @@ def main() -> int:
             time.sleep(0.5)
             continue
         for queue in queues:
+            failed_before = {
+                path.name for path in (queue / "failed").glob("*.pkl")
+            }
             try:
                 consume(queue, evaluate_task)
             except Exception as error:  # visible in the Slurm error log
@@ -38,6 +41,18 @@ def main() -> int:
                     flush=True,
                 )
                 return 1
+            failed_after = sorted(
+                path.name
+                for path in (queue / "failed").glob("*.pkl")
+                if path.name not in failed_before
+            )
+            if failed_after:
+                print(
+                    f"LLaMEA worker {os.environ.get('SLURM_PROCID', '?')} "
+                    f"isolated {len(failed_after)} failed task(s) in {queue}: "
+                    f"{', '.join(failed_after)}",
+                    flush=True,
+                )
             (queue / "STOPPED").touch()
     return 0
 

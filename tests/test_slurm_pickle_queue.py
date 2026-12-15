@@ -28,3 +28,21 @@ def test_pickle_queue_claims_each_task_once(tmp_path):
     results = wait(queue, len(tasks), timeout=2.0)
     assert sorted(results) == [value * value for value in tasks]
     assert sorted(executions) == tasks
+
+
+def test_pickle_queue_isolates_a_failed_task_and_finishes_the_queue(tmp_path):
+    """One invalid generated operator must not terminate other workers."""
+    queue = tmp_path / "queue"
+    create(queue, ["bad", "good"])
+
+    def handler(value: str) -> str:
+        if value == "bad":
+            raise RuntimeError("invalid generated operator")
+        return value.upper()
+
+    consume(queue, handler)
+
+    assert sorted(path.name for path in (queue / "failed").glob("*.pkl")) == [
+        "000000.pkl"
+    ]
+    assert wait(queue, 1, timeout=2.0) == ["GOOD"]

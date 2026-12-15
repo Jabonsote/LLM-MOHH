@@ -38,6 +38,7 @@ from mohh.search.llamea._evaluation_cohort_validation import validated_candidate
 from mohh.search.llamea._evaluation_publish import publish_cohort
 from mohh.search.llamea._evaluation_runner import evaluate_subject
 from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
+from mohh.search.llamea.errors import LLaMEAEvaluationError
 
 __all__ = ["PermutationCohortEvaluator", "permutation_cohort_evaluator"]
 
@@ -307,7 +308,13 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 })
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
         create(queue, tasks)
-        outcomes = wait(queue, len(tasks))
+        try:
+            outcomes = wait(queue, len(tasks))
+        except Exception as error:  # noqa: BLE001 - preserve retry semantics
+            raise LLaMEAEvaluationError(
+                tuple(item.candidate_id for item in pending),
+                type(error).__name__,
+            ) from error
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending
         }
