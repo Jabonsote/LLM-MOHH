@@ -20,8 +20,9 @@
 #   MODEL_PROFILE   gpt-oss-20b (default) | qwen38-mxfp4 | qwen3-32b-awq
 #   MODEL           Hugging Face id or local path (overrides the profile)
 #   PORT            server port (default 8000)
-#   GPU_MEM_UTIL    vLLM --gpu-memory-utilization (default 0.6)
-#   MAX_MODEL_LEN   vLLM --max-model-len (optional)
+#   GPU_MEM_UTIL    vLLM --gpu-memory-utilization (default 0.9)
+#   MAX_MODEL_LEN   vLLM --max-model-len (default 16384)
+#   MAX_NUM_SEQS    vLLM --max-num-seqs (default 1)
 #   SERVER_TIMEOUT  seconds to wait for /v1/models (default 1800)
 #   FINAL_EVAL      1 (default) = run the final evaluation after the search
 #   FINAL_INSTANCES test instances in the final evaluation (default 46)
@@ -49,7 +50,9 @@ fi
 CONFIG="${CONFIG:?define CONFIG=path/to/llamea.json}"
 OUTPUT="${OUTPUT:-results/llm-search}"
 PORT="${PORT:-8000}"
-GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.6}"
+GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.9}"
+MAX_MODEL_LEN="${MAX_MODEL_LEN:-16384}"
+MAX_NUM_SEQS="${MAX_NUM_SEQS:-1}"
 TENSOR_PARALLEL="${TENSOR_PARALLEL:-1}"
 SERVER_TIMEOUT="${SERVER_TIMEOUT:-1800}"
 FINAL_EVAL="${FINAL_EVAL:-1}"
@@ -140,13 +143,16 @@ if [ -n "${MAX_MODEL_LEN:-}" ]; then
     MAXLEN_ARG="--max-model-len ${MAX_MODEL_LEN}"
 fi
 
-# vLLM in the background; the search waits for its endpoint below.
+# vLLM in the background; the search waits for its endpoint below.  GPT-OSS
+# needs an explicit context bound: its advertised 131072-token context would
+# reserve more KV cache than this single GPU can provide.
 # shellcheck disable=SC2086
 python -m vllm.entrypoints.cli.main serve "$MODEL_PATH" \
     --served-model-name "$MODEL" \
     --host 127.0.0.1 \
     --port "$PORT" \
     --gpu-memory-utilization "$GPU_MEM_UTIL" \
+    --max-num-seqs "$MAX_NUM_SEQS" \
     --tensor-parallel-size "$TENSOR_PARALLEL" \
     $MAXLEN_ARG $REASONING_ARGS ${EXTRA_VLLM_ARGS:-} \
     > "$VLLM_LOG" 2>&1 &
