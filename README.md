@@ -123,7 +123,7 @@ src/mohh/
   infrastructure/  LLM providers, sandbox, checkpoints, artifact stores
   analysis/        descriptive statistics, bootstrap inference, POF indicators,
                    code-diversity statistics
-  indicators/      hypervolume and IGD
+  indicators/      hypervolume and optional IGD
   characterization/ operator characterization
   telemetry/       immutable events and reusable computational-cost metrics
   adapters/        pymoo problem and operator adapters
@@ -461,8 +461,10 @@ The final evaluation can be resumed with
   `RieszEnergyReferenceDirectionFactory` through
   `moea/reference_directions.py`; that factory generates directions for the
   search and is not the final POF quality indicator above.
-- **Inverted generational distance (IGD)**: distance from a reference front to
-  the approximation (lower is better).
+- **Optional — inverted generational distance (IGD)**: distance from a
+  reference front to the approximation (lower is better). IGD is available for
+  analyses that provide a reference front; it is not part of the default final
+  evaluation protocol.
 - **Ranking**: per instance, indicator values are ordered (descending for HV,
   ascending for Riesz) and ties receive the average rank
   (`ranking/positions.py`); the fitness of a candidate is the mean rank across
