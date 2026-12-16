@@ -263,21 +263,27 @@ approximation otherwise.
 ## 5. MOEAs
 
 `moead` is the default search MOEA. The registry (`moea/composition.py`,
-`moea/registry.py`) is injectable and any compatible pymoo algorithm can be
-registered without changing the core.
+`moea/registry.py`) allows compatible pymoo algorithms to be registered without
+changing the search core.
 
-| MOEA | Population | Key parameters | Reference |
-|---|---|---|---|
-| `moead` | 105 | Riesz-energy reference directions, ASF decomposition, `generations = 500`, `neighbors = 10`, `prob_neighbor_mating = 0.9`, mutation off, crossover probability 1.0, `elite_size = 15` | MOEA/D |
-| `nsga2` | pymoo default (100) | `generations`, `eliminate_duplicates` | NSGA-II |
-| `nsga3` | derived from `ref_dirs` | requires `reference_directions` | NSGA-III |
-| `smsemoa` | pymoo default (100) | `generations` | SMS-EMOA |
-| `rvea` | derived from `ref_dirs` | requires `reference_directions`, `alpha = 2.0`, `adapt_freq = 0.1` | RVEA |
+The final evaluation uses the same population size and nominal budgets for all
+five MOEAs. Every run uses population `105`, `500` generations, mutation off,
+and crossover probability `1.0`. The checkpoints correspond to `10,500`,
+`31,500` and `52,500` objective evaluations, reached at generations `100`,
+`300` and `500`.
 
-Non-MOEA/D adapters keep pymoo's own defaults for population size and options;
-only crossover and mutation are injected. Mutation is disabled by default and
-crossover probability is one for every MOEA in the final evaluation
-(`moea/profile.py`, `moea/pymoo_contracts.py`).
+| MOEA | Final population | Final configuration |
+|---|---:|---|
+| `moead` | 105 | Riesz Energy directions, cardinality 105, seed 1, `s = 2 * n_obj`, ASF decomposition, `neighbors = 10`, `prob_neighbor_mating = 0.9`, mutation off |
+| `nsga2` | 105 | 500 generations, duplicate elimination enabled, mutation off |
+| `nsga3` | 105 | 500 generations, the same Riesz Energy directions as MOEA/D, mutation off |
+| `smsemoa` | 105 | 500 generations, mutation off |
+| `rvea` | 105 | 500 generations, the same Riesz Energy directions as MOEA/D, `alpha = 2.0`, `adapt_freq = 0.1`, mutation off |
+
+MOEA/D, NSGA-III and RVEA use the Riesz Energy reference directions with
+cardinality 105. The direction matrix is resolved at runtime because its
+number of objectives depends on the problem instance. The canonical final
+profile is defined in `moea/profile.py` and `configs/moead-profile.json`.
 
 ## 6. Search schemes
 
