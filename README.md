@@ -54,10 +54,10 @@ object with `evaluate`, `n_var`, `n_obj` and `representation` can be registered.
 
 ```
 data/mqap/
-  kc/original/          22 original Knowles-Corne instances
+  kc/original/          22 original Knowles-Corne instances (test)
   generated/
     train/              100 synthetic instances for training
-    test/               26 generated instances for final testing
+    test/               26 synthetic instances for final testing
 ```
 
 - **Original KC (22)**: 8 instances with `n = 10, K = 2`, 8 with `n = 20, K = 2`
@@ -71,9 +71,10 @@ data/mqap/
   `[-1, 1]`, mixing the `uni` and `rl` generator families as in training;
   plus one `n = 100`, `rho = 0` base instance expanded to `K = 4, 5, 8, 10`.
 
-The test split is the union of the original KC and generated instances:
-**48 instances** (22 KC + 22 LHS-generated + 4 scaled hard). Per-instance parameters
-(`class`, `n`, `K`, family, `rho`, seed) are recorded in
+The final test split combines both sources: `kc/original` and
+`generated/test`, for **48 instances** in total (22 original KC, 22
+LHS-generated and 4 scaled hard instances). Per-instance parameters (`class`,
+`n`, `K`, family, `rho`, seed) are recorded in
 `data/mqap/generated/test/metadata.csv`, and `data/mqap/test-manifest.json`
 hashes all 48 files (verify with `uv run mohh dataset-verify
 data/mqap/test-manifest.json --root .`). The previous 50-instance layout
