@@ -604,7 +604,7 @@ guide, seeds and commit conventions.
 The commands below assume the repository is already on LUSTRE:
 
 ```bash
-cd /LUSTRE/javier.ramirez/LLM-MOHH
+cd /LUSTRE/<usuario>/LLM-MOHH
 ```
 
 #### 1. Load the ixachi module and activate the project environment
@@ -616,14 +616,14 @@ node before using the launchers:
 ```bash
 module load python/miniforge
 eval "$(conda shell.bash hook)"
-conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+conda activate /LUSTRE/<usuario>/LLM-MOHH/.conda-env
 module list
 ```
 
 The expected environment is:
 
 ```text
-/LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+/LUSTRE/<usuario>/LLM-MOHH/.conda-env
 ```
 
 Do not use `uv`, `.venv` or an environment under `$HOME` for cluster jobs.
@@ -641,7 +641,7 @@ before submitting a GPU job:
 ```bash
 module load python/miniforge
 eval "$(conda shell.bash hook)"
-conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+conda activate /LUSTRE/<usuario>/LLM-MOHH/.conda-env
 which python
 python -c "import vllm; print(vllm.__version__)"
 ```

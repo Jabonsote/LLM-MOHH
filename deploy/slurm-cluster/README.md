@@ -19,7 +19,7 @@ Ejecución en cluster (SLURM) para GE y evaluación final con uso de varios nodo
 En el **nodo de login** (trabaja desde la raíz del repo en LUSTRE):
 
 ```bash
-cd /LUSTRE/javier.ramirez/LLM-MOHH
+cd /LUSTRE/<usuario>/LLM-MOHH
 module load python/miniforge
 eval "$(conda shell.bash hook)"
 conda activate ./.conda-env
@@ -28,7 +28,7 @@ conda activate ./.conda-env
 Si no existe `.conda-env`, créalo y actívalo así:
 
 ```bash
-cd /LUSTRE/javier.ramirez/LLM-MOHH
+cd /LUSTRE/<usuario>/LLM-MOHH
 module load python/miniforge
 eval "$(conda shell.bash hook)"
 conda create -y -p ./.conda-env python=3.12

@@ -30,16 +30,16 @@ bash deploy/slurm/ixachi-setup-env.sh                 # CPU env (GE/final)
 WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh      # + vLLM serving
 ```
 
-For the first GPU/LLaMEA setup from `/LUSTRE/javier.ramirez/LLM-MOHH`, use
+For the first GPU/LLaMEA setup from `/LUSTRE/<usuario>/LLM-MOHH`, use
 the following complete sequence so pip uses temporary space on LUSTRE rather
 than filling `/tmp` or the home directory:
 
 ```bash
 module load python/miniforge
 eval "$(conda shell.bash hook)"
-conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+conda activate /LUSTRE/<usuario>/LLM-MOHH/.conda-env
 
-export TMPDIR=/LUSTRE/javier.ramirez/LLM-MOHH/.pip-tmp
+export TMPDIR=/LUSTRE/<usuario>/LLM-MOHH/.pip-tmp
 mkdir -p "$TMPDIR"
 export PIP_NO_CACHE_DIR=1
 export PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -50,7 +50,7 @@ WITH_VLLM=1 bash deploy/slurm/ixachi-setup-env.sh
 When it finishes, verify the environment before submitting a GPU job:
 
 ```bash
-conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+conda activate /LUSTRE/<usuario>/LLM-MOHH/.conda-env
 which python
 python -c "import vllm; print(vllm.__version__)"
 ```
@@ -84,7 +84,7 @@ active environment verifies vLLM:
 ```bash
 module load python/miniforge
 eval "$(conda shell.bash hook)"
-conda activate /LUSTRE/javier.ramirez/LLM-MOHH/.conda-env
+conda activate /LUSTRE/<usuario>/LLM-MOHH/.conda-env
 python -c "import vllm; print(vllm.__version__)"
 ```
 
