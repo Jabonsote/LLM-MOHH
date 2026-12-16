@@ -161,6 +161,7 @@ junit*.xml
 .DS_Store
 .cache/
 .local/
+/.runtime/
 *.tmp
 *.temp
 *.bak
