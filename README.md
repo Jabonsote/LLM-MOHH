@@ -329,8 +329,11 @@ The final evaluation configuration declares `dataset_root`, `manifest_path`,
 
 ## 8. Final evaluation
 
-All candidates (`ge`, `llamea`, `cx`, `pmx`, `ox`, `pbx`, `uobx`) pass through
-one plan, one fitness and one table module (`experiments/final_evaluation.py`,
+The default final candidate set is `ge`, `llamea`, `cx`, `pmx` and `ox`.
+`pbx` and `uobx` are supported optional candidates and can be added in the
+final configuration. The complete supported set is `ge`, `llamea`, `cx`,
+`pmx`, `ox`, `pbx` and `uobx`. All declared candidates pass through one plan,
+one fitness module and one table module (`experiments/final_evaluation.py`,
 `evaluation/final.py`).
 
 - **Budgets 10k/30k/50k**: one canonical run of 500 generations (105 individuals
@@ -345,9 +348,9 @@ one plan, one fitness and one table module (`experiments/final_evaluation.py`,
   (0 uses every available CPU). Results are returned in the declared order, so
   the output is identical to a sequential run. `search.ge` and `search.llamea`
   accept the same `workers` key for per-generation and per-cohort evaluation.
-- **Frames**: `ge_vs_classics` (ge, cx, pmx, ox, pbx, uobx),
-  `llamea_vs_classics` (llamea, cx, pmx, ox, pbx, uobx), `llamea_vs_ge`
-  (llamea, ge) and `all`.
+- **Frames**: `ge_vs_classics`, `llamea_vs_classics`, `llamea_vs_ge` and
+  `all`. The classic frames use the declared classic candidates; by default
+  these are `cx`, `pmx` and `ox`, with `pbx` and `uobx` available optionally.
 - **Normalization**: per-instance reference front, min–max bounds and a fixed
   hypervolume reference point `1.1`.
 - **Outputs**: one result per budget and frame, consolidated and median fronts
