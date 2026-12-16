@@ -1,20 +1,10 @@
 # LLM-MOHH
 
-Experimental platform for the automated design and evaluation of multiobjective
-crossover operators. Two independent generators propose permutation crossover
-operators, which are then evaluated under a single shared protocol: the same
-fitness, the same ranking, the same MOEA adapters and the same final-evaluation
-tables.
+Code for designing and evaluating multiobjective permutation crossover
+operators. GE and LLaMEA generate operators that use the same fitness, ranking,
+MOEA adapters and final-evaluation protocol.
 
-| Item | Value |
-|---|---|
-| Package | `llm-mohh` 0.1.0 |
-| Python | `>=3.11,<3.14` |
-| Runtime dependencies | `numpy>=2,<2.3`, `pymoo>=0.6.2,<0.7`, `rfc8785>=0.1.4,<1` |
-| CLI entry point | `mohh = mohh.cli:main` |
-| Test suite | `pytest`, branch coverage with a 90% line gate |
-
-## 1. Scientific scope
+## 1. Scope
 
 The platform studies **crossover operators for permutation problems**. A
 candidate operator is a function
@@ -35,9 +25,8 @@ Two generators produce candidates:
 - **LLaMEA (large language model evolutionary algorithm)**: an LLM proposes
   Python source code for the operator, which is executed in a sandbox.
 
-Both generators persist their operators with content-addressed identity and
-submit them to the same final evaluation. The pipeline is summarized in
-Section 9.
+Both generators persist operators with content-addressed identities and submit
+them to the same final evaluation.
 
 ## 2. The multiobjective quadratic assignment problem (mQAP)
 
@@ -111,10 +100,9 @@ optional `dataset` block of any generator configuration:
 
 ## 3. Architecture
 
-The code follows a layered, dependency-inverted design: scientific logic lives
-in `src/mohh`, adapters wrap third-party libraries, and the CLI is a thin
-facade. A static test enforces an acyclic import graph and forbids scientific
-modules from importing the CLI.
+Scientific logic lives in `src/mohh`, third-party libraries are isolated behind
+adapters, and the CLI only coordinates configured runs. A static test checks
+the import graph and prevents scientific modules from importing the CLI.
 
 ```
 src/mohh/
@@ -148,8 +136,8 @@ scripts/
   characterization/ reference rank capture
 ```
 
-The package root only keeps `__init__.py` and the private LLaMEA experiment
-parser; the architecture test fails if a flat module reappears there.
+The package root contains only the package initializer and the private LLaMEA
+experiment parser.
 
 ## 4. Generators
 
@@ -790,5 +778,6 @@ overwriting a previous experiment.
 - [Knowles and Corne, 2000](https://doi.org/10.1162/106365601750190398):
   KC mQAP instances.
 
-This repository preserves that logic and adds modularity, more algorithms,
-separated generators, optional parallel execution and cluster support.
+The repository keeps the reference evaluation logic while providing separate
+GE and LLaMEA search schemes, configurable MOEA adapters, parallel execution
+and SLURM support.
