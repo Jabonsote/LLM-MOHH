@@ -940,13 +940,13 @@
     "context_id": "cluster-llamea-100",
     "dataset_split": "train"
   },
-  "initial_source": "llamea-local/initial.py",
+  "initial_source": "sources/initial.py",
   "strong_priors": [
-    "llamea-cluster/prior-cx.py",
-    "llamea-cluster/prior-pmx.py",
-    "llamea-cluster/prior-ox.py",
-    "llamea-cluster/prior-pbx.py",
-    "llamea-cluster/prior-uobx.py"
+    "sources/prior-cx.py",
+    "sources/prior-pmx.py",
+    "sources/prior-ox.py",
+    "sources/prior-pbx.py",
+    "sources/prior-uobx.py"
   ],
   "seed": 42,
   "feedback": {
