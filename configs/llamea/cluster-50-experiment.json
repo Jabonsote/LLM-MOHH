@@ -510,15 +510,5 @@
     "max_seconds": 30,
     "max_output_bytes": 65536,
     "max_memory_bytes": 268435456
-  },
-  "train_dataset": {
-    "id": "lhs-train-50-v1",
-    "root": "data/mqap/generated/train",
-    "count": 50,
-    "families": {
-      "uni": 25,
-      "rl": 25
-    },
-    "sampling": "latin-hypercube"
   }
 }

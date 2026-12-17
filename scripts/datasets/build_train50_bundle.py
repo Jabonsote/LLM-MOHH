@@ -53,13 +53,6 @@ def _config_with_instances(
             }
         )
     config["instances"] = instances
-    config["train_dataset"] = {
-        "id": "lhs-train-50-v1",
-        "root": str(root.resolve()),
-        "count": len(instances),
-        "families": {"uni": 25, "rl": 25},
-        "sampling": "latin-hypercube",
-    }
     return config
 
 
