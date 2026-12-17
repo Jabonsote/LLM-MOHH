@@ -14,7 +14,7 @@ from mohh.infrastructure.llm import (
 )
 from mohh.infrastructure.llm_contracts import LlmAttemptRecord, LlmRequestRecord
 from mohh.infrastructure.llm_usage import CostUsage
-from mohh.search.ge import Individual, initialize, replace, tournament
+from mohh.search.ge import Individual, initialize, replace, tournament, tournament_pair
 
 
 def test_ge_initialization_selection_and_replacement():
@@ -92,6 +92,26 @@ def test_ge_tournament_requires_evaluated_candidates():
     )
     with pytest.raises(ValueError, match="evaluated"):
         tournament(population, size=1, rng=np.random.default_rng(1))
+
+
+def test_ge_tournament_pair_stays_finite_when_tournament_covers_population():
+    grammar = parse_bnf("<start> ::= cx")
+    population = tuple(
+        Individual(item.genome, item.mapping, float(index), candidate_id=f"p-{index}")
+        for index, item in enumerate(
+            initialize(
+                grammar,
+                size=2,
+                genome_length=2,
+                rng=np.random.default_rng(1),
+                reject_duplicate_phenotypes=False,
+            )
+        )
+    )
+    first, second = tournament_pair(
+        population, size=2, rng=np.random.default_rng(2)
+    )
+    assert first.candidate_id != second.candidate_id
 
 
 def test_replay_provider_is_finite_and_model_bound():
