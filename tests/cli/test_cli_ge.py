@@ -116,7 +116,7 @@ def test_ge_cli_runs_and_verifies_a_persisted_search(tmp_path, capsys):
 
 
 def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     output = tmp_path / "composed-ge"
 
     assert (
@@ -211,7 +211,8 @@ def test_ge_verifier_rejects_modified_representative_operator_artifact(
     artifact_id = document["result"]["operator_artifacts"]["Best"][
         "operator_artifact_id"
     ]
-    (output / "operators" / f"{artifact_id}.json").write_text("{}", encoding="utf-8")
+    generation = document["result"]["generations"]
+    (output / "operators" / f"generation-{generation:04d}" / f"{artifact_id}.json").write_text("{}", encoding="utf-8")
 
     assert not verify_run(output)
 
@@ -220,7 +221,9 @@ def test_ge_verifier_rejects_unindexed_operator_artifacts(tmp_path, capsys):
     from mohh.experiments.ge_verification import verify_run
 
     output = _create_run(tmp_path, capsys)
-    (output / "operators" / "unindexed.json").write_text("{}", encoding="utf-8")
+    document = json.loads((output / "run.json").read_text(encoding="utf-8"))
+    generation = document["result"]["generations"]
+    (output / "operators" / f"generation-{generation:04d}" / "unindexed.json").write_text("{}", encoding="utf-8")
 
     assert not verify_run(output)
 

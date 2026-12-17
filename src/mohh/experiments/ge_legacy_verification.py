@@ -23,7 +23,7 @@ LEGACY_CHECKPOINTS = {
 def verify_legacy_run_documents(
     directory: Path, checkpoint_path: Path, document: dict[str, Any]
 ) -> dict[str, Any] | None:
-    """Validate pre-profile configs and return their explicit Morales migration."""
+    """Validate pre-profile configs and return their explicit legacy migration."""
     if not _verified_legacy_checkpoint(checkpoint_path, document):
         return None
     return _migrate_legacy_configuration(directory, document)
@@ -63,6 +63,15 @@ def _migrate_legacy_configuration(
         return None
     raw = read_object(directory / "config.resolved.json")
     provenance = read_object(directory / "provenance.json")
+    raw_search = raw.get("search")
+    if (
+        isinstance(raw_search, dict)
+        and "variation_profile" in raw_search
+        and document.get("schema") not in {"ge-run-1", "ge-run-2", "ge-run-3"}
+    ):
+        # A current run declaring its profile explicitly cannot be reclassified
+        # as an old pre-profile document merely by changing its checkpoint.
+        return None
     if raw != document["configuration"] or provenance != document["provenance"]:
         return None
     if (
@@ -76,14 +85,21 @@ def _migrate_legacy_configuration(
     try:
         effective = GEExperimentConfig.from_resolved(raw)
         normalized = effective.resolved(grammar_hash)
-        search = raw.get("search")
-        morales = "morales-operator-distributions-v1"
+        search = raw_search
+        legacy_profile = "modern"
         if (
             not isinstance(search, dict)
-            or search.get("variation_profile", morales) != morales
+            or search.get("variation_profile", legacy_profile) != legacy_profile
         ):
             return None
-        if normalized["search"] != {**search, "variation_profile": morales}:
+        # ``from_resolved`` uses the current default to parse the document,
+        # but the verifier must expose the historical profile to checkpoint
+        # validation.  New runs always persist the profile explicitly.
+        normalized["search"] = {
+            **normalized["search"],
+            "variation_profile": legacy_profile,
+        }
+        if normalized["search"] != {**search, "variation_profile": legacy_profile}:
             return None
         registry = default_problem_registry()
         for instance in effective.instances:

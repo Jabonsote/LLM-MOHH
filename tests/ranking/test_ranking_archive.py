@@ -7,6 +7,7 @@ from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.ranking import (
     ArchiveState,
     add_front,
+    add_fronts,
     empty_archive,
     rank_archives,
     rank_historical,
@@ -24,6 +25,19 @@ def test_archive_consolidates_nondominated_fronts_without_mutating_previous_stat
     assert not second.consolidated.flags.writeable
     assert np.array_equal(first.consolidated, np.array([[1.0, 4.0], [4.0, 1.0]]))
     assert not first.nadir.flags.writeable
+
+
+def test_batch_archive_insertion_matches_repeated_insertion():
+    first = empty_archive("context")
+    fronts = {
+        "a": np.asarray([[1.0, 3.0], [2.0, 2.0]]),
+        "b": np.asarray([[3.0, 1.0]]),
+    }
+    batched = add_fronts(first, fronts)
+    repeated = add_front(add_front(first, "a", fronts["a"]), "b", fronts["b"])
+    np.testing.assert_array_equal(batched.consolidated, repeated.consolidated)
+    np.testing.assert_array_equal(batched.nadir, repeated.nadir)
+    assert set(batched.fronts) == set(repeated.fronts)
 
 
 def test_archive_accepts_new_objective_counts_per_candidate():

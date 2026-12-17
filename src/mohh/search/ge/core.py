@@ -95,10 +95,17 @@ def tournament_pair(
     historical exclude-first-from-pool selection.
     """
     first = tournament(population, size=size, rng=rng)
+    if len(population) < 2:
+        raise ValueError("tournament_pair requires at least two individuals")
     if variation_profile == "morales-operator-distributions-v1":
-        second = tournament(population, size=size, rng=rng)
-        while second.candidate_id == first.candidate_id:
-            second = tournament(population, size=size, rng=rng)
+        # The historical redraw is equivalent to sampling until a distinct
+        # winner, but it can hang forever for a one-element population and is
+        # unnecessarily expensive for tiny smoke configurations. Select from
+        # the guaranteed valid remainder instead.
+        remaining = tuple(
+            item for item in population if item.candidate_id != first.candidate_id
+        )
+        second = tournament(remaining, size=min(size, len(remaining)), rng=rng)
         return first, second
     remaining = tuple(
         item for item in population if item.candidate_id != first.candidate_id

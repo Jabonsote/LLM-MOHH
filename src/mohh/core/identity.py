@@ -19,6 +19,25 @@ _SECRETS = {
 }
 
 
+def is_sha256(value: Any) -> bool:
+    """Return whether *value* is a lowercase 64-character SHA-256 digest."""
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
+
+
+def sha256_bytes(value: bytes) -> str:
+    """Return the lowercase SHA-256 digest of bytes."""
+    return hashlib.sha256(value).hexdigest()
+
+
+def sha256_text(value: str) -> str:
+    """Return the lowercase SHA-256 digest of UTF-8 text."""
+    return sha256_bytes(value.encode("utf-8"))
+
+
 def _validate(value: Any) -> None:
     if value is None or type(value) in (str, bool, int):
         return

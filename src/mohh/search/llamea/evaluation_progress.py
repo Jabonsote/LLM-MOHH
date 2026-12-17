@@ -12,6 +12,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from mohh.core.storage import replace_text
+
 try:
     import fcntl
 except ImportError:  # pragma: no cover - Windows has no fcntl
@@ -55,6 +57,7 @@ def record_progress_event(
         if fcntl is not None:
             fcntl.flock(descriptor, fcntl.LOCK_EX)
         os.write(descriptor, line)
+        _update_snapshot_incrementally(target, event)
     finally:
         if fcntl is not None:
             fcntl.flock(descriptor, fcntl.LOCK_UN)
@@ -102,25 +105,7 @@ def progress_snapshot(events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
                 "updated_at": None,
             },
         )
-        status = str(event.get("status", ""))
-        if status == "started":
-            cell["attempts"] += 1
-            cell["status"] = "running"
-        elif status == "completed":
-            cell["completed"] += 1
-            cell["status"] = "completed"
-        elif status == "cache_hit":
-            cell["cache_hits"] += 1
-            cell["status"] = "cached"
-        elif status == "failed":
-            cell["failures"] += 1
-            cell["status"] = "failed"
-        evaluations = event.get("objective_evaluations")
-        if isinstance(evaluations, int):
-            cell["objective_evaluations"] += evaluations
-        if isinstance(event.get("elapsed_seconds"), (int, float)):
-            cell["elapsed_seconds"] = event["elapsed_seconds"]
-        cell["updated_at"] = event.get("timestamp")
+        _apply_event(cell, event)
 
     ordered_cells = sorted(
         cells.values(), key=lambda item: (item["candidate_id"], item["instance_id"])
@@ -157,13 +142,111 @@ def write_progress_snapshot(events_path: str | Path, snapshot_path: str | Path |
     source = Path(events_path)
     target = Path(snapshot_path) if snapshot_path else source.with_suffix(".json")
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(f".{target.name}.tmp-{os.getpid()}")
-    temporary.write_text(
-        json.dumps(progress_snapshot(read_progress_events(source)), indent=2) + "\n",
-        encoding="utf-8",
-    )
-    os.replace(temporary, target)
+    snapshot = progress_snapshot(read_progress_events(source))
+    replace_text(target, json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
     return target
+
+
+def _snapshot_path(events_path: Path) -> Path:
+    return events_path.with_suffix(".json")
+
+
+def _update_snapshot_incrementally(
+    events_path: Path, event: Mapping[str, Any]
+) -> None:
+    """Update the derived matrix without replaying the complete event log.
+
+    The event file descriptor is locked by the caller, so the append and this
+    snapshot update form one serialized writer section across worker processes.
+    A missing snapshot is rebuilt once; subsequent events only touch one cell
+    and the aggregate counters.
+    """
+    target = _snapshot_path(events_path)
+    try:
+        snapshot = json.loads(target.read_text(encoding="utf-8"))
+        if snapshot.get("schema") != "llamea-evaluation-progress-snapshot-1":
+            raise ValueError
+    except (FileNotFoundError, OSError, ValueError, json.JSONDecodeError):
+        snapshot = progress_snapshot(read_progress_events(events_path))
+        # The just-appended event is already present in the rebuilt snapshot.
+        replace_text(target, json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
+        return
+
+    candidate_id = str(event.get("candidate_id", ""))
+    instance_id = str(event.get("instance_id", ""))
+    if not candidate_id or not instance_id:
+        return
+    cells = snapshot.setdefault("cells", [])
+    cell = next(
+        (
+            item
+            for item in cells
+            if item.get("candidate_id") == candidate_id
+            and item.get("instance_id") == instance_id
+        ),
+        None,
+    )
+    if cell is None:
+        cell = {
+            "candidate_id": candidate_id,
+            "instance_id": instance_id,
+            "status": "pending",
+            "attempts": 0,
+            "completed": 0,
+            "failures": 0,
+            "cache_hits": 0,
+            "objective_evaluations": 0,
+            "elapsed_seconds": None,
+            "updated_at": None,
+        }
+        cells.append(cell)
+    before = dict(cell)
+    _apply_event(cell, event)
+    operators = snapshot.setdefault("operators", {})
+    summary = operators.setdefault(
+        candidate_id,
+        {"instances": 0, "completed": 0, "running": 0, "failed": 0, "cached": 0},
+    )
+    if before["status"] not in {"completed", "running", "failed", "cached"}:
+        summary["instances"] += 1
+    if before["status"] in summary:
+        summary[before["status"]] -= 1
+    if cell["status"] in summary:
+        summary[cell["status"]] += 1
+    totals = snapshot.setdefault("totals", {})
+    totals["cells"] = len(cells)
+    for status in ("completed", "running", "failed", "cached"):
+        totals[status] = sum(item.get("status") == status for item in cells)
+    totals["attempts"] = sum(int(item.get("attempts", 0)) for item in cells)
+    totals["objective_evaluations"] = sum(
+        int(item.get("objective_evaluations", 0)) for item in cells
+    )
+    cells.sort(key=lambda item: (item["candidate_id"], item["instance_id"]))
+    snapshot["operators"] = dict(sorted(operators.items()))
+    snapshot["updated_at"] = time.time()
+    replace_text(target, json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
+
+
+def _apply_event(cell: dict[str, Any], event: Mapping[str, Any]) -> None:
+    status = str(event.get("status", ""))
+    if status == "started":
+        cell["attempts"] += 1
+        cell["status"] = "running"
+    elif status == "completed":
+        cell["completed"] += 1
+        cell["status"] = "completed"
+    elif status == "cache_hit":
+        cell["cache_hits"] += 1
+        cell["status"] = "cached"
+    elif status == "failed":
+        cell["failures"] += 1
+        cell["status"] = "failed"
+    evaluations = event.get("objective_evaluations")
+    if isinstance(evaluations, int):
+        cell["objective_evaluations"] += evaluations
+    if isinstance(event.get("elapsed_seconds"), (int, float)):
+        cell["elapsed_seconds"] = event["elapsed_seconds"]
+    cell["updated_at"] = event.get("timestamp")
 
 
 def _main() -> int:

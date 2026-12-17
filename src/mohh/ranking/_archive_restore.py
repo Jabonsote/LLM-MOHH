@@ -22,14 +22,15 @@ def rebuild(
     candidate is added in payload order and the rebuilt derived values are
     compared with the ones the payload declares.
     """
-    from mohh.ranking.archive import add_front, empty_archive
+    from mohh.ranking.archive import add_fronts, empty_archive
 
     restored = empty_archive(context_id)
     if payload is None:
         return restored
-    for candidate_id, candidate_front in fronts.items():
-        restored = add_front(restored, candidate_id, np.asarray(candidate_front))
-    return restored
+    return add_fronts(
+        restored,
+        {candidate_id: np.asarray(candidate_front) for candidate_id, candidate_front in fronts.items()},
+    )
 
 
 __all__ = ["rebuild"]

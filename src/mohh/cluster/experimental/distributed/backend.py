@@ -118,7 +118,14 @@ def run_worker(
     spare): the queue, not a master process, hands out the work.
     """
     queue = QueueDir(queue_dir)
-    instances = instances_from_payload(queue.wait_ready(timeout)["instances"])
+    try:
+        instances = instances_from_payload(queue.wait_ready(timeout)["instances"])
+    except Exception as error:
+        # Publish the infrastructure failure so the coordinator and users do
+        # not see a queue that merely appears to hang forever.
+        for task_id in queue.pending_ids():
+            queue.fail(task_id, f"worker initialization failed: {error}")
+        raise
     deadline = time.monotonic() + timeout
     execute = lambda task: execute_task(task, instances)  # noqa: E731
     return queue.consume(execute, stale_after, deadline)
@@ -158,6 +165,12 @@ def evaluate_population_distributed(
     """Materialize, wait for and reassemble one distributed generation."""
     tasks = build_tasks(population, instances, context, moea)
     QueueDir(queue_dir).create(_meta(context, population, instances, moea), tasks)
+    # Direct callers (local tests and local diagnostics) do not have SLURM
+    # workers. In the cluster path MOHH_SLURM_QUEUE_ROOT is set and external
+    # worker jobs consume the same queue, so this branch never steals work
+    # from them.
+    if not os.environ.get("MOHH_SLURM_QUEUE_ROOT"):
+        run_worker(queue_dir)
     count = len(tasks) if expected is None else expected
     run_coordinator(queue_dir, count, poll_interval=poll_interval, timeout=timeout)
     return collect_results(queue_dir, population, context)

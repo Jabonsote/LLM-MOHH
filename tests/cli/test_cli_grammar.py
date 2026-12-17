@@ -50,7 +50,7 @@ def test_cli_samples_grammar_and_persists_observations(tmp_path, capsys):
 
 
 def test_cli_samples_versioned_synthetic_composition_grammar(tmp_path, capsys):
-    grammar = Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
+    grammar = Path(__file__).parents[1] / "fixtures/grammars/synthetic_composition_v1.bnf"
     output = tmp_path / "composition-samples.json"
     assert (
         main(
@@ -115,7 +115,7 @@ def test_cli_runs_reproducible_grammar_random_walk(tmp_path, capsys):
 
 
 def test_cli_persists_random_walk_with_grammar_identity(tmp_path, capsys):
-    grammar = Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
+    grammar = Path(__file__).parents[1] / "fixtures/grammars/synthetic_composition_v1.bnf"
     output = tmp_path / "walk.json"
     assert (
         main(

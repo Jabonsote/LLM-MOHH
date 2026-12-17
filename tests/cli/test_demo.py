@@ -52,7 +52,7 @@ def test_runs_do_not_overwrite(tmp_path):
         != json.loads(first.read_text())["run_id"]
     )
     schema_path = (
-        Path(__file__).resolve().parents[1] / "schemas/demo-manifest.schema.json"
+        Path(__file__).resolve().parents[2] / "schemas/demo-manifest.schema.json"
     )
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)

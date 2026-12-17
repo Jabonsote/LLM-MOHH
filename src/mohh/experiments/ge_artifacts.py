@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -10,7 +9,7 @@ from typing import Any
 
 from mohh.configuration.ge import GEExperimentConfig
 from mohh.core.provenance import package_provenance
-from mohh.core.storage import write_new_bytes, write_new_text
+from mohh.core.storage import write_new_bytes, write_new_text, write_status_line
 from mohh.evaluation.contracts import EvaluationResult
 from mohh.experiments.ge_operator_artifacts import publish_ge_operator_artifacts
 from mohh.experiments.ge_verification import artifact_hash
@@ -225,16 +224,10 @@ def _write_ge_progress_status(
         "evaluations": evaluations,
         "cohort_entries": getattr(snapshot, "evaluations", 0),
     }
-    line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
-    path = directory / "progress.status.txt"
-    temporary = directory / ".progress.status.txt.tmp"
-    temporary.write_text(line + "\n", encoding="utf-8")
-    os.replace(temporary, path)
-
-
-def _status_value(value: object) -> str:
-    """Keep the status record parseable as one line."""
-    return str(value).replace("\n", "\\n").replace("\r", "\\r").replace(" ", "_")
+    write_status_line(
+        directory / "progress.status.txt",
+        fields,
+    )
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:

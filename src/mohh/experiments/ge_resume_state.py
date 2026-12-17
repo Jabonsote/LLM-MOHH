@@ -1,7 +1,7 @@
 """Load and prepare artifact state for GE checkpoint recovery."""
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +41,14 @@ def load_interrupted_run(source: Path) -> InterruptedRun:
     instances = build_instances(config)
     config = resolve_moea_configuration(config, instances)
     snapshot = latest_snapshot(source, source_experiment_id, grammar)
+    # Legacy checkpoints are decoded with their historical mapper for
+    # integrity, but a resumed run uses the current explicit GE profile.
+    if (
+        snapshot.search_config is not None
+        and snapshot.search_config.variation_profile
+        != config.search.variation_profile
+    ):
+        snapshot = replace(snapshot, search_config=config.search)
     if snapshot.generation >= config.search.generations:
         raise ValueError("checkpoint already reached the configured budget")
     return InterruptedRun(
@@ -102,7 +110,7 @@ def _load_configuration(
 
 
 def _migrate_legacy_search_profile(value: dict[str, Any]) -> dict[str, Any]:
-    """Migrate a resolved search config without a profile to the Morales default."""
+    """Migrate pre-profile resolved configs to their historical mapper."""
     migrated = dict(value)
     search = migrated.get("search")
     if isinstance(search, dict) and "variation_profile" not in search:

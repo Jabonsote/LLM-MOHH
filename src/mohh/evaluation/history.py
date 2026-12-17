@@ -10,7 +10,7 @@ from mohh.evaluation.contracts import (
     EvaluationResult,
     validate_result,
 )
-from mohh.ranking.archive import ArchiveState, add_front, empty_archive
+from mohh.ranking.archive import ArchiveState, add_fronts, empty_archive
 from mohh.ranking.models import RankingSnapshot
 
 
@@ -76,7 +76,15 @@ class HistoricalRankingLedger:
                     if not np.array_equal(previous, front):
                         raise ValueError("candidate identity has conflicting results")
                     continue
-                updated[instance] = add_front(archive, result.candidate_id, front)
+                # Batch insertion is applied below after validating all
+                # candidate identities for this instance.
+        for instance in self._context.instance_ids:
+            additions = {
+                result.candidate_id: result.fronts[instance]
+                for result in results
+                if result.candidate_id not in updated[instance].fronts
+            }
+            updated[instance] = add_fronts(updated[instance], additions)
         snapshot = rank_archives(self._context, updated, cohort_ids, self._indicator)
         self._archives = updated
         return snapshot

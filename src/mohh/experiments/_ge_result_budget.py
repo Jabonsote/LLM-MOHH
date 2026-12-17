@@ -24,8 +24,12 @@ def matches_budget(
     # cohort can be larger (parents + offspring), but is never published as
     # the generation population.
     expected_size = expected_config.population_size
+    same_search_config = (
+        state.search_config is not None
+        and _same_effective_search_config(state.search_config, expected_config)
+    )
     return bool(
-        state.search_config == expected_config
+        same_search_config
         and type(result.get("generations")) is int
         and state.generation == search.get("generations")
         and len(state.population) == expected_size
@@ -33,6 +37,30 @@ def matches_budget(
         and type(result.get("objective_evaluations")) is int
         and result.get("objective_evaluations")
         == state.evaluation_state["evaluation_count"]
+    )
+
+
+def _same_effective_search_config(left: GESearchConfig, right: GESearchConfig) -> bool:
+    """Compare persisted and resolved configs by executed, not shorthand fields."""
+    fields = (
+        "population_size",
+        "genome_length",
+        "generations",
+        "external_archive_size",
+        "tournament_size",
+        "offspring_size",
+        "crossover_probability",
+        "mutation_probability",
+        "codon_values",
+        "rejection_attempt_factor",
+        "reject_duplicate_phenotypes",
+        "variation_profile",
+        "workers",
+    )
+    return (
+        all(getattr(left, name) == getattr(right, name) for name in fields)
+        and left.effective_elite_size() == right.effective_elite_size()
+        and left.effective_survival_strategy() == right.effective_survival_strategy()
     )
 
 

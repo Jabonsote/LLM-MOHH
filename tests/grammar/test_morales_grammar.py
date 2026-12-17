@@ -12,7 +12,7 @@ from mohh.operators.morales_grammar import (
     morales_expression_operator,
 )
 
-GRAMMAR = Path(__file__).resolve().parents[1] / "configs/grammars/morales-naturals.bnf"
+GRAMMAR = Path(__file__).resolve().parents[2] / "configs/grammars/morales-naturals.bnf"
 
 
 def test_morales_grammar_maps_to_valid_permutation_operators():

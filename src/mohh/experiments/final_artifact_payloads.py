@@ -5,6 +5,7 @@ from dataclasses import asdict
 from typing import Any
 
 from mohh.evaluation.final_plan import FinalEvaluationPlan
+from mohh.core.storage import json_bytes as _json_bytes
 from mohh.experiments._final_frame_payloads import final_frame_payload
 from mohh.experiments._final_observation_payloads import raw_observations_payload
 
@@ -45,5 +46,4 @@ def final_plan_payload(plan: FinalEvaluationPlan) -> dict[str, Any]:
 
 def json_bytes(value: dict[str, Any]) -> bytes:
     """Encode deterministic JSON with non-finite numbers rejected."""
-    encoded = json.dumps(value, sort_keys=True, indent=2, allow_nan=False)
-    return (encoded + "\n").encode()
+    return _json_bytes(value, indent=2)

@@ -6,7 +6,7 @@ from hashlib import sha256
 
 import numpy as np
 from pymoo.algorithms.moo.nsga2 import NSGA2  # type: ignore[import-untyped]
-from test_configured_final_evaluation import _configured_final_setup
+from tests.evaluation.test_configured_final_evaluation import _configured_final_setup
 
 from mohh.experiments.configured_final_evaluation import (
     run_configured_final_evaluation,

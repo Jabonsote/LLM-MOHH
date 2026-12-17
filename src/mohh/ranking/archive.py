@@ -1,5 +1,6 @@
 """Historical nondominated archive scoped to one scientific context."""
 
+from collections.abc import Mapping
 from types import MappingProxyType
 
 import numpy as np
@@ -32,8 +33,21 @@ def add_front(
     if not isinstance(candidate_id, str) or not candidate_id.strip():
         raise ValueError("candidate_id must not be empty")
     incoming = _front(candidate_front)
+    return add_fronts(archive, {candidate_id: incoming})
+
+
+def add_fronts(
+    archive: ArchiveState,
+    candidate_fronts: Mapping[str, NDArray[np.float64]],
+) -> ArchiveState:
+    """Add several candidate fronts with one consolidated archive rebuild."""
+    if not candidate_fronts:
+        return archive
     fronts = dict(archive.fronts)
-    fronts[candidate_id] = _readonly(incoming)
+    for candidate_id, candidate_front in candidate_fronts.items():
+        if not isinstance(candidate_id, str) or not candidate_id.strip():
+            raise ValueError("candidate_id must not be empty")
+        fronts[candidate_id] = _readonly(_front(candidate_front))
     # Derive both values once, then hand them to the trusted constructor:
     # ArchiveState(...) would recompute consolidate() and nadir() from the same
     # fronts, doubling this O(n^2) work on every insertion.
@@ -47,4 +61,4 @@ def add_front(
     )
 
 
-__all__ = ["ArchiveState", "add_front", "empty_archive"]
+__all__ = ["ArchiveState", "add_front", "add_fronts", "empty_archive"]

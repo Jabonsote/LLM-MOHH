@@ -1059,7 +1059,12 @@ def test_ge_vertical_flow_reaches_moea_and_shared_ranking():
 
     result = run_ge(
         grammar,
-        _search_config(population_size=2, genome_length=2, generations=2),
+        _search_config(
+            population_size=2,
+            genome_length=2,
+            generations=2,
+            variation_profile="modern",
+        ),
         seed=3,
         evaluate=evaluate,
     )

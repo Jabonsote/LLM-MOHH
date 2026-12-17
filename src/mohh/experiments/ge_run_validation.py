@@ -2,6 +2,8 @@
 
 from typing import Any
 
+from mohh.core.identity import is_sha256
+
 
 def _valid_checkpoint_record(value: Any) -> bool:
     return (
@@ -37,9 +39,4 @@ def _valid_result_record(value: Any, schema: str) -> bool:
     return isinstance(value, dict) and set(value) == fields
 
 
-def _is_sha256(value: Any) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
+_is_sha256 = is_sha256

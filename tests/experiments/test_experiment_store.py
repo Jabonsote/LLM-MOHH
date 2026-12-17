@@ -51,6 +51,39 @@ def test_identical_artifact_publication_is_idempotent(tmp_path):
     assert run.verify_artifacts() == (first,)
 
 
+def test_mutable_artifact_replacement_prunes_previous_record(tmp_path):
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
+    run.write_artifact("operators", "best.py", b"first")
+
+    record = run.artifacts.replace("operators", "best.py", b"second")
+
+    assert (run.directory / "operators/best.py").read_bytes() == b"second"
+    assert run.verify() == (record,)
+
+
+def test_mutable_artifact_replacement_is_idempotent(tmp_path):
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
+
+    first = run.artifacts.replace("operators", "best.py", b"same")
+    repeated = run.artifacts.replace("operators", "best.py", b"same")
+
+    assert repeated == first
+    assert run.verify() == (first,)
+
+
+def test_mutable_artifact_replacement_repairs_interrupted_index(tmp_path):
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
+    run.write_artifact("operators", "best.py", b"first")
+    next((run.directory / "artifact-index").glob("*.json")).unlink()
+    (run.directory / "operators/best.py").write_bytes(b"second")
+    with pytest.raises(ValueError, match="unindexed"):
+        run.verify()
+
+    record = run.artifacts.replace("operators", "best.py", b"second")
+
+    assert run.verify() == (record,)
+
+
 def test_store_detects_modified_index_contents(tmp_path):
     run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
     run.write_artifact("raw", "front.json", b"original")

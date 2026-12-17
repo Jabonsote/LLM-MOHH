@@ -33,7 +33,7 @@ def test_invalid_configuration_is_rejected(values):
 
 def test_demo_schema_accepts_defaults_and_rejects_unknown_fields():
     schema_path = (
-        Path(__file__).resolve().parents[1] / "schemas/demo-config.schema.json"
+        Path(__file__).resolve().parents[2] / "schemas/demo-config.schema.json"
     )
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)

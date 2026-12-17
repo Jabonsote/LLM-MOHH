@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +10,9 @@ from typing import Any
 
 import numpy as np
 
-from mohh.core.identity import config_id
+from mohh.core.arrays import array_from_mapping, array_to_mapping
+from mohh.core.identity import config_id, is_sha256
+from mohh.core.storage import json_bytes, replace_bytes
 from mohh.evaluation import (
     CandidateInstanceResult,
     EvaluationContext,
@@ -108,22 +108,9 @@ class PersistentEvaluationCache:
             "identity": self._identity,
             "result": _result_to_mapping(result),
         }
-        payload = json.dumps(document, sort_keys=True, separators=(",", ":"))
+        payload = json_bytes(document)
         destination = self.directory / f"{key}.json"
-        fd, temporary = tempfile.mkstemp(
-            prefix=f".{key}.", suffix=".tmp", dir=self.directory
-        )
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, destination)
-        finally:
-            try:
-                os.unlink(temporary)
-            except FileNotFoundError:
-                pass
+        replace_bytes(destination, payload)
 
     def _key(self, candidate_fingerprint: str) -> str:
         return config_id(
@@ -163,12 +150,7 @@ def _evaluation_identity(
     }
 
 
-def _is_sha256(value: object) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
+_is_sha256 = is_sha256
 
 
 def _json_value(value: Any) -> Any:
@@ -182,16 +164,11 @@ def _json_value(value: Any) -> Any:
 
 
 def _array_to_mapping(array: np.ndarray) -> dict[str, Any]:
-    return {
-        "dtype": array.dtype.str,
-        "shape": list(array.shape),
-        "data": array.tolist(),
-    }
+    return array_to_mapping(array)
 
 
 def _array_from_mapping(value: dict[str, Any]) -> np.ndarray:
-    array = np.asarray(value["data"], dtype=np.dtype(value["dtype"]))
-    return array.reshape(tuple(value["shape"]))
+    return array_from_mapping(value)
 
 
 def _result_to_mapping(result: EvaluationResult) -> dict[str, Any]:

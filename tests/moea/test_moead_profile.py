@@ -14,7 +14,7 @@ from mohh.moea.reference_directions import (
     effective_reference_directions,
 )
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_profile_payload_locks_canonical_moead_values():

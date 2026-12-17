@@ -15,6 +15,7 @@ from mohh.infrastructure.code_validation import (
     validate_source,
 )
 from mohh.infrastructure.sandboxed_permutation_protocol import validate_entrypoint
+from mohh.core.identity import is_sha256
 
 _SCHEMA = "llamea-permutation-source-1"
 _DIGEST_LENGTH = 64
@@ -111,9 +112,4 @@ def _is_function_name(value: str) -> bool:
     return isinstance(value, str) and value.isidentifier() and not value.startswith("_")
 
 
-def _is_sha256(value: str) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == _DIGEST_LENGTH
-        and all(character in "0123456789abcdef" for character in value)
-    )
+_is_sha256 = is_sha256

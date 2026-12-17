@@ -106,7 +106,9 @@ def assemble_result(
     for instance in context.instance_ids:
         result = ordered[instance]
         if result.status != "completed":
-            raise RuntimeError(f"MOEA run for {instance!r} ended {result.status!r}")
+            raise RuntimeError(
+                f"MOEA run for {instance!r} has invalid status {result.status!r}"
+            )
         if result.seed != context.seed_for_instance(instance):
             raise ValueError("MOEA result seed does not match the requested seed")
         fronts[instance] = result.front

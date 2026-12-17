@@ -4,6 +4,7 @@ import selectors
 import shutil
 import subprocess
 import textwrap
+import threading
 from dataclasses import dataclass
 from resource import RLIMIT_AS, RLIMIT_CPU, RLIMIT_FSIZE, setrlimit
 from typing import Protocol, runtime_checkable
@@ -139,6 +140,10 @@ class BubblewrapSession:
         function_name: str,
     ) -> None:
         self._policy = policy
+        # A session is a request/response stream.  Concurrent writers can
+        # otherwise interleave payloads and silently attribute one operator's
+        # response to another request.
+        self._lock = threading.RLock()
         self._process = subprocess.Popen(
             bubblewrap_session_command(
                 executable, _session_source(source, function_name)
@@ -157,50 +162,52 @@ class BubblewrapSession:
     def execute(self, payload: str) -> SandboxResult:
         if not isinstance(payload, str):
             raise TypeError("sandbox session payload must be text")
-        process = self._process
-        if (
-            process.poll() is not None
-            or process.stdin is None
-            or process.stdout is None
-        ):
-            raise SandboxUnavailable("isolated session is not running")
-        try:
-            process.stdin.write((payload + "\n").encode("utf-8"))
-            process.stdin.flush()
-            events = self._selector.select(self._policy.max_seconds)
-            if not events:
+        with self._lock:
+            process = self._process
+            if (
+                process.poll() is not None
+                or process.stdin is None
+                or process.stdout is None
+            ):
+                raise SandboxUnavailable("isolated session is not running")
+            try:
+                process.stdin.write((payload + "\n").encode("utf-8"))
+                process.stdin.flush()
+                events = self._selector.select(self._policy.max_seconds)
+                if not events:
+                    self.close()
+                    raise SandboxUnavailable("isolated execution timed out")
+                line = process.stdout.readline(self._policy.max_output_bytes + 1)
+                if len(line) > self._policy.max_output_bytes:
+                    self.close()
+                    raise SandboxUnavailable("sandbox output limit exceeded")
+            except (BrokenPipeError, OSError) as error:
                 self.close()
-                raise SandboxUnavailable("isolated execution timed out")
-            line = process.stdout.readline(self._policy.max_output_bytes + 1)
-            if len(line) > self._policy.max_output_bytes:
-                self.close()
-                raise SandboxUnavailable("sandbox output limit exceeded")
-        except (BrokenPipeError, OSError) as error:
-            self.close()
-            raise SandboxUnavailable("isolated execution failed") from error
-        if not line:
-            stderr = self._read_stderr()
-            if stderr.startswith(b"bwrap:"):
-                self.close()
-                raise SandboxUnavailable("bubblewrap cannot initialize isolation")
-            return SandboxResult(b"", stderr, process.poll() or 1)
-        value = line.rstrip(b"\n")
-        if value.startswith(b"__MOHH_SANDBOX_ERROR__"):
-            return SandboxResult(b"", value, 1)
-        return SandboxResult(value, b"", 0)
+                raise SandboxUnavailable("isolated execution failed") from error
+            if not line:
+                stderr = self._read_stderr()
+                if stderr.startswith(b"bwrap:"):
+                    self.close()
+                    raise SandboxUnavailable("bubblewrap cannot initialize isolation")
+                return SandboxResult(b"", stderr, process.poll() or 1)
+            value = line.rstrip(b"\n")
+            if value.startswith(b"__MOHH_SANDBOX_ERROR__"):
+                return SandboxResult(b"", value, 1)
+            return SandboxResult(value, b"", 0)
 
     def close(self) -> None:
-        process = getattr(self, "_process", None)
-        selector = getattr(self, "_selector", None)
-        if selector is not None:
-            try:
-                selector.close()
-            except OSError:
-                pass
-        if process is None or process.poll() is not None:
-            return
-        process.kill()
-        process.wait()
+        with getattr(self, "_lock", threading.RLock()):
+            process = getattr(self, "_process", None)
+            selector = getattr(self, "_selector", None)
+            if selector is not None:
+                try:
+                    selector.close()
+                except OSError:
+                    pass
+            if process is None or process.poll() is not None:
+                return
+            process.kill()
+            process.wait()
 
     def _read_stderr(self) -> bytes:
         process = self._process

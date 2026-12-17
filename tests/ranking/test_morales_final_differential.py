@@ -10,7 +10,7 @@ import pytest
 from mohh.evaluation.final import FRAME_METHODS, evaluate_final_frames
 from tests.reference.final_protocol import assert_morales_frame
 from tests.reference.morales_source import load_morales_final_functions
-from tests.test_final_evaluation import _multi_evaluator_observations
+from tests.evaluation.test_final_evaluation import _multi_evaluator_observations
 
 REFERENCE_ROOT = os.getenv("MORALES_REFERENCE_ROOT")
 REFERENCE_AVAILABLE = REFERENCE_ROOT is not None and Path(REFERENCE_ROOT).is_dir()

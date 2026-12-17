@@ -6,7 +6,7 @@ import pytest
 
 from mohh.configuration.llamea import load_llamea_experiment_config
 
-REPO_ROOT = Path(__file__).parents[1]
+REPO_ROOT = Path(__file__).parents[2]
 CONFIG_ROOT = REPO_ROOT / "configs" / "validation" / "a10"
 
 

@@ -49,6 +49,7 @@ def _write_configuration(directory: Path) -> Path:
             "parameters": {"partitions": 1, "neighbors": 2, "generations": 1},
         },
         "evaluation": {"context_id": "result-validation-edge-test"},
+        "profile": "smoke",
         "seed": 42,
     }
     path = directory / "experiment.json"

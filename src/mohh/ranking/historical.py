@@ -13,7 +13,7 @@ from mohh.evaluation.contracts import (
     validate_result,
 )
 from mohh.indicators import hypervolume, riesz_energy
-from mohh.ranking.archive import ArchiveState, add_front
+from mohh.ranking.archive import ArchiveState, add_fronts
 from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly
 from mohh.ranking.positions import ascending_positions, descending_positions
 
@@ -120,9 +120,10 @@ def _validate_inputs(
 def _add_results(
     archive: ArchiveState, results: tuple[EvaluationResult, ...], instance: str
 ) -> ArchiveState:
-    for result in results:
-        archive = add_front(archive, result.candidate_id, result.fronts[instance])
-    return archive
+    return add_fronts(
+        archive,
+        {result.candidate_id: result.fronts[instance] for result in results},
+    )
 
 
 def _per_instance_values(
@@ -143,6 +144,17 @@ def _per_instance_values(
             }
             positions = ascending_positions(tuple(values.values()))
         else:
+            # The historical archive reference is the coordinate-wise maximum
+            # of the consolidated archive and therefore must dominate every
+            # candidate front.  Fail explicitly if a corrupted or manually
+            # constructed archive violates that invariant; pymoo otherwise
+            # clips the contribution to zero and can create false ties.
+            for candidate in cohort_ids:
+                if np.any(archive.fronts[candidate] > archive.nadir):
+                    raise ValueError(
+                        f"historical archive reference does not dominate {candidate!r} "
+                        f"for instance {instance!r}"
+                    )
             values = {
                 candidate: hypervolume(archive.fronts[candidate], archive.nadir)
                 for candidate in cohort_ids

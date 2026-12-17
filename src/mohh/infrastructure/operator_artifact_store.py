@@ -10,6 +10,7 @@ from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
+from mohh.core.identity import is_sha256
 
 OperatorArtifact = GEPermutationArtifact | PermutationSourceArtifact
 
@@ -81,9 +82,4 @@ def _decode_artifact(path: Path) -> OperatorArtifact:
     raise ValueError(f"unsupported operator artifact schema {schema!r}")
 
 
-def _is_sha256(value: str) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
+_is_sha256 = is_sha256

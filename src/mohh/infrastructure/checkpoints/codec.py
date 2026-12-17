@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import tempfile
 from pathlib import Path
 from typing import Any, Mapping
+
+from mohh.core.storage import write_new_text
 
 
 def encode(value: Mapping[str, Any]) -> str:
@@ -26,22 +26,7 @@ def digest(value: str) -> str:
 
 def publish_once(path: Path, content: str) -> None:
     """Durably write a document without replacing an existing checkpoint."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = tempfile.NamedTemporaryFile(
-        mode="w",
-        encoding="utf-8",
-        dir=path.parent,
-        prefix=f".{path.name}.",
-        delete=False,
-    )
-    try:
-        with temporary:
-            temporary.write(content)
-            temporary.flush()
-            os.fsync(temporary.fileno())
-        os.link(temporary.name, path)
-    finally:
-        Path(temporary.name).unlink(missing_ok=True)
+    write_new_text(path, content)
 
 
 def read_object(path: Path) -> dict[str, Any]:

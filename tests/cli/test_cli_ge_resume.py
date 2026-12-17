@@ -4,7 +4,7 @@ import hashlib
 import json
 
 import pytest
-from test_cli_ge import _configuration, _latest_checkpoint
+from tests.cli.test_cli_ge import _configuration, _latest_checkpoint
 
 from mohh.cli.main import main
 from mohh.core.identity import config_id

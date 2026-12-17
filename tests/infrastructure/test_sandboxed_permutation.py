@@ -2,6 +2,8 @@
 
 import numpy as np
 import pytest
+from concurrent.futures import ThreadPoolExecutor
+import time
 
 from mohh.infrastructure import (
     BubblewrapSandbox,
@@ -91,6 +93,44 @@ def test_sandboxed_crossover_reuses_one_persistent_session():
     assert '"inputs"' in sandbox.session.requests[0]
     crossover.close()
     assert sandbox.session.closed is True
+
+
+def test_sandboxed_crossover_serializes_shared_session_transactions():
+    class ConcurrentSession(StubSession):
+        def __init__(self):
+            super().__init__()
+            self.active = 0
+            self.max_active = 0
+
+        def execute(self, payload):
+            self.active += 1
+            self.max_active = max(self.max_active, self.active)
+            try:
+                time.sleep(0.01)
+                return super().execute(payload)
+            finally:
+                self.active -= 1
+
+    class ConcurrentSandbox(SessionSandbox):
+        def __init__(self):
+            self.session = ConcurrentSession()
+            self.opened = []
+
+    sandbox = ConcurrentSandbox()
+    crossover = sandboxed_permutation_crossover(
+        "def crossover(x, y, random_seed):\n    return y, x\n",
+        sandbox,
+        SandboxPolicy(),
+    )
+    pair = (np.asarray([0, 1]), np.asarray([1, 0]))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(
+            pool.map(
+                lambda _: crossover(*pair, np.random.default_rng(1)), range(16)
+            )
+        )
+    assert len(results) == 16
+    assert sandbox.session.max_active == 1
 
 
 @pytest.mark.parametrize(

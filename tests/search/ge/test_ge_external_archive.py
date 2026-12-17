@@ -58,7 +58,7 @@ def test_archive_records_all_observed_candidates_and_publishes_top_k(tmp_path):
 
     archive.update(0, candidates, ranking, evidence, 3, context)
 
-    records = sorted((tmp_path / "archive" / "records").glob("*.json"))
+    records = sorted((tmp_path / "archive" / "records").glob("**/*.json"))
     assert len(records) == 3
     top = json.loads(
         (tmp_path / "archive" / "generation-0000-top2.json").read_text()

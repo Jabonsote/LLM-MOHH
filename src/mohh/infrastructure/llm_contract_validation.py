@@ -5,6 +5,8 @@ import math
 from hashlib import sha256
 from typing import TypeAlias
 
+from mohh.core.identity import is_sha256
+
 ParameterValue: TypeAlias = str | int | float | bool | None
 Parameter = tuple[str, ParameterValue]
 
@@ -86,12 +88,6 @@ def validate_record_identity(
         raise ValueError("LLM request record model is required")
     if not is_sha256(prompt_sha256) or not is_sha256(effective_sha256):
         raise ValueError("LLM request record hashes must be SHA-256 digests")
-
-
-def is_sha256(value: str) -> bool:
-    return len(value) == 64 and all(
-        character in "0123456789abcdef" for character in value
-    )
 
 
 def effective_hash(

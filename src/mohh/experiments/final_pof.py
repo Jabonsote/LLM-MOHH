@@ -69,49 +69,6 @@ def _normalized_front(frame: FinalFrameResult, observation: FinalObservation):
     return (observation.front - low) / (high - low)
 
 
-def final_pof_artifacts(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
-    """Build raw and normalized POF files for one final frame snapshot.
-
-    Median fronts carry explicit metadata derived from their recorded
-    observation. Consolidated fronts aggregate runs and therefore remain in
-    the legacy flat layout; consumers must not invent a population size for
-    them from the number of consolidated points.
-    """
-    budget = artifact_component(frame.budget_id)
-    artifacts = []
-    for instance_id, front in sorted(frame.consolidated_fronts.items()):
-        prefix = (
-            f"{artifact_component(frame.frame_id)}-{budget}-"
-            f"{artifact_component(instance_id)}"
-        )
-        normalized = frame.normalized_consolidated_fronts[instance_id]
-        artifacts.append((f"{prefix}.pof", pof_bytes(front)))
-        artifacts.append((f"{prefix}_norm.pof", pof_bytes(normalized)))
-    for observation in sorted(frame.observations, key=_observation_sort):
-        if observation.instance_id not in frame.instance_bounds:
-            continue
-        prefix = _observation_prefix(frame, budget, observation)
-        metadata = _observation_metadata(frame, observation, "raw")
-        normalized = _normalized_front(frame, observation)
-        artifacts.append((f"{prefix}.pof", pof_bytes(observation.front, metadata)))
-        norm_metadata = _observation_metadata(frame, observation, "normalized")
-        artifacts.append((f"{prefix}_norm.pof", pof_bytes(normalized, norm_metadata)))
-    for median in _all_medians(frame):
-        prefix = _median_prefix(frame, budget, median)
-        metadata = _median_metadata(frame, median, "raw")
-        artifacts.append((f"{prefix}.pof", pof_bytes(median.raw_front, metadata)))
-        artifacts.append(
-            (
-                f"{prefix}_norm.pof",
-                pof_bytes(
-                    median.normalized_front,
-                    _median_metadata(frame, median, "normalized"),
-                ),
-            )
-        )
-    return tuple(artifacts)
-
-
 def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
     """Place a frame's POFs under ``budgets/<budget>/<raw|norm>/<instance>/``.
 
@@ -217,15 +174,6 @@ def _all_medians(frame: FinalFrameResult) -> tuple[FinalMedianFront, ...]:
         for median in frame.median_fronts_by_indicator[indicator]
     ]
     return tuple(sorted(medians, key=_median_sort))
-
-
-def _observation_sort(observation: FinalObservation) -> tuple[str, str, str, int]:
-    return (
-        observation.instance_id,
-        observation.candidate_id,
-        observation.evaluator_moea_id,
-        observation.repetition,
-    )
 
 
 def _median_sort(median: FinalMedianFront) -> tuple[str, str, str, str, int]:

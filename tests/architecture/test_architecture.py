@@ -29,7 +29,7 @@ def test_cycle_detector_detects_real_cycles():
 
 
 def test_static_project_imports_are_acyclic_and_domain_avoids_cli():
-    root = Path(__file__).resolve().parents[1] / "src" / "mohh"
+    root = Path(__file__).resolve().parents[2] / "src" / "mohh"
     files = {}
     for path in root.rglob("*.py"):
         parts = list(path.relative_to(root).with_suffix("").parts)

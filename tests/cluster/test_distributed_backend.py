@@ -118,7 +118,7 @@ def test_two_real_worker_processes_do_not_duplicate_results(tmp_path: Path) -> N
     tasks = build_tasks(_population(), _instances(), _context(), MOEA)
     queue.create({"instances": _meta_instances()}, tasks)
     command = [sys.executable, "-c", _WORKER_SNIPPET, str(queue.root)]
-    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[1] / "src")}
+    environment = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[2] / "src")}
     processes = [
         subprocess.Popen(  # noqa: S603 - fixed interpreter and arguments
             command, env=environment, stderr=subprocess.PIPE, text=True
@@ -164,7 +164,9 @@ def test_stale_claim_is_reclaimed_after_a_worker_crash(tmp_path: Path) -> None:
 
     assert reclaimed is not None
     assert reclaimed.task_id == claimed.task_id
-    assert run_worker(queue.root) == len(tasks)
+    # ``reclaimed`` represents a worker that crashed after claiming the task;
+    # make the second worker's stale-claim policy explicit in the test.
+    assert run_worker(queue.root, stale_after=0) == len(tasks)
     assert len(queue.done_ids()) == len(tasks)
 
 
@@ -203,7 +205,9 @@ def test_task_documents_round_trip_without_parent_objects(tmp_path: Path) -> Non
     payload = json.loads(json.dumps(task.payload()))
 
     assert task_from_payload(payload) == task
-    assert MoeaTask(**{**payload, "moea_parameters": payload["moea"]["parameters"]})
+    # Workers reconstruct the domain object through the schema-aware adapter;
+    # the wire document intentionally is not the dataclass constructor shape.
+    assert task_from_payload(payload).payload() == payload
 
 
 def test_queue_rejects_reinitialization(tmp_path: Path) -> None:
@@ -242,7 +246,7 @@ def test_assemble_result_rejects_a_failed_instance() -> None:
     context = _context()
     results = _local()
     failed = replace(
-        _instance_result(results[0]), seed=context.seed_for_instance("a")
+        _instance_result(results[0]), seed=context.seed_for_instance("a"), status="failed"
     )
     parts = [("a", failed), ("b", _instance_result(results[0]))]
 

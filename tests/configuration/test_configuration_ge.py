@@ -1,6 +1,7 @@
 """Validation of file-based GE experiment configuration."""
 
 import pytest
+from dataclasses import replace
 
 from mohh.configuration.ge import GEExperimentConfig
 
@@ -35,6 +36,13 @@ def test_ge_configuration_resolves_immutable_components():
     assert config.moea.name == "moead"
     assert config.resolved("a" * 64)["grammar_sha256"] == "a" * 64
     assert config.search.reject_duplicate_phenotypes is True
+
+
+def test_smoke_profile_survives_dataclass_replacement_and_resolution():
+    config = GEExperimentConfig.from_mapping(_mapping())
+    replaced = replace(config, seed=99)
+    assert replaced.profile == "smoke"
+    assert replaced.resolved("a" * 64)["profile"] == "smoke"
 
 
 def test_duplicate_policy_is_part_of_effective_experiment_identity():

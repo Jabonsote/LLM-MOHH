@@ -34,6 +34,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from mohh.core.storage import write_status_line
+
 # Each objective evaluation of an mQAP-like problem touches roughly
 # n_var^2 pairwise terms; callers pass the term count explicitly when known.
 DEFAULT_TERMS_PER_EVALUATION = 1
@@ -277,7 +279,7 @@ class CostTracker:
             values.append(f"target={int(target)}")
         values.extend(f"{key}={_compact(value)}" for key, value in fields.items())
         path = Path(self.run_directory) / "progress.status.txt"
-        path.write_text(" ".join(values) + "\n", encoding="utf-8")
+        write_status_line(path, dict(item.split("=", 1) for item in values))
         return path
 
     def _append_progress(self, sample: CostSample) -> None:

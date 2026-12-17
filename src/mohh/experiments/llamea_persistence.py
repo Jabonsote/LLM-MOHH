@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
+from mohh.core.storage import json_bytes, replace_text
 from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.checkpoints import CheckpointIdentity, save_llamea_checkpoint
 from mohh.infrastructure.permutation_source_artifact import (
@@ -93,9 +93,7 @@ def write_progress_status(
     }
     line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
     path = run.directory / "progress.status.txt"
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(line + "\n", encoding="utf-8")
-    os.replace(temporary, path)
+    replace_text(path, line + "\n")
 
 
 def _status_value(value: object) -> str:
@@ -206,10 +204,7 @@ def persist_state_sources(
     incumbent = state.incumbent
     if not isinstance(incumbent, PermutationSourceArtifact):
         raise TypeError("LLaMEA candidates must be permutation source artifacts")
-    incumbent_path = run.directory / "operators" / "best.py"
-    content = incumbent.source.encode("utf-8")
-    if not incumbent_path.exists() or incumbent_path.read_bytes() != content:
-        run.write_artifact("operators", "best.py", content)
+    run.artifacts.replace("operators", "best.py", incumbent.source.encode("utf-8"))
 
 
 def checkpoint_bytes(
@@ -291,20 +286,6 @@ def persist_llm_ledger(run: ExperimentRun, ledger_path: Path | None) -> None:
     if ledger_path is None or not ledger_path.is_file():
         return
     run.write_artifact("llm", ledger_path.name, ledger_path.read_bytes())
-
-
-def json_bytes(value: Mapping[str, Any]) -> bytes:
-    """Encode deterministic, finite JSON for experiment artifacts."""
-    return (
-        json.dumps(
-            value,
-            sort_keys=True,
-            ensure_ascii=False,
-            allow_nan=False,
-            indent=2,
-        )
-        + "\n"
-    ).encode("utf-8")
 
 
 def _as_artifact(candidate: object) -> PermutationSourceArtifact:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Sequence
 
 import numpy as np
@@ -54,6 +55,18 @@ class SandboxedPermutationCrossover:
         self._policy = policy
         self._function_name = function_name
         self._session: object | None = None
+        self._session_lock = threading.RLock()
+
+    def __getstate__(self) -> dict[str, object]:
+        """Keep pymoo's deepcopy path free of live thread locks/sessions."""
+        state = dict(self.__dict__)
+        state["_session"] = None
+        state.pop("_session_lock", None)
+        return state
+
+    def __setstate__(self, state: dict[str, object]) -> None:
+        self.__dict__.update(state)
+        self._session_lock = threading.RLock()
 
     def __call__(
         self, first: Permutation, second: Permutation, rng: object
@@ -77,25 +90,28 @@ class SandboxedPermutationCrossover:
         seeds = tuple(next_operator_seed(rng) for _ in parent_pairs)
         session_factory = getattr(self._executor, "open_session", None)
         if callable(session_factory):
-            if self._session is None:
-                self._session = session_factory(
-                    self.source, self._policy, self._function_name
+            # Protect both lazy session creation and the complete request /
+            # response transaction.  The evaluator uses a thread pool.
+            with self._session_lock:
+                if self._session is None:
+                    self._session = session_factory(
+                        self.source, self._policy, self._function_name
+                    )
+                request = json.dumps(
+                    {
+                        "inputs": [
+                            (first.tolist(), second.tolist(), seed)
+                            for (first, second), seed in zip(
+                                parent_pairs, seeds, strict=True
+                            )
+                        ],
+                        "max_cpu_seconds": max(1, int(self._policy.max_seconds)),
+                        "max_memory_bytes": self._policy.max_memory_bytes,
+                        "max_output_bytes": self._policy.max_output_bytes,
+                    },
+                    separators=(",", ":"),
                 )
-            request = json.dumps(
-                {
-                    "inputs": [
-                        (first.tolist(), second.tolist(), seed)
-                        for (first, second), seed in zip(
-                            parent_pairs, seeds, strict=True
-                        )
-                    ],
-                    "max_cpu_seconds": max(1, int(self._policy.max_seconds)),
-                    "max_memory_bytes": self._policy.max_memory_bytes,
-                    "max_output_bytes": self._policy.max_output_bytes,
-                },
-                separators=(",", ":"),
-            )
-            result = self._session.execute(request)
+                result = self._session.execute(request)
         else:
             payload = build_batch_source(
                 self.source,
@@ -124,10 +140,11 @@ class SandboxedPermutationCrossover:
 
     def close(self) -> None:
         """Release a persistent sandbox session, if one was opened."""
-        session = self._session
-        self._session = None
-        if session is not None:
-            session.close()
+        with self._session_lock:
+            session = self._session
+            self._session = None
+            if session is not None:
+                session.close()
 
 
 def sandboxed_permutation_crossover(

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
-from mohh.core.identity import config_id
+from mohh.core.identity import config_id, is_sha256
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.moea_runner import ConfiguredMoeaRunner
 from mohh.infrastructure.permutation_source_artifact import (
@@ -132,12 +132,7 @@ def build_permutation_evaluator(
     )
 
 
-def _is_sha256(value: object) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
+_is_sha256 = is_sha256
 
 
 def _thaw_json(value: Any) -> Any:

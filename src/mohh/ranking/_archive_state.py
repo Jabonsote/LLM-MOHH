@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.ranking._archive_arrays import front as _front
+from mohh.ranking._archive_arrays import consolidate, nadir
 from mohh.ranking._archive_arrays import validate_derived_values
 from mohh.ranking._archive_payload import (
     validate_empty_payload,
@@ -90,14 +91,25 @@ class ArchiveState:
     @classmethod
     def from_payload(cls, payload: Mapping[str, Any]) -> "ArchiveState":
         """Restore an archive and verify its derived front and nadir."""
-        from mohh.ranking._archive_restore import rebuild
-
         validate_payload(payload)
         if not payload["fronts"]:
             validate_empty_payload(payload)
-            return rebuild(payload["context_id"], MappingProxyType({}), None)
-        restored: ArchiveState = rebuild(
-            payload["context_id"], payload["fronts"], payload
+            return cls._trusted(
+                payload["context_id"],
+                MappingProxyType({}),
+                np.empty((0, 0), dtype=np.float64),
+                np.empty((0,), dtype=np.float64),
+            )
+        fronts = {
+            key: _readonly(_front(np.asarray(value, dtype=np.float64)))
+            for key, value in payload["fronts"].items()
+        }
+        consolidated = _readonly(consolidate(fronts.values()))
+        restored: ArchiveState = cls._trusted(
+            payload["context_id"],
+            MappingProxyType(fronts),
+            consolidated,
+            _readonly(nadir(consolidated)),
         )
         validate_restored(restored, payload)
         return restored

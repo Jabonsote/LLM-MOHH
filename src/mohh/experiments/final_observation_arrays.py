@@ -10,6 +10,7 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from mohh.core.identity import is_sha256
 
 
 def decode_shared_arrays(
@@ -54,15 +55,6 @@ def legacy_array(
     if sha256(array.tobytes(order="C")).hexdigest() != expected_digest:
         raise ValueError(f"schema 7 {name} legacy SHA-256 mismatch")
     return array
-
-
-def is_sha256(value: Any) -> bool:
-    """Return whether a value is a lowercase SHA-256 digest."""
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(character in "0123456789abcdef" for character in value)
-    )
 
 
 def _decode_shared_array(key: Any, entry: Any) -> NDArray[Any]:

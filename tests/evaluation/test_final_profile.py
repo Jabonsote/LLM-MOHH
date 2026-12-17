@@ -41,7 +41,7 @@ from mohh.moea.profile import (
     moead_profile_payload,
 )
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 EXPECTED_SOLVERS = ["moead", "nsga2", "smsemoa", "rvea", "nsga3"]
 EXPECTED_BUDGETS = {
     "nominal-evaluations-10k": 10500,

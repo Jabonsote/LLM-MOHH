@@ -38,13 +38,13 @@ def resume_ge(
         and snapshot.codon_values != config.codon_values
     ):
         raise ValueError("snapshot codon values do not match the requested experiment")
-    _validate_snapshot(grammar, snapshot, config)
-    if snapshot.grammar_fingerprint != fingerprint_grammar(grammar):
-        raise ValueError("snapshot grammar fingerprint does not match the request")
     if snapshot.search_config is None or _dynamics(snapshot.search_config) != _dynamics(
         config
     ):
         raise ValueError("snapshot search configuration does not match the request")
+    _validate_snapshot(grammar, snapshot, config)
+    if snapshot.grammar_fingerprint != fingerprint_grammar(grammar):
+        raise ValueError("snapshot grammar fingerprint does not match the request")
     rng = restore_rng(seed, snapshot.rng_state)
     restore_evaluator(evaluate, snapshot)
     return _continue_ge(

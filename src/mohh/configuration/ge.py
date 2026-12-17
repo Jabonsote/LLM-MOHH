@@ -33,12 +33,17 @@ class GEExperimentConfig:
     context_id: str
     seed: int = 42
     dataset_selection: DatasetSelection = DatasetSelection()
+    # Explicitly persisted so dataclasses.replace() cannot lose the smoke
+    # marker during cluster seed overrides or resume.
+    profile: str = "production"
 
     def __post_init__(self) -> None:
         if not isinstance(self.dataset_selection, DatasetSelection):
             raise ValueError("dataset selection must be a DatasetSelection")
         if not isinstance(self.instances, tuple) or not self.instances:
             raise ValueError("instances must be a nonempty tuple")
+        if self.profile not in {"production", "smoke"}:
+            raise ValueError("GE profile must be production or smoke")
 
     @property
     def selected_instances(self) -> tuple[GEInstanceConfig, ...]:
@@ -66,6 +71,7 @@ class GEExperimentConfig:
                 "see mohh.configuration.search_moea_profile, or mark the "
                 "config explicitly with \"profile\": \"smoke\" for tests"
             )
+        profile = value.get("profile", "production")
         config = cls(
             grammar,
             search,
@@ -74,8 +80,8 @@ class GEExperimentConfig:
             context_id,
             seed,
             selection,
+            profile,
         )
-        object.__setattr__(config, "_smoke_profile", is_smoke_profile(value))
         return config
 
     @classmethod
@@ -99,7 +105,7 @@ class GEExperimentConfig:
                 "moea": value.get("moea"),
                 "evaluation": value.get("evaluation"),
                 "seed": value.get("seed"),
-                "profile": value.get("profile"),
+            "profile": value.get("profile", "production"),
             }
         )
 
@@ -136,7 +142,7 @@ class GEExperimentConfig:
             "moea": {"name": self.moea.name, "parameters": effective_parameters},
             "evaluation": {"context_id": self.context_id},
             "seed": self.seed,
-            **({"profile": "smoke"} if getattr(self, "_smoke_profile", False) else {}),
+            **({"profile": "smoke"} if self.profile == "smoke" else {}),
         }
         if self.moea.name == "moead":
             resolved["moead_profile"] = moead_profile_payload()
