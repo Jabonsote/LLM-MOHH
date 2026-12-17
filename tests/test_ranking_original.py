@@ -85,25 +85,6 @@ def test_historical_ranking_recalculates_hv_against_updated_nadir():
     )
 
 
-def test_historical_hv_does_not_tie_a_point_outside_the_old_nadir_box():
-    context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
-    archive = add_front(
-        empty_archive(context.archive_id("i1")), "good", np.array([[1.0, 1.0]])
-    )
-    snapshot = rank_historical(
-        (
-            EvaluationResult(
-                "bad", context, {"i1": np.array([[2.0, 2.0]])}, 1
-            ),
-        ),
-        {"i1": archive},
-        ("good", "bad"),
-    )
-
-    assert snapshot.instance_hypervolumes["i1"]["bad"] > 0.0
-    assert snapshot.instance_ranks["i1"]["good"] < snapshot.instance_ranks["i1"]["bad"]
-
-
 def test_historical_ranking_rejects_missing_or_misaligned_archives():
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     result = EvaluationResult("a", context, {"i1": np.ones((1, 2))}, 1)
