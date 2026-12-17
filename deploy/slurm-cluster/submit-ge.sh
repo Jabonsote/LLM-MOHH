@@ -15,7 +15,7 @@
 #       My jobs right now.
 #
 # Options (environment):
-#   CONFIG          GE config (default configs/train-100-ge.json)
+#   CONFIG          GE config (default configs/train-50-ge.json)
 #   OUTPUT          results root (default results/ge-multi or results/ge-replicas)
 #   TASKS_PER_NODE  tasks per node for `ge` (default 52 on ixachi)
 #   NODE_CORES      cores per node; read from sinfo when unset
@@ -43,7 +43,7 @@ mkdir -p logs
 MODE="${1:-ge}"
 NODES="${2:-${NODES:-2}}"
 REPLICAS="${3:-${REPLICAS:-1}}"
-CONFIG="${CONFIG:-configs/train-100-ge.json}"
+CONFIG="${CONFIG:-configs/train-50-ge.json}"
 OUTPUT_MULTI="${OUTPUT_MULTI:-results/ge-multi}"
 OUTPUT_REPLICA="${OUTPUT_REPLICA:-results/ge-replicas}"
 TASKS_PER_NODE="${TASKS_PER_NODE:-52}"

@@ -8,7 +8,7 @@
 # whole node and fills it; replicas differ only by MOHH_SEED.
 #
 # Usage:
-#   CONFIG=configs/train-100-ge.json OUTPUT=results/ge-replicas \
+#   CONFIG=configs/train-50-ge.json OUTPUT=results/ge-replicas \
 #   sbatch --array=0-11 deploy/slurm-cluster/ge-node.slrm
 #
 # Prefer the launcher, which sizes the array and logs the submission:

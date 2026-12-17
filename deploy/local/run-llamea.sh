@@ -8,7 +8,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-BASE_CONFIG="${CONFIG:-configs/llamea/cluster-100-experiment.json}"
+BASE_CONFIG="${CONFIG:-configs/llamea/cluster-50-experiment.json}"
 OUTPUT_DIR="${OUTPUT:-results/llm-local/seed-42}"
 PROVIDER="${PROVIDER:-openai-compatible}"
 MODEL="${MODEL:-unsloth/gpt-oss-20b-GGUF:Q4_K_M}"

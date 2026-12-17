@@ -50,7 +50,7 @@ Los scripts de `deploy/slurm-cluster/*` cargan el módulo y activan el entorno v
 module load python/miniforge
 eval "$(conda shell.bash hook)"
 conda activate ./.conda-env
-CONFIG=configs/train-100-ge.json OUTPUT=results/ge-one MOHH_SEED=0 sbatch deploy/slurm-cluster/ge-node.slrm
+CONFIG=configs/train-50-ge.json OUTPUT=results/ge-one MOHH_SEED=0 sbatch deploy/slurm-cluster/ge-node.slrm
 ```
 
 Nota: `deploy/slurm-cluster/ge-node.slrm` lanza una réplica GE en un nodo (búsqueda). La evaluación final se hace aparte con `submit-final.sh` (ver sección 2C).
@@ -63,14 +63,14 @@ Nota: `deploy/slurm-cluster/ge-node.slrm` lanza una réplica GE en un nodo (bús
 module load python/miniforge
 eval "$(conda shell.bash hook)"
 conda activate ./.conda-env
-CONFIG=configs/train-100-ge.json OUTPUT=results/ge-one MOHH_SEED=0 sbatch deploy/slurm-cluster/ge-node.slrm
+CONFIG=configs/train-50-ge.json OUTPUT=results/ge-one MOHH_SEED=0 sbatch deploy/slurm-cluster/ge-node.slrm
 ```
 
 Más opciones:
 
 ```bash
 # Varias réplicas como array (ej. 12, máximo 6 a la vez)
-CONFIG=configs/train-100-ge.json OUTPUT=results/ge-replicas SEED_BASE=0 \
+CONFIG=configs/train-50-ge.json OUTPUT=results/ge-replicas SEED_BASE=0 \
   bash deploy/slurm-cluster/submit-ge.sh replica 6 12
 ```
 
@@ -175,8 +175,8 @@ predeterminado.
 Encadena búsquedas y evaluación final con dependencias:
 
 ```bash
-CONFIG_GE=configs/train-100-ge.json \
-CONFIG_LLM=configs/llamea/cluster-100-experiment.json \
+CONFIG_GE=configs/train-50-ge.json \
+CONFIG_LLM=configs/llamea/cluster-50-experiment.json \
 ./deploy/slurm/submit-pipeline.sh all
 ```
 

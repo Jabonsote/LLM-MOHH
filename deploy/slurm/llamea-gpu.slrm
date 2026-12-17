@@ -5,7 +5,7 @@
 # produced runs afterwards, CPU-only, on the same allocation.
 #
 # Usage:
-#   CONFIG=configs/llamea/cluster-100-experiment.json \
+#   CONFIG=configs/llamea/cluster-50-experiment.json \
 #   OUTPUT=results/llm-search \
 #   sbatch deploy/slurm/llamea-gpu.slrm
 #

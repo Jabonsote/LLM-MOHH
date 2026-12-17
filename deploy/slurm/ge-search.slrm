@@ -7,7 +7,7 @@
 # the allocation). Independent replicas are separate jobs with MOHH_SEED.
 #
 # Usage:
-#   CONFIG=configs/train-100-ge.json OUTPUT=results/ge-search \
+#   CONFIG=configs/train-50-ge.json OUTPUT=results/ge-search \
 #   sbatch deploy/slurm/ge-search.slrm
 #
 # Prefer the launcher, which sizes the job and logs the submission:

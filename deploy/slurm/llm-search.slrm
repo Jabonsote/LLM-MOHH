@@ -7,7 +7,7 @@
 # (deploy/slurm/vllm-server.slrm); pass its node with LLAMEA_SERVER_HOST.
 #
 # Usage:
-#   CONFIG=configs/llamea/cluster-100-experiment.json \
+#   CONFIG=configs/llamea/cluster-50-experiment.json \
 #   OUTPUT=results/llm-search LLAMEA_SERVER_HOST=<node> \
 #   sbatch deploy/slurm/llm-search.slrm
 #

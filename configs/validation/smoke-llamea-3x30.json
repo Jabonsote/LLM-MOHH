@@ -25,14 +25,14 @@
       "id": "KC100-3fl-1rl",
       "problem": {
         "name": "mqap",
-        "parameters": {"path": "data/mqap/generated/train/KC100-3fl-1rl.txt"}
+        "parameters": {"path": "data/mqap/generated/train/rl_000_n33_m3_rho0.5513.txt"}
       }
     },
     {
       "id": "KC100-5fl-1un",
       "problem": {
         "name": "mqap",
-        "parameters": {"path": "data/mqap/generated/train/KC100-5fl-1un.txt"}
+        "parameters": {"path": "data/mqap/generated/train/uni_000_n33_m5_rho0.4496.txt"}
       }
     }
   ],

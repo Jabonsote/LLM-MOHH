@@ -1,0 +1,497 @@
+{
+  "grammar": "grammars/morales-naturals.bnf",
+  "search": {
+    "population_size": 50,
+    "genome_length": 100,
+    "generations": 30,
+    "external_archive_size": 15,
+    "tournament_size": 3,
+    "offspring_size": 50,
+    "survival_strategy": "mu_plus_lambda",
+    "elite_size": 0,
+    "crossover_probability": 1.0,
+    "mutation_probability": 0.01,
+    "codon_values": 256,
+    "reject_duplicate_phenotypes": true,
+    "workers": 0,
+    "variation_profile": "morales-operator-distributions-v1"
+  },
+  "instances": [
+    {
+      "id": "rl_000_n33_m3_rho0.5513",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_000_n33_m3_rho0.5513.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_001_n75_m4_rho0.8382",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_001_n75_m4_rho0.8382.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_002_n89_m3_rho0.4155",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_002_n89_m3_rho0.4155.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_003_n95_m4_rho0.0869",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_003_n95_m4_rho0.0869.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_004_n80_m3_rho-0.5112",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_004_n80_m3_rho-0.5112.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_005_n32_m4_rho-0.3733",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_005_n32_m4_rho-0.3733.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_006_n60_m3_rho0.3181",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_006_n60_m3_rho0.3181.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_007_n13_m3_rho0.8996",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_007_n13_m3_rho0.8996.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_008_n42_m3_rho0.4797",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_008_n42_m3_rho0.4797.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_009_n55_m3_rho-0.6879",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_009_n55_m3_rho-0.6879.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_010_n90_m4_rho0.7046",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_010_n90_m4_rho0.7046.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_011_n51_m2_rho-0.9886",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_011_n51_m2_rho-0.9886.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_012_n25_m2_rho-0.8873",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_012_n25_m2_rho-0.8873.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_013_n47_m4_rho0.0154",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_013_n47_m4_rho0.0154.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_014_n35_m5_rho0.2737",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_014_n35_m5_rho0.2737.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_015_n16_m5_rho0.9954",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_015_n16_m5_rho0.9954.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_016_n65_m4_rho0.6267",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_016_n65_m4_rho0.6267.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_017_n99_m3_rho-0.0713",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_017_n99_m3_rho-0.0713.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_018_n72_m2_rho-0.1260",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_018_n72_m2_rho-0.1260.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_019_n24_m5_rho-0.5472",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_019_n24_m5_rho-0.5472.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_020_n61_m4_rho-0.3128",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_020_n61_m4_rho-0.3128.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_021_n18_m2_rho-0.6511",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_021_n18_m2_rho-0.6511.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_022_n44_m4_rho0.1410",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_022_n44_m4_rho0.1410.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_023_n69_m4_rho-0.2439",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_023_n69_m4_rho-0.2439.txt"
+        }
+      }
+    },
+    {
+      "id": "rl_024_n84_m5_rho-0.7772",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/rl_024_n84_m5_rho-0.7772.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_000_n33_m5_rho0.4496",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_000_n33_m5_rho0.4496.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_001_n49_m4_rho0.5977",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_001_n49_m4_rho0.5977.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_002_n29_m2_rho0.1144",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_002_n29_m2_rho0.1144.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_003_n93_m4_rho0.3687",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_003_n93_m4_rho0.3687.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_004_n40_m4_rho-0.0444",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_004_n40_m4_rho-0.0444.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_005_n59_m5_rho-0.9851",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_005_n59_m5_rho-0.9851.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_006_n98_m3_rho-0.2865",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_006_n98_m3_rho-0.2865.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_007_n43_m3_rho-0.6794",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_007_n43_m3_rho-0.6794.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_008_n89_m4_rho-0.7912",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_008_n89_m4_rho-0.7912.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_009_n80_m3_rho0.7476",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_009_n80_m3_rho0.7476.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_010_n72_m2_rho0.2562",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_010_n72_m2_rho0.2562.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_011_n20_m5_rho-0.0381",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_011_n20_m5_rho-0.0381.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_012_n61_m3_rho-0.4715",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_012_n61_m3_rho-0.4715.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_013_n55_m3_rho-0.7126",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_013_n55_m3_rho-0.7126.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_014_n15_m4_rho0.6706",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_014_n15_m4_rho0.6706.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_015_n11_m5_rho-0.1291",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_015_n11_m5_rho-0.1291.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_016_n94_m3_rho0.9096",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_016_n94_m3_rho0.9096.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_017_n52_m2_rho-0.3714",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_017_n52_m2_rho-0.3714.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_018_n70_m4_rho-0.2679",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_018_n70_m4_rho-0.2679.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_019_n83_m4_rho0.1581",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_019_n83_m4_rho0.1581.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_020_n26_m4_rho-0.5629",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_020_n26_m4_rho-0.5629.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_021_n65_m3_rho0.9254",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_021_n65_m3_rho0.9254.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_022_n75_m3_rho0.3588",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_022_n75_m3_rho0.3588.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_023_n37_m4_rho-0.8527",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_023_n37_m4_rho-0.8527.txt"
+        }
+      }
+    },
+    {
+      "id": "uni_024_n23_m2_rho0.8213",
+      "problem": {
+        "name": "mqap",
+        "parameters": {
+          "path": "data/mqap/generated/train/uni_024_n23_m2_rho0.8213.txt"
+        }
+      }
+    }
+  ],
+  "moea": {
+    "name": "moead",
+    "parameters": {
+      "population_size": 105,
+      "generations": 300,
+      "direction_method": "energy",
+      "neighbors": 10,
+      "prob_neighbor_mating": 0.9,
+      "mutation_enabled": false,
+      "mutation_probability": 0.0
+    }
+  },
+  "evaluation": {
+    "context_id": "train-50-morales-grammar"
+  },
+  "seed": 42,
+  "train_dataset": {
+    "id": "lhs-train-50-v1",
+    "root": "data/mqap/generated/train",
+    "count": 50,
+    "families": {
+      "uni": 25,
+      "rl": 25
+    },
+    "sampling": "latin-hypercube"
+  }
+}

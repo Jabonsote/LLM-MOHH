@@ -25,8 +25,8 @@
 #     merged afterwards (merge_final_shards.py).
 #
 # Options (environment):
-#   CONFIG_GE       GE search config (default configs/train-100-ge.json)
-#   CONFIG_LLM      LLaMEA config (default configs/llamea/cluster-100-experiment.json)
+#   CONFIG_GE       GE search config (default configs/train-50-ge.json)
+#   CONFIG_LLM      LLaMEA config (default configs/llamea/cluster-50-experiment.json)
 #   CONFIG_FINAL    final-evaluation config (generated from the GE run if unset)
 #   GE_SEEDS        single GE seed (default: seed in config)
 #   GE_REPLICAS     must remain 1 in the single-run launcher
@@ -67,8 +67,8 @@ PYTHON="$(command -v python || command -v python3)" \
     || mohh_die "no python interpreter; load the cluster module first"
 
 MODE="${1:-all}"
-CONFIG_GE="${CONFIG_GE:-configs/train-100-ge.json}"
-CONFIG_LLM="${CONFIG_LLM:-configs/llamea/cluster-100-experiment.json}"
+CONFIG_GE="${CONFIG_GE:-configs/train-50-ge.json}"
+CONFIG_LLM="${CONFIG_LLM:-configs/llamea/cluster-50-experiment.json}"
 CONFIG_FINAL="${CONFIG_FINAL:-}"
 GE_SEEDS="${GE_SEEDS:-}"
 LLM_SEEDS="${LLM_SEEDS:-}"

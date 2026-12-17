@@ -5,7 +5,7 @@
 # the GE run.json, so no artifact hand-off between separate jobs is needed.
 #
 # Usage:
-#   CONFIG_GE=configs/train-100-ge.json \
+#   CONFIG_GE=configs/train-50-ge.json \
 #   OUTPUT=results/ge-final \
 #   sbatch deploy/slurm/ge-final.slrm
 #

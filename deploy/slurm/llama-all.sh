@@ -50,7 +50,7 @@ esac
 if [ -n "${1:-}" ]; then
     MODEL="$1"
 fi
-CONFIG="${CONFIG:-configs/llamea/cluster-100-experiment.json}"
+CONFIG="${CONFIG:-configs/llamea/cluster-50-experiment.json}"
 OUTPUT="${OUTPUT:-results/llm-search}"
 CPUS="${CPUS:-24}"
 MEM="${MEM:-96G}"

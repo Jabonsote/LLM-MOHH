@@ -15,7 +15,7 @@ with one distance matrix `D` and `K` flow matrices `F_k`.
 data/mqap/
   kc/original/          22 original Knowles–Corne instances (.txt)
   generated/
-    train/              100 synthetic instances used for training
+    train/              50 synthetic instances used for training
     test/               26 generated instances reserved for final testing
 ```
 
@@ -42,7 +42,7 @@ Each family (`uni`, `rl`) has its own LHS draw:
 
 ```bash
 uv run python scripts/datasets/make_qap_dataset.py \
-  --samples-per-type 50 --seed 23453464 --outdir data/mqap/generated
+  --samples-per-type 25 --seed 23453464 --outdir data/mqap/generated/train
 ```
 
 The first draw uses seed `23453464`; family `t` uses `23453464 + 7919·t`, and
@@ -61,10 +61,8 @@ objective) and a `metadata.csv` records `type, n, K, ρ, seed, file`.
 
 ## Train / test composition
 
-- **train (100)**: the previously generated 80 instances plus 20 instances
-  moved from the old test split. Their names remain unique across splits
-  (`KC64-2fl-1rl-test` disambiguates one historical duplicate). **Unchanged by
-  the test redesign below.**
+- **train (50)**: 25 `uni` and 25 `rl` instances generated with the LHS
+  procedure above. The repository configurations select all 50 files.
 ### Test redesign (48 total, regenerated)
 
 - **KC (22, unchanged)**: original Knowles–Corne as above.

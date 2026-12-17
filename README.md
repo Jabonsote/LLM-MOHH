@@ -56,14 +56,15 @@ object with `evaluate`, `n_var`, `n_obj` and `representation` can be registered.
 data/mqap/
   kc/original/          22 original Knowles-Corne instances (test)
   generated/
-    train/              100 synthetic instances for training
+    train/              50 synthetic instances for training
     test/               26 synthetic instances for final testing
 ```
 
 - **Original KC (22)**: 8 instances with `n = 10, K = 2`, 8 with `n = 20, K = 2`
   and 6 with `n = 30, K = 3`, mixing the `uni` and `rl` families. These are the
   public instances always used for testing.
-- **Generated train (100)**: drawn by Latin hypercube sampling over
+- **Generated train (50)**: 25 `uni` and 25 `rl` instances drawn by Latin
+  hypercube sampling over
   `n in [10, 100]`, `K in [2, 5]` and `rho in [-1, 1]` (families `uni`/`rl`),
   with deterministic seeds; 20 instances were moved from the old test split.
 - **Generated test (26)**: 11 instances with `K = 2` and 11 with `K = 3`,
@@ -80,6 +81,48 @@ hashes all 48 files (verify with `uv run mohh dataset-verify
 data/mqap/test-manifest.json --root .`). The previous 50-instance layout
 (22 generated + 6 `hard/`) is retired and must not be mixed with this
 definition in one evaluation.
+
+#### Optional reduced training bundle: 50 LHS instances
+
+The canonical repository training split is the 50-instance set above. A
+separate, untracked bundle can also be generated beside the repository for
+backup or alternative seeds. It contains exactly **50 training
+instances** sampled with the same Latin-hypercube design:
+
+- 25 `uni` instances and 25 `rl` instances;
+- `n` in `[10, 100]`;
+- `K` in `[2, 5]`;
+- `rho` in `[-1, 1]`;
+- seed `23453464` by default.
+
+The bundle is written to `../LLM-MOHH-data/train-50/`, outside Git and outside
+the repository's canonical configuration directory. It contains the generated
+files, `train-manifest.json`, `configs/train-50-ge.json`, and
+`configs/cluster-50-experiment.json`. Regenerating this external bundle does
+not modify the tracked repository dataset.
+
+Generate and verify it from the repository root:
+
+```bash
+source .venv/bin/activate
+.venv/bin/python scripts/datasets/build_train50_bundle.py
+uv run mohh dataset-verify ../LLM-MOHH-data/train-50/train-manifest.json \
+  --root ../LLM-MOHH-data/train-50
+```
+
+Use the reduced split explicitly for the corresponding search pipelines:
+
+```bash
+CONFIG_GE=../LLM-MOHH-data/train-50/configs/train-50-ge.json \
+  bash deploy/slurm/submit-pipeline.sh ge-all
+
+CONFIG_LLM=../LLM-MOHH-data/train-50/configs/cluster-50-experiment.json \
+  bash deploy/slurm/submit-pipeline.sh llm-all
+```
+
+This reduces only the training/search workload. Final evaluation continues to
+use the declared 48-instance test split unless a separate final configuration
+selects another test set.
 
 `data/mqap/generated/README.md` documents the generator parameters, seeds and
 family equivalences in full. Manifests are built and verified with
@@ -244,7 +287,7 @@ still changes the ranking correctly. Configure it in the `evaluation` block:
 
 ```json
 "evaluation": {
-  "context_id": "cluster-llamea-100",
+  "context_id": "cluster-llamea-50",
   "dataset_split": "train",
   "cache": {
     "enabled": true,
@@ -722,7 +765,7 @@ uses all assigned CPUs (`52` per ixachi node), and merges the result under
 #### 3. LLaMEA search + shared final evaluation
 
 The default configuration is
-`configs/llamea/cluster-100-experiment.json`: it uses the same 100 training
+`configs/llamea/cluster-50-experiment.json`: it uses the same 50 training
 instances as GE, runs for `1550` LLaMEA iterations, and resolves `workers: 0`
 from the Slurm allocation.
 
@@ -772,8 +815,8 @@ if the requested nodes are busy, Slurm leaves the job pending until the
 allocation is available.
 
 The final GE and LLaMEA comparisons use the same dataset contract: both
-searches use the 100-instance training split (`configs/train-100-ge.json` and
-`configs/llamea/cluster-100-experiment.json`), and both final-evaluation
+searches use the 50-instance training split (`configs/train-50-ge.json` and
+`configs/llamea/cluster-50-experiment.json`), and both final-evaluation
 builders default to all 48 instances in `data/mqap/test-manifest.json`. They
 also share the canonical 31 repetitions (seeds `0..30`) and MOEA profile.
 Smoke configurations are intentionally separate and use only their explicit
