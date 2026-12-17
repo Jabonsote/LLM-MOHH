@@ -143,8 +143,14 @@ def _per_instance_values(
             }
             positions = ascending_positions(tuple(values.values()))
         else:
+            # The archive nadir is derived from its consolidated nondominated
+            # front.  That is not a safe HV reference: a candidate can have a
+            # point outside that front's box and pymoo silently clips it to
+            # zero.  Use one strict, common reference built from every stored
+            # candidate front, including dominated points, for this ranking.
+            reference = _strict_hypervolume_reference(archive)
             values = {
-                candidate: hypervolume(archive.fronts[candidate], archive.nadir)
+                candidate: hypervolume(archive.fronts[candidate], reference)
                 for candidate in cohort_ids
             }
             positions = descending_positions(tuple(values.values()))
@@ -152,3 +158,10 @@ def _per_instance_values(
         ranks[instance] = dict(zip(values, positions, strict=True))
         nadirs[instance] = archive.nadir
     return ranks, indicator_values, nadirs
+
+
+def _strict_hypervolume_reference(archive: ArchiveState) -> NDArray[np.float64]:
+    """Return a finite minimization HV reference strictly worse than all points."""
+    points = np.vstack(tuple(archive.fronts.values()))
+    worst = np.max(points, axis=0)
+    return np.nextafter(worst, np.full_like(worst, np.inf))
