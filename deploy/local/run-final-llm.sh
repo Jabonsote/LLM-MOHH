@@ -4,13 +4,16 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-CONFIG_FINAL="${CONFIG_FINAL:-configs/validation/final-full-smoke.json}"
-OUTPUT_DIR="${OUTPUT_DIR:-results/final-llm-local/$(date '+%Y%m%d-%H%M%S')}"
-
-[[ -f "$CONFIG_FINAL" ]] || {
-  printf 'error: final configuration not found: %s\n' "$CONFIG_FINAL" >&2
+if [[ -f .venv/bin/activate ]]; then
+  # Keep config generation and final evaluation in the repository environment.
+  # uv still verifies the lockfile, but every command uses this activated env.
+  source .venv/bin/activate
+else
+  printf 'error: local environment not found: %s/.venv\n' "$ROOT_DIR" >&2
   exit 1
-}
+fi
+
+OUTPUT_DIR="${OUTPUT_DIR:-results/final-llm-local/$(date '+%Y%m%d-%H%M%S')}"
 
 RUN_DIR="$(find results/llm-local \
   -path '*/runs/seed-*' \
@@ -24,6 +27,18 @@ RUN_DIR="$(find results/llm-local \
   printf 'error: no LLaMEA run found under results/llm-local\n' >&2
   exit 1
 }
+
+if [[ -n "${CONFIG_FINAL:-}" ]]; then
+  [[ -f "$CONFIG_FINAL" ]] || {
+    printf 'error: final configuration not found: %s\n' "$CONFIG_FINAL" >&2
+    exit 1
+  }
+else
+  CONFIG_FINAL="$RUN_DIR/final-eval.json"
+  uv run --no-sync python scripts/analysis/final_llm_vs_classics.py \
+    "$RUN_DIR" \
+    --output "$CONFIG_FINAL"
+fi
 
 printf 'final configuration: %s\n' "$CONFIG_FINAL"
 printf 'operator artifacts: %s\n' "$RUN_DIR"
