@@ -19,7 +19,9 @@ PORT="${PORT:-8080}"
 CTX_SIZE="${CTX_SIZE:-4096}"
 THREADS="${THREADS:-8}"
 N_CPU_MOE="${N_CPU_MOE:-8}"
-MAX_TOKENS="${MAX_TOKENS:-16384}"
+MAX_TOKENS="${MAX_TOKENS:-4096}"
+REASONING="${REASONING:-off}"
+REASONING_BUDGET="${REASONING_BUDGET:-0}"
 MAX_REQUESTS="${MAX_REQUESTS:-}"
 INSTANCE_LIMIT="${INSTANCE_LIMIT:-}"
 PROFILE="${PROFILE:-}"
@@ -178,6 +180,8 @@ if [[ "$SERVER" == "llama.cpp" ]]; then
       --threads "$THREADS" \
       --threads-batch "$THREADS" \
       --n-cpu-moe "$N_CPU_MOE" \
+      --reasoning "$REASONING" \
+      --reasoning-budget "$REASONING_BUDGET" \
       >"$SERVER_LOG" 2>&1 &
     SERVER_PID=$!
   else
