@@ -43,10 +43,15 @@ class _ConfiguredRunner:
 def test_cache_reuses_results_but_reranks_the_current_cohort(tmp_path):
     context = EvaluationContext("cache-test", ("instance",), "moead", 42, "budget")
     config = EvaluationCacheConfig(enabled=True, directory=str(tmp_path / "cache"))
+    problem = SimpleNamespace(
+        n_var=2,
+        n_obj=2,
+        content_sha256="a" * 64,
+    )
     first_calls: list[str] = []
     first = permutation_cohort_evaluator(
         lambda candidate: candidate,
-        {"instance": SimpleNamespace(n_var=2, n_obj=2)},
+        {"instance": problem},
         context,
         _ConfiguredRunner(first_calls),
         evaluation_cache=config,
@@ -57,7 +62,7 @@ def test_cache_reuses_results_but_reranks_the_current_cohort(tmp_path):
     second_calls: list[str] = []
     second = permutation_cohort_evaluator(
         lambda candidate: candidate,
-        {"instance": SimpleNamespace(n_var=2, n_obj=2)},
+        {"instance": problem},
         context,
         _ConfiguredRunner(second_calls),
         evaluation_cache=config,

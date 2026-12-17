@@ -58,7 +58,10 @@ class PersistentEvaluationCache:
     ) -> None:
         # Ad-hoc test/custom runners do not expose a stable MOEA identity.  Do
         # not let them share a persistent result accidentally.
-        self.enabled = config.enabled and hasattr(runner, "_config")
+        self.enabled = config.enabled and hasattr(runner, "_config") and all(
+            _is_sha256(getattr(problem, "content_sha256", None))
+            for problem in instances.values()
+        )
         self.directory = Path(config.directory)
         self._context = context
         self._identity = _evaluation_identity(context, instances, runner)
@@ -158,6 +161,14 @@ def _evaluation_identity(
             "population_plan_id": getattr(runner, "population_plan_id", None),
         },
     }
+
+
+def _is_sha256(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(character in "0123456789abcdef" for character in value)
+    )
 
 
 def _json_value(value: Any) -> Any:
