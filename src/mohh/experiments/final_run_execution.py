@@ -121,11 +121,21 @@ def evaluate_final_cells(
     next_attempt_numbers: Mapping[FinalCellKey, int] | None = None,
 ) -> FinalCellBatch:
     """Execute pending cells and preserve each requested checkpoint status."""
-    plan = _CellPlan(config, {}, registry, completed_cell_keys, next_attempt_numbers)
+    plan = _CellPlan(
+        config,
+        {},
+        registry,
+        completed_cell_keys,
+        next_attempt_numbers,
+        str(run.directory / "evaluation-progress.jsonl"),
+    )
     outcomes = _execute(_pending_tasks(plan, design, candidates), config)
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
     observations: list[FinalObservation] = list(completed_observations)
     missing_checkpoints: list[dict[str, object]] = []
     for outcome in outcomes:
         _record_outcome(outcome, run, budget_ids, observations, missing_checkpoints)
+    from mohh.search.llamea.evaluation_progress import write_progress_snapshot
+
+    write_progress_snapshot(run.directory / "evaluation-progress.jsonl")
     return FinalCellBatch(tuple(observations), tuple(missing_checkpoints))

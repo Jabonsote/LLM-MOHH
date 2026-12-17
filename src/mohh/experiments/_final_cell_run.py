@@ -28,9 +28,29 @@ def _adapter(task: _CellTask) -> Moea:
 
 def run_cell(task: _CellTask) -> _CellOutcome:
     """Execute one independent cell; every input determines its result."""
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
+    started_progress = __import__("time").perf_counter()
+    record_progress_event(
+        task.progress_path,
+        candidate_id=task.candidate.candidate_id,
+        instance_id=task.instance_id,
+        status="started",
+    )
     adapter = _adapter(task)
     started = perf_counter_ns()
-    result = adapter.run(task.problem, task.repetition.seed)
+    try:
+        result = adapter.run(task.problem, task.repetition.seed)
+    except Exception as error:
+        record_progress_event(
+            task.progress_path,
+            candidate_id=task.candidate.candidate_id,
+            instance_id=task.instance_id,
+            status="failed",
+            elapsed_seconds=__import__("time").perf_counter() - started_progress,
+            error=type(error).__name__,
+        )
+        raise
     elapsed = perf_counter_ns() - started
     template = observation_template(
         task.candidate,
@@ -46,6 +66,14 @@ def run_cell(task: _CellTask) -> _CellOutcome:
         elapsed,
         task.group_id,
         task.sampling_seed,
+    )
+    record_progress_event(
+        task.progress_path,
+        candidate_id=task.candidate.candidate_id,
+        instance_id=task.instance_id,
+        status="completed",
+        objective_evaluations=result.evaluations,
+        elapsed_seconds=__import__("time").perf_counter() - started_progress,
     )
     return _CellOutcome(task, result, template, elapsed)
 

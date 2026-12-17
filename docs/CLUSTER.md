@@ -328,6 +328,14 @@ Saving is incremental, not generation-only:
   cat results/ge-search/seed-42/progress.status.txt
   cat results/llm-search/seed-42/progress.status.txt
   ```
+- `evaluation-progress.jsonl`: concurrent per-operator/per-instance events
+  for GE, LLaMEA and final evaluation. The matrix and counters can be rebuilt
+  at any time, including while a job is running:
+
+  ```bash
+  uv run --no-sync python -m mohh.search.llamea.evaluation_progress \
+    results/llm-search/seed-42/evaluation-progress.jsonl --write-snapshot
+  ```
 - `checkpoints/generation-XXXX.json`: full resumable snapshot per
   generation (unchanged schema), plus `run.json` with the final ranking at
   the end.

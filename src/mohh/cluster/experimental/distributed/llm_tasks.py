@@ -26,10 +26,40 @@ def evaluate_task(task):
         task["sandbox_policy"],
         function_name=artifact.function_name,
     )
+    progress_path = task.get("progress_path")
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+    import time
+
+    started = time.perf_counter()
+    record_progress_event(
+        progress_path,
+        candidate_id=task["candidate_id"],
+        instance_id=task["instance_id"],
+        status="started",
+    )
     try:
         result = execute_moea(
             ComponentConfig(task["moea_name"], task["moea_parameters"]),
             task["moea_registry"], None, operator, instance, task["seed"]
+        )
+    except Exception as error:
+        record_progress_event(
+            progress_path,
+            candidate_id=task["candidate_id"],
+            instance_id=task["instance_id"],
+            status="failed",
+            elapsed_seconds=time.perf_counter() - started,
+            error=type(error).__name__,
+        )
+        raise
+    else:
+        record_progress_event(
+            progress_path,
+            candidate_id=task["candidate_id"],
+            instance_id=task["instance_id"],
+            status="completed",
+            objective_evaluations=result.evaluations,
+            elapsed_seconds=time.perf_counter() - started,
         )
     finally:
         close = getattr(operator, "close", None)

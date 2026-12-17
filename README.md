@@ -424,6 +424,19 @@ one fitness module and one table module (`experiments/final_evaluation.py`,
   every completed generation/iteration. On the cluster, inspect that one-line
   file with `cat results/<run>/progress.status.txt`. Sampling is best-effort
   and never feeds fitness, ranking or acceptance.
+- **Per-instance evaluation progress**: GE, LLaMEA and final evaluation also
+  append `evaluation-progress.jsonl`, one event per operator/instance cell.
+  It records started, completed and failed executions, objective-evaluation
+  counts and cache hits without changing ranking. Materialize the current
+  operator-by-instance matrix with:
+
+  ```bash
+  uv run --no-sync python -m mohh.search.llamea.evaluation_progress \
+    results/<run>/evaluation-progress.jsonl --write-snapshot
+  ```
+
+  This writes `evaluation-progress.json`; the JSONL file remains the live,
+  append-only audit trail and is safe for concurrent cluster workers.
 
 Operator resolution is the only method-dependent step
 (`experiments/final_operator_resolver.py`): GE artifacts are interpreted from

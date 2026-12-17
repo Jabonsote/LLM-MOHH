@@ -93,7 +93,11 @@ def run_llamea_experiment(
             raise TypeError("generated source requires an approved isolation sandbox")
         active_sandbox = sandbox if sandbox is not None else BubblewrapSandbox()
         evaluator = build_search_evaluator(
-            config, setup.problems, moea_registry, active_sandbox
+            config,
+            setup.problems,
+            moea_registry,
+            active_sandbox,
+            progress_path=run.directory / "evaluation-progress.jsonl",
         )
         search_initial = setup.initial_source
         if setup.prior_sources:

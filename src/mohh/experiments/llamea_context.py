@@ -108,6 +108,7 @@ def build_permutation_evaluator(
     context: EvaluationContext,
     runner: ConfiguredMoeaRunner,
     sandbox: SandboxExecutor,
+    progress_path: str | None = None,
 ) -> PermutationCohortEvaluator[PermutationSourceArtifact]:
     """Compose the source parser and shared evaluator for permutation operators."""
     from mohh.search.llamea.evaluation import permutation_cohort_evaluator
@@ -127,6 +128,7 @@ def build_permutation_evaluator(
         runner,
         config.search.workers,
         evaluation_cache=config.evaluation_cache,
+        progress_path=progress_path,
     )
 
 

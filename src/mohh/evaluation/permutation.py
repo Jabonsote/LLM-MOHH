@@ -35,8 +35,11 @@ def evaluate_permutation_operator(
     instances: Mapping[str, Problem],
     context: EvaluationContext,
     run_moea: MoeaRunner,
+    progress_path: str | None = None,
 ) -> EvaluationResult:
     """Run one operator on every declared instance under one context."""
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
     if not instances or set(instances) != set(context.instance_ids):
         raise ValueError("instances must match the evaluation context")
     preflight = getattr(run_moea, "validate_instances", None)
@@ -48,6 +51,13 @@ def evaluate_permutation_operator(
     evaluations = 0
     try:
         for instance_id in context.instance_ids:
+            started = __import__("time").perf_counter()
+            record_progress_event(
+                progress_path,
+                candidate_id=candidate_id,
+                instance_id=instance_id,
+                status="started",
+            )
             seed = context.seed_for_instance(instance_id)
             instance_runner = getattr(run_moea, "for_instance", None)
             selected_runner = (
@@ -55,7 +65,18 @@ def evaluate_permutation_operator(
                 if callable(instance_runner)
                 else run_moea
             )
-            result = selected_runner(operator, instances[instance_id], seed)
+            try:
+                result = selected_runner(operator, instances[instance_id], seed)
+            except Exception as error:
+                record_progress_event(
+                    progress_path,
+                    candidate_id=candidate_id,
+                    instance_id=instance_id,
+                    status="failed",
+                    elapsed_seconds=__import__("time").perf_counter() - started,
+                    error=type(error).__name__,
+                )
+                raise
             if result.status != "completed":
                 raise RuntimeError(
                     f"MOEA evaluation for instance {instance_id!r} "
@@ -78,6 +99,14 @@ def evaluate_permutation_operator(
                     result.initial_population, result.initial_objectives
                 )
             evaluations += result.evaluations
+            record_progress_event(
+                progress_path,
+                candidate_id=candidate_id,
+                instance_id=instance_id,
+                status="completed",
+                objective_evaluations=result.evaluations,
+                elapsed_seconds=__import__("time").perf_counter() - started,
+            )
     finally:
         close = getattr(operator, "close", None)
         if callable(close):

@@ -8,6 +8,7 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
@@ -53,6 +54,7 @@ def run_configured_ge(
     | None = None,
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
         | None = None,
+    progress_path: str | Path | None = None,
 ) -> GESearchExperimentResult:
     """Run GE using configured MOEA adapters and the historical rank ledger."""
     run_moea, evaluator = _prepared_evaluator(
@@ -68,13 +70,19 @@ def run_configured_ge(
         repetition=repetition,
         workers=search.workers,
         on_candidate=on_candidate,
+        progress_path=progress_path,
     )
+    def generation_observer(snapshot: GEGenerationSnapshot) -> None:
+        if on_generation is not None:
+            on_generation(snapshot)
+        evaluator.refresh_progress_snapshot()
+
     result = run_ge(
         grammar,
         search,
         seed=seed,
         evaluate=evaluator,
-        on_generation=on_generation,
+        on_generation=generation_observer,
         on_cohort=(
             (lambda generation, cohort: on_cohort(generation, cohort, evaluator))
             if on_cohort is not None
@@ -109,6 +117,7 @@ def resume_configured_ge(
     | None = None,
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
         | None = None,
+    progress_path: str | Path | None = None,
 ) -> GESearchExperimentResult:
     """Resume persisted GE state through the same configured evaluator."""
     run_moea, evaluator = _prepared_evaluator(
@@ -124,14 +133,20 @@ def resume_configured_ge(
         repetition=repetition,
         workers=search.workers,
         on_candidate=on_candidate,
+        progress_path=progress_path,
     )
+    def resume_generation_observer(snapshot: GEGenerationSnapshot) -> None:
+        if on_generation is not None:
+            on_generation(snapshot)
+        evaluator.refresh_progress_snapshot()
+
     result = resume_ge(
         grammar,
         search,
         snapshot,
         seed=seed,
         evaluate=evaluator,
-        on_generation=on_generation,
+        on_generation=resume_generation_observer,
         on_cohort=(
             (lambda generation, cohort: on_cohort(generation, cohort, evaluator))
             if on_cohort is not None

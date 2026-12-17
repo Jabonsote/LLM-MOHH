@@ -19,6 +19,7 @@ def evaluate_subject(
     instances: Mapping[str, Problem],
     context: EvaluationContext,
     run_moea: MoeaRunner,
+    progress_path: str | None = None,
 ) -> EvaluationResult:
     """Parse the subject's candidate and run one permutation MOEA."""
     return evaluate_permutation_operator(
@@ -27,4 +28,5 @@ def evaluate_subject(
         instances,
         context,
         run_moea,
+        progress_path=progress_path,
     )

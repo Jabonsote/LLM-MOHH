@@ -48,6 +48,7 @@ class _CellTask:
     sampling_configuration_id: str
     paired_initial_population: bool
     registry: MoeaRegistry
+    progress_path: str | None
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,7 @@ class _CellPlan:
     registry: MoeaRegistry
     completed_cell_keys: frozenset[FinalCellKey]
     next_attempt_numbers: Mapping[FinalCellKey, int] | None
+    progress_path: str | None = None
 
 
 def _sampling(
@@ -124,4 +126,5 @@ def build_task(
         plan.config.sampling_configuration_id,
         plan.config.paired_initial_population,
         plan.registry,
+        plan.progress_path,
     )

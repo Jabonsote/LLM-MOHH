@@ -131,6 +131,7 @@ def _run_search(
         ),
         on_candidate=make_candidate_observer(output),
         on_cohort=observe_cohort,
+        progress_path=output / "evaluation-progress.jsonl",
     )
     return result, checkpoints[-1]
 

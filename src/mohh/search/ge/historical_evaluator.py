@@ -1,6 +1,7 @@
 """Stateful per-run evaluator using the shared historical ranking protocol."""
 
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from types import MappingProxyType
 
 from mohh.evaluation import EvaluationContext
@@ -38,6 +39,7 @@ class HistoricalPermutationEvaluator:
         workers: int = 0,
         on_candidate: Callable[[object, EvaluationResult, float | None], None]
         | None = None,
+        progress_path: str | Path | None = None,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
@@ -48,6 +50,7 @@ class HistoricalPermutationEvaluator:
         self._run_moea = run_moea
         self._workers = workers
         self._on_candidate = on_candidate
+        self._progress_path = None if progress_path is None else str(progress_path)
         self._population_plan_id = getattr(run_moea, "population_plan_id", None)
         self._population_plan = getattr(run_moea, "population_plan", None)
         self._registry = registry
@@ -66,7 +69,9 @@ class HistoricalPermutationEvaluator:
             self._run_moea,
             self._registry,
             self._workers,
+            self._progress_path,
         )
+
         cohort = tuple(item.candidate_id for item in population)
         if pending:
             self._publish(pending, identities, cohort)
@@ -86,6 +91,18 @@ class HistoricalPermutationEvaluator:
         elif cohort != self._caches.active_cohort:
             self._rank_active(cohort)
         return self._fitness_values(population)
+
+    @property
+    def progress_path(self) -> Path | None:
+        """Append-only operator/instance progress log for this GE run."""
+        return None if self._progress_path is None else Path(self._progress_path)
+
+    def refresh_progress_snapshot(self) -> Path | None:
+        if self._progress_path is None:
+            return None
+        from mohh.search.llamea.evaluation_progress import write_progress_snapshot
+
+        return write_progress_snapshot(self._progress_path)
 
     def refresh(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
         """Recompute ranks for a requested cohort without repeating evaluations."""

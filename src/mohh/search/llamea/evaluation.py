@@ -43,6 +43,7 @@ from mohh.search.llamea.evaluation_cache import (
     EvaluationCacheConfig,
     PersistentEvaluationCache,
 )
+from mohh.search.llamea.evaluation_progress import record_progress_event
 
 __all__ = ["PermutationCohortEvaluator", "permutation_cohort_evaluator"]
 
@@ -80,6 +81,7 @@ class _WorkerSpec:
     instances: Mapping[str, Problem]
     context: EvaluationContext
     runner: _RunnerSpec
+    progress_path: str | None
 
 
 @dataclass(frozen=True)
@@ -137,7 +139,14 @@ def _evaluate_with(
     spec: _WorkerSpec, subject: EvaluationSubject[Any]
 ) -> _ResultPayload:
     return _ResultPayload.capture(
-        evaluate_subject(subject, spec.parse, spec.instances, spec.context, spec.runner)
+        evaluate_subject(
+            subject,
+            spec.parse,
+            spec.instances,
+            spec.context,
+            spec.runner,
+            progress_path=spec.progress_path,
+        )
     )
 
 
@@ -202,6 +211,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         run_moea: MoeaRunner,
         workers: int = 0,
         evaluation_cache: EvaluationCacheConfig | None = None,
+        progress_path: str | Path | None = None,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
@@ -212,6 +222,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._context = context
         self._run_moea = run_moea
         self._workers = workers
+        self._progress_path = None if progress_path is None else str(progress_path)
         self._population_plan = getattr(run_moea, "population_plan", None)
         validate_cohort_population_plan(self._population_plan, run_moea, context)
         self._ledger = HistoricalRankingLedger(context, _ranking_indicator(run_moea))
@@ -266,6 +277,14 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 uncached.append(subject)
             else:
                 cached[subject.candidate_id] = result
+                for instance_id in self._context.instance_ids:
+                    record_progress_event(
+                        self._progress_path,
+                        candidate_id=subject.candidate_id,
+                        instance_id=instance_id,
+                        status="cache_hit",
+                        cache_hit=True,
+                    )
 
         pending_uncached = tuple(uncached)
         evaluated: tuple[EvaluationResult, ...] = ()
@@ -346,6 +365,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     "moea_parameters": spec.parameters,
                     "moea_registry": spec.registry,
                     "sandbox_policy": policy,
+                    "progress_path": self._progress_path,
                 })
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
         create(queue, tasks)
@@ -401,14 +421,36 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             runner = _runner_spec(self._run_moea)
             if runner is not None:
                 self._worker_spec = _WorkerSpec(
-                    self._parse, self._instances, self._context, runner
+                    self._parse,
+                    self._instances,
+                    self._context,
+                    runner,
+                    self._progress_path,
                 )
         return self._worker_spec
 
     def _evaluate(self, subject: EvaluationSubject[Candidate]) -> EvaluationResult:
         return evaluate_subject(
-            subject, self._parse, self._instances, self._context, self._run_moea
+            subject,
+            self._parse,
+            self._instances,
+            self._context,
+            self._run_moea,
+            progress_path=self._progress_path,
         )
+
+    @property
+    def progress_path(self) -> Path | None:
+        """Append-only operator/instance progress log used by this evaluator."""
+        return None if self._progress_path is None else Path(self._progress_path)
+
+    def refresh_progress_snapshot(self) -> Path | None:
+        """Materialize the current matrix without changing ranking state."""
+        if self._progress_path is None:
+            return None
+        from mohh.search.llamea.evaluation_progress import write_progress_snapshot
+
+        return write_progress_snapshot(self._progress_path)
 
     @property
     def ranking_snapshot(self) -> RankingSnapshot | None:
@@ -480,6 +522,7 @@ def permutation_cohort_evaluator(
     run_moea: MoeaRunner,
     workers: int = 0,
     evaluation_cache: EvaluationCacheConfig | None = None,
+    progress_path: str | Path | None = None,
 ) -> PermutationCohortEvaluator[Candidate]:
     """Build the stateful evaluator used by LLaMEA and other cohort searches."""
     return PermutationCohortEvaluator(
@@ -489,6 +532,7 @@ def permutation_cohort_evaluator(
         run_moea,
         workers,
         evaluation_cache=evaluation_cache,
+        progress_path=progress_path,
     )
 
 

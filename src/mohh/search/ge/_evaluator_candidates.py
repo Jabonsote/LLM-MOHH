@@ -50,6 +50,7 @@ def pending_results(
     run_moea: MoeaRunner,
     registry: PrimitiveRegistry | None,
     workers: int = 0,
+    progress_path: str | None = None,
 ) -> PendingResults:
     """Evaluate only candidates whose genome is not already cached.
 
@@ -62,6 +63,16 @@ def pending_results(
     identities = {item.candidate_id: item.genome for item, _ in pending}
     if not pending:
         return [], identities
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
+    for item, _ in pending:
+        for instance_id in context.instance_ids:
+            record_progress_event(
+                progress_path,
+                candidate_id=item.candidate_id,
+                instance_id=instance_id,
+                status="started",
+            )
     resolved = resolve_workers(workers)
     spec = _runner_spec(run_moea)
     queue_root = os.environ.get("MOHH_SLURM_QUEUE_ROOT")
@@ -82,6 +93,15 @@ def pending_results(
             ComponentConfig(spec[0], spec[1]),
             generation_queue,
         )
+        for result in results:
+            for instance_id in result.fronts:
+                record_progress_event(
+                    progress_path,
+                    candidate_id=result.candidate_id,
+                    instance_id=instance_id,
+                    status="completed",
+                    objective_evaluations=None,
+                )
         return results, identities
     if resolved > 1 and spec is not None:
         moea_name, moea_parameters = spec
@@ -108,6 +128,14 @@ def pending_results(
             _assemble(item.candidate_id, grouped[item.candidate_id], context)
             for item, _ in pending
         ]
+        for result in results:
+            for instance_id in result.fronts:
+                record_progress_event(
+                    progress_path,
+                    candidate_id=result.candidate_id,
+                    instance_id=instance_id,
+                    status="completed",
+                )
         return results, identities
     # Sequential / single-process fallback (1 worker, tiny cohorts, or a
     # non-reconstructible custom runner): same results, threads only.
@@ -128,6 +156,14 @@ def pending_results(
         workers=resolved,
         threads=True,
     )
+    for result in results:
+        for instance_id in result.fronts:
+            record_progress_event(
+                progress_path,
+                candidate_id=result.candidate_id,
+                instance_id=instance_id,
+                status="completed",
+            )
     return list(results), identities
 
 

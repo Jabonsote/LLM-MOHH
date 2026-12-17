@@ -50,12 +50,15 @@ def build_search_evaluator(
     problems: dict[str, Problem],
     moea_registry: MoeaRegistry | None,
     sandbox: SandboxExecutor,
+    progress_path: Path | None = None,
 ) -> PermutationCohortEvaluator[PermutationSourceArtifact]:
     """Compose the shared MOEA runner and sandboxed source parser."""
     runner = build_configured_moea_runner(config.moea, registry=moea_registry)
     runner.validate_instances(problems)
     context = evaluation_context(config)
-    return build_permutation_evaluator(config, problems, context, runner, sandbox)
+    return build_permutation_evaluator(
+        config, problems, context, runner, sandbox, progress_path=progress_path
+    )
 
 
 def screen_prior_sources(
@@ -189,6 +192,9 @@ class LLaMEACheckpointWriter:
             target_iterations=self._target_iterations,
             ranking_snapshot=getattr(self._evaluator, "ranking_snapshot", None),
         )
+        refresh = getattr(self._evaluator, "refresh_progress_snapshot", None)
+        if callable(refresh):
+            refresh()
         content = checkpoint_bytes(self._run.experiment_id, state)
         checkpoint_name = f"checkpoint-{self._sequence:06d}.json"
         self._sequence += 1
