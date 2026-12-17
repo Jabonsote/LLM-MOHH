@@ -86,13 +86,25 @@ def pending_results(
         # owner of the evolutionary state; SLURM workers execute only the
         # candidate/instance MOEA calls and results are reassembled here.
         generation_queue = Path(queue_root) / f"batch-{uuid.uuid4().hex}"
-        results = evaluate_population_distributed(
-            tuple(item for item, _ in pending),
-            instances,
-            context,
-            ComponentConfig(spec[0], spec[1]),
-            generation_queue,
-        )
+        try:
+            results = evaluate_population_distributed(
+                tuple(item for item, _ in pending),
+                instances,
+                context,
+                ComponentConfig(spec[0], spec[1]),
+                generation_queue,
+            )
+        except Exception as error:
+            for item, _ in pending:
+                for instance_id in context.instance_ids:
+                    record_progress_event(
+                        progress_path,
+                        candidate_id=item.candidate_id,
+                        instance_id=instance_id,
+                        status="failed",
+                        error=type(error).__name__,
+                    )
+            raise
         for result in results:
             for instance_id in result.fronts:
                 record_progress_event(
@@ -118,7 +130,19 @@ def pending_results(
             for item, _ in pending
             for instance_id in context.instance_ids
         )
-        outcomes = parallel_map(_evaluate_task, tasks, workers=resolved)
+        try:
+            outcomes = parallel_map(_evaluate_task, tasks, workers=resolved)
+        except Exception as error:
+            for item, _ in pending:
+                for instance_id in context.instance_ids:
+                    record_progress_event(
+                        progress_path,
+                        candidate_id=item.candidate_id,
+                        instance_id=instance_id,
+                        status="failed",
+                        error=type(error).__name__,
+                    )
+            raise
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item, _ in pending
         }
@@ -141,21 +165,34 @@ def pending_results(
     # non-reconstructible custom runner): same results, threads only.
     from mohh.evaluation.permutation import evaluate_permutation_operator
 
-    results = parallel_map(
-        lambda task: evaluate_permutation_operator(*task),
-        tuple(
-            (
-                item.candidate_id,
-                interpret_permutation(item.mapping.phenotype, registry).implementation,
-                instances,
-                context,
-                run_moea,
-            )
-            for item, _ in pending
-        ),
-        workers=resolved,
-        threads=True,
-    )
+    try:
+        results = parallel_map(
+            lambda task: evaluate_permutation_operator(*task),
+            tuple(
+                (
+                    item.candidate_id,
+                    interpret_permutation(item.mapping.phenotype, registry).implementation,
+                    instances,
+                    context,
+                    run_moea,
+                    progress_path,
+                )
+                for item, _ in pending
+            ),
+            workers=resolved,
+            threads=True,
+        )
+    except Exception as error:
+        for item, _ in pending:
+            for instance_id in context.instance_ids:
+                record_progress_event(
+                    progress_path,
+                    candidate_id=item.candidate_id,
+                    instance_id=instance_id,
+                    status="failed",
+                    error=type(error).__name__,
+                )
+        raise
     for result in results:
         for instance_id in result.fronts:
             record_progress_event(

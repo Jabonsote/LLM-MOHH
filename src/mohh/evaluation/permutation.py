@@ -78,6 +78,14 @@ def evaluate_permutation_operator(
                 )
                 raise
             if result.status != "completed":
+                record_progress_event(
+                    progress_path,
+                    candidate_id=candidate_id,
+                    instance_id=instance_id,
+                    status="failed",
+                    elapsed_seconds=__import__("time").perf_counter() - started,
+                    error=f"result_status:{result.status}",
+                )
                 raise RuntimeError(
                     f"MOEA evaluation for instance {instance_id!r} "
                     f"ended with status {result.status!r}"

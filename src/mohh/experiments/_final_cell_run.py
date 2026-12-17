@@ -37,9 +37,9 @@ def run_cell(task: _CellTask) -> _CellOutcome:
         instance_id=task.instance_id,
         status="started",
     )
-    adapter = _adapter(task)
     started = perf_counter_ns()
     try:
+        adapter = _adapter(task)
         result = adapter.run(task.problem, task.repetition.seed)
     except Exception as error:
         record_progress_event(
