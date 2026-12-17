@@ -5,7 +5,7 @@ import random
 import numpy as np
 import pytest
 
-from mohh.search.ge.morales_variation import bit_flip_mutation, k_point_crossover
+from mohh.search.ge.morales_variation import k_point_crossover, uniform_mutation
 
 
 def test_crossover_uses_seeded_active_length_cut_and_preserves_tails():
@@ -96,28 +96,28 @@ def test_crossover_validates_parent_and_active_length_dimensions():
         k_point_crossover((1, 2, 3), (4, 5, 6), (), rng=random.Random(1))
 
 
-def test_bit_flip_mutation_matches_mask_perturbation_and_inclusive_clip():
+def test_uniform_mutation_matches_mask_perturbation_and_inclusive_clip():
     genome = (1, 254, 254, 0)
     expected_rng = np.random.default_rng(0)
     mask = expected_rng.random(size=len(genome)) < 1.0
-    deltas = expected_rng.integers(-5, 5, size=len(genome))
+    deltas = expected_rng.integers(-5, 6, size=len(genome))
     expected = tuple(
         int(value) for value in np.clip(np.asarray(genome) + mask * deltas, 0, 255)
     )
-    result = bit_flip_mutation(
+    result = uniform_mutation(
         genome, probability=1.0, rng=np.random.default_rng(0), codon_max=255
     )
 
     assert result == expected
-    assert result == (0, 255, 255, 4)
+    assert result == (0, 255, 255, 5)
 
 
 @pytest.mark.parametrize("probability", [0.0, 1.0])
-def test_bit_flip_mutation_probability_boundaries(probability: float):
+def test_uniform_mutation_probability_boundaries(probability: float):
     rng = np.random.default_rng(12)
     genome = (0, 100, 255)
 
-    result = bit_flip_mutation(genome, probability=probability, rng=rng, codon_max=255)
+    result = uniform_mutation(genome, probability=probability, rng=rng, codon_max=255)
 
     if probability == 0.0:
         assert result == genome
@@ -126,8 +126,8 @@ def test_bit_flip_mutation_probability_boundaries(probability: float):
         assert all(0 <= value <= 255 for value in result)
 
 
-def test_bit_flip_mutation_supports_explicit_non_default_codon_domain():
-    result = bit_flip_mutation(
+def test_uniform_mutation_supports_explicit_non_default_codon_domain():
+    result = uniform_mutation(
         (0, 14, 15),
         probability=1.0,
         rng=np.random.default_rng(4),
@@ -138,8 +138,8 @@ def test_bit_flip_mutation_supports_explicit_non_default_codon_domain():
     assert all(0 <= value <= 15 for value in result)
 
 
-def test_bit_flip_mutation_accepts_numpy_genome():
-    result = bit_flip_mutation(
+def test_uniform_mutation_accepts_numpy_genome():
+    result = uniform_mutation(
         np.asarray([1, 2, 3]),
         probability=0.0,
         rng=np.random.default_rng(0),
@@ -150,16 +150,16 @@ def test_bit_flip_mutation_accepts_numpy_genome():
 
 
 @pytest.mark.parametrize("probability", [-0.1, 1.1, float("nan"), True])
-def test_bit_flip_mutation_rejects_invalid_probability(probability: float):
+def test_uniform_mutation_rejects_invalid_probability(probability: float):
     with pytest.raises(ValueError, match="probability"):
-        bit_flip_mutation(
+        uniform_mutation(
             (1,), probability=probability, rng=np.random.default_rng(0), codon_max=255
         )
 
 
-def test_bit_flip_mutation_rejects_codons_outside_configured_domain():
+def test_uniform_mutation_rejects_codons_outside_configured_domain():
     with pytest.raises(ValueError, match="configured domain"):
-        bit_flip_mutation(
+        uniform_mutation(
             (0, 16),
             probability=0.5,
             rng=np.random.default_rng(0),

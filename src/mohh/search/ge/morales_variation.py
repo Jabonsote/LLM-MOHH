@@ -4,11 +4,13 @@ The reference is ``e68afe1fef6ea18b8fe6ad8d16d9a3bcb0e49bf1``:
 ``KPointCrossover.run`` fixes the first cut at 1, samples the second from
 ``range(2, max(genome_usage))``, and swaps that slice for even loop indices.
 The source constructs only those two cuts regardless of ``k_points``.
-``BitFlipMutation.run`` draws a Bernoulli mask, adds ``randint(-5, 5)``
-perturbations and clips to the configured inclusive codon maximum.
+The paper's uniform mutation draws a Bernoulli mask, adds an integer sampled
+uniformly from ``[-5, 5]`` to selected codons, and clips to the configured
+inclusive codon maximum.
 
 This module makes the source's implicit global RNGs explicit. It reproduces
-these operators, not the complete GE trajectory or its RNG consumption order.
+the paper's variation profile, not the complete GE trajectory or its RNG
+consumption order.
 """
 
 import random
@@ -49,6 +51,26 @@ def k_point_crossover(
     return tuple(child_one), tuple(child_two)
 
 
+def uniform_mutation(
+    genome: Sequence[int],
+    *,
+    probability: float,
+    rng: np.random.Generator,
+    codon_max: int,
+) -> tuple[int, ...]:
+    """Apply Morales' uniform integer mutation and inclusive clipping.
+
+    ``codon_max`` is the configured maximum codon value (255 in the pinned
+    source), not the number of possible codon values.
+    """
+    _validate_mutation_inputs(genome, probability, rng, codon_max)
+    values = np.asarray(genome, dtype=np.int64)
+    mask = rng.random(size=len(values)) < probability
+    perturbations = rng.integers(-5, 6, size=len(values))
+    mutated = np.clip(values + mask * perturbations, 0, codon_max)
+    return tuple(int(value) for value in mutated)
+
+
 def bit_flip_mutation(
     genome: Sequence[int],
     *,
@@ -56,11 +78,7 @@ def bit_flip_mutation(
     rng: np.random.Generator,
     codon_max: int,
 ) -> tuple[int, ...]:
-    """Apply Morales' mask-plus-integer mutation and inclusive clipping.
-
-    ``codon_max`` is the configured maximum codon value (255 in the pinned
-    source), not the number of possible codon values.
-    """
+    """Compatibility implementation for the pinned original code path."""
     _validate_mutation_inputs(genome, probability, rng, codon_max)
     values = np.asarray(genome, dtype=np.int64)
     mask = rng.random(size=len(values)) < probability

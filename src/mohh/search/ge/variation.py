@@ -7,7 +7,7 @@ import numpy as np
 from mohh.grammar import Grammar
 from mohh.search.ge.configuration import VARIATION_PROFILES, map_genome_for_profile
 from mohh.search.ge.core import Individual
-from mohh.search.ge.morales_variation import bit_flip_mutation, k_point_crossover
+from mohh.search.ge.morales_variation import k_point_crossover, uniform_mutation
 from mohh.search.ge.operators import mutate_genome, one_point_crossover
 
 
@@ -118,7 +118,7 @@ def _morales_operator_children(
     else:
         genomes = parents[0].genome, parents[1].genome
     mutated = tuple(
-        bit_flip_mutation(
+        uniform_mutation(
             genome,
             probability=mutation_probability,
             rng=rng,
