@@ -23,6 +23,8 @@ MAX_TOKENS="${MAX_TOKENS:-16384}"
 MAX_REQUESTS="${MAX_REQUESTS:-}"
 INSTANCE_LIMIT="${INSTANCE_LIMIT:-}"
 PROFILE="${PROFILE:-}"
+MOEA_GENERATIONS="${MOEA_GENERATIONS:-}"
+MOEA_POPULATION_SIZE="${MOEA_POPULATION_SIZE:-}"
 SERVER_LOG="${SERVER_LOG:-logs/local/llm-server.log}"
 RUNTIME_DIR="${RUNTIME_DIR:-.runtime/local-llamea}"
 RUNTIME_CONFIG="$RUNTIME_DIR/config.json"
@@ -56,6 +58,8 @@ INSTANCE_LIMIT="$INSTANCE_LIMIT" \
 PROFILE="$PROFILE" \
 PARAMETERS_JSON="${PARAMETERS_JSON:-}" \
 ITERATIONS="${ITERATIONS:-}" \
+MOEA_GENERATIONS="$MOEA_GENERATIONS" \
+MOEA_POPULATION_SIZE="$MOEA_POPULATION_SIZE" \
 python - <<'PY'
 import json
 import os
@@ -91,6 +95,20 @@ if os.environ.get("INSTANCE_LIMIT"):
     config["instances"] = config["instances"][:limit]
 if os.environ.get("PROFILE"):
     config["profile"] = os.environ["PROFILE"]
+if os.environ.get("PROFILE") == "smoke":
+    moea_parameters = config.setdefault("moea", {}).setdefault("parameters", {})
+    moea_parameters["generations"] = int(os.environ.get("MOEA_GENERATIONS") or 2)
+    moea_parameters["population_size"] = int(
+        os.environ.get("MOEA_POPULATION_SIZE") or 10
+    )
+if os.environ.get("MOEA_GENERATIONS"):
+    config.setdefault("moea", {}).setdefault("parameters", {})["generations"] = int(
+        os.environ["MOEA_GENERATIONS"]
+    )
+if os.environ.get("MOEA_POPULATION_SIZE"):
+    config.setdefault("moea", {}).setdefault("parameters", {})["population_size"] = int(
+        os.environ["MOEA_POPULATION_SIZE"]
+    )
 
 missing = []
 for item in config.get("instances", []):
