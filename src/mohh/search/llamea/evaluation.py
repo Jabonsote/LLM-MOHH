@@ -166,6 +166,38 @@ def _evaluate_inherited(subject: EvaluationSubject[Any]) -> _ResultPayload:
     return _evaluate_with(spec, subject)
 
 
+def _evaluate_instance_with(
+    spec: _WorkerSpec,
+    subject: EvaluationSubject[Any],
+    instance_id: str,
+) -> tuple[str, str, MoeaResult]:
+    """Run one candidate on one instance for local instance-level sharding."""
+    operator = spec.parse(subject.candidate)
+    result = spec.runner(
+        operator,
+        spec.instances[instance_id],
+        spec.context.seed_for_instance(instance_id),
+    )
+    return subject.candidate_id, instance_id, result
+
+
+def _evaluate_instance_task(
+    task: tuple[EvaluationSubject[Any], str, _WorkerSpec],
+) -> tuple[str, str, MoeaResult]:
+    subject, instance_id, spec = task
+    return _evaluate_instance_with(spec, subject, instance_id)
+
+
+def _evaluate_instance_inherited(
+    task: tuple[EvaluationSubject[Any], str],
+) -> tuple[str, str, MoeaResult]:
+    spec = _WORKER_STATE
+    if spec is None:
+        raise RuntimeError("worker evaluation state was not initialized")
+    subject, instance_id = task
+    return _evaluate_instance_with(spec, subject, instance_id)
+
+
 def _runner_spec(run_moea: MoeaRunner) -> _RunnerSpec | None:
     """Rebuild recipe of the standard configured runner, else ``None``.
 
@@ -259,7 +291,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._ranking_snapshot = snapshot
         return tuple(snapshot.fitness[candidate_id] for candidate_id in candidate_ids)
 
-    def _evaluate_pending(
+    def _evaluate_pending(  # noqa: C901 - dispatches local/cluster paths
         self, pending: tuple[EvaluationSubject[Candidate], ...]
     ) -> tuple[EvaluationResult, ...]:
         """Evaluate pending subjects in processes when possible, else threads.
@@ -305,6 +337,10 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 if payloads is not None:
                     evaluated = tuple(payload.restore() for payload in payloads)
         if not evaluated and pending_uncached:
+            instance_sharded = self._local_instance_map(pending_uncached)
+            if instance_sharded is not None:
+                evaluated = instance_sharded
+        if not evaluated and pending_uncached:
             evaluated = tuple(
                 parallel_map(
                     self._evaluate,
@@ -322,6 +358,92 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             self._persistent_cache.put(fingerprint, result)
         by_id = {**cached, **{result.candidate_id: result for result in evaluated}}
         return tuple(by_id[subject.candidate_id] for subject in pending)
+
+    def _local_instance_map(
+        self,
+        pending: tuple[EvaluationSubject[Candidate], ...],
+    ) -> tuple[EvaluationResult, ...] | None:
+        """Shard local LLaMEA evaluation by candidate and instance.
+
+        GE already schedules one task per candidate/instance pair. Applying
+        the same layout here is especially useful for a local `(1+1)` MOEA:
+        one generated operator can use all available CPU workers across its
+        training instances. The assembled candidate is cached only after all
+        its instances finish, so ranking and prior reuse remain unchanged.
+        """
+        spec = self._worker_spec_inputs()
+        if (
+            spec is None
+            or resolve_workers(self._workers) <= 1
+            or not _is_picklable(spec)
+        ):
+            return None
+        tasks = tuple(
+            (subject, instance_id)
+            for subject in pending
+            for instance_id in self._context.instance_ids
+        )
+        for subject in pending:
+            for instance_id in self._context.instance_ids:
+                record_progress_event(
+                    self._progress_path,
+                    candidate_id=subject.candidate_id,
+                    instance_id=instance_id,
+                    status="started",
+                )
+        try:
+            if _workers_inherit_state():
+                _initialize_worker(spec)
+                try:
+                    outcomes = parallel_map(
+                        _evaluate_instance_inherited,
+                        tasks,
+                        workers=self._workers,
+                        threads=False,
+                    )
+                finally:
+                    _initialize_worker(None)
+            else:
+                outcomes = parallel_map(
+                    _evaluate_instance_task,
+                    tuple(
+                        (subject, instance_id, spec)
+                        for subject, instance_id in tasks
+                    ),
+                    workers=self._workers,
+                    threads=False,
+                )
+        except Exception as error:
+            for subject in pending:
+                for instance_id in self._context.instance_ids:
+                    record_progress_event(
+                        self._progress_path,
+                        candidate_id=subject.candidate_id,
+                        instance_id=instance_id,
+                        status="failed",
+                        error=type(error).__name__,
+                    )
+            raise
+        grouped: dict[str, list[tuple[str, MoeaResult]]] = {
+            subject.candidate_id: [] for subject in pending
+        }
+        for candidate_id, instance_id, result in outcomes:
+            record_progress_event(
+                self._progress_path,
+                candidate_id=candidate_id,
+                instance_id=instance_id,
+                status="completed",
+                objective_evaluations=result.evaluations,
+            )
+            grouped[candidate_id].append((instance_id, result))
+        return tuple(
+            _assemble_instance_results(
+                subject.candidate_id,
+                grouped[subject.candidate_id],
+                self._context,
+            )
+            for subject in pending
+        )
 
     def _distributed_map(
         self, pending: tuple[EvaluationSubject[Candidate], ...]
