@@ -14,6 +14,7 @@ else
 fi
 
 OUTPUT_DIR="${OUTPUT_DIR:-results/final-llm-local/$(date '+%Y%m%d-%H%M%S')}"
+mkdir -p "$OUTPUT_DIR"
 
 RUN_DIR="$(find results/llm-local \
   -path '*/runs/seed-*' \
@@ -39,6 +40,19 @@ else
     "$RUN_DIR" \
     --output "$CONFIG_FINAL"
 fi
+
+if [[ "${CONFIG_FINAL}" == *final-full-smoke.json ]]; then
+  printf 'error: final-full-smoke.json is a smoke configuration; omit CONFIG_FINAL for the scientific final evaluation\n' >&2
+  exit 1
+fi
+
+if ! find "$RUN_DIR" -name llamea-result.json -type f -print -quit | grep -q .; then
+  printf 'error: the selected LLaMEA run has no llamea-result.json; search must finish before scientific final evaluation\n' >&2
+  printf 'run selected: %s\n' "$RUN_DIR" >&2
+  exit 1
+fi
+
+uv run --no-sync mohh evaluate final validate "$CONFIG_FINAL"
 
 printf 'final configuration: %s\n' "$CONFIG_FINAL"
 printf 'operator artifacts: %s\n' "$RUN_DIR"
