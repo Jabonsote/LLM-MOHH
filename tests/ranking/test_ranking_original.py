@@ -85,8 +85,8 @@ def test_historical_ranking_recalculates_hv_against_updated_nadir():
     )
 
 
-def test_historical_ranking_expands_reference_for_dominated_active_fronts():
-    """A point outside the consolidated nadir must not be flattened to a tie."""
+def test_historical_ranking_uses_the_morales_archive_nadir():
+    """Morales' reference leaves outside points clipped by the HV indicator."""
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     archive = add_front(
         empty_archive(context.archive_id("i1")),
@@ -102,10 +102,10 @@ def test_historical_ranking_expands_reference_for_dominated_active_fronts():
         {"i1": archive},
         ("dominant", "dominated"),
     )
-    assert (
-        snapshot.instance_hypervolumes["i1"]["dominant"]
-        > snapshot.instance_hypervolumes["i1"]["dominated"]
-    )
+    assert snapshot.instance_hypervolumes["i1"] == {
+        "dominant": pytest.approx(0.0),
+        "dominated": pytest.approx(0.0),
+    }
 
 
 def test_historical_ranking_rejects_missing_or_misaligned_archives():

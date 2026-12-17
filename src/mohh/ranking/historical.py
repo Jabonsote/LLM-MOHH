@@ -144,18 +144,8 @@ def _per_instance_values(
             }
             positions = ascending_positions(tuple(values.values()))
         else:
-            # ``archive.nadir`` is derived from the consolidated nondominated
-            # front.  A dominated archived candidate can therefore lie outside
-            # that box.  pymoo silently returns zero for such a point, which
-            # creates false ties.  Expand only the computation reference to
-            # cover the active cohort; the immutable archive nadir remains the
-            # published historical reference for reproducibility.
-            active_points = np.vstack(
-                [archive.fronts[candidate] for candidate in cohort_ids]
-            )
-            reference = np.maximum(archive.nadir, np.max(active_points, axis=0))
             values = {
-                candidate: hypervolume(archive.fronts[candidate], reference)
+                candidate: hypervolume(archive.fronts[candidate], archive.nadir)
                 for candidate in cohort_ids
             }
             positions = descending_positions(tuple(values.values()))
