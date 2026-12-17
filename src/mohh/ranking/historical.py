@@ -144,19 +144,18 @@ def _per_instance_values(
             }
             positions = ascending_positions(tuple(values.values()))
         else:
-            # The historical archive reference is the coordinate-wise maximum
-            # of the consolidated archive and therefore must dominate every
-            # candidate front.  Fail explicitly if a corrupted or manually
-            # constructed archive violates that invariant; pymoo otherwise
-            # clips the contribution to zero and can create false ties.
-            for candidate in cohort_ids:
-                if np.any(archive.fronts[candidate] > archive.nadir):
-                    raise ValueError(
-                        f"historical archive reference does not dominate {candidate!r} "
-                        f"for instance {instance!r}"
-                    )
+            # ``archive.nadir`` is derived from the consolidated nondominated
+            # front.  A dominated archived candidate can therefore lie outside
+            # that box.  pymoo silently returns zero for such a point, which
+            # creates false ties.  Expand only the computation reference to
+            # cover the active cohort; the immutable archive nadir remains the
+            # published historical reference for reproducibility.
+            active_points = np.vstack(
+                [archive.fronts[candidate] for candidate in cohort_ids]
+            )
+            reference = np.maximum(archive.nadir, np.max(active_points, axis=0))
             values = {
-                candidate: hypervolume(archive.fronts[candidate], archive.nadir)
+                candidate: hypervolume(archive.fronts[candidate], reference)
                 for candidate in cohort_ids
             }
             positions = descending_positions(tuple(values.values()))

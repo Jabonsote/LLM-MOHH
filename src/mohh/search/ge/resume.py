@@ -38,9 +38,15 @@ def resume_ge(
         and snapshot.codon_values != config.codon_values
     ):
         raise ValueError("snapshot codon values do not match the requested experiment")
-    if snapshot.search_config is None or _dynamics(snapshot.search_config) != _dynamics(
-        config
+    if snapshot.search_config is None:
+        raise ValueError("snapshot search configuration does not match the request")
+    for field, label in (
+        ("population_size", "population size"),
+        ("genome_length", "genome length"),
     ):
+        if getattr(snapshot.search_config, field) != getattr(config, field):
+            raise ValueError(f"snapshot {label} does not match the request")
+    if _dynamics(snapshot.search_config) != _dynamics(config):
         raise ValueError("snapshot search configuration does not match the request")
     _validate_snapshot(grammar, snapshot, config)
     if snapshot.grammar_fingerprint != fingerprint_grammar(grammar):

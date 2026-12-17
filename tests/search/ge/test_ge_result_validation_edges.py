@@ -28,6 +28,7 @@ def _write_configuration(directory: Path) -> Path:
             "offspring_size": 1,
             "mutation_probability": 1.0,
             "reject_duplicate_phenotypes": True,
+            "variation_profile": "modern",
         },
         "instances": [
             {

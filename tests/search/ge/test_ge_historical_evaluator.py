@@ -387,7 +387,7 @@ def _real_moead_ge_evaluator():
 
 def test_real_moead_ge_checkpoint_resume_matches_continuous_search(tmp_path):
     grammar_file = (
-        Path(__file__).parent / "fixtures/grammars/synthetic_composition_v1.bnf"
+        Path(__file__).parents[2] / "fixtures/grammars/synthetic_composition_v1.bnf"
     )
     grammar = parse_bnf(grammar_file.read_text(encoding="utf-8"))
     config = _search_config(
@@ -395,6 +395,7 @@ def test_real_moead_ge_checkpoint_resume_matches_continuous_search(tmp_path):
         genome_length=2,
         generations=2,
         mutation_probability=0.0,
+        variation_profile="modern",
     )
     continuous_evaluator, continuous_operators = _real_moead_ge_evaluator()
     continuous = run_ge(grammar, config, seed=42, evaluate=continuous_evaluator)

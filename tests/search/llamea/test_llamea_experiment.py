@@ -48,25 +48,22 @@ def crossover(parent_a, parent_b, random_seed):
 def deterministic_bubblewrap(monkeypatch):
     """Keep orchestration tests independent of host namespace permissions."""
 
-    def execute(_self, source, _policy):
-        tree = ast.parse(source)
-        inputs = next(
-            ast.literal_eval(node.value)
-            for node in tree.body
-            if isinstance(node, ast.Assign)
-            and any(
-                isinstance(target, ast.Name) and target.id == "_inputs"
-                for target in node.targets
+    class DeterministicSession:
+        def execute(self, payload):
+            inputs = json.loads(payload)["inputs"]
+            children = [[first, second] for first, second, _seed in inputs]
+            return SandboxResult(
+                (RESULT_MARKER + json.dumps(children) + "\n").encode(), b"", 0
             )
-        )
-        children = [(first, second) for first, second, _seed in inputs]
-        return SandboxResult(
-            f"{RESULT_MARKER}{children!r}\n".encode(),
-            b"",
-            0,
-        )
 
-    monkeypatch.setattr(BubblewrapSandbox, "execute", execute)
+        def close(self):
+            return None
+
+    monkeypatch.setattr(
+        BubblewrapSandbox,
+        "open_session",
+        lambda _self, _source, _policy, _function_name="crossover": DeterministicSession(),
+    )
 
 
 class TinyPermutationProblem:
@@ -206,7 +203,10 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     assert provenance["initial_source_sha256"] == expected_initial_hash
     assert provenance["instances"][0]["content_sha256"] == "a" * 64
     assert provenance["instances"][0]["identity_sha256"]
-    assert (run_directory / f"operators/{result.incumbent.source_sha256}.py").is_file()
+    assert (
+        run_directory
+        / f"operators/generation-{result.iterations:04d}/{result.incumbent.source_sha256}.py"
+    ).is_file()
     assert (run_directory / "results/llamea-result.json").is_file()
     checkpoints = sorted((run_directory / "checkpoints").glob("*.json"))
     assert len(checkpoints) >= 2
@@ -247,7 +247,10 @@ def test_configured_experiment_screens_priors_together_before_search(tmp_path):
     selected = next(item for item in screening["evaluations"] if item["selected"])
     assert selected["fingerprint"] == (checkpoint.initial_candidate.artifact_sha256)
     assert checkpoint.initial_candidate.source in provider.prompts[0]
-    assert (run_directory / f"operators/{selected['fingerprint']}.json").is_file()
+    assert (
+        run_directory
+        / f"operators/generation-0000/{selected['fingerprint']}.json"
+    ).is_file()
     prior_ids = {item["candidate_id"] for item in screening["evaluations"]}
     evaluator_state = checkpoint.evaluator_state
     assert evaluator_state is not None
@@ -268,7 +271,7 @@ def test_failed_prior_screening_restarts_full_cohort_and_preserves_source(
     output_root = tmp_path / "experiments"
     registry = ProblemRegistry({"tiny": lambda: TinyPermutationProblem()})
 
-    def fail_screening(*_args):
+    def fail_screening(*_args, **_kwargs):
         def fail(_cohort):
             raise KeyboardInterrupt
 
@@ -301,7 +304,7 @@ def test_failed_prior_screening_restarts_full_cohort_and_preserves_source(
     assert source_status["details"]["experiment_stage"] == "prior-screening"
     assert not (source_run / "events/strong-prior-screening.json").exists()
 
-    operator_file = next(source_run.glob("operators/*.py"))
+    operator_file = next(source_run.glob("operators/generation-0000/*.py"))
     operator_source = operator_file.read_bytes()
     try:
         operator_file.write_bytes(b"changed")
@@ -620,7 +623,7 @@ def test_provider_factory_failure_persists_failed_run_status(tmp_path):
         "experiment_stage": "search",
     }
     initial_hash = sha256(INITIAL_SOURCE.strip().encode()).hexdigest()
-    assert (run_directory / f"operators/{initial_hash}.py").is_file()
+    assert (run_directory / f"operators/generation-0000/{initial_hash}.py").is_file()
 
 
 def test_moea_evaluation_failure_persists_stage_without_candidate_score(
@@ -635,7 +638,7 @@ def test_moea_evaluation_failure_persists_stage_without_candidate_score(
 
     monkeypatch.setattr(
         "mohh.experiments.llamea_experiment_search.build_permutation_evaluator",
-        lambda *_args: fail_evaluator,
+        lambda *_args, **_kwargs: fail_evaluator,
     )
     with pytest.raises(LLaMEAEvaluationError):
         run_llamea_experiment(

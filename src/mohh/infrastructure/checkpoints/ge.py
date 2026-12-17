@@ -75,7 +75,10 @@ def load_checkpoint(
 
 
 def load_checkpoint_for_verification(
-    path: Path, *, expected_identity: CheckpointIdentity
+    path: Path,
+    *,
+    expected_identity: CheckpointIdentity,
+    legacy_variation_profile: str = "modern",
 ) -> tuple[CheckpointIdentity, CheckpointState]:
     """Read explicitly supported historical checkpoints for verification only."""
     document = read_object(path)
@@ -101,7 +104,9 @@ def load_checkpoint_for_verification(
         raise ValueError("checkpoint identity does not match its schema")
     state = document.get("state")
     if version[0] != _SCHEMA:
-        state = _upgrade_legacy_state(state, version[0])
+        state = _upgrade_legacy_state(
+            state, version[0], variation_profile=legacy_variation_profile
+        )
     return identity, read_state(state)
 
 
@@ -110,7 +115,9 @@ def _protocol_version(document: dict[str, Any]) -> object:
     return identity.get("protocol_version") if isinstance(identity, dict) else None
 
 
-def _upgrade_legacy_state(value: Any, schema: str) -> dict[str, Any]:
+def _upgrade_legacy_state(
+    value: Any, schema: str, *, variation_profile: str = "modern"
+) -> dict[str, Any]:
     """Adapt known historical fields for the current read-only state validator."""
     if not isinstance(value, dict):
         raise ValueError("checkpoint state has an invalid structure")
@@ -123,7 +130,9 @@ def _upgrade_legacy_state(value: Any, schema: str) -> dict[str, Any]:
         # These schemas predate explicit variation profiles.  Their historical
         # mapper was the bounded ``modern`` mapper; current runs persist their
         # Morales profile explicitly and are never routed through this path.
-        normalized["variation_profile"] = "modern"
+        if variation_profile not in {"modern", "morales-operator-distributions-v1"}:
+            raise ValueError("unsupported legacy variation profile")
+        normalized["variation_profile"] = variation_profile
         if schema == "ge-checkpoint-9":
             normalized["rejection_attempt_factor"] = 30
         if schema in {"ge-checkpoint-9", "ge-checkpoint-10"}:

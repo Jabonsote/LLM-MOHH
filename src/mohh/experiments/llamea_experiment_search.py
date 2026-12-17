@@ -56,6 +56,8 @@ def build_search_evaluator(
     runner = build_configured_moea_runner(config.moea, registry=moea_registry)
     runner.validate_instances(problems)
     context = evaluation_context(config)
+    if progress_path is None:
+        return build_permutation_evaluator(config, problems, context, runner, sandbox)
     return build_permutation_evaluator(
         config, problems, context, runner, sandbox, progress_path=progress_path
     )

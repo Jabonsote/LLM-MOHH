@@ -71,7 +71,7 @@ def test_kc_loader_reads_every_original_test_instance_without_modifying_files():
     assert all(path.read_bytes() == content for path, content in before.items())
 
 
-def test_repository_test_split_has_46_unique_verified_instances():
+def test_repository_test_split_has_unique_verified_instances():
     root = Path(".")
     manifest_path = root / "data/mqap/test-manifest.json"
     if not manifest_path.is_file():
@@ -83,12 +83,12 @@ def test_repository_test_split_has_46_unique_verified_instances():
     manifest = _json.loads(manifest_path.read_text(encoding="utf-8"))
     assert verify_manifest(root.resolve(), manifest)
     records = manifest["instances"]
-    assert len(records) == 46
+    assert len(records) == 48
     assert all(record["split"] == "test" for record in records)
     ids = [record["id"] for record in records]
-    assert len(set(ids)) == 46
+    assert len(set(ids)) == 48
     assert sum(identifier.startswith("kc:") for identifier in ids) == 22
-    assert sum(identifier.startswith("generated:") for identifier in ids) == 24
+    assert sum(identifier.startswith("generated:") for identifier in ids) == 26
 
 
 def test_manifest_entries_are_split_and_sorted(tmp_path: Path):

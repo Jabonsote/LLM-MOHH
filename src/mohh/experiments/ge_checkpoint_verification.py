@@ -31,11 +31,21 @@ def verify_checkpoint(
     pair = (schema, protocol)
     current_pair = ("ge-checkpoint-14", "ge-search-7")
     legacy = pair in LEGACY_CHECKPOINTS
+    if legacy and config.get("search", {}).get("variation_profile", "modern") != "modern":
+        return False
     if pair != current_pair and not legacy:
         return False
     identity = CheckpointIdentity(document["experiment_id"], protocol)
     loader = load_checkpoint_for_verification if legacy else load_checkpoint
-    _, state = loader(checkpoint_path, expected_identity=identity)
+    _, state = loader(
+        checkpoint_path,
+        expected_identity=identity,
+        **(
+            {"legacy_variation_profile": config["search"].get("variation_profile", "modern")}
+            if legacy
+            else {}
+        ),
+    )
     grammar = parse_bnf((directory / "grammar.bnf").read_text(encoding="utf-8"))
     return state.grammar_fingerprint == fingerprint_grammar(
         grammar

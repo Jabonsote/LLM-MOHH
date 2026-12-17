@@ -86,7 +86,13 @@ def _migrate_legacy_configuration(
         effective = GEExperimentConfig.from_resolved(raw)
         normalized = effective.resolved(grammar_hash)
         search = raw_search
-        legacy_profile = "modern"
+        legacy_profile = (
+            search.get("variation_profile", "modern")
+            if isinstance(search, dict)
+            else "modern"
+        )
+        if legacy_profile != "modern":
+            return None
         if (
             not isinstance(search, dict)
             or search.get("variation_profile", legacy_profile) != legacy_profile

@@ -141,14 +141,16 @@ def replace(
         "protected_elitism",
     }:
         raise ValueError("unsupported GE survival strategy")
+    if selected_strategy == "lambda_only" and len(children) < len(parents):
+        raise ValueError("lambda_only requires at least mu children")
+    if len(children) > len(parents) and selected_strategy != "lambda_only":
+        raise ValueError("children cannot exceed the parent population")
     ranked_parents = sorted(parents, key=_fitness_key)
     if selected_strategy == "protected_elitism":
         if elite_size == 0:
             raise ValueError("protected elitism requires a positive elite size")
         candidate_pool = (*ranked_parents[:elite_size], *children)
     elif selected_strategy == "lambda_only":
-        if len(children) < len(parents):
-            raise ValueError("lambda_only requires at least mu offspring")
         candidate_pool = children
     else:
         candidate_pool = (*parents, *children)
