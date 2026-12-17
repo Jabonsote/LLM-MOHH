@@ -7,6 +7,9 @@ from mohh.configuration.llamea_instances import _build_instances
 from mohh.configuration.llamea_json import mapping as _mapping
 from mohh.configuration.llamea_json import require_keys as _require_keys
 from mohh.configuration.llamea_parsing import build_component as _build_component
+from mohh.configuration.llamea_parsing import (
+    build_evaluation_cache as _build_evaluation_cache,
+)
 from mohh.configuration.llamea_parsing import build_generation as _build_generation
 from mohh.configuration.llamea_parsing import build_sandbox as _build_sandbox
 from mohh.configuration.llamea_parsing import build_search as _build_search
@@ -62,7 +65,23 @@ def parse_experiment_fields(value: Mapping[str, Any]) -> dict[str, Any]:
     instances = _build_instances(value["instances"])
     moea = _build_component(value["moea"], "moea")
     evaluation = _mapping(value["evaluation"], "evaluation")
-    _require_keys(evaluation, {"context_id", "dataset_split"}, "evaluation")
+    missing_evaluation = {"context_id", "dataset_split"} - set(evaluation)
+    unknown_evaluation = set(evaluation) - {
+        "context_id",
+        "dataset_split",
+        "cache",
+    }
+    if missing_evaluation or unknown_evaluation:
+        details = []
+        if missing_evaluation:
+            details.append("missing: " + ", ".join(sorted(missing_evaluation)))
+        if unknown_evaluation:
+            details.append("unknown: " + ", ".join(sorted(unknown_evaluation)))
+        raise ValueError(
+            "evaluation configuration fields are invalid ("
+            + "; ".join(details)
+            + ")"
+        )
     feedback = _mapping(value["feedback"], "feedback")
     _require_keys(feedback, {"policy"}, "feedback")
     sandbox = _build_sandbox(value["sandbox"])
@@ -74,6 +93,7 @@ def parse_experiment_fields(value: Mapping[str, Any]) -> dict[str, Any]:
         "context_id": evaluation["context_id"],
         "initial_source_path": value["initial_source"],
         "dataset_split": evaluation["dataset_split"],
+        "evaluation_cache": _build_evaluation_cache(evaluation.get("cache")),
         "seed": value["seed"],
         "feedback_policy": feedback["policy"],
         "sandbox": sandbox,

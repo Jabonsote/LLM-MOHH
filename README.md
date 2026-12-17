@@ -235,6 +235,29 @@ emits reasoning text it is stored in the `thinking` field of the response
 artifact. The incumbent operator is persisted as a
 `llamea-permutation-source-1` artifact, and checkpoints allow resume.
 
+LLaMEA evaluation results also use a persistent content-addressed cache by
+default. It reuses a completed MOEA evaluation only when the operator source,
+dataset instances, seed and MOEA configuration are identical. The cache stores
+raw evaluation evidence, never ranking or fitness values. Ranking is rebuilt
+from the current active cohort on every call, so adding or removing candidates
+still changes the ranking correctly. Configure it in the `evaluation` block:
+
+```json
+"evaluation": {
+  "context_id": "cluster-llamea-100",
+  "dataset_split": "train",
+  "cache": {
+    "enabled": true,
+    "directory": ".cache/llamea/evaluations"
+  }
+}
+```
+
+Set `enabled` to `false` for a clean evaluation, or change `directory` to a
+shared filesystem location when several runs should reuse the same evidence.
+The cache is safe to remove; it does not contain experiment checkpoints or
+published operators.
+
 Prompts come from a named catalog (`search/llamea/prompt_templates.py`). The
 default is `cluster`, the prompt of the cluster configuration that produced good
 operators: mQAP mathematics, the hard `crossover(parent_a, parent_b,

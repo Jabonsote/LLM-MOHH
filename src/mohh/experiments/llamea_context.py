@@ -121,7 +121,12 @@ def build_permutation_evaluator(
         )
 
     return permutation_cohort_evaluator(
-        parse, problems, context, runner, config.search.workers
+        parse,
+        problems,
+        context,
+        runner,
+        config.search.workers,
+        evaluation_cache=config.evaluation_cache,
     )
 
 

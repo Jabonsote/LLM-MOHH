@@ -14,6 +14,7 @@ from mohh.configuration.llamea_json import (
 )
 from mohh.configuration.models import ComponentConfig
 from mohh.infrastructure.sandbox import SandboxPolicy
+from mohh.search.llamea.evaluation_cache import EvaluationCacheConfig
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig
 
@@ -99,6 +100,23 @@ def build_sandbox(value: object) -> SandboxPolicy:
         max_seconds=settings["max_seconds"],
         max_output_bytes=settings["max_output_bytes"],
         max_memory_bytes=settings["max_memory_bytes"],
+    )
+
+
+def build_evaluation_cache(value: object) -> EvaluationCacheConfig:
+    """Parse optional persistent evaluation-cache settings."""
+    if value is None:
+        return EvaluationCacheConfig()
+    settings = dict(mapping(value, "evaluation.cache"))
+    unknown = set(settings) - {"enabled", "directory"}
+    if unknown:
+        raise ValueError(
+            "evaluation cache has unknown configuration fields: "
+            + ", ".join(sorted(unknown))
+        )
+    return EvaluationCacheConfig(
+        enabled=settings.get("enabled", True),
+        directory=settings.get("directory", ".cache/llamea/evaluations"),
     )
 
 

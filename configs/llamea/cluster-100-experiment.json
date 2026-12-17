@@ -938,7 +938,11 @@
   },
   "evaluation": {
     "context_id": "cluster-llamea-100",
-    "dataset_split": "train"
+    "dataset_split": "train",
+    "cache": {
+      "enabled": true,
+      "directory": ".cache/llamea/evaluations"
+    }
   },
   "initial_source": "sources/initial.py",
   "strong_priors": [

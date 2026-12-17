@@ -39,6 +39,10 @@ from mohh.search.llamea._evaluation_publish import publish_cohort
 from mohh.search.llamea._evaluation_runner import evaluate_subject
 from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
 from mohh.search.llamea.errors import LLaMEAEvaluationError
+from mohh.search.llamea.evaluation_cache import (
+    EvaluationCacheConfig,
+    PersistentEvaluationCache,
+)
 
 __all__ = ["PermutationCohortEvaluator", "permutation_cohort_evaluator"]
 
@@ -197,6 +201,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         context: EvaluationContext,
         run_moea: MoeaRunner,
         workers: int = 0,
+        evaluation_cache: EvaluationCacheConfig | None = None,
     ) -> None:
         if not instances or set(instances) != set(context.instance_ids):
             raise ValueError("instances must match the evaluation context")
@@ -211,6 +216,12 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         validate_cohort_population_plan(self._population_plan, run_moea, context)
         self._ledger = HistoricalRankingLedger(context, _ranking_indicator(run_moea))
         self._caches = CohortCaches()
+        self._persistent_cache = PersistentEvaluationCache(
+            evaluation_cache or EvaluationCacheConfig(enabled=False),
+            context,
+            self._instances,
+            run_moea,
+        )
         self._ranking_snapshot: RankingSnapshot | None = None
         self._worker_spec: _WorkerSpec | None = None
         self._worker_spec_checked = False
@@ -245,23 +256,53 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         Process workers keep the same subjects, order, and per-instance seeds,
         so only the execution medium changes.
         """
-        if os.environ.get("MOHH_SLURM_QUEUE_ROOT"):
-            distributed = self._distributed_map(pending)
+        cached: dict[str, EvaluationResult] = {}
+        uncached: list[EvaluationSubject[Candidate]] = []
+        for subject in pending:
+            result = self._persistent_cache.get(
+                subject.candidate_fingerprint, subject.candidate_id
+            )
+            if result is None or result.context != self._context:
+                uncached.append(subject)
+            else:
+                cached[subject.candidate_id] = result
+
+        pending_uncached = tuple(uncached)
+        evaluated: tuple[EvaluationResult, ...] = ()
+        if os.environ.get("MOHH_SLURM_QUEUE_ROOT") and pending_uncached:
+            distributed = self._distributed_map(pending_uncached)
             if distributed is not None:
-                return distributed
+                evaluated = distributed
         if (
-            len(pending) > 1
+            not evaluated
+            and pending_uncached
+            and len(pending_uncached) > 1
             and resolve_workers(self._workers) > 1
-            and _is_picklable(pending)
+            and _is_picklable(pending_uncached)
         ):
             spec = self._worker_spec_inputs()
             if spec is not None:
-                payloads = self._process_map(pending, spec)
+                payloads = self._process_map(pending_uncached, spec)
                 if payloads is not None:
-                    return tuple(payload.restore() for payload in payloads)
-        return tuple(
-            parallel_map(self._evaluate, pending, workers=self._workers, threads=True)
-        )
+                    evaluated = tuple(payload.restore() for payload in payloads)
+        if not evaluated and pending_uncached:
+            evaluated = tuple(
+                parallel_map(
+                    self._evaluate,
+                    pending_uncached,
+                    workers=self._workers,
+                    threads=True,
+                )
+            )
+        for result in evaluated:
+            fingerprint = next(
+                subject.candidate_fingerprint
+                for subject in pending_uncached
+                if subject.candidate_id == result.candidate_id
+            )
+            self._persistent_cache.put(fingerprint, result)
+        by_id = {**cached, **{result.candidate_id: result for result in evaluated}}
+        return tuple(by_id[subject.candidate_id] for subject in pending)
 
     def _distributed_map(
         self, pending: tuple[EvaluationSubject[Candidate], ...]
@@ -381,6 +422,14 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         return sum(self._caches.evaluations.values())
 
     @property
+    def evaluation_cache_stats(self) -> Mapping[str, int]:
+        """Return cache counters without exposing implementation details."""
+        return {
+            "hits": self._persistent_cache.hits,
+            "misses": self._persistent_cache.misses,
+        }
+
+    @property
     def initial_populations(self) -> Mapping[str, InitialPopulationSnapshot]:
         """Return immutable snapshots known for each evaluation instance."""
         return self._caches.initial_views()
@@ -430,9 +479,17 @@ def permutation_cohort_evaluator(
     context: EvaluationContext,
     run_moea: MoeaRunner,
     workers: int = 0,
+    evaluation_cache: EvaluationCacheConfig | None = None,
 ) -> PermutationCohortEvaluator[Candidate]:
     """Build the stateful evaluator used by LLaMEA and other cohort searches."""
-    return PermutationCohortEvaluator(parse, instances, context, run_moea, workers)
+    return PermutationCohortEvaluator(
+        parse,
+        instances,
+        context,
+        run_moea,
+        workers,
+        evaluation_cache=evaluation_cache,
+    )
 
 
 def _assemble_instance_results(

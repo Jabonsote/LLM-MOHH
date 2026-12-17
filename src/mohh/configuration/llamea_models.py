@@ -47,6 +47,7 @@ from mohh.configuration.search_moea_profile import (
 )
 from mohh.data.dataset_sampling import DatasetSelection, select_instances
 from mohh.infrastructure.sandbox import SandboxPolicy
+from mohh.search.llamea.evaluation_cache import EvaluationCacheConfig
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.models import LLaMEAConfig
 
@@ -71,6 +72,7 @@ class LLaMEAExperimentConfig:
     sandbox: SandboxPolicy = SandboxPolicy()
     strong_priors: tuple[str, ...] = ()
     dataset_selection: DatasetSelection = DatasetSelection()
+    evaluation_cache: EvaluationCacheConfig | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.search, LLaMEAConfig):
@@ -80,6 +82,10 @@ class LLaMEAExperimentConfig:
         _validate_instances(self.instances)
         if not isinstance(self.dataset_selection, DatasetSelection):
             raise ValueError("dataset selection must be a DatasetSelection")
+        if self.evaluation_cache is not None and not isinstance(
+            self.evaluation_cache, EvaluationCacheConfig
+        ):
+            raise ValueError("evaluation cache must be an EvaluationCacheConfig")
         _validate_execution(self.moea, self.context_id, self.dataset_split, self.seed)
         _validate_moea_exercises_operator(self.moea)
         _validate_policies(self.feedback_policy, self.sandbox)
@@ -152,6 +158,18 @@ class LLaMEAExperimentConfig:
             "evaluation": {
                 "context_id": self.context_id,
                 "dataset_split": self.dataset_split,
+                "cache": {
+                    "enabled": (
+                        self.evaluation_cache.enabled
+                        if self.evaluation_cache is not None
+                        else False
+                    ),
+                    "directory": (
+                        self.evaluation_cache.directory
+                        if self.evaluation_cache is not None
+                        else ".cache/llamea/evaluations"
+                    ),
+                },
             },
             "initial_source": self.initial_source_path,
             **({"profile": "smoke"} if getattr(self, "_smoke_profile", False) else {}),
