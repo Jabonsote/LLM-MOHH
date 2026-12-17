@@ -1,6 +1,7 @@
 """Experimental cluster-style prompt history and search summary."""
 
 from pathlib import Path
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -138,6 +139,11 @@ def test_persist_state_sources_mirrors_best_py(tmp_path) -> None:
         / "generation-0000"
         / f"{state.initial_candidate.source_sha256}.py"
     ).exists()
+
+    changed = replace(state, incumbent=state.proposals[0])
+    persist_state_sources(run, changed)
+    assert best.read_bytes() == changed.incumbent.source.encode("utf-8")
+    run.verify()
 
 
 def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
