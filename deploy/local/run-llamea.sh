@@ -123,14 +123,16 @@ priors = []
 for relative in config.get("strong_priors", []):
     prior = source_root / relative
     if not prior.is_file():
-        fallback = repo / "configs/validation/llamea-cluster" / Path(relative).name
-        if not fallback.is_file():
-            raise SystemExit(f"unable to locate strong prior source: {relative}")
-        target_prior = target.parent / Path(relative).name
-        shutil.copyfile(fallback, target_prior)
-        priors.append(target_prior.name)
-    else:
-        priors.append(relative)
+        prior = repo / "configs/validation/llamea-cluster" / Path(relative).name
+    if not prior.is_file():
+        raise SystemExit(f"unable to locate strong prior source: {relative}")
+    # The runtime configuration lives outside the repository. Always copy
+    # priors beside it and store a basename so validation and execution use
+    # the same self-contained layout.
+    target_prior = target.parent / Path(relative).name
+    if prior.resolve() != target_prior.resolve():
+        shutil.copyfile(prior, target_prior)
+    priors.append(target_prior.name)
 config["strong_priors"] = priors
 target.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
 PY
