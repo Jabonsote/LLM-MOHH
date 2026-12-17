@@ -215,11 +215,35 @@ versioned checkpoint per generation that supports resume.
 The two mutation probabilities must not be confused:
 
 - `search.mutation_probability` is the outer GE probability. It applies
-  Morales' `BitFlipMutation` to genome codons and is `0.01` in the canonical
-  GE configuration.
+  the configured codon mutation profile. In the paper-aligned profile
+  (`configs/train-50-ge.json`) it is `0.1` and uses uniform integer
+  perturbations in `[-5, 5]`.
 - `moea.parameters.mutation_probability` is the inner MOEA probability. The
   canonical MOEA profile disables inner permutation mutation (`0.0`); this
   does not disable GE codon mutation.
+
+#### Reduced GE training profile
+
+`configs/train-50-ge.json` is the reduced training configuration used for the
+current GE experiments. It keeps the 50-instance Latin-hypercube training
+split and uses the paper's genome, crossover and uniform-mutation settings:
+
+| Parameter | Value |
+|---|---:|
+| Population / offspring / elite | 50 / 50 / 0 in the current survival policy |
+| Genome length | 200 codons |
+| Crossover probability | 1.0 |
+| Codon mutation | Uniform integer perturbation in `[-5, 5]` |
+| Mutation probability | 0.1 per codon |
+| Tournament size | 3 |
+| Generations | 30 |
+
+The crossover is always applied. Mutation selects codons independently with
+probability `0.1`, adds the uniform integer perturbation, and clips the codon
+to `[0, 255]`. The population/survival row is intentionally the current
+reduced-run policy, not a claim that this file is an exact reproduction of
+every paper setting. Smoke configurations retain smaller genomes and lower
+mutation rates for quick validation.
 
 #### GE survival policy
 
