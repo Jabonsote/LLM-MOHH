@@ -114,6 +114,36 @@ def test_ge_tournament_pair_stays_finite_when_tournament_covers_population():
     assert first.candidate_id != second.candidate_id
 
 
+def test_morales_tournament_pair_redraws_on_the_full_population():
+    grammar = parse_bnf("<start> ::= cx")
+    base = initialize(
+        grammar,
+        size=4,
+        genome_length=2,
+        rng=np.random.default_rng(1),
+        reject_duplicate_phenotypes=False,
+    )
+    population = tuple(
+        Individual(item.genome, item.mapping, float(index), candidate_id=f"p-{index}")
+        for index, item in enumerate(base)
+    )
+
+    class FixedRng:
+        draws = iter((1, 1, 0))
+
+        def choice(self, _n, size, replace=False):
+            assert size == 1 and not replace
+            return np.array([next(self.draws)])
+
+    first, second = tournament_pair(
+        population,
+        size=1,
+        rng=FixedRng(),
+        variation_profile="morales-operator-distributions-v1",
+    )
+    assert (first.candidate_id, second.candidate_id) == ("p-1", "p-0")
+
+
 def test_replay_provider_is_finite_and_model_bound():
     request = LlmRequest("prompt", "test", request_id="replay-0")
     provider = ReplayProvider((_replay_response(request, "<start>", tokens=2),))

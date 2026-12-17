@@ -90,18 +90,22 @@ def tournament_pair(
 
     The Morales profile re-draws the full second tournament until its
     winner differs from the first parent (the pinned source's rejection
-    loop); the pool size stays capped at ``min(size, len(population))``
-    so tiny populations cannot stall the redraw. Other profiles keep the
-    historical exclude-first-from-pool selection.
+    loop). Degenerate tournaments and pathological repeated draws use a
+    bounded fallback so smoke tests cannot hang. Other profiles keep the
+    exclude-first-from-pool selection.
     """
     first = tournament(population, size=size, rng=rng)
     if len(population) < 2:
         raise ValueError("tournament_pair requires at least two individuals")
     if variation_profile == "morales-operator-distributions-v1":
-        # The historical redraw is equivalent to sampling until a distinct
-        # winner, but it can hang forever for a one-element population and is
-        # unnecessarily expensive for tiny smoke configurations. Select from
-        # the guaranteed valid remainder instead.
+        # Scientific runs use size=3 with population=50, so this is the
+        # original Morales redraw. The guard only covers degenerate smoke
+        # configurations or a pathological tie/rejection stream.
+        if size < len(population):
+            for _ in range(max(32, 8 * len(population))):
+                second = tournament(population, size=size, rng=rng)
+                if second.candidate_id != first.candidate_id:
+                    return first, second
         remaining = tuple(
             item for item in population if item.candidate_id != first.candidate_id
         )
