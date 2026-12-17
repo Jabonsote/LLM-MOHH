@@ -39,11 +39,12 @@ def rank_archives(
     cohort_ids: tuple[str, ...],
     indicator: str = "hypervolume",
 ) -> RankingSnapshot:
-    """Rank active candidates while all archived fronts define each nadir."""
+    """Rank every archived candidate while the active cohort is validated."""
     _validate_archives(context, archives, cohort_ids)
     if indicator not in ("hypervolume", "riesz"):
         raise ValueError(f"unsupported ranking indicator: {indicator!r}")
-    candidates = cohort_ids
+    # Stable order keeps live and restored snapshots equivalent.
+    candidates = tuple(sorted(archives[context.instance_ids[0]].fronts))
     ranks, indicator_values, nadirs = _per_instance_values(
         archives, candidates, indicator
     )

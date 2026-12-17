@@ -131,7 +131,7 @@ def validate_search_checkpoint(
     if restored.active_cohort != active_cohort:
         raise ValueError("LLaMEA checkpoint evaluator cohort is inconsistent")
     ranking = restored.ranking_snapshot
-    if ranking is None or ranking.candidate_ids != active_cohort:
+    if ranking is None or not set(active_cohort).issubset(ranking.candidate_ids):
         raise ValueError("LLaMEA checkpoint evaluator ranking is inconsistent")
     if ranking.fitness.get(incumbent_id) != incumbent_score:
         raise ValueError("LLaMEA checkpoint incumbent score is inconsistent")

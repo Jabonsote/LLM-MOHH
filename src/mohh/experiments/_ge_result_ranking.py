@@ -5,7 +5,7 @@ from typing import Any
 
 
 def matches_ranking(result: Any, ranking: Any) -> bool:
-    """Require result IDs, candidate order, ranks and fitness to match ranking."""
+    """Require the persisted complete historical ranking to match the snapshot."""
     if (
         not isinstance(result, dict)
         or result.get("ranking_snapshot_id") != ranking.snapshot_id

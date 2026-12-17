@@ -184,7 +184,7 @@ def test_llamea_uses_plan_and_rejects_resume_with_different_plan():
         )
 
 
-def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
+def test_llamea_reuses_parent_and_keeps_rejected_front_in_historical_ranks():
     context = EvaluationContext("history", ("instance",), "moead", 9, "budget")
     problem = SimpleNamespace(n_var=2, n_obj=2)
     operators = {name: (lambda: name) for name in ("parent", "reject", "accept")}
@@ -225,8 +225,12 @@ def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
 
     snapshot = scorer.ranking_snapshot
     assert snapshot is not None
-    assert snapshot.candidate_ids == ("llamea:initial", "llamea:proposal:2")
-    assert "llamea:proposal:1" not in snapshot.instance_ranks["instance"]
+    assert snapshot.candidate_ids == (
+        "llamea:initial",
+        "llamea:proposal:1",
+        "llamea:proposal:2",
+    )
+    assert "llamea:proposal:1" in snapshot.instance_ranks["instance"]
     assert snapshot.instance_nadirs["instance"].tolist() == [8.0, 8.0]
 
     restored = permutation_cohort_evaluator(
@@ -240,7 +244,8 @@ def test_llamea_reuses_parent_and_keeps_rejected_front_out_of_active_ranks():
         )
     )
     assert tuple(restored_scores) == tuple(
-        snapshot.fitness[candidate] for candidate in snapshot.candidate_ids
+        snapshot.fitness[candidate]
+        for candidate in ("llamea:initial", "llamea:proposal:2")
     )
     assert len(calls) == 3
     assert restored.ranking_snapshot is not None
