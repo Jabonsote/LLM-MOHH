@@ -22,7 +22,7 @@ def restore_rng(seed: int, state: object) -> np.random.Generator:
 
 
 def restore_evaluator(evaluate: Evaluator, snapshot: GEGenerationSnapshot) -> None:
-    """Restore evaluator state and roll back if its ranking disagrees with GE."""
+    """Roll back if the restored evaluator ranking disagrees with GE."""
     restore = getattr(evaluate, "restore_state", None)
     if snapshot.evaluation_state is None:
         if callable(restore):

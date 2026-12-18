@@ -23,7 +23,6 @@ def run_ge(
     on_cohort: CohortObserver | None = None,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> GESearchResult:
-    """Run GE using an injected evaluator and lower fitness as better."""
     _validate_seed(seed)
     rng = np.random.default_rng(seed)
     population = initialize(

@@ -30,7 +30,6 @@ def demo(args: argparse.Namespace) -> None:
 
 
 def verify(args: argparse.Namespace) -> None:
-    """Verify a persisted demo manifest."""
     from mohh.demo.demo import verify_run
 
     if not verify_run(args.manifest):

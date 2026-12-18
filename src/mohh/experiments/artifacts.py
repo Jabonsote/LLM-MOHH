@@ -81,7 +81,7 @@ class ArtifactStore:
         return record
 
     def verify(self) -> tuple[dict[str, Any], ...]:
-        """Verify index identities, files, sizes, hashes, and unindexed files."""
+        """Check index identities, files, sizes, hashes, and unindexed files."""
         records = []
         indexed_paths = set()
         for index in sorted((self.directory / "artifact-index").glob("*.json")):

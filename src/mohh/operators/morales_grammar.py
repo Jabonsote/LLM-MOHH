@@ -66,7 +66,6 @@ def move_right(first: Permutation) -> tuple[Permutation]:
 
 
 def reverse(first: Permutation) -> tuple[Permutation]:
-    """Reverse a permutation."""
     return (_as_permutation(first)[::-1].copy(),)
 
 

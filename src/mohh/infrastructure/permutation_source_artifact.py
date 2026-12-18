@@ -47,7 +47,7 @@ class PermutationSourceArtifact:
     def create(
         cls, source: str, function_name: str = "crossover"
     ) -> PermutationSourceArtifact:
-        """Create an artifact from source text without importing or executing it."""
+        """Build an artifact from source text without importing or executing it."""
         normalized_source = normalize_entrypoint(extract_source(source), function_name)
         return cls(
             source=normalized_source,

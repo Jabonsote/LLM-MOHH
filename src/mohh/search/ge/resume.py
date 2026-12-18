@@ -27,7 +27,6 @@ def resume_ge(
     on_cohort: CohortObserver | None = None,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
 ) -> GESearchResult:
-    """Resume GE from a validated generation snapshot."""
     _validate_seed(seed)
     if snapshot.generation >= config.generations:
         raise ValueError("snapshot generation must precede the configured budget")

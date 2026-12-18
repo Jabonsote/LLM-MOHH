@@ -28,7 +28,7 @@ class ExperimentRun:
         return self.artifacts.verify()
 
     def verify(self) -> tuple[dict[str, Any], ...]:
-        """Verify hash-derived experiment metadata and every indexed artifact."""
+        """Check hash-derived experiment metadata and every indexed artifact."""
         experiment = self.directory.parent.parent
         configuration = json.loads((experiment / "configuration.json").read_text())
         provenance = json.loads((experiment / "provenance.json").read_text())

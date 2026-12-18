@@ -107,7 +107,7 @@ def build_feedback(
     history: tuple[str, ...] = (),
     last_error: str | None = None,
 ) -> FeedbackArtifact:
-    """Build feedback without silently exposing performance when disabled."""
+    """Never expose performance silently when feedback is disabled."""
     if policy == "disabled":
         return FeedbackArtifact(
             policy,

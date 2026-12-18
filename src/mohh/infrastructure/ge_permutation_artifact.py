@@ -35,7 +35,7 @@ class GEPermutationArtifact:
 
     @classmethod
     def create(cls, phenotype: tuple[str, ...]) -> GEPermutationArtifact:
-        """Create an inert artifact; primitive resolution happens separately."""
+        """Remain inert; primitive resolution happens separately."""
         return cls(phenotype)
 
     @classmethod
