@@ -24,6 +24,7 @@ REASONING="${REASONING:-off}"
 REASONING_BUDGET="${REASONING_BUDGET:-0}"
 MAX_REQUESTS="${MAX_REQUESTS:-}"
 INSTANCE_LIMIT="${INSTANCE_LIMIT:-}"
+INSTANCE_IDS="${INSTANCE_IDS:-}"
 PROFILE="${PROFILE:-}"
 MOEA_GENERATIONS="${MOEA_GENERATIONS:-}"
 MOEA_POPULATION_SIZE="${MOEA_POPULATION_SIZE:-}"
@@ -57,6 +58,7 @@ ENDPOINT="$ENDPOINT" \
 MAX_TOKENS="$MAX_TOKENS" \
 MAX_REQUESTS="$MAX_REQUESTS" \
 INSTANCE_LIMIT="$INSTANCE_LIMIT" \
+INSTANCE_IDS="$INSTANCE_IDS" \
 PROFILE="$PROFILE" \
 PARAMETERS_JSON="${PARAMETERS_JSON:-}" \
 ITERATIONS="${ITERATIONS:-}" \
@@ -95,6 +97,13 @@ if os.environ.get("INSTANCE_LIMIT"):
     if limit < 1:
         raise SystemExit("INSTANCE_LIMIT must be positive")
     config["instances"] = config["instances"][:limit]
+if os.environ.get("INSTANCE_IDS"):
+    wanted = tuple(item for item in os.environ["INSTANCE_IDS"].split(",") if item)
+    by_id = {item["id"]: item for item in config["instances"]}
+    missing_ids = [item for item in wanted if item not in by_id]
+    if missing_ids:
+        raise SystemExit("unknown instance IDs: " + ",".join(missing_ids))
+    config["instances"] = [by_id[item] for item in wanted]
 if os.environ.get("PROFILE"):
     config["profile"] = os.environ["PROFILE"]
 if os.environ.get("PROFILE") == "smoke":

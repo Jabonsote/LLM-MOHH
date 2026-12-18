@@ -1289,6 +1289,41 @@ def test_first_evaluation_failure_retries_the_same_iteration_identity():
     assert len(result.generation_failures) == 1
 
 
+def test_evaluation_retry_restores_stateful_evaluator_before_retry():
+    class StatefulEvaluator:
+        def __init__(self):
+            self.calls = 0
+            self.partial = False
+
+        def __call__(self, cohort):
+            if len(cohort) == 1:
+                return (4.0,)
+            self.calls += 1
+            self.partial = True
+            if self.calls == 1:
+                raise OSError("MOEA worker stopped")
+            return (4.0, 3.0)
+
+        def snapshot_state(self):
+            return {"partial": self.partial}
+
+        def restore_state(self, state):
+            self.partial = bool(state["partial"])
+
+    evaluator = StatefulEvaluator()
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=lambda _candidate, _iteration: 3.0,
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert evaluator.calls == 2
+    assert evaluator.partial
+
+
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):
     proposals = iter(("bad", 1.0))
     captured = []

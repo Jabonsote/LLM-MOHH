@@ -25,6 +25,7 @@ from mohh.search.llamea.loop_helpers import (
     _with_prompt_history,
 )
 from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.resume import evaluator_snapshot
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.strategy import build_proposal_context
 from mohh.search.llamea.transitions import record_generation_failure
@@ -114,18 +115,13 @@ def run_iterations(
             context,
             observer,
         )
-        if config.diversity or config.operator_memory:
-            state = record_operator_family(state, proposal)
-        if config.operator_memory:
-            from mohh.search.llamea.mechanism_memory import remember
-
-            remember(config.operator_memory, state.operator_families[-1])
         if config.novelty_threshold and _repeated_source(state, proposal):
             from mohh.search.llamea.errors import InvalidProposalError
 
             raise InvalidProposalError(
                 "validation", "DuplicateProposal", retryable=True
             )
+        evaluator_before = evaluator_snapshot(evaluate)
         try:
             scores = score_incumbent_and_proposal(
                 state.incumbent,
@@ -135,7 +131,17 @@ def run_iterations(
                 fingerprint,
                 evaluate,
             )
-        except LLaMEAEvaluationError:
+        except LLaMEAEvaluationError as error:
+            restore = getattr(evaluate, "restore_state", None)
+            if evaluator_before is not None and callable(restore):
+                try:
+                    restore(evaluator_before)
+                except Exception as rollback_error:
+                    error.add_note(
+                        "LLaMEA evaluator rollback failed: "
+                        f"{type(rollback_error).__name__}: {rollback_error}"
+                    )
+                    raise
             if config.generation_retries < 1:
                 raise
             state = record_generation_failure(
@@ -154,6 +160,12 @@ def run_iterations(
             # aligned with the accepted trace.
             iteration = state.completed_iterations
             continue
+        if config.diversity or config.operator_memory:
+            state = record_operator_family(state, proposal)
+        if config.operator_memory:
+            from mohh.search.llamea.mechanism_memory import remember
+
+            remember(config.operator_memory, state.operator_families[-1])
         state = _accept_or_reject(
             state,
             proposal,
