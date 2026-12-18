@@ -15,7 +15,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,13 +32,13 @@ from mohh.analysis.pof.report_tables import (
     write_global_rank_reports,
     write_performance_tables,
 )
-from mohh.indicators.riesz import potential_energy
 from mohh.analysis.pof.scenarios import (
     ScenarioKey,
     _filter_nondominated,
     scenario_key,
 )
 from mohh.core.pof_format import PofMetadata, pof_bytes
+from mohh.indicators.riesz import potential_energy
 
 PROTOCOL_ID = "moeas_benchmark_raw_v1"
 EXPECTED_REPETITIONS = tuple(range(31))
@@ -187,14 +187,28 @@ def evaluate_raw(
     return records, references
 
 
-def pofs_from_final_observations(observations: Iterable[object]) -> list[PofFile]:
+class _FinalObservationLike(Protocol):
+    front: NDArray[np.float64]
+    instance_id: str
+    population_size: int
+    evaluator_moea_id: str
+    repetition: int
+    budget_id: str
+    candidate_id: str
+    evaluation_configuration_id: str
+
+
+def pofs_from_final_observations(
+    observations: Iterable[object],
+) -> list[PofFile]:
     """Adapt configured final observations to the raw benchmark contract.
 
     The adapter keeps the benchmark scorer independent from the execution
     layer while making the candidate operator the statistical treatment.
     """
     pofs: list[PofFile] = []
-    for observation in observations:
+    for item in observations:
+        observation = cast(_FinalObservationLike, item)
         front = np.asarray(observation.front, dtype=np.float64)
         metadata = PofMetadata(
             mop=str(observation.instance_id),

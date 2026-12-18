@@ -1,5 +1,5 @@
-from dataclasses import replace
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -42,7 +42,10 @@ def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
     prepared = validate_raw_inputs(pofs)
     assert [item.path for item in prepared] == [item.path for item in pofs]
-    assert all(np.array_equal(left.points, right.points) for left, right in zip(prepared, pofs, strict=True))
+    assert all(
+        np.array_equal(left.points, right.points)
+        for left, right in zip(prepared, pofs, strict=True)
+    )
     with pytest.raises(ValueError, match="exactly 31"):
         validate_raw_inputs(pofs[:-1])
     with pytest.raises(ValueError, match="coordinate_space"):
