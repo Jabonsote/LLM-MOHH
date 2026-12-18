@@ -40,6 +40,22 @@ def run_llamea_command(args: argparse.Namespace) -> None:
         "incumbent_sha256": result.incumbent.artifact_sha256,
         "output_dir": str(args.output_dir),
     }
+    historical_ranking = getattr(result, "historical_selection_ranking", None)
+    historical_candidates = getattr(result, "historical_selection_candidates", ())
+    if historical_ranking is not None:
+        ordered = sorted(
+            historical_ranking.candidate_ids,
+            key=lambda item: (
+                historical_ranking.ranks[item],
+                item,
+            ),
+        )
+        summary["historical_best_id"] = ordered[0]
+        summary["historical_best_artifact_sha256"] = next(
+            artifact.artifact_sha256
+            for candidate_id, artifact in historical_candidates
+            if candidate_id == ordered[0]
+        )
     if args.llamea_action == "resume":
         summary["resumed_from"] = str(args.run_dir)
     print(json.dumps(summary, sort_keys=True))

@@ -30,7 +30,6 @@ def representatives_match(
             or not isinstance(historical_population, list)
             or len(historical_ids) != len(historical_population)
             or any(not isinstance(candidate, str) for candidate in historical_ids)
-            or len(set(historical_ids)) != len(historical_ids)
         ):
             return False
         candidate_ids = set(historical_ids)

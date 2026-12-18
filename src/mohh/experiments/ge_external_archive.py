@@ -51,6 +51,22 @@ class GEExternalArchive:
         """Candidates retained for the post-search common ranking."""
         return tuple(sorted(self._finalist_ids))
 
+    @property
+    def selection_ids(self) -> tuple[str, ...]:
+        """Finalists deduplicated by content-addressed operator artifact."""
+        selected: dict[str, str] = {}
+        for candidate_id in self.finalist_ids:
+            phenotype = self._phenotypes.get(candidate_id, ())
+            digest = (
+                GEPermutationArtifact.create(tuple(phenotype)).artifact_sha256
+                if phenotype
+                else f"invalid:{candidate_id}"
+            )
+            previous = selected.get(digest)
+            if previous is None or candidate_id < previous:
+                selected[digest] = candidate_id
+        return tuple(sorted(selected.values()))
+
     def update(
         self,
         generation: int,
@@ -130,7 +146,7 @@ class GEExternalArchive:
         self, ranking: RankingSnapshot, context: EvaluationContext
     ) -> None:
         """Persist the common ranking of the frozen historical finalist set."""
-        expected = set(self._finalist_ids)
+        expected = set(self.selection_ids)
         if set(ranking.candidate_ids) != expected:
             raise ValueError("final ranking does not match retained finalists")
         payload = {

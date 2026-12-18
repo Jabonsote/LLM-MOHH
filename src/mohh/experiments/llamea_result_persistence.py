@@ -17,6 +17,10 @@ def persist_result(
 ) -> None:
     """Save the immutable summary of the completed LLaMEA search."""
     _persist_individuals(run, result)
+    selection = _historical_selection_payload(result)
+    if selection is not None:
+        _persist_tournament_operators(run, result)
+        run.write_artifact("results", "final-selection.json", json_bytes(selection))
     run.write_artifact(
         "results",
         "llamea-result.json",
@@ -47,9 +51,100 @@ def persist_result(
                     }
                     for item in result.feedback
                 ],
+                "historical_selection": selection,
+                "selected_operator_sha256": (
+                    selection.get("best_artifact_sha256") if selection else None
+                ),
             }
         ),
     )
+
+
+def _persist_tournament_operators(
+    run: ExperimentRun,
+    result: LLaMEAResult[PermutationSourceArtifact],
+) -> None:
+    """Expose the final LLaMEA tournament best under a stable path."""
+    ranking = result.historical_selection_ranking
+    candidates = dict(result.historical_selection_candidates)
+    if ranking is None or not candidates:
+        return
+    ordered = sorted(
+        ranking.candidate_ids, key=lambda item: (ranking.ranks[item], item)
+    )
+    best = ordered[0]
+    artifact = candidates[best]
+    run.write_artifact(
+        "operators",
+        "tournament-best.py",
+        artifact.source.encode("utf-8"),
+    )
+    run.write_artifact(
+        "operators",
+        "tournament-best.json",
+        json_bytes(
+            {
+                "candidate_id": best,
+                "artifact_sha256": artifact.artifact_sha256,
+                "source_sha256": artifact.source_sha256,
+                "rank": ranking.ranks[best],
+                "mean_rank": ranking.fitness[best],
+                "reference": "1.1 x nadir(CNDF(finalists))",
+                "fronts_reused": True,
+                "reevaluation": False,
+            }
+        ),
+    )
+
+
+def _historical_selection_payload(
+    result: LLaMEAResult[PermutationSourceArtifact],
+) -> dict[str, object] | None:
+    ranking = result.historical_selection_ranking
+    candidates = dict(result.historical_selection_candidates)
+    if ranking is None:
+        return None
+    ordered = sorted(
+        ranking.candidate_ids, key=lambda item: (ranking.ranks[item], item)
+    )
+    if not ordered or set(ordered) != set(candidates):
+        raise ValueError("LLaMEA historical selection candidates are inconsistent")
+    best = ordered[0]
+    return {
+        "schema": "llamea-historical-selection-1",
+        "candidate_ids": ordered,
+        "ranks": {candidate: ranking.ranks[candidate] for candidate in ordered},
+        "mean_ranks": {candidate: ranking.fitness[candidate] for candidate in ordered},
+        "indicator": ranking.indicator,
+        "instance_ranks": {
+            instance: dict(values)
+            for instance, values in ranking.instance_ranks.items()
+        },
+        "instance_indicator_values": {
+            instance: dict(values)
+            for instance, values in ranking.instance_indicator_values.items()
+        },
+        "instance_nadirs": {
+            instance: value.tolist()
+            for instance, value in ranking.instance_nadirs.items()
+        },
+        "reference": "1.1 x nadir(CNDF(finalists))",
+        "selection": "accepted-per-iteration",
+        "fronts_reused": True,
+        "reevaluation": False,
+        "best_id": best,
+        "best_artifact_sha256": candidates[best].artifact_sha256,
+        "candidates": [
+            {
+                "candidate_id": candidate,
+                "artifact_sha256": candidates[candidate].artifact_sha256,
+                "source_sha256": candidates[candidate].source_sha256,
+                "rank": ranking.ranks[candidate],
+                "mean_rank": ranking.fitness[candidate],
+            }
+            for candidate in ordered
+        ],
+    }
 
 
 def _persist_individuals(

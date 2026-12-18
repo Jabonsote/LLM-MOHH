@@ -80,3 +80,6 @@ def test_cache_reuses_results_but_reranks_the_current_cohort(tmp_path):
     assert second.ranking_snapshot.candidate_ids == ("a", "b")
     assert len(scores) == 2
     assert second.objective_evaluations == 2
+    final = second.rank_candidates(("a", "b"))
+    assert final.candidate_ids == ("a", "b")
+    assert final.instance_nadirs["instance"].tolist() == [4.0, 4.0]

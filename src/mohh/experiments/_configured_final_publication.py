@@ -1,7 +1,14 @@
 """Status details and publication of configured final-evaluation results."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
+from mohh.analysis.pof.benchmark_raw import (
+    evaluate_raw,
+    pofs_from_final_observations,
+    write_candidate_comparison_report,
+)
 from mohh.evaluation.final import (
     FinalObservation,
     evaluate_final_budget_series,
@@ -70,11 +77,57 @@ def publish_execution_result(
         )
         return FinalExecutionResult(run, observations, artifacts, "partial", missing)
     frames = _complete_frames(observations, design)
-    artifacts = publish_final_evaluation_series(
+    snapshot_artifacts = publish_final_evaluation_series(
         run, observations, frames, plan=design.plan, allow_missing_frames=True
+    )
+    benchmark_artifacts = _publish_benchmark_report(
+        run,
+        observations,
+        expected_repetitions=tuple(
+            int(repetition["repetition"])
+            for repetition in design.configuration["repetitions"]
+        ),
     )
     run.publish_status(
         "completed",
         {"plan_id": design.plan.plan_id, "observation_count": len(observations)},
     )
-    return FinalExecutionResult(run, observations, artifacts, "completed", ())
+    return FinalExecutionResult(
+        run,
+        observations,
+        (*snapshot_artifacts, *benchmark_artifacts),
+        "completed",
+        (),
+    )
+
+
+def _publish_benchmark_report(
+    run: ExperimentRun,
+    observations: tuple[FinalObservation, ...],
+    *,
+    expected_repetitions: tuple[int, ...],
+) -> tuple[dict[str, Any], ...]:
+    """Publish the benchmark comparison while retaining legacy snapshots."""
+    pofs = pofs_from_final_observations(observations)
+    records, references = evaluate_raw(
+        pofs, expected_repetitions=expected_repetitions
+    )
+    with TemporaryDirectory(prefix="mohh-benchmark-") as temporary:
+        report = write_candidate_comparison_report(
+            records,
+            references,
+            temporary,
+            expected_repetitions=expected_repetitions,
+        )
+        root = Path(temporary)
+        published: list[dict[str, Any]] = []
+        for path in sorted(root.rglob("*")):
+            if path.is_file():
+                published.append(
+                    run.write_artifact(
+                        "benchmark",
+                        path.relative_to(root).as_posix(),
+                        path.read_bytes(),
+                    )
+                )
+        return tuple(published)

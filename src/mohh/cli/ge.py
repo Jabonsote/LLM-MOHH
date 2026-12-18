@@ -110,10 +110,17 @@ def _run_search(
         cohort: tuple[Individual, ...],
         evaluator: HistoricalPermutationEvaluator,
     ) -> None:
+        ranking = evaluator.ranking_snapshot
+        if ranking is None:
+            raise RuntimeError("GE cohort observer received no active ranking")
+        cohort_ids = tuple(item.candidate_id for item in cohort)
+        missing = set(cohort_ids) - set(ranking.fitness)
+        if missing:
+            raise RuntimeError("GE active ranking is missing cohort candidates")
         archive.update(
             generation,
             cohort,
-            evaluator.rank_all_candidates(),
+            ranking,
             evaluator.candidate_instance_results,
             evaluator.objective_evaluations,
             context,
@@ -122,7 +129,7 @@ def _run_search(
             generation == config.search.generations
             and config.search.effective_elite_size() == 0
         ):
-            finalist_ranking = evaluator.rank_candidates(archive.finalist_ids)
+            finalist_ranking = evaluator.rank_candidates(archive.selection_ids)
             archive.publish_final_ranking(finalist_ranking, context)
             historical_selection.update(
                 ranking=finalist_ranking,

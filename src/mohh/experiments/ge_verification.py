@@ -25,17 +25,26 @@ def verify_run(directory: Path) -> bool:
             return False
         document = read_object(directory / "run.json")
         schema = document.get("schema")
-        if set(document) != _RUN_FIELDS or schema not in {
-            "ge-run-1",
-            "ge-run-2",
-            "ge-run-3",
-            "ge-run-4",
-            "ge-run-5",
-            "ge-run-6",
-            "ge-run-7",
-        }:
+        extra_fields = set(document) - _RUN_FIELDS
+        if (
+            not _RUN_FIELDS <= set(document)
+            or extra_fields not in (set(), {"historical_selection"})
+            or schema not in {
+                "ge-run-1",
+                "ge-run-2",
+                "ge-run-3",
+                "ge-run-4",
+                "ge-run-5",
+                "ge-run-6",
+                "ge-run-7",
+            }
+        ):
             return False
         if document.get("content_sha256") != artifact_hash(document):
+            return False
+        if "historical_selection" in document and not _valid_historical_selection(
+            document["historical_selection"], document["result"]
+        ):
             return False
         return _verify_references(directory, document)
     except (
@@ -88,6 +97,41 @@ def _verify_references(directory: Path, document: dict[str, Any]) -> bool:
             or verify_ge_operator_artifacts(directory, document["result"])
         )
     )
+
+
+def _valid_historical_selection(value: object, result: object) -> bool:
+    """Check the finalist tournament metadata against the published result."""
+    if not isinstance(value, dict) or not isinstance(result, dict):
+        return False
+    expected = {
+        "selection",
+        "reference",
+        "fronts_reused",
+        "reevaluation",
+        "ranking_snapshot_id",
+        "candidate_ids",
+        "ranks",
+        "fitness",
+        "instance_nadirs",
+        "instance_hypervolumes",
+        "representative_ids",
+    }
+    if set(value) != expected:
+        return False
+    if value["selection"] != "top-k-per-generation":
+        return False
+    if value["reference"] != "1.1 x nadir(CNDF(finalists))":
+        return False
+    if value["fronts_reused"] is not True or value["reevaluation"] is not False:
+        return False
+    representatives = result.get("representatives")
+    if not isinstance(representatives, dict):
+        return False
+    return value["representative_ids"] == {
+        "Best": representatives.get("best"),
+        "Middle": representatives.get("middle"),
+        "Worst": representatives.get("worst"),
+    }
 
 
 _RUN_FIELDS = {

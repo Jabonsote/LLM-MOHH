@@ -109,7 +109,7 @@ def run_search(
         evaluator=evaluator,
     )
     feedback_factory = build_feedback_factory(config, evaluator)
-    return run_llamea(
+    result = run_llamea(
         search_initial,
         config.search,
         generate=cast(Generate[PermutationSourceArtifact], generator),
@@ -128,6 +128,39 @@ def run_search(
         checkpoint_observer=checkpoint_writer,
         prior_candidates=prior_candidates,
     )
+    candidate_pairs = _accepted_candidates(result)
+    ranking = evaluator.rank_candidates(tuple(item[0] for item in candidate_pairs))
+    return replace(
+        result,
+        historical_selection_ranking=ranking,
+        historical_selection_candidates=candidate_pairs,
+    )
+
+
+def _accepted_candidates(
+    result: LLaMEAResult[PermutationSourceArtifact],
+) -> tuple[tuple[str, PermutationSourceArtifact], ...]:
+    """Return unique accepted incumbents in their search order."""
+    checkpoint = result.checkpoint_state
+    if checkpoint is None:
+        raise ValueError("LLaMEA result is missing its evaluator checkpoint")
+    candidates = [("llamea:initial", checkpoint.initial_candidate)]
+    candidates.extend(
+        (f"llamea:proposal:{index}", proposal)
+        for index, (proposal, accepted) in enumerate(
+            zip(result.proposals, result.accepted, strict=True), start=1
+        )
+        if accepted
+    )
+    unique: list[tuple[str, PermutationSourceArtifact]] = []
+    seen: set[str] = set()
+    for candidate_id, candidate in candidates:
+        if not isinstance(candidate, PermutationSourceArtifact):
+            raise ValueError("LLaMEA accepted candidate is missing its artifact")
+        if candidate.artifact_sha256 not in seen:
+            seen.add(candidate.artifact_sha256)
+            unique.append((candidate_id, candidate))
+    return tuple(unique)
 
 
 def _recent_llm_attempts(run: ExperimentRun, completed: int) -> list[dict[str, object]]:

@@ -583,6 +583,16 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         """Expose the last published active-cohort ranking."""
         return self._ranking_snapshot
 
+    def rank_candidates(self, candidate_ids: tuple[str, ...]) -> RankingSnapshot:
+        """Re-rank cached fronts under one common final cohort reference."""
+        if not candidate_ids:
+            raise ValueError("finalist candidate IDs must be nonempty")
+        known = set(self._caches.fingerprints)
+        missing = set(candidate_ids) - known
+        if missing:
+            raise ValueError("finalist candidates were not evaluated by this evaluator")
+        return self._ledger.rank(candidate_ids)
+
     @property
     def objective_evaluations(self) -> int:
         """Number of objective evaluations reported by all completed MOEAs."""

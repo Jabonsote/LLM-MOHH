@@ -903,3 +903,30 @@ overwriting a previous experiment.
 The repository keeps the reference evaluation logic while providing separate
 GE and LLaMEA search schemes, configurable MOEA adapters, parallel execution
 and SLURM support.
+
+GE exposes its final tournament representatives as `Best`, `Middle`, and
+`Worst` in `run.json` under `historical_selection`; the authoritative complete
+record remains the generation-scoped archive and checkpoints. LLaMEA exposes
+the final tournament winner as `operators/tournament-best.py`. The online
+`operators/best.py` remains the incumbent mirror and is not overwritten by
+the tournament.
+
+### LLaMEA final historical selection
+
+The 1+1 search uses the current incumbent and proposal for each online
+decision. After the configured iteration budget, the completed run performs a
+separate final selection over the unique accepted incumbents. It reuses the
+stored per-instance fronts; it does not rerun the MOEA. A common CNDF is built
+from those incumbents, followed by one `1.1 × nadir` reference, hypervolume and
+mean-rank calculation. The selected operator is recorded in
+`results/llamea-result.json` under `historical_selection`, including the
+candidate IDs, ranks, per-instance values, nadirs, and the flags
+`fronts_reused=true` and `reevaluation=false`. The same block is also written
+to `results/final-selection.json` for tools that only need the final
+selection artifact. `results/llamea-result.json` also records
+`selected_operator_sha256`.
+
+This final ranking is separate from the online `best_score` state: the latter
+controls the `(1+1)` search, while `historical_selection.best_id` is the
+scientific winner among the accepted search trajectory under one common
+reference.

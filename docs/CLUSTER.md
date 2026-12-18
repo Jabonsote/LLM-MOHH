@@ -345,7 +345,12 @@ Saving is incremental, not generation-only:
   ```
 - `checkpoints/generation-XXXX.json`: full resumable snapshot per
   generation (unchanged schema), plus `run.json` with the final ranking at
-  the end.
+  the end. GE records the finalist tournament under `historical_selection`
+  in `run.json` and keeps the raw top-k history under `archive/`. LLaMEA
+  records its final tournament in `results/final-selection.json` and the
+  winner source in `operators/tournament-best.py`; `operators/best.py` still
+  means the online incumbent. Both tournaments reuse cached fronts with
+  `fronts_reused=true` and `reevaluation=false`.
 
 So a long run is inspectable/reanudable at any moment: tail
 `progress.txt`, count `candidates/`, and resume from the last checkpoint.

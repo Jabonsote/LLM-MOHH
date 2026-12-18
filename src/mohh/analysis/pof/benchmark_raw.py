@@ -23,6 +23,7 @@ from mohh.analysis.pof.hypervolume import compute_hv, compute_hv_reference
 from mohh.analysis.pof.indicator_results import IndicatorResult
 from mohh.analysis.pof.io import PofFile, read_pof_directory
 from mohh.analysis.pof.performance_table import IndicatorRun
+from mohh.analysis.pof.performance_table import performance_table
 from mohh.analysis.pof.report_tables import (
     PerformanceTable as PerformanceTable,
 )
@@ -185,6 +186,142 @@ def evaluate_raw(
             )
         )
     return records, references
+
+
+def pofs_from_final_observations(observations: Iterable[object]) -> list[PofFile]:
+    """Adapt configured final observations to the raw benchmark contract.
+
+    The adapter keeps the benchmark scorer independent from the execution
+    layer while making the candidate operator the statistical treatment.
+    """
+    pofs: list[PofFile] = []
+    for observation in observations:
+        front = np.asarray(observation.front, dtype=np.float64)
+        metadata = PofMetadata(
+            mop=str(observation.instance_id),
+            n_obj=int(front.shape[1]),
+            population_size=int(observation.population_size),
+            moea=str(observation.evaluator_moea_id),
+            run_id=str(observation.repetition),
+            frame_id="benchmark",
+            budget_id=str(observation.budget_id),
+            candidate_id=str(observation.candidate_id),
+            configuration_id=str(observation.evaluation_configuration_id),
+            coordinate_space="raw",
+            artifact_kind="run",
+        )
+        pofs.append(
+            PofFile(
+                path=Path(
+                    f"{metadata.budget_id}/{metadata.mop}/{metadata.moea}/"
+                    f"{metadata.candidate_id}/run-{metadata.run_id}.pof"
+                ),
+                n_points=int(front.shape[0]),
+                n_obj=int(front.shape[1]),
+                points=front,
+                metadata=metadata,
+            )
+        )
+    return pofs
+
+
+def candidate_indicator_runs(
+    records: Iterable[BenchmarkRawRecord],
+) -> dict[str, list[IndicatorRun]]:
+    """Build benchmark tables with candidate operators as treatments."""
+    # The evaluator MOEA is encoded in the report scope; candidate_id becomes
+    # the treatment column consumed by the benchmark table implementation.
+    by_scope: dict[str, list[IndicatorRun]] = defaultdict(list)
+    values: dict[tuple[str, int, int, str, str, str], list[float]] = defaultdict(list)
+    for record in records:
+        metadata = record.pof.metadata
+        assert metadata is not None
+        for indicator in INDICATORS:
+            values[
+                (
+                    metadata.mop,
+                    metadata.n_obj,
+                    metadata.population_size,
+                    metadata.moea,
+                    metadata.candidate_id,
+                    indicator,
+                )
+            ].append(float(record.result.indicator_values[indicator]))
+    for (mop, m, population, evaluator, candidate, indicator), raw_values in sorted(values.items()):
+        by_scope[evaluator].append(
+            IndicatorRun(
+                mop=mop,
+                m=m,
+                N=population,
+                moea=candidate,
+                indicador=indicator,
+                valores=tuple(raw_values),
+            )
+        )
+    return dict(by_scope)
+
+
+def write_candidate_comparison_report(
+    records: Iterable[BenchmarkRawRecord],
+    references: dict[ScenarioKey, NDArray[np.float64]],
+    directory: str | Path,
+    *,
+    expected_repetitions: tuple[int, ...],
+) -> dict[str, object]:
+    """Write one benchmark statistical comparison per evaluator MOEA."""
+    materialized = list(records)
+    root = Path(directory)
+    values = write_raw_values(materialized, root / "per-run-values")
+    reference_path = write_raw_references(references, root / "references")
+    medians = write_raw_medians(select_raw_medians(materialized), root / "medians")
+    tables: dict[str, object] = {}
+    ranks: dict[str, object] = {}
+    for evaluator, runs in candidate_indicator_runs(materialized).items():
+        scope = root / "tables" / evaluator
+        tables[evaluator] = write_performance_tables(
+            {
+                indicator: performance_table(
+                    [run for run in runs if run.indicador == indicator], indicator
+                )
+                for indicator in INDICATORS
+            },
+            scope,
+        )
+        ranks[evaluator] = write_global_rank_reports(
+            runs, root / "global-ranks" / evaluator
+        )
+    manifest = root / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "protocol": PROTOCOL_ID,
+                "comparison": "candidate_operator",
+                "expected_repetitions": list(expected_repetitions),
+                "candidates": sorted(
+                    {
+                        record.pof.metadata.candidate_id
+                        for record in materialized
+                        if record.pof.metadata is not None
+                    }
+                ),
+                "evaluators": sorted(candidate_indicator_runs(materialized)),
+                "raw_pofs": True,
+                "median_pofs": True,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return {
+        "values": values,
+        "references": reference_path,
+        "medians": medians,
+        "tables": tables,
+        "global_ranks": ranks,
+        "manifest": manifest,
+    }
 
 
 def _median(records: list[BenchmarkRawRecord], indicator: str) -> BenchmarkRawMedian:
@@ -858,6 +995,9 @@ __all__ = [
     "INDICATORS",
     "PROTOCOL_ID",
     "evaluate_raw",
+    "pofs_from_final_observations",
+    "candidate_indicator_runs",
+    "write_candidate_comparison_report",
     "build_raw_performance_tables",
     "indicator_runs",
     "read_pof_directory",

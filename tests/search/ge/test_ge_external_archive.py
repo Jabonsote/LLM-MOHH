@@ -56,6 +56,7 @@ def test_archive_records_all_observed_candidates_and_publishes_top_k(tmp_path):
     archive = GEExternalArchive(tmp_path / "archive", size=2, seed=7, generations=1)
 
     archive.update(0, candidates, ranking, evidence, 3, context)
+    assert archive.selection_ids == archive.finalist_ids
 
     records = sorted((tmp_path / "archive" / "records").glob("**/*.json"))
     assert len(records) == 3
@@ -84,3 +85,37 @@ def test_archive_records_all_observed_candidates_and_publishes_top_k(tmp_path):
     assert summary["selection"] == "top-k-per-generation"
     assert summary["fronts_reused"] is True
     assert summary["reevaluation"] is False
+
+
+def test_selection_ids_deduplicates_identical_operators(tmp_path) -> None:
+    grammar = parse_bnf("<start> ::= cx | pmx | ox")
+    context = EvaluationContext("ctx", ("instance",), "moead", 7, "budget")
+    first = _individual(grammar, "a:0", 0)
+    duplicate = _individual(grammar, "b:0", 0)
+    candidates = (first, duplicate)
+    ranking = RankingSnapshot(
+        ("a:0", "b:0"),
+        np.empty((0, 0)),
+        np.empty((0,)),
+        {},
+        {"a:0": 1.0, "b:0": 2.0},
+        {"a:0": 1.0, "b:0": 2.0},
+        evaluation_context=context,
+        indicator="hypervolume",
+        indicator_values={"a:0": 1.0, "b:0": 2.0},
+        instance_ranks={"instance": {"a:0": 1.0, "b:0": 2.0}},
+        instance_indicator_values={"instance": {"a:0": 1.0, "b:0": 2.0}},
+        instance_nadirs={"instance": np.array([1.0, 1.0])},
+        instance_archive_ids={"instance": "archive"},
+    )
+    evidence = {
+        item.candidate_id: {
+            "instance": CandidateInstanceResult(np.array([[1.0, 2.0]]), 1, 1, 1)
+        }
+        for item in candidates
+    }
+    archive = GEExternalArchive(tmp_path / "archive", size=2, seed=7, generations=0)
+    archive.update(0, candidates, ranking, evidence, 2, context)
+
+    assert archive.finalist_ids == ("a:0", "b:0")
+    assert archive.selection_ids == ("a:0",)

@@ -263,6 +263,7 @@ def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
     document["result"].pop("representatives")
     document["result"].pop("instance_results")
     document["result"].pop("historical_population", None)
+    document.pop("historical_selection", None)
     _downgrade_representatives(document["result"])
     for individual in document["result"]["population"]:
         individual.pop("mapping")
@@ -279,6 +280,7 @@ def test_verifier_keeps_ge_run_v2_compatibility(run_copy: Path) -> None:
     document["result"].pop("operator_artifacts")
     document["result"].pop("instance_results")
     document["result"].pop("historical_population", None)
+    document.pop("historical_selection", None)
     _downgrade_representatives(document["result"])
     for individual in document["result"]["population"]:
         individual.pop("mapping")
@@ -310,6 +312,7 @@ def test_verifier_reads_legacy_run_checkpoint_without_enabling_resume(
     if run_schema == "ge-run-1":
         document["result"].pop("representatives")
     document["result"].pop("historical_population", None)
+    document.pop("historical_selection", None)
     _downgrade_representatives(document["result"])
     _write_run(run_copy, document)
 

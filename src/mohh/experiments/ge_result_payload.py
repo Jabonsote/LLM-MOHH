@@ -58,6 +58,7 @@ def result_payload(
         "experiment_id": experiment_id,
         "configuration": config,
         "provenance": provenance,
+        "historical_selection": _historical_selection_payload(experiment),
         "grammar_sha256": config["grammar_sha256"],
         "checkpoint": {
             "path": f"checkpoints/generation-{checkpoint[0]:04}.json",
@@ -87,6 +88,38 @@ def result_payload(
             },
             "operator_artifacts": operator_artifacts,
             "historical_population": historical_population,
+        },
+    }
+
+
+def _historical_selection_payload(
+    experiment: GESearchExperimentResult,
+) -> dict[str, Any] | None:
+    """Serialize the finalist tournament when the search published one."""
+    ranking = experiment.historical_selection_ranking
+    representatives = experiment.historical_representatives
+    if ranking is None or representatives is None:
+        return None
+    return {
+        "selection": "top-k-per-generation",
+        "reference": "1.1 x nadir(CNDF(finalists))",
+        "fronts_reused": True,
+        "reevaluation": False,
+        "ranking_snapshot_id": ranking.snapshot_id,
+        "candidate_ids": list(ranking.candidate_ids),
+        "ranks": dict(ranking.ranks),
+        "fitness": dict(ranking.fitness),
+        "instance_nadirs": {
+            instance: values.tolist()
+            for instance, values in ranking.instance_nadirs.items()
+        },
+        "instance_hypervolumes": {
+            instance: dict(values)
+            for instance, values in ranking.instance_indicator_values.items()
+        },
+        "representative_ids": {
+            name: candidate_id
+            for name, (candidate_id, _artifact) in representatives.items()
         },
     }
 

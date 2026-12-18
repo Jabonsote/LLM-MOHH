@@ -32,6 +32,10 @@ def publish_ge_operator_artifacts(directory: Path, result: dict[str, Any]) -> No
         except FileExistsError:
             if path.read_bytes() != content:
                 raise ValueError("GE operator artifact path contains conflicting data")
+    elite = directory / "operators" / "elite"
+    elite.mkdir(parents=True, exist_ok=True)
+    for name, artifact in artifacts.items():
+        (elite / f"{name}.json").write_bytes(_json_bytes(artifact.to_payload()))
 
 
 def verify_ge_operator_artifacts(directory: Path, result: dict[str, Any]) -> bool:

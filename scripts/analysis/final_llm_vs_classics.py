@@ -44,7 +44,13 @@ def _incumbent(run_dir: Path) -> tuple[str, str]:
         or payload.get("generator_model_id")
         or "openai/gpt-oss-20b"
     )
-    return str(payload["incumbent_sha256"]), model
+    selection = payload.get("historical_selection") or {}
+    artifact = selection.get("best_artifact_sha256") or payload.get(
+        "incumbent_sha256"
+    )
+    if not artifact:
+        raise SystemExit("LLaMEA result has no final operator artifact")
+    return str(artifact), model
 
 
 def _manifest_instance_ids(manifest: Path, count: int) -> list[str]:

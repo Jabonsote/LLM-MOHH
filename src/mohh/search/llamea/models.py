@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Generic
 
 from mohh.moea.profile import LLM_ITERATIONS
+from mohh.ranking.models import RankingSnapshot
 from mohh.search.llamea.contracts import Candidate, validated_score
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
@@ -97,6 +98,8 @@ class LLaMEAResult(Generic[Candidate]):
     target_iterations: int | None = None
     checkpoint_state: LLaMEASearchState[Candidate] | None = None
     generation_failures: tuple[ProposalGenerationFailure, ...] = ()
+    historical_selection_ranking: RankingSnapshot | None = None
+    historical_selection_candidates: tuple[tuple[str, Candidate], ...] = ()
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):

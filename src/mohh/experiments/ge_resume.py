@@ -1,6 +1,7 @@
 """Continue an interrupted GE search from its latest valid checkpoint."""
 
 import hashlib
+import shutil
 from dataclasses import replace
 from pathlib import Path
 
@@ -35,6 +36,7 @@ def resume_ge_run(source: Path, output: Path) -> GESearchExperimentResult:
     run = load_interrupted_run(source)
     config = run.config
     prepare_resume_output(output, run.grammar_bytes, config, run.provenance)
+    _copy_prior_archive(source, output)
     context = EvaluationContext(
         config.context_id,
         tuple(run.instances),
@@ -46,6 +48,18 @@ def resume_ge_run(source: Path, output: Path) -> GESearchExperimentResult:
     result, checkpoint = _resume_search(run, output, context, identity)
     _publish_resumed_run(run, output, result, checkpoint)
     return result
+
+
+def _copy_prior_archive(source: Path, output: Path) -> None:
+    """Copy the source archive into the resumed run without following symlinks."""
+    archive = source / "archive"
+    if not archive.is_dir() or archive.is_symlink():
+        raise ValueError("resume source is missing a safe archive directory")
+    for root, directories, files in archive.walk():
+        for name in (*directories, *files):
+            if (root / name).is_symlink():
+                raise ValueError("resume archive contains a symlink")
+    shutil.copytree(archive, output / "archive", symlinks=False)
 
 
 def _resume_search(
@@ -68,10 +82,17 @@ def _resume_search(
         cohort: tuple[Individual, ...],
         evaluator: HistoricalPermutationEvaluator,
     ) -> None:
+        ranking = evaluator.ranking_snapshot
+        if ranking is None:
+            raise RuntimeError("GE resumed cohort observer received no active ranking")
+        cohort_ids = tuple(item.candidate_id for item in cohort)
+        missing = set(cohort_ids) - set(ranking.fitness)
+        if missing:
+            raise RuntimeError("GE resumed active ranking is missing cohort candidates")
         archive.update(
             generation,
             cohort,
-            evaluator.rank_all_candidates(),
+            ranking,
             evaluator.candidate_instance_results,
             evaluator.objective_evaluations,
             context,
@@ -80,7 +101,7 @@ def _resume_search(
             generation == run.config.search.generations
             and run.config.search.effective_elite_size() == 0
         ):
-            finalist_ranking = evaluator.rank_candidates(archive.finalist_ids)
+            finalist_ranking = evaluator.rank_candidates(archive.selection_ids)
             archive.publish_final_ranking(finalist_ranking, context)
             historical_selection.update(
                 ranking=finalist_ranking,
