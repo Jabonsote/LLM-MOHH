@@ -1,9 +1,11 @@
 """Ported performance tables: HV/Riesz rows, ranks, significance and renderings."""
 
+from math import sqrt
 from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.stats import studentized_range
 
 from mohh.analysis.pof.indicators import IndicatorResult
 from mohh.analysis.pof.io import PofFile
@@ -106,6 +108,19 @@ def test_global_rank_summary_is_computed_per_indicator() -> None:
     assert hv.indicador == "HV"
     assert riesz.sentido == "min"
     assert len(hv.nemenyi) == 1
+
+
+def test_global_rank_summary_uses_nemenyi_sqrt_two_factor() -> None:
+    runs = [
+        IndicatorRun("P1", 2, 10, "A", "HV", (0.9,)),
+        IndicatorRun("P1", 2, 10, "B", "HV", (0.5,)),
+        IndicatorRun("P2", 2, 10, "A", "HV", (0.8,)),
+        IndicatorRun("P2", 2, 10, "B", "HV", (0.4,)),
+    ]
+    summary = global_rank_summary(runs, "HV")
+    q = float(studentized_range.ppf(0.95, 2, np.inf))
+    expected = q / sqrt(2.0) * sqrt(2.0 * 3.0 / (6.0 * 2.0))
+    assert summary.critical_difference == pytest.approx(expected)
 
 
 def test_latex_rendering_keeps_the_reference_marks() -> None:

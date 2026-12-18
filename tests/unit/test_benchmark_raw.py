@@ -38,14 +38,16 @@ def _pof(run: int, *, space: str = "raw") -> PofFile:
 
 def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
-    assert validate_raw_inputs(pofs) == pofs
+    prepared = validate_raw_inputs(pofs)
+    assert [item.path for item in prepared] == [item.path for item in pofs]
+    assert all(np.array_equal(left.points, right.points) for left, right in zip(prepared, pofs, strict=True))
     with pytest.raises(ValueError, match="exactly 31"):
         validate_raw_inputs(pofs[:-1])
     with pytest.raises(ValueError, match="coordinate_space"):
         validate_raw_inputs([_pof(0, space="normalized")])
 
 
-def test_raw_protocol_rejects_duplicate_or_dominated_front_points() -> None:
+def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
     dominated = _pof(0)
     dominated_points = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
@@ -57,8 +59,8 @@ def test_raw_protocol_rejects_duplicate_or_dominated_front_points() -> None:
         dominated.metadata,
     )
     pofs[0] = dominated
-    with pytest.raises(ValueError, match="dominated"):
-        validate_raw_inputs(pofs)
+    prepared = validate_raw_inputs(pofs)
+    assert prepared[0].n_points == 1
 
     duplicate = _pof(0)
     duplicate_points = np.vstack((duplicate.points, duplicate.points[0]))
@@ -69,8 +71,8 @@ def test_raw_protocol_rejects_duplicate_or_dominated_front_points() -> None:
         duplicate_points,
         duplicate.metadata,
     )
-    with pytest.raises(ValueError, match="duplicate"):
-        validate_raw_inputs(pofs)
+    prepared = validate_raw_inputs(pofs)
+    assert prepared[0].n_points == 2
 
 
 def test_raw_protocol_uses_one_reference_and_raw_riesz() -> None:
@@ -81,7 +83,7 @@ def test_raw_protocol_uses_one_reference_and_raw_riesz() -> None:
         for record in records
     )
     assert all(
-        record.result.riesz_definition == "raw_pairwise_s_energy" for record in records
+        record.result.riesz_definition == "potential_energy_raw" for record in records
     )
     assert all(record.result.riesz_bounds is None for record in records)
     raw = records[0].result.indicator_values["Riesz"]

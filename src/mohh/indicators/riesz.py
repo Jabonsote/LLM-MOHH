@@ -105,4 +105,4 @@ def potential_energy(front: NDArray[np.float64]) -> float:
     s = points.shape[1] + 1
     condensed = pdist(points, lambda u, v: riesz_kernel(u, v, s))
     matrix = squareform(condensed)
-    return float(np.log(1.0 + np.sum(matrix)))
+    return float(np.log1p(np.sum(matrix)))

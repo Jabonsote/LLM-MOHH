@@ -659,7 +659,8 @@ def global_rank_summary(
         statistic, p_value = math.nan, math.nan
     scenario_count = len(scenarios)
     critical_quantile = float(studentized_range.ppf(1.0 - alpha, moea_count, math.inf))
-    critical_difference = critical_quantile * math.sqrt(
+    # Demsar/Nemenyi: q_alpha / sqrt(2) * sqrt(k(k+1)/(6N)).
+    critical_difference = (critical_quantile / math.sqrt(2.0)) * math.sqrt(
         moea_count * (moea_count + 1) / (NEMENYI_VARIANCE_FACTOR * scenario_count)
     )
     nemenyi = tuple(

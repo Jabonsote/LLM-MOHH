@@ -3,8 +3,9 @@
 This module is deliberately separate from the normalized final protocol.  It
 evaluates only run POFs in raw objective coordinates, uses one HV reference
 per ``(MOP, m, N)`` scenario, and computes raw Riesz energy independently.
-The input contract is intentionally strict so a recursive directory scan
-cannot silently count normalized or median artifacts as repetitions.
+The input contract is intentionally strict about artifact identity so a
+recursive directory scan cannot silently count normalized or median artifacts
+as repetitions. Point preprocessing follows the reference benchmark.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from mohh.analysis.pof.report_tables import (
     write_global_rank_reports,
     write_performance_tables,
 )
-from mohh.analysis.pof.riesz_indicators import compute_riesz_energy
+from mohh.indicators.riesz import potential_energy
 from mohh.analysis.pof.scenarios import (
     ScenarioKey,
     _filter_nondominated,
@@ -67,7 +68,7 @@ def validate_raw_inputs(  # noqa: C901
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
 ) -> list[PofFile]:
-    """Validate raw run identity and exactly one occurrence of each repetition."""
+    """Prepare raw fronts and validate one occurrence per repetition."""
     items = list(pofs)
     expected = set(expected_repetitions)
     if len(expected) != len(expected_repetitions):
@@ -75,6 +76,7 @@ def validate_raw_inputs(  # noqa: C901
     groups: dict[tuple[ScenarioKey, str, str, str], dict[int, PofFile]] = defaultdict(
         dict
     )
+    prepared: list[PofFile] = []
     for pof in items:
         metadata = pof.metadata
         if metadata is None:
@@ -85,7 +87,7 @@ def validate_raw_inputs(  # noqa: C901
             )
         if metadata.artifact_kind != "run" or metadata.selection_indicator:
             raise ValueError(f"raw benchmark accepts only run POFs: {pof.path}")
-        _validate_raw_front(pof)
+        pof = _prepare_raw_pof(pof)
         scenario = scenario_key(pof)
         if scenario is None:
             raise ValueError(f"raw benchmark POF lacks scenario metadata: {pof.path}")
@@ -102,6 +104,7 @@ def validate_raw_inputs(  # noqa: C901
         if repetition in groups[key]:
             raise ValueError(f"duplicate repetition {repetition} in {key}")
         groups[key][repetition] = pof
+        prepared.append(pof)
     if not groups:
         raise ValueError("raw benchmark input is empty")
     for key, repetitions in groups.items():
@@ -113,7 +116,7 @@ def validate_raw_inputs(  # noqa: C901
                 f"expected exactly {len(expected)} repetitions for {key}; "
                 f"missing={missing}, extra={extra}"
             )
-    return items
+    return prepared
 
 
 def _hv_reference(record: BenchmarkRawRecord) -> NDArray[np.float64]:
@@ -122,15 +125,19 @@ def _hv_reference(record: BenchmarkRawRecord) -> NDArray[np.float64]:
     return reference
 
 
-def _validate_raw_front(pof: PofFile) -> None:
-    """Reject duplicates or dominated points before raw indicator evaluation."""
+def _prepare_raw_pof(pof: PofFile) -> PofFile:
+    """Apply the benchmark preprocessing before raw indicator evaluation."""
     points = np.asarray(pof.points, dtype=np.float64)
-    unique = np.unique(points, axis=0)
-    if len(unique) != len(points):
-        raise ValueError(f"raw POF contains duplicate points: {pof.path}")
-    nondominated = _filter_nondominated(unique)
-    if len(nondominated) != len(unique):
-        raise ValueError(f"raw POF contains dominated points: {pof.path}")
+    prepared = _filter_nondominated(np.unique(points, axis=0))
+    if len(prepared) == 0:
+        raise ValueError(f"raw POF has no usable points: {pof.path}")
+    return PofFile(
+        path=pof.path,
+        n_points=int(prepared.shape[0]),
+        n_obj=pof.n_obj,
+        points=prepared,
+        metadata=pof.metadata,
+    )
 
 
 def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:
@@ -149,11 +156,9 @@ def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.flo
 def evaluate_raw(
     pofs: Iterable[PofFile],
     *,
-    riesz_s: float = 2.0,
-    riesz_distance: str = "euclidean",
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
 ) -> tuple[list[BenchmarkRawRecord], dict[ScenarioKey, NDArray[np.float64]]]:
-    """Evaluate a complete raw benchmark sample without normalization."""
+    """Evaluate raw HV plus the professor's final Riesz potential."""
     items = validate_raw_inputs(pofs, expected_repetitions=expected_repetitions)
     references = _scenario_reference(items)
     records: list[BenchmarkRawRecord] = []
@@ -162,12 +167,7 @@ def evaluate_raw(
         assert key is not None
         reference = references[key]
         hv = compute_hv(pof.points, reference=reference)
-        riesz = compute_riesz_energy(
-            pof.points,
-            s=riesz_s,
-            distance=riesz_distance,
-            normalize=False,
-        )
+        riesz = potential_energy(pof.points)
         records.append(
             BenchmarkRawRecord(
                 pof=pof,
@@ -177,9 +177,9 @@ def evaluate_raw(
                     n_points=pof.n_points,
                     n_obj=pof.n_obj,
                     hv_reference=reference,
-                    riesz_distance=riesz_distance,
-                    riesz_s=riesz_s,
-                    riesz_definition="raw_pairwise_s_energy",
+                    riesz_distance="euclidean",
+                    riesz_s=float(pof.n_obj + 1),
+                    riesz_definition="potential_energy_raw",
                     riesz_bounds=None,
                 ),
             )

@@ -557,9 +557,8 @@ The final evaluation can be resumed with
   default) and `fijo` (user-supplied vector). Higher is better.
 - **Riesz potential (audit snapshot indicator)**: `potential_energy = log(1 + U)`
   with `s = m + 1` and `U = Σ_i Σ_j 1 / ||x_i - x_j||^s`; the snapshot
-  pipeline supplies consolidated unit-box coordinates before calling it.
-  This is distinct from the official benchmark report, which uses generic raw
-  pairwise Riesz s-energy with `s=2` and `normalize=False`.
+  pipeline supplies consolidated unit-box coordinates before calling it. The
+  final POF indicator uses the same professor-provided function on the raw POF.
 - **Reference directions**: MOEA/D, NSGA-III and RVEA continue to use pymoo's
   `RieszEnergyReferenceDirectionFactory` through
   `moea/reference_directions.py`; that factory generates directions for the
@@ -614,14 +613,17 @@ The final evaluation uses `moeas_benchmark_raw` as its single scoring protocol,
 reproducing the raw-front part of `moeas-BenchMarkApp`.
 
 - Input POFs must be metadata-bearing `artifact=run, space=raw` files. Median,
-  consolidated and normalized POFs are rejected instead of being counted.
+  consolidated and normalized POFs are rejected instead of being counted;
+  duplicate and dominated points are removed using the benchmark preprocessing.
 - Each `(MOP, m, N, MOEA, candidate_id, configuration_id)` group must contain
   exactly repetitions `0..30` (31 files), with no duplicate repetition.
 - HV uses the same scenario reference for every run in `(MOP, m, N)`, computed
   from the union of all raw points as
   `nadir + 0.1 * (nadir - ideal)`.
-- Riesz is computed independently as pairwise raw s-energy (`s=2`, Euclidean,
-  `normalize=False`). It does not use HV values or normalized coordinates.
+- Riesz is computed independently with the professor-provided potential:
+  `s = m + 1`, Euclidean distance, full symmetric `pdist/squareform` sum and
+  `log1p(U)`, on the raw POF. It does not use HV values or normalized
+  coordinates.
 - Statistics use all 31 run values. Medians are separate representative POFs
   selected independently for HV and Riesz and are never substituted for the
   31-run sample. Candidate comparison tables are written separately for each
