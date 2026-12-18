@@ -5,7 +5,7 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.moea import SMSEMOAConfig, smsemoa_adapter, smsemoa_registry
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

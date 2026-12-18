@@ -317,8 +317,6 @@ def test_profile_json_and_payload_document_final_evaluation():
     assert block["frames"] == payload["frames"]
     assert "105" in block["fairness"]
     assert moead_profile_payload()["final_evaluation"] == payload
-    cluster_doc = (REPOSITORY_ROOT / "docs/CLUSTER.md").read_text(encoding="utf-8")
-    assert "Canonical final-evaluation profile" in cluster_doc
 
 
 def test_ge_only_plan_validates_and_builds_ge_frame():

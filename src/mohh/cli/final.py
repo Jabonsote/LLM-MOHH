@@ -23,7 +23,7 @@ from mohh.infrastructure.sandbox import (
     probe_sandbox,
 )
 from mohh.infrastructure.sandbox_backends import sandbox_from_environment
-from mohh.operators.permutation import available_operators, permutation_pair
+from mohh.operators.registry import available_operators, permutation_pair
 
 
 def run_final_command(args: argparse.Namespace) -> None:

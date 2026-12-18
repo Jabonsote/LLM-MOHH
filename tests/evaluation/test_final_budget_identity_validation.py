@@ -16,7 +16,7 @@ from mohh.experiments.final_checkpoints import (
 from mohh.moea import default_moea_registry
 from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.moea.mutation import NoMutation
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

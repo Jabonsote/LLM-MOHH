@@ -34,7 +34,7 @@ from mohh.experiments.final_artifact_payloads import (
 from mohh.experiments.final_evaluation import publish_partial_final_evaluation
 from mohh.moea import MoeadAdapter, MoeadConfig
 from mohh.moea.checkpoints import MoeaCheckpoint
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

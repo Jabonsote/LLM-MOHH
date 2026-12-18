@@ -9,7 +9,7 @@ from mohh.configuration.models import (
     ExecutionConfig,
     ExperimentConfig,
 )
-from mohh.operators.permutation import available_operators
+from mohh.operators.registry import available_operators
 
 __all__ = [
     "BudgetConfig",

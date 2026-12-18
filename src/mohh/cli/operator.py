@@ -9,7 +9,7 @@ from mohh.characterization.semantics import (
     small_parent_bank,
 )
 from mohh.core.storage import write_new_text
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 
 
 def run_operator_command(args: argparse.Namespace) -> None:

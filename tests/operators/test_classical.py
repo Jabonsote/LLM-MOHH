@@ -5,12 +5,11 @@ import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.operators.permutation import (
-    available_operators,
     cycle_child,
     ordered_child,
-    permutation_pair,
     pmx_child,
 )
+from mohh.operators.registry import available_operators, permutation_pair
 from mohh.problems.mqap import MQAP
 
 

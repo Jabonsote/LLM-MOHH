@@ -10,7 +10,7 @@ from mohh.evaluation.final import FinalObservation, evaluate_final_frame
 from mohh.grammar import parse_bnf
 from mohh.grammar.mapping_support import MappingResult
 from mohh.moea.contracts import MoeaResult
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.search.ge import GESearchConfig, HistoricalPermutationEvaluator, run_ge
 from mohh.search.ge.core import Individual
 from mohh.search.llamea import permutation_cohort_evaluator

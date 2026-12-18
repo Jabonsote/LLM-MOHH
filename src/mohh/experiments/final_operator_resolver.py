@@ -16,7 +16,8 @@ from mohh.infrastructure.sandbox import SandboxExecutor, SandboxPolicy
 from mohh.infrastructure.sandboxed_permutation import (
     sandboxed_permutation_crossover,
 )
-from mohh.operators.permutation import PairOperator, permutation_pair
+from mohh.operators.permutation import PairOperator
+from mohh.operators.registry import permutation_pair
 
 
 def build_final_operator_resolver(

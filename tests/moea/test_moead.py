@@ -7,7 +7,7 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.adapters.pymoo_problem import PymooMQAP
 from mohh.moea import MoeadAdapter, MoeadConfig
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

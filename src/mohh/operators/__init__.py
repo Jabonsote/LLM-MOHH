@@ -1,11 +1,6 @@
 """Scientific operator implementations."""
 
-from mohh.operators.permutation import (
-    available_operators,
-    cycle_child,
-    ordered_child,
-    pmx_child,
-)
+from mohh.operators.permutation import cycle_child, ordered_child, pmx_child
 from mohh.operators.primitives import (
     Primitive,
     PrimitiveRegistry,
@@ -13,7 +8,11 @@ from mohh.operators.primitives import (
     default_primitive_registry,
     primitive,
 )
-from mohh.operators.registry import OperatorRegistry, default_operator_registry
+from mohh.operators.registry import (
+    OperatorRegistry,
+    available_operators,
+    default_operator_registry,
+)
 
 __all__ = [
     "Primitive",

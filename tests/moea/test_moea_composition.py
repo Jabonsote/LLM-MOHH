@@ -9,7 +9,7 @@ from mohh.moea import MoeadRunConfig, NSGA3Config, RVEARunConfig, default_moea_r
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

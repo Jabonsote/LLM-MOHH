@@ -13,7 +13,7 @@ from mohh.evaluation.final import FinalObservation, evaluate_final_frame
 from mohh.evaluation.final_fronts import reference_hv_frame
 from mohh.experiments.final_checkpoints import observations_from_checkpoints
 from mohh.moea import MoeadAdapter, MoeadConfig, default_moea_registry
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

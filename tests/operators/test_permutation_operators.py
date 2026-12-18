@@ -4,13 +4,12 @@ import numpy as np
 import pytest
 
 from mohh.operators.permutation import (
-    available_operators,
     position_based_pair,
     precedence_preservative_pair,
     uniform_order_based_pair,
 )
 from mohh.operators.primitives import default_primitive_registry
-from mohh.operators.registry import default_operator_registry
+from mohh.operators.registry import available_operators, default_operator_registry
 
 OPERATORS = ("cx", "pmx", "ox", "uobx", "pbx", "ppx")
 

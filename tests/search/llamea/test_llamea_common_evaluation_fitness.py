@@ -7,7 +7,7 @@ import numpy as np
 from mohh.evaluation import EvaluationContext, EvaluationSubject
 from mohh.grammar.mapping_support import MappingResult
 from mohh.moea.contracts import MoeaResult
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.search.ge import HistoricalPermutationEvaluator
 from mohh.search.ge.core import Individual
 from mohh.search.llamea import permutation_cohort_evaluator

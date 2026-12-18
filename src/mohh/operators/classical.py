@@ -4,9 +4,9 @@ from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.operators.permutation import (
     cycle_child,
     ordered_child,
-    permutation_operator,
     pmx_child,
 )
+from mohh.operators.registry import permutation_operator
 
 __all__ = [
     "PermutationCrossover",

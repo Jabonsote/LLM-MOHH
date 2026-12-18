@@ -13,7 +13,7 @@ from mohh.moea import (
     nsga2_adapter,
     nsga2_registry,
 )
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

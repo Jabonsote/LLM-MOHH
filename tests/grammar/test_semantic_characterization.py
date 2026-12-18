@@ -12,7 +12,7 @@ from mohh.characterization.semantics import (
     characterize_operator,
     small_parent_bank,
 )
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 
 
 def test_small_bank_is_reproducible_and_contains_control_cases():

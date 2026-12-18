@@ -305,18 +305,6 @@ def first_child(operator: PairOperator) -> Operator:
     return single
 
 
-def available_operators() -> tuple[str, ...]:
-    from mohh.operators.registry import default_operator_registry
-
-    return default_operator_registry().names()
-
-
-def permutation_operator(name: str) -> Operator:
-    from mohh.operators.registry import default_operator_registry
-
-    return default_operator_registry().operator(name)
-
-
 def pmx_pair(
     first: Permutation, second: Permutation, rng: object
 ) -> tuple[Permutation, Permutation]:
@@ -344,7 +332,3 @@ def _validate_parents(first: Permutation, second: Permutation) -> None:
         raise ValueError("parents must be permutations of consecutive integers")
 
 
-def permutation_pair(name: str) -> PairOperator:
-    from mohh.operators.registry import default_operator_registry
-
-    return default_operator_registry().pair(name)

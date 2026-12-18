@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from mohh.operators.permutation import PairOperator, permutation_pair
+from mohh.operators.permutation import PairOperator
+from mohh.operators.registry import permutation_pair
 
 
 @dataclass(frozen=True)

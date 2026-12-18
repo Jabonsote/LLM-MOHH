@@ -15,7 +15,7 @@ from mohh.experiments.classical import (
 )
 from mohh.moea import MoeadContractAdapter, MoeadRunConfig, build_moea
 from mohh.moea.mutation import NoMutation
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

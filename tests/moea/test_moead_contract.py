@@ -9,7 +9,7 @@ from mohh.moea.contracts import MoeaResult
 from mohh.moea.moead_contract import moead_adapter
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import PymooRunConfig
-from mohh.operators.permutation import permutation_pair
+from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
 

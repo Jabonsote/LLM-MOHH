@@ -11,7 +11,8 @@ from mohh.characterization.semantic_contracts import (
 )
 from mohh.characterization.semantic_runtime import observe_call
 from mohh.characterization.semantic_summary import summarize
-from mohh.operators.permutation import PairOperator, permutation_pair
+from mohh.operators.permutation import PairOperator
+from mohh.operators.registry import permutation_pair
 
 
 def small_parent_bank(seed: int = 7) -> tuple[ParentPair, ...]:
