@@ -115,11 +115,3 @@ def pof_order_key(path: Path) -> PofOrderKey:
 def sort_pofs(paths: list[Path]) -> list[Path]:
     """Sort POF paths by frame, budget, instance, kind, candidate and repetition."""
     return sorted(paths, key=pof_order_key)
-
-
-def group_by_frame(paths: list[Path]) -> dict[str, list[Path]]:
-    """Group ordered POF paths by their final-evaluation frame."""
-    groups: dict[str, list[Path]] = {}
-    for path in sort_pofs(paths):
-        groups.setdefault(pof_order_key(path).frame_id, []).append(path)
-    return groups

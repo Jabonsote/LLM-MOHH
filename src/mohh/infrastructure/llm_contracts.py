@@ -87,10 +87,6 @@ class LlmResponse:
             raise ValueError("LLM response cost must be CostUsage or None")
         validate_latency(self.latency_ms)
 
-    @property
-    def token_usage(self) -> TokenUsage:
-        return TokenUsage(self.input_tokens, self.output_tokens)
-
 
 class LlmProvider(Protocol):
     def complete(self, request: LlmRequest) -> LlmResponse: ...

@@ -13,7 +13,6 @@ grouped by generation later. Nothing here analyzes the data.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 
@@ -104,13 +103,3 @@ def records_payload(records: tuple[IndividualRecord, ...]) -> dict[str, object]:
         "naming": "gen-<generation:04d>/ind-<index:04d>",
         "individuals": [record.to_payload() for record in records],
     }
-
-
-def group_by_generation(
-    records: tuple[IndividualRecord, ...],
-) -> Mapping[int, tuple[IndividualRecord, ...]]:
-    """Group records by generation, preserving creation order."""
-    groups: dict[int, list[IndividualRecord]] = {}
-    for record in records:
-        groups.setdefault(record.generation, []).append(record)
-    return {generation: tuple(items) for generation, items in sorted(groups.items())}

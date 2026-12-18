@@ -11,7 +11,6 @@ References:
 
 from __future__ import annotations
 
-import re
 from typing import TypeVar
 
 S = TypeVar("S")
@@ -47,11 +46,6 @@ def repeated_incumbent(history: tuple[str, ...], limit: int = 2) -> bool:
         return False
     tail = history[-limit:]
     return len(set(tail)) == 1
-
-
-def fingerprint_source(source: str) -> str:
-    """Stable short fingerprint of an operator source for lineage records."""
-    return re.sub(r"\s+", " ", source).strip()[:64]
 
 
 def record_operator_family(state: S, proposal: object) -> S:

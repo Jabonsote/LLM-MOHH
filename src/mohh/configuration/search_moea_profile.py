@@ -22,15 +22,17 @@ from types import MappingProxyType
 from mohh.configuration.models import ComponentConfig
 
 #: Global, immutable inner-MOEA parameters for every operator search.
-SEARCH_MOEA_PARAMETERS: MappingProxyType = MappingProxyType({
-    "population_size": 105,
-    "generations": 300,
-    "direction_method": "energy",
-    "neighbors": 10,
-    "prob_neighbor_mating": 0.9,
-    "mutation_enabled": False,
-    "mutation_probability": 0.0,
-})
+SEARCH_MOEA_PARAMETERS: MappingProxyType[str, object] = MappingProxyType(
+    {
+        "population_size": 105,
+        "generations": 300,
+        "direction_method": "energy",
+        "neighbors": 10,
+        "prob_neighbor_mating": 0.9,
+        "mutation_enabled": False,
+        "mutation_probability": 0.0,
+    }
+)
 
 #: Name of the single inner MOEA used by every search.
 SEARCH_MOEA_NAME = "moead"
@@ -39,11 +41,6 @@ SEARCH_MOEA_NAME = "moead"
 def canonical_search_moea() -> ComponentConfig:
     """Return the one canonical inner-MOEA component for GE/LLaMEA searches."""
     return ComponentConfig(SEARCH_MOEA_NAME, dict(SEARCH_MOEA_PARAMETERS))
-
-
-def canonical_search_parameters() -> dict[str, object]:
-    """Return a mutable copy of the canonical inner-MOEA parameters."""
-    return dict(SEARCH_MOEA_PARAMETERS)
 
 
 def is_canonical_search_moea(moea: ComponentConfig) -> bool:

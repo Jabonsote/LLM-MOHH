@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import socket
 import subprocess
 import time
 from collections.abc import Callable
@@ -127,7 +126,8 @@ def download_model(model_id: str, root: str | None = None) -> Path:
             "bash deploy/slurm/llama-all.sh, which prepares everything"
         ) from error
     target.mkdir(parents=True, exist_ok=True)
-    snapshot_download(
+    # The model is operator-supplied; verify_model() gates the result below.
+    snapshot_download(  # nosec B615
         model_id,
         local_dir=str(target),
         cache_dir=str(resolved / ".hf-cache"),
@@ -148,25 +148,14 @@ def ensure_model(model_id: str, root: str | None = None) -> Path:
     downloaded = download_model(model_id, root)
     final = verify_model(downloaded)
     if not final["ok"]:
-        raise RuntimeError(
-            f"incomplete model at {downloaded}: {final['problems']}"
-        )
+        raise RuntimeError(f"incomplete model at {downloaded}: {final['problems']}")
     return downloaded
-
-
-def port_open(host: str, port: int, timeout: float = 0.5) -> bool:
-    """Whether a TCP server accepts connections at ``host:port``."""
-    try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
 
 
 def http_ready(url: str, timeout: float = 2.0) -> bool:
     """Whether an HTTP endpoint answers."""
     try:
-        with urlopen(url, timeout=timeout):  # noqa: S310 - explicit local endpoint
+        with urlopen(url, timeout=timeout):  # nosec B310  # noqa: S310 - explicit local endpoint
             return True
     except (URLError, OSError, ValueError):
         return False
@@ -187,7 +176,7 @@ def wait_for(
 def ollama_models(endpoint: str) -> set[str]:
     """Return the model names served by an Ollama endpoint."""
     try:
-        with urlopen(f"{endpoint.rstrip('/')}/api/tags", timeout=5) as response:  # noqa: S310
+        with urlopen(f"{endpoint.rstrip('/')}/api/tags", timeout=5) as response:  # nosec B310  # noqa: S310
             payload = json.loads(response.read())
     except (URLError, OSError, ValueError):
         return set()
