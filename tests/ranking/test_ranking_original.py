@@ -23,6 +23,20 @@ def test_rank_cohort_uses_one_consolidated_reference_and_preserves_ties():
     assert not snapshot.nadir.flags.writeable
 
 
+def test_rank_cohort_applies_morales_reference_margin():
+    snapshot = rank_cohort(
+        {
+            "dominant": np.array([[1.0, 1.0]]),
+            "dominated": np.array([[2.0, 2.0]]),
+        }
+    )
+
+    assert snapshot.nadir.tolist() == [1.0, 1.0]
+    assert snapshot.hypervolumes["dominant"] == pytest.approx(0.01)
+    assert snapshot.hypervolumes["dominated"] == pytest.approx(0.0)
+    assert snapshot.ranks == {"dominant": 1.0, "dominated": 2.0}
+
+
 def test_rank_cohort_rejects_incompatible_contexts():
     with pytest.raises(ValueError):
         rank_cohort({"a": np.ones((1, 2)), "b": np.ones((1, 3))})
@@ -69,7 +83,7 @@ def test_historical_ranking_recalculates_hv_against_updated_nadir():
         },
         ("b",),
     )
-    assert historical.instance_hypervolumes["i1"]["b"] == pytest.approx(0.0)
+    assert historical.instance_hypervolumes["i1"]["b"] == pytest.approx(0.04)
 
     archive = empty_archive(context.archive_id("i1"))
     archive = add_front(archive, "a", np.array([[1.0, 3.0], [3.0, 1.0]]))
@@ -85,8 +99,8 @@ def test_historical_ranking_recalculates_hv_against_updated_nadir():
     )
 
 
-def test_historical_ranking_uses_the_morales_archive_nadir():
-    """Morales' reference leaves outside points clipped by the HV indicator."""
+def test_historical_ranking_uses_the_active_cohort_nadir():
+    """Morales' 10% reference margin separates outside points."""
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
     archive = add_front(
         empty_archive(context.archive_id("i1")),
@@ -94,17 +108,15 @@ def test_historical_ranking_uses_the_morales_archive_nadir():
         np.array([[1.0, 1.0]]),
     )
     snapshot = rank_historical(
-        (
-            EvaluationResult(
-                "dominated", context, {"i1": np.array([[2.0, 2.0]])}, 1
-            ),
-        ),
+        (EvaluationResult("dominated", context, {"i1": np.array([[2.0, 2.0]])}, 1),),
         {"i1": archive},
         ("dominant", "dominated"),
     )
-    assert snapshot.instance_hypervolumes["i1"] == {
-        "dominant": pytest.approx(0.0),
-        "dominated": pytest.approx(0.0),
+    values = snapshot.instance_hypervolumes["i1"]
+    assert values["dominant"] > values["dominated"]
+    assert snapshot.instance_ranks["i1"] == {
+        "dominant": pytest.approx(1.0),
+        "dominated": pytest.approx(2.0),
     }
 
 
@@ -131,7 +143,7 @@ def test_historical_ranking_requires_the_same_cohort_per_instance():
         rank_historical((result,), {"i1": first, "i2": second}, ("a", "b"))
 
 
-def test_historical_candidate_changes_nadir_and_remains_in_global_ranks():
+def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     from mohh.core.identity import config_id
 
     context = EvaluationContext("ctx", ("i1",), "moead", 1, "b1")
@@ -144,9 +156,9 @@ def test_historical_candidate_changes_nadir_and_remains_in_global_ranks():
         {"i1": archive},
         ("active-a", "active-b", "active-c"),
     )
-    assert snapshot.instance_nadirs["i1"].tolist() == [10.0, 8.0]
-    assert snapshot.candidate_ids == ("active-a", "active-b", "active-c", "removed")
-    assert "removed" in snapshot.instance_ranks["i1"]
+    assert snapshot.instance_nadirs["i1"].tolist() == [4.0, 8.0]
+    assert snapshot.candidate_ids == ("active-a", "active-b", "active-c")
+    assert "removed" not in snapshot.instance_ranks["i1"]
     complete_archive = add_front(archive, "active-c", np.array([[2.0, 6.0]]))
     assert snapshot.instance_archive_ids["i1"] == (
         "historical-archive-v1:" + config_id(complete_archive.to_payload())
@@ -164,9 +176,13 @@ def test_historical_candidate_changes_nadir_and_remains_in_global_ranks():
     )
     assert snapshot.instance_archive_ids != without_removed.instance_archive_ids
     assert snapshot.snapshot_id != without_removed.snapshot_id
+    assert snapshot.instance_nadirs == without_removed.instance_nadirs
+    assert snapshot.instance_hypervolumes == without_removed.instance_hypervolumes
+    assert snapshot.instance_ranks == without_removed.instance_ranks
+    assert snapshot.fitness == without_removed.fitness
 
 
-def test_historical_multi_instance_ranks_the_complete_archive_before_aggregation():
+def test_historical_multi_instance_ranks_only_the_active_cohort():
     context = EvaluationContext("ctx", ("i1", "i2"), "moead", 1, "b1")
     fronts = {
         "active-a": (np.array([[1.0, 8.0]]), np.array([[2.0, 5.0]])),
@@ -193,26 +209,23 @@ def test_historical_multi_instance_ranks_the_complete_archive_before_aggregation
         ("active-a", "active-b", "active-c"),
     )
 
-    assert snapshot.candidate_ids == ("active-a", "active-b", "active-c", "removed")
-    assert snapshot.instance_nadirs["i1"].tolist() == [10.0, 8.0]
-    assert snapshot.instance_nadirs["i2"].tolist() == [6.0, 10.0]
+    assert snapshot.candidate_ids == ("active-a", "active-b", "active-c")
+    assert snapshot.instance_nadirs["i1"].tolist() == [4.0, 8.0]
+    assert snapshot.instance_nadirs["i2"].tolist() == [6.0, 5.0]
     assert snapshot.instance_ranks["i1"] == {
-        "active-a": 3.5,
-        "active-b": 1.0,
-        "removed": 3.5,
-        "active-c": 2.0,
+        "active-a": 2.0,
+        "active-b": 3.0,
+        "active-c": 1.0,
     }
     assert snapshot.instance_ranks["i2"] == {
-        "active-a": 1.0,
-        "active-b": 2.0,
-        "removed": 3.5,
-        "active-c": 3.5,
+        "active-a": 2.0,
+        "active-b": 1.0,
+        "active-c": 3.0,
     }
     assert snapshot.fitness == {
-        "active-a": 2.25,
-        "active-b": 1.5,
-        "removed": 3.5,
-        "active-c": 2.75,
+        "active-a": 2.0,
+        "active-b": 2.0,
+        "active-c": 2.0,
     }
     assert set(snapshot.instance_archive_ids) == {"i1", "i2"}
 

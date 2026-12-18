@@ -227,11 +227,10 @@ def test_llamea_reuses_parent_and_keeps_rejected_front_in_historical_ranks():
     assert snapshot is not None
     assert snapshot.candidate_ids == (
         "llamea:initial",
-        "llamea:proposal:1",
         "llamea:proposal:2",
     )
-    assert "llamea:proposal:1" in snapshot.instance_ranks["instance"]
-    assert snapshot.instance_nadirs["instance"].tolist() == [8.0, 8.0]
+    assert "llamea:proposal:1" not in snapshot.instance_ranks["instance"]
+    assert snapshot.instance_nadirs["instance"].tolist() == [2.0, 8.0]
 
     restored = permutation_cohort_evaluator(
         operators.__getitem__, {"instance": problem}, context, run

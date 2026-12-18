@@ -104,7 +104,7 @@ def test_new_front_refreshes_parent_ranks_without_repeating_moea_runs():
     assert set(evaluator.initial_populations) == {"train-1"}
 
 
-def test_historical_snapshot_ranks_the_complete_archive():
+def test_historical_snapshot_ranks_the_active_cohort_against_archive():
     grammar = parse_bnf("<start> ::= cx")
     mapping = map_genome(grammar, (0, 0))
     candidates = tuple(
@@ -143,9 +143,9 @@ def test_historical_snapshot_ranks_the_complete_archive():
 
     snapshot = evaluator.ranking_snapshot
     assert snapshot is not None
-    assert snapshot.candidate_ids == ("child", "parent", "removed")
-    assert "removed" in snapshot.instance_ranks["train-1"]
-    assert snapshot.instance_nadirs["train-1"].tolist() == [10.0, 8.0]
+    assert snapshot.candidate_ids == ("parent", "child")
+    assert "removed" not in snapshot.instance_ranks["train-1"]
+    assert snapshot.instance_nadirs["train-1"].tolist() == [4.0, 8.0]
 
 
 def test_repeated_candidate_context_rejects_changed_initial_population_atomically():

@@ -1,4 +1,4 @@
-"""Historical ranking against accumulated per-instance archives."""
+"""Generational ranking with archived fronts retained for audit."""
 
 from types import MappingProxyType
 from typing import Mapping
@@ -6,6 +6,7 @@ from typing import Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.core.fronts import nadir, nondominated
 from mohh.core.identity import config_id
 from mohh.evaluation.contracts import (
     EvaluationContext,
@@ -16,6 +17,7 @@ from mohh.indicators import hypervolume, riesz_energy
 from mohh.ranking.archive import ArchiveState, add_fronts
 from mohh.ranking.models import RankingSnapshot, freeze_nested, readonly
 from mohh.ranking.positions import ascending_positions, descending_positions
+from mohh.ranking.reference import morales_reference
 
 
 def rank_historical(
@@ -24,7 +26,7 @@ def rank_historical(
     cohort_ids: tuple[str, ...],
     indicator: str = "hypervolume",
 ) -> RankingSnapshot:
-    """Rank an explicit active cohort against updated historical archives."""
+    """Rank the active cohort using a fresh CNDF for each instance."""
     context = _validate_inputs(results, archives)
     updated = {
         instance: _add_results(archives[instance], results, instance)
@@ -39,12 +41,11 @@ def rank_archives(
     cohort_ids: tuple[str, ...],
     indicator: str = "hypervolume",
 ) -> RankingSnapshot:
-    """Rank every archived candidate while the active cohort is validated."""
+    """Rank the active cohort; archives are retained only for audit lineage."""
     _validate_archives(context, archives, cohort_ids)
     if indicator not in ("hypervolume", "riesz"):
         raise ValueError(f"unsupported ranking indicator: {indicator!r}")
-    # Stable order keeps live and restored snapshots equivalent.
-    candidates = tuple(sorted(archives[context.instance_ids[0]].fronts))
+    candidates = tuple(cohort_ids)
     ranks, indicator_values, nadirs = _per_instance_values(
         archives, candidates, indicator
     )
@@ -138,19 +139,24 @@ def _per_instance_values(
 ]:
     ranks, indicator_values, nadirs = {}, {}, {}
     for instance, archive in archives.items():
+        active_fronts = {candidate: archive.fronts[candidate] for candidate in cohort_ids}
+        active_cndf = nondominated(np.vstack(tuple(active_fronts.values())))
+        active_nadir = nadir(active_cndf)
         if indicator == "riesz":
             values = {
-                candidate: riesz_energy(archive.fronts[candidate])
+                candidate: riesz_energy(active_fronts[candidate])
                 for candidate in cohort_ids
             }
             positions = ascending_positions(tuple(values.values()))
         else:
             values = {
-                candidate: hypervolume(archive.fronts[candidate], archive.nadir)
+                candidate: hypervolume(
+                    active_fronts[candidate], morales_reference(active_nadir)
+                )
                 for candidate in cohort_ids
             }
             positions = descending_positions(tuple(values.values()))
         indicator_values[instance] = values
         ranks[instance] = dict(zip(values, positions, strict=True))
-        nadirs[instance] = archive.nadir
+        nadirs[instance] = active_nadir
     return ranks, indicator_values, nadirs

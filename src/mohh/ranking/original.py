@@ -16,6 +16,7 @@ from mohh.ranking._input_validation import (
 )
 from mohh.ranking.models import RankingSnapshot, readonly
 from mohh.ranking.positions import ascending_positions, descending_positions
+from mohh.ranking.reference import morales_reference
 
 QUALITY_INDICATORS = ("hypervolume", "riesz")
 
@@ -28,7 +29,8 @@ def rank_cohort(
     identities = candidate_ids(candidate_fronts)
     fronts = validated_fronts(candidate_fronts, identities)
     consolidated = nondominated(np.vstack(fronts))
-    reference = nadir(consolidated)
+    nadir_value = nadir(consolidated)
+    reference = morales_reference(nadir_value)
     if indicator not in QUALITY_INDICATORS:
         raise ValueError(f"unsupported ranking indicator: {indicator!r}")
     if indicator == "riesz":
@@ -52,7 +54,7 @@ def rank_cohort(
     return RankingSnapshot(
         identities,
         readonly(consolidated),
-        readonly(reference),
+        readonly(nadir_value),
         MappingProxyType(values),
         MappingProxyType(ranks),
         MappingProxyType(fitness),
