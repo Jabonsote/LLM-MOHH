@@ -69,7 +69,11 @@ def test_array_payload_and_result_reader_handles_optional_data(
     tmp_path: Path,
 ) -> None:
     assert array_payload(None) is None
-    assert array_payload(np.array([1, 2])) == [1, 2]
+    assert array_payload(np.array([1, 2])) == {
+        "dtype": "<i8",
+        "shape": [2],
+        "data": [1, 2],
+    }
     path = tmp_path / "payload.json"
     path.write_text('{"a": 1}', encoding="utf-8")
     assert read_result_payload(path) == {"a": 1}

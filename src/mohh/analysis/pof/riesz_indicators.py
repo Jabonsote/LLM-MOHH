@@ -4,57 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.typing import NDArray
-from scipy.spatial.distance import cdist  # type: ignore[import-untyped]
 
-# Distance metrics for Riesz Energy (from RSESubsetSelection)
-RIESZ_DISTANCES = (
-    "euclidean",
-    "cityblock",
-    "chebyshev",
-    "cosine",
-    "correlation",
-    "canberra",
-    "braycurtis",
-    "mahalanobis",
-    "minkowski",
-)
+from mohh.indicators.riesz import RIESZ_DISTANCES, riesz_energy
 
-
-def _validate_riesz_parameters(distance: str, p_minkowski: float | None) -> None:
-    """Reject unknown metrics and a Minkowski distance without its order."""
-    if distance not in RIESZ_DISTANCES:
-        raise ValueError(
-            f"Invalid distance: '{distance}'. Use one of {RIESZ_DISTANCES}."
-        )
-    if distance == "minkowski" and p_minkowski is None:
-        raise ValueError("distance='minkowski' requires p_minkowski parameter.")
-
-
-def _unit_box(P: NDArray[np.float64]) -> NDArray[np.float64]:
-    """Scale points to the unit box of their own ideal and nadir."""
-    lo = P.min(axis=0)
-    hi = P.max(axis=0)
-    span: NDArray[np.float64] = np.where(hi > lo, hi - lo, 1.0)
-    return np.asarray((P - lo) / span, dtype=np.float64)
-
-
-def _pairwise_distances(
-    P: NDArray[np.float64], distance: str, p_minkowski: float | None
-) -> NDArray[np.float64]:
-    """Pairwise distance matrix of *P* for one supported metric."""
-    distances: NDArray[np.float64]
-    if distance == "minkowski":
-        distances = cdist(P, P, metric="minkowski", p=p_minkowski)
-    elif distance == "mahalanobis":
-        # Mahalanobis requires covariance; fall back to euclidean if singular
-        try:
-            VI = np.linalg.inv(np.cov(P.T))
-            distances = cdist(P, P, metric="mahalanobis", VI=VI)
-        except np.linalg.LinAlgError:
-            distances = cdist(P, P, metric="euclidean")
-    else:
-        distances = cdist(P, P, metric=distance)
-    return distances
+__all__ = ["RIESZ_DISTANCES", "compute_riesz_energy", "normalize_by_bounds"]
 
 
 def compute_riesz_energy(
@@ -74,20 +27,13 @@ def compute_riesz_energy(
     - normalize: scale to unit box first (default True)
     - p_minkowski: p value for minkowski distance (required if distance="minkowski")
     """
-    _validate_riesz_parameters(distance, p_minkowski)
-    P = np.asarray(points, dtype=np.float64)
-    n = P.shape[0]
-    if n < 2:
-        return 0.0
-    if normalize:
-        P = _unit_box(P)
-    dist = _pairwise_distances(P, distance, p_minkowski)
-    # Exclude self-pairs; collapse duplicate points instead of dividing by zero.
-    np.fill_diagonal(dist, np.inf)
-    dist[dist == 0] = np.finfo(np.float64).eps
-    iu = np.triu_indices(n, k=1)
-    pair_energies = 1.0 / (dist[iu] ** s)
-    return float(pair_energies.sum())
+    return riesz_energy(
+        points,
+        s=s,
+        distance=distance,
+        normalize=normalize,
+        p_minkowski=p_minkowski,
+    )
 
 
 def normalize_by_bounds(

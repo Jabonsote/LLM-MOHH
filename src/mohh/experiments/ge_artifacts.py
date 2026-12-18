@@ -149,7 +149,6 @@ def _record_candidate_cost(
             f"evaluated={state['evaluated']} total_evaluations={state['evaluations']}"
         ),
     )
-    tracker.write_summary()
 
 
 def publish_checkpoint(
@@ -188,7 +187,6 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
             objective_evaluations=evaluations,
             note=f"best={best_id} cohort_entries={cohort_entries}",
         )
-        tracker.write_summary()
         target = getattr(getattr(snapshot, "search_config", None), "generations", None)
         phase = (
             "completed"
@@ -349,6 +347,9 @@ def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
     if not isinstance(result, dict):
         raise ValueError("GE run payload is missing its result")
     publish_ge_operator_artifacts(directory, result)
+    tracker = _GE_COSTS.get(str(directory.resolve()))
+    if tracker is not None:
+        tracker.write_summary()
     document = {**payload, "schema": "ge-run-7"}
     document["content_sha256"] = artifact_hash(document)
     path = directory / "run.json"

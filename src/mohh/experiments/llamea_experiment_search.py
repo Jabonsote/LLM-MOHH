@@ -109,25 +109,28 @@ def run_search(
         evaluator=evaluator,
     )
     feedback_factory = build_feedback_factory(config, evaluator)
-    result = run_llamea(
-        search_initial,
-        config.search,
-        generate=cast(Generate[PermutationSourceArtifact], generator),
-        generate_with_feedback=cast(
-            GenerateWithFeedback[PermutationSourceArtifact],
-            generator.generate_with_feedback,
-        ),
-        generate_with_context=cast(
-            GenerateWithContext[PermutationSourceArtifact],
-            generator.generate_with_context,
-        ),
-        strategy_seed=config.seed,
-        feedback_factory=feedback_factory,
-        evaluate_cohort=evaluator,
-        candidate_fingerprint=lambda item: item.artifact_sha256,
-        checkpoint_observer=checkpoint_writer,
-        prior_candidates=prior_candidates,
-    )
+    try:
+        result = run_llamea(
+            search_initial,
+            config.search,
+            generate=cast(Generate[PermutationSourceArtifact], generator),
+            generate_with_feedback=cast(
+                GenerateWithFeedback[PermutationSourceArtifact],
+                generator.generate_with_feedback,
+            ),
+            generate_with_context=cast(
+                GenerateWithContext[PermutationSourceArtifact],
+                generator.generate_with_context,
+            ),
+            strategy_seed=config.seed,
+            feedback_factory=feedback_factory,
+            evaluate_cohort=evaluator,
+            candidate_fingerprint=lambda item: item.artifact_sha256,
+            checkpoint_observer=checkpoint_writer,
+            prior_candidates=prior_candidates,
+        )
+    finally:
+        checkpoint_writer.finalize()
     candidate_pairs = _accepted_candidates(result)
     ranking = evaluator.rank_candidates(tuple(item[0] for item in candidate_pairs))
     return replace(
@@ -220,6 +223,10 @@ class LLaMEACheckpointWriter:
         self._last_incumbent_id: str | None = None
         self._evaluator = evaluator
 
+    def finalize(self) -> None:
+        """Write the full cost summary once, after the search ends."""
+        self._costs.write_summary()
+
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
         persist_state_sources(self._run, state)
         extra_fields: dict[str, object] = {}
@@ -263,7 +270,6 @@ class LLaMEACheckpointWriter:
                     f"accepted={state.accepted[-1] if state.accepted else '-'}"
                 ),
             )
-            self._costs.write_summary()
             extra_fields.update(
                 {
                     "llm_attempts": len(attempts),

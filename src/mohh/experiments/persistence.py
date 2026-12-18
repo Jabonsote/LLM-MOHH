@@ -14,6 +14,7 @@ from mohh.evaluation.contracts import (
     validate_result,
 )
 from mohh.experiments._result_checkpoint_codec import (
+    _restore_array,
     array_payload,
     checkpoint_payload,
     restore_checkpoints,
@@ -94,12 +95,12 @@ def load_result(path: Path) -> MoeaResult:
         initial_population=(
             None
             if payload.get("initial_population") is None
-            else np.asarray(payload["initial_population"])
+            else _restore_array(payload["initial_population"])
         ),
         initial_objectives=(
             None
             if payload.get("initial_objectives") is None
-            else np.asarray(payload["initial_objectives"], dtype=np.float64)
+            else _restore_array(payload["initial_objectives"], dtype=np.float64)
         ),
         checkpoints=restore_checkpoints(payload),
     )

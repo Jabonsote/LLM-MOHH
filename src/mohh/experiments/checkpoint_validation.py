@@ -4,6 +4,13 @@ from typing import Any
 
 import numpy as np
 
+from mohh.core.arrays import array_from_mapping
+
+
+def _array(value: object, dtype: object | None = None) -> np.ndarray:
+    result = array_from_mapping(value) if isinstance(value, dict) else np.asarray(value)
+    return np.asarray(result, dtype=dtype) if dtype is not None else result
+
 
 def valid_checkpoints(payload: dict[str, Any]) -> bool:
     checkpoints = payload.get("checkpoints", [])
@@ -81,8 +88,8 @@ def _valid_captured_checkpoint(
         or population_size < 1
     ):
         return False
-    front = np.asarray(checkpoint["front"], dtype=np.float64)
-    solutions = np.asarray(checkpoint["solutions"])
+    front = _array(checkpoint["front"], dtype=np.float64)
+    solutions = _array(checkpoint["solutions"])
     return bool(
         front.ndim == 2
         and len(front) > 0

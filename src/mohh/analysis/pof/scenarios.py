@@ -8,6 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.analysis.pof.io import PofFile
+from mohh.core.fronts import nondominated
 
 #: Scenario identity of the reference protocol: (MOP, m, population size).
 ScenarioKey = tuple[str, int, int]
@@ -16,16 +17,9 @@ ScenarioKey = tuple[str, int, int]
 def _filter_nondominated(points: NDArray[np.float64]) -> NDArray[np.float64]:
     """Keep only non-dominated points (minimization)."""
     P = np.asarray(points, dtype=np.float64)
-    n = P.shape[0]
-    if n <= 1:
+    if P.shape[0] <= 1:
         return P.copy()
-    keep = np.ones(n, dtype=bool)
-    for i in range(n):
-        dominates_i = np.all(P <= P[i], axis=1) & np.any(P < P[i], axis=1)
-        dominates_i[i] = False
-        if dominates_i.any():
-            keep[i] = False
-    return np.ascontiguousarray(P[keep])
+    return nondominated(P)
 
 
 def _front_points(pof: PofFile, filter_nondominated: bool) -> NDArray[np.float64]:
