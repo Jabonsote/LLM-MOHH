@@ -32,9 +32,7 @@ def test_concurrent_writers_publish_only_one_complete_value(tmp_path):
     assert path.read_text(encoding="utf-8") in {"a" * 1000, "b" * 1000}
 
 
-def test_replacement_overwrites_content_and_cleans_up_on_failure(
-    monkeypatch, tmp_path
-):
+def test_replacement_overwrites_content_and_cleans_up_on_failure(monkeypatch, tmp_path):
     path = tmp_path / "value.bin"
     replace_bytes(path, b"first")
     replace_bytes(path, b"second")

@@ -33,7 +33,7 @@ def _with_prompt_history(
         )
         family = families[index] if index < len(families) else "unknown"
         outcome = "accepted" if accepted else "rejected"
-        entries.append(f"iter {index + 1}: {family} score={score:.6g} {outcome}")
+        entries.append(f"iter {index + 1}: {family} mean_rank={score:.6g} {outcome}")
     history = tuple(entries[-config.prompt_history :])
     last_error = None
     if state.generation_failures:

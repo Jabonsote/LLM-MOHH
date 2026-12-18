@@ -489,8 +489,15 @@ one fitness module and one table module (`experiments/final_evaluation.py`,
   operations proxy (operations/second; not a hardware FLOP counter) — and
   maintains `costs.json` totals/peaks and replaces `progress.status.txt` at
   every completed generation/iteration. On the cluster, inspect that one-line
-  file with `cat results/<run>/progress.status.txt`. Sampling is best-effort
-  and never feeds fitness, ranking or acceptance.
+  file with `cat results/<run>/progress.status.txt`. GE status carries both
+  `best_genome` (reproduction) and `best_phenotype` (interpretation), the
+  content hash of the best operator, per-instance `hv_zero_count`, and
+  `archive_nadir` vs `cohort_nadir` with `reference_source=cohort`. LLaMEA
+  status carries `best_file` (a path relative to the run directory),
+  `best_sha256`, `source_preview`, grouped failure counts, `accept_reason`
+  and `incumbent_changed`. Sampling is best-effort and never feeds fitness,
+  ranking or acceptance. All reported artifact paths are relative to the
+  run directory.
 - **Per-instance evaluation progress**: GE, LLaMEA and final evaluation also
   append `evaluation-progress.jsonl`, one event per operator/instance cell.
   It records started, completed and failed executions, objective-evaluation

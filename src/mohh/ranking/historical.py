@@ -139,7 +139,9 @@ def _per_instance_values(
 ]:
     ranks, indicator_values, nadirs = {}, {}, {}
     for instance, archive in archives.items():
-        active_fronts = {candidate: archive.fronts[candidate] for candidate in cohort_ids}
+        active_fronts = {
+            candidate: archive.fronts[candidate] for candidate in cohort_ids
+        }
         active_cndf = nondominated(np.vstack(tuple(active_fronts.values())))
         active_nadir = nadir(active_cndf)
         if indicator == "riesz":

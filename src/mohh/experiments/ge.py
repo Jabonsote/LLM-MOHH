@@ -53,7 +53,7 @@ def run_configured_ge(
     ]
     | None = None,
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
-        | None = None,
+    | None = None,
     progress_path: str | Path | None = None,
 ) -> GESearchExperimentResult:
     """Run GE using configured MOEA adapters and the historical rank ledger."""
@@ -72,6 +72,7 @@ def run_configured_ge(
         on_candidate=on_candidate,
         progress_path=progress_path,
     )
+
     def generation_observer(snapshot: GEGenerationSnapshot) -> None:
         if on_generation is not None:
             on_generation(snapshot)
@@ -116,7 +117,7 @@ def resume_configured_ge(
     ]
     | None = None,
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
-        | None = None,
+    | None = None,
     progress_path: str | Path | None = None,
 ) -> GESearchExperimentResult:
     """Resume persisted GE state through the same configured evaluator."""
@@ -135,6 +136,7 @@ def resume_configured_ge(
         on_candidate=on_candidate,
         progress_path=progress_path,
     )
+
     def resume_generation_observer(snapshot: GEGenerationSnapshot) -> None:
         if on_generation is not None:
             on_generation(snapshot)

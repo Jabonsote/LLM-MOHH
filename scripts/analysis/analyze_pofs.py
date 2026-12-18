@@ -195,7 +195,6 @@ def main() -> None:  # noqa: C901
                 configuration_id=configuration_id,
             )
 
-
     print(f"\n{'Label':<60} {'HV':>14} {'Riesz':>14}")
     print("-" * 90)
     for r in rows:

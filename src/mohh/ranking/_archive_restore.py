@@ -29,7 +29,10 @@ def rebuild(
         return restored
     return add_fronts(
         restored,
-        {candidate_id: np.asarray(candidate_front) for candidate_id, candidate_front in fronts.items()},
+        {
+            candidate_id: np.asarray(candidate_front)
+            for candidate_id, candidate_front in fronts.items()
+        },
     )
 
 

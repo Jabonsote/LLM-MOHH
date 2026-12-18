@@ -6,11 +6,11 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from mohh.core.identity import is_sha256
 from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.core.identity import is_sha256
 
 OperatorArtifact = GEPermutationArtifact | PermutationSourceArtifact
 

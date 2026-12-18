@@ -178,7 +178,8 @@ def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     assert snapshot.snapshot_id != without_removed.snapshot_id
     assert all(
         np.array_equal(
-            snapshot.instance_nadirs[instance], without_removed.instance_nadirs[instance]
+            snapshot.instance_nadirs[instance],
+            without_removed.instance_nadirs[instance],
         )
         for instance in snapshot.instance_nadirs
     )

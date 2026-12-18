@@ -1,6 +1,7 @@
 """Tests for the reporting-only GE external archive."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 
@@ -39,9 +40,7 @@ def test_archive_records_all_observed_candidates_and_publishes_top_k(tmp_path):
         evaluation_context=context,
         indicator="hypervolume",
         indicator_values={"initial:0": 3.0, "child:0": 1.0, "child:1": 2.0},
-        instance_ranks={
-            "instance": {"initial:0": 3.0, "child:0": 1.0, "child:1": 2.0}
-        },
+        instance_ranks={"instance": {"initial:0": 3.0, "child:0": 1.0, "child:1": 2.0}},
         instance_indicator_values={
             "instance": {"initial:0": 3.0, "child:0": 1.0, "child:1": 2.0}
         },
@@ -60,10 +59,28 @@ def test_archive_records_all_observed_candidates_and_publishes_top_k(tmp_path):
 
     records = sorted((tmp_path / "archive" / "records").glob("**/*.json"))
     assert len(records) == 3
-    top = json.loads(
-        (tmp_path / "archive" / "generation-0000-top2.json").read_text()
-    )
+    top = json.loads((tmp_path / "archive" / "generation-0000-top2.json").read_text())
     assert top["candidate_ids"] == ["child:0", "child:1"]
     assert top["ranking_indicator"] == "hypervolume"
     record = json.loads(records[0].read_text())
     assert record["evaluation_context"]["context_id"] == "ctx"
+
+    final = replace(
+        ranking,
+        candidate_ids=("child:0", "child:1"),
+        hypervolumes={"child:0": 1.0, "child:1": 2.0},
+        ranks={"child:0": 1.0, "child:1": 2.0},
+        fitness={"child:0": 1.0, "child:1": 2.0},
+        indicator_values={"child:0": 1.0, "child:1": 2.0},
+        instance_ranks={"instance": {"child:0": 1.0, "child:1": 2.0}},
+        instance_indicator_values={
+            "instance": {"child:0": 1.0, "child:1": 2.0}
+        },
+    )
+    archive.publish_final_ranking(final, context)
+    summary = json.loads(
+        (tmp_path / "archive" / "historical-final-ranking.json").read_text()
+    )
+    assert summary["selection"] == "top-k-per-generation"
+    assert summary["fronts_reused"] is True
+    assert summary["reevaluation"] is False

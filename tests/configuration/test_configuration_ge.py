@@ -1,7 +1,8 @@
 """Validation of file-based GE experiment configuration."""
 
-import pytest
 from dataclasses import replace
+
+import pytest
 
 from mohh.configuration.ge import GEExperimentConfig
 

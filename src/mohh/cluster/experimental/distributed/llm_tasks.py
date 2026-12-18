@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from mohh.cluster.experimental.distributed.task import describe_instance
 from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 from mohh.infrastructure.sandboxed_permutation import sandboxed_permutation_crossover
+from mohh.problems.contracts import Problem
 
 
-def evaluate_task(task):
+def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
     from mohh.configuration.models import ComponentConfig
     from mohh.experiments.moea_execution import execute_moea
     from mohh.infrastructure.permutation_source_artifact import (
@@ -27,8 +31,9 @@ def evaluate_task(task):
         function_name=artifact.function_name,
     )
     progress_path = task.get("progress_path")
-    from mohh.search.llamea.evaluation_progress import record_progress_event
     import time
+
+    from mohh.search.llamea.evaluation_progress import record_progress_event
 
     started = time.perf_counter()
     record_progress_event(
@@ -40,7 +45,11 @@ def evaluate_task(task):
     try:
         result = execute_moea(
             ComponentConfig(task["moea_name"], task["moea_parameters"]),
-            task["moea_registry"], None, operator, instance, task["seed"]
+            task["moea_registry"],
+            None,
+            operator,
+            instance,
+            task["seed"],
         )
     except Exception as error:
         record_progress_event(
@@ -68,5 +77,5 @@ def evaluate_task(task):
     return task["candidate_id"], task["instance_id"], result
 
 
-def problem_payload(problem):
+def problem_payload(problem: Problem) -> dict[str, Any]:
     return describe_instance(problem)

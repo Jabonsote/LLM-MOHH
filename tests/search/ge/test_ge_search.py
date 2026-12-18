@@ -409,7 +409,8 @@ def test_ge_rejects_duplicate_siblings_when_duplicate_policy_is_enabled(monkeypa
     attempts = iter(((sibling, sibling), (novel, novel)))
     monkeypatch.setattr(
         offspring_generation_module,
-        "make_children", lambda *args, **kwargs: next(attempts)
+        "make_children",
+        lambda *args, **kwargs: next(attempts),
     )
     config = GESearchConfig(
         population_size=2,
@@ -1167,9 +1168,7 @@ def test_replacement_truncates_elite_plus_children_to_population_size():
         for index in range(50)
     )
     children = tuple(
-        _evaluated_individual(
-            grammar, f"child-{index}", index + 50, 100.0 + index
-        )
+        _evaluated_individual(grammar, f"child-{index}", index + 50, 100.0 + index)
         for index in range(50)
     )
 

@@ -70,7 +70,8 @@ class OllamaProvider(RecordingProvider):
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urlopen(http_request, timeout=120) as response:
+        # The endpoint is operator-configured, not request-controlled.
+        with urlopen(http_request, timeout=120) as response:  # nosec B310
             result = json.loads(response.read())
         if not isinstance(result, dict) or not isinstance(result.get("response"), str):
             raise ValueError("Ollama returned an invalid response")

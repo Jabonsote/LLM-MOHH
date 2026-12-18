@@ -48,8 +48,13 @@ class MoeaTask:
         """JSON-safe document every worker reads."""
         moea = {"name": self.moea_name, "parameters": dict(self.moea_parameters)}
         identity = {name: getattr(self, name) for name in IDENTITY}
-        return {"schema": SCHEMA, **identity, "phenotype": list(self.phenotype),
-                "seed": self.seed, "moea": moea}
+        return {
+            "schema": SCHEMA,
+            **identity,
+            "phenotype": list(self.phenotype),
+            "seed": self.seed,
+            "moea": moea,
+        }
 
     def result_payload(self, result: MoeaResult) -> dict[str, Any]:
         """Serialize one outcome with the identities the coordinator verifies."""
@@ -113,7 +118,8 @@ def assemble_result(
             raise ValueError("MOEA result seed does not match the requested seed")
         fronts[instance] = result.front
         details[instance] = CandidateInstanceResult(
-            result.solutions, len(result.solutions),
+            result.solutions,
+            len(result.solutions),
             len(np.unique(result.solutions, axis=0)),
             len(np.unique(result.front, axis=0)),
         )
@@ -121,8 +127,14 @@ def assemble_result(
         if population is not None and objectives is not None:
             initial[instance] = InitialPopulationSnapshot(population, objectives)
         evaluations += result.evaluations
-    return EvaluationResult(candidate_id, context, fronts, evaluations,
-                            instance_results=details, initial_populations=initial)
+    return EvaluationResult(
+        candidate_id,
+        context,
+        fronts,
+        evaluations,
+        instance_results=details,
+        initial_populations=initial,
+    )
 
 
 def describe_instance(problem: Problem) -> dict[str, Any]:

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from mohh.core.storage import write_new_bytes, write_new_text
+from mohh.core.storage import replace_bytes, write_new_bytes, write_new_text
 
 ARTIFACT_CATEGORIES = frozenset(
     {
@@ -45,6 +45,36 @@ class ArtifactStore:
         record = self._record(category, path, content)
         record_id = hashlib.sha256(_canonical_json(record)).hexdigest()
         index = self.directory / "artifact-index" / f"{record_id}.json"
+        index.parent.mkdir(parents=True, exist_ok=True)
+        _write_index_once(index, record)
+        return record
+
+    def replace(self, category: str, name: str, content: bytes) -> dict[str, Any]:
+        """Replace a mutable artifact and its previous integrity record.
+
+        This is reserved for paths explicitly documented as mutable, such as
+        ``operators/best.py``. Ordinary experiment artifacts remain append-only
+        through :meth:`write`.
+        """
+        _validate_artifact_name(category, name, content)
+        path = self.directory / category / name
+        relative = path.relative_to(self.directory).as_posix()
+        record = self._record(category, path, content)
+        record_id = hashlib.sha256(_canonical_json(record)).hexdigest()
+        index = self.directory / "artifact-index" / f"{record_id}.json"
+        if path.exists() and path.read_bytes() == content and index.exists():
+            return record
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for candidate in (self.directory / "artifact-index").glob("*.json"):
+            if candidate == index:
+                continue
+            try:
+                previous = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(previous, dict) and previous.get("path") == relative:
+                candidate.unlink()
+        replace_bytes(path, content)
         index.parent.mkdir(parents=True, exist_ok=True)
         _write_index_once(index, record)
         return record

@@ -85,6 +85,24 @@ def _write_run(directory: Path, document: dict[str, Any]) -> None:
     (directory / "run.json").write_text(json.dumps(document), encoding="utf-8")
 
 
+def _downgrade_representatives(result: dict[str, Any]) -> None:
+    representatives = result.get("representatives")
+    population = result.get("population")
+    if (
+        not isinstance(representatives, dict)
+        or representatives.get("selection") != "historical_finalists"
+        or not isinstance(population, list)
+    ):
+        return
+    candidate_ids = [item["candidate_id"] for item in population]
+    result["representatives"] = {
+        "elite_size": representatives["elite_size"],
+        "best": candidate_ids[0],
+        "middle": candidate_ids[0],
+        "worst": candidate_ids[-1],
+    }
+
+
 def _rewrite_checkpoint(
     directory: Path, document: dict[str, Any], change: Callable[[dict[str, Any]], None]
 ) -> None:
@@ -244,6 +262,8 @@ def test_verifier_keeps_ge_run_v1_compatibility(run_copy: Path) -> None:
     document["result"].pop("operator_artifacts")
     document["result"].pop("representatives")
     document["result"].pop("instance_results")
+    document["result"].pop("historical_population", None)
+    _downgrade_representatives(document["result"])
     for individual in document["result"]["population"]:
         individual.pop("mapping")
     _write_run(run_copy, document)
@@ -258,6 +278,8 @@ def test_verifier_keeps_ge_run_v2_compatibility(run_copy: Path) -> None:
     document["result"].pop("initial_population_plan_id")
     document["result"].pop("operator_artifacts")
     document["result"].pop("instance_results")
+    document["result"].pop("historical_population", None)
+    _downgrade_representatives(document["result"])
     for individual in document["result"]["population"]:
         individual.pop("mapping")
     _write_run(run_copy, document)
@@ -287,6 +309,8 @@ def test_verifier_reads_legacy_run_checkpoint_without_enabling_resume(
             individual.pop("mapping")
     if run_schema == "ge-run-1":
         document["result"].pop("representatives")
+    document["result"].pop("historical_population", None)
+    _downgrade_representatives(document["result"])
     _write_run(run_copy, document)
 
     assert verify_run(run_copy)

@@ -5,6 +5,7 @@ __pycache__/
 *.pyd
 .Python
 .pytest_cache/
+/dev/
 .mypy_cache/
 .ruff_cache/
 .hypothesis/
@@ -156,6 +157,13 @@ coverage*.json
 coverage.xml
 /coverage*/
 junit*.xml
+
+# Plugin EGM (Elephant-Goldfish Model): solo uso local
+/egm/
+/elephant-goldfish-model/
+/.egm/
+concepts_brief.md
+design_draft.md
 
 # Herramientas y archivos locales de trabajo
 .DS_Store

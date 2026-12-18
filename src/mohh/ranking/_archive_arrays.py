@@ -5,7 +5,8 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.core.fronts import nadir, nondominated
+from mohh.core.fronts import nadir as nadir
+from mohh.core.fronts import nondominated
 
 
 def consolidate(fronts: Iterable[NDArray[np.float64]]) -> NDArray[np.float64]:

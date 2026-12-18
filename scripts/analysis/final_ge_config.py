@@ -52,7 +52,6 @@ def _best_operator(run_dir: Path, representative: str) -> str:
     return str(artifact)
 
 
-
 def _manifest_instance_ids(manifest: Path, count: int) -> list[str]:
     """First ``count`` instance ids of the manifest, in declared order."""
     payload = json.loads(manifest.read_text(encoding="utf-8"))

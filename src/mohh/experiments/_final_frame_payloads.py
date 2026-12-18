@@ -48,7 +48,8 @@ def final_frame_payload(frame: FinalFrameResult, raw_sha256: str) -> dict[str, A
         },
         "scores": [_score_payload(item) for item in frame.scores],
         "run_fronts": [
-            _run_front_payload(frame, item) for item in frame.observations
+            _run_front_payload(frame, item)
+            for item in frame.observations
             if item.instance_id in frame.instance_bounds
         ],
         "median_fronts": [_median_payload(item) for item in frame.median_fronts],

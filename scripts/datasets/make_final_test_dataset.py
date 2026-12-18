@@ -16,6 +16,7 @@ from pathlib import Path
 from scipy.stats import qmc
 
 from mohh.data.datasets import build_manifest
+
 # Allow direct execution from the repository root without making ``scripts`` a
 # Python package.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -25,7 +26,6 @@ from make_qap_dataset import (  # noqa: E402
     round_clip,
     write_instance,
 )
-
 
 ROOT = Path(__file__).resolve().parents[2]
 GENERATED = ROOT / "data/mqap/generated/test"

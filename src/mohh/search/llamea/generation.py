@@ -1,6 +1,7 @@
 """Candidate and feedback generation adapters for LLaMEA search."""
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 
 from mohh.ranking import RankingSnapshot
 from mohh.search.llamea.contracts import (
@@ -40,7 +41,34 @@ def create_feedback(
     return feedback
 
 
-def validate_feedback_snapshot(
+def attach_comparison_context(
+    feedback: FeedbackArtifact,
+    incumbent_id: str,
+    snapshot: RankingSnapshot | None,
+    accepted: bool | None,
+) -> FeedbackArtifact:
+    """Attach explicit cohort roles instead of relying on mapping order."""
+    if feedback.policy != "ranking" or snapshot is None:
+        return feedback
+    if len(snapshot.candidate_ids) != 2 or incumbent_id not in snapshot.candidate_ids:
+        raise ValueError("LLaMEA ranking feedback requires a two-candidate cohort")
+    other_id = next(
+        candidate for candidate in snapshot.candidate_ids if candidate != incumbent_id
+    )
+    # ``incumbent_id`` is the post-transition state.  When the proposal was
+    # accepted, the previous incumbent is the other member of the snapshot.
+    evaluated_incumbent_id, evaluated_proposal_id = (
+        (other_id, incumbent_id) if accepted else (incumbent_id, other_id)
+    )
+    return replace(
+        feedback,
+        incumbent_id=evaluated_incumbent_id,
+        proposal_id=evaluated_proposal_id,
+        accepted=accepted,
+    )
+
+
+def validate_feedback_snapshot(  # noqa: C901 - validates one complete snapshot
     feedback: FeedbackArtifact,
     snapshot: RankingSnapshot | None,
     candidate_id: str,
@@ -57,10 +85,30 @@ def validate_feedback_snapshot(
     if candidate_id not in feedback.values:
         raise ValueError("ranking feedback omits the incumbent score")
     if any(
+        value is not None
+        for value in (feedback.incumbent_id, feedback.proposal_id, feedback.accepted)
+    ):
+        if (
+            feedback.incumbent_id is None
+            or feedback.proposal_id is None
+            or set((feedback.incumbent_id, feedback.proposal_id))
+            != set(snapshot.candidate_ids)
+        ):
+            raise ValueError("ranking feedback roles differ from the active snapshot")
+    if any(
         candidate not in snapshot.fitness or score != snapshot.fitness[candidate]
         for candidate, score in feedback.values.items()
     ):
         raise ValueError("ranking feedback values differ from the active snapshot")
+    if feedback.accepted is not None:
+        delta = (
+            snapshot.fitness[feedback.proposal_id]
+            - snapshot.fitness[feedback.incumbent_id]
+        )
+        if (feedback.accepted and delta > 0) or (
+            feedback.accepted is False and delta < 0
+        ):
+            raise ValueError("ranking feedback acceptance disagrees with mean ranks")
 
 
 def create_proposal(

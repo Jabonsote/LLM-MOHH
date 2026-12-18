@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import json
 from dataclasses import replace
 from hashlib import sha256
@@ -62,7 +61,9 @@ def deterministic_bubblewrap(monkeypatch):
     monkeypatch.setattr(
         BubblewrapSandbox,
         "open_session",
-        lambda _self, _source, _policy, _function_name="crossover": DeterministicSession(),
+        lambda _self, _source, _policy, _function_name="crossover": (
+            DeterministicSession()
+        ),
     )
 
 
@@ -203,10 +204,8 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     assert provenance["initial_source_sha256"] == expected_initial_hash
     assert provenance["instances"][0]["content_sha256"] == "a" * 64
     assert provenance["instances"][0]["identity_sha256"]
-    assert (
-        run_directory
-        / f"operators/generation-{result.iterations:04d}/{result.incumbent.source_sha256}.py"
-    ).is_file()
+    generation_dir = run_directory / f"operators/generation-{result.iterations:04d}"
+    assert (generation_dir / f"{result.incumbent.source_sha256}.py").is_file()
     assert (run_directory / "results/llamea-result.json").is_file()
     checkpoints = sorted((run_directory / "checkpoints").glob("*.json"))
     assert len(checkpoints) >= 2
@@ -248,8 +247,7 @@ def test_configured_experiment_screens_priors_together_before_search(tmp_path):
     assert selected["fingerprint"] == (checkpoint.initial_candidate.artifact_sha256)
     assert checkpoint.initial_candidate.source in provider.prompts[0]
     assert (
-        run_directory
-        / f"operators/generation-0000/{selected['fingerprint']}.json"
+        run_directory / f"operators/generation-0000/{selected['fingerprint']}.json"
     ).is_file()
     prior_ids = {item["candidate_id"] for item in screening["evaluations"]}
     evaluator_state = checkpoint.evaluator_state
@@ -395,12 +393,10 @@ def test_ranking_feedback_is_included_only_after_a_comparable_iteration(tmp_path
     assert "Ranking feedback (lower is better)" in provider.prompts[1]
     context_id = result.feedback[1].context_id
     assert context_id is not None
-    payload = json.dumps(
-        {"context_id": context_id, "scores": dict(result.feedback[1].values)},
-        sort_keys=True,
-        separators=(",", ":"),
-    )
-    assert payload in provider.prompts[1]
+    assert "scope=previous_evaluated_cohort_only" in provider.prompts[1]
+    assert "incumbent_mean_rank=" in provider.prompts[1]
+    assert "proposal_mean_rank=" in provider.prompts[1]
+    assert "context_id" not in provider.prompts[1]
     run_directory = _run_directory(tmp_path / "experiments")
     persisted = json.loads((run_directory / "results/llamea-result.json").read_text())
     assert persisted["feedback"][0] == {

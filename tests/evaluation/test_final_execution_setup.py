@@ -6,7 +6,6 @@ from hashlib import sha256
 
 import numpy as np
 from pymoo.algorithms.moo.nsga2 import NSGA2  # type: ignore[import-untyped]
-from tests.evaluation.test_configured_final_evaluation import _configured_final_setup
 
 from mohh.experiments.configured_final_evaluation import (
     run_configured_final_evaluation,
@@ -14,6 +13,7 @@ from mohh.experiments.configured_final_evaluation import (
 from mohh.experiments.final_plan_reader import read_final_evaluation_plan
 from mohh.moea.composition import default_moea_registry
 from mohh.moea.pymoo_adapter import MoeaCapabilities
+from tests.evaluation.test_configured_final_evaluation import _configured_final_setup
 
 _TIMING_FIELDS = frozenset({"moea_elapsed_ns", "adapter_setup_ns", "pymoo_run_ns"})
 

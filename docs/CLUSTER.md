@@ -328,6 +328,13 @@ Saving is incremental, not generation-only:
   cat results/ge-search/seed-42/progress.status.txt
   cat results/llm-search/seed-42/progress.status.txt
   ```
+
+  GE adds `best_phenotype`, `best_operator_sha256`, `hv_zero_count`,
+  `archive_nadir` vs `cohort_nadir`, and `reference_source` to that line.
+  LLaMEA adds `best_file` (relative to the run directory), `best_sha256`,
+  `source_preview`, grouped failure counts, `accept_reason` and
+  `incumbent_changed`. These are observability fields only: they never feed
+  fitness, ranking or acceptance.
 - `evaluation-progress.jsonl`: concurrent per-operator/per-instance events
   for GE, LLaMEA and final evaluation. The matrix and counters can be rebuilt
   at any time, including while a job is running:

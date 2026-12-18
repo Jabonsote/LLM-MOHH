@@ -33,9 +33,7 @@ class RankingSnapshot:
     instance_archive_ids: Mapping[str, str] = MappingProxyType({})
     indicator: str = "hypervolume"
     indicator_values: Mapping[str, float] = MappingProxyType({})
-    instance_indicator_values: Mapping[str, Mapping[str, float]] = MappingProxyType(
-        {}
-    )
+    instance_indicator_values: Mapping[str, Mapping[str, float]] = MappingProxyType({})
 
     @property
     def snapshot_id(self) -> str:
@@ -72,9 +70,7 @@ class RankingSnapshot:
         object.__setattr__(
             self,
             "instance_indicator_values",
-            freeze_nested(
-                self.instance_indicator_values or self.instance_hypervolumes
-            ),
+            freeze_nested(self.instance_indicator_values or self.instance_hypervolumes),
         )
         object.__setattr__(
             self,

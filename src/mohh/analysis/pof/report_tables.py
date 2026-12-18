@@ -9,12 +9,14 @@ from mohh.analysis.pof.indicators import IndicatorResult
 from mohh.analysis.pof.io import PofFile
 from mohh.analysis.pof.performance_table import (
     IndicatorRun,
-    PerformanceTable,
     global_rank_summary,
     performance_table,
     render_global_rank_json,
     render_global_rank_markdown,
     write_critical_difference_plot,
+)
+from mohh.analysis.pof.performance_table import (
+    PerformanceTable as PerformanceTable,
 )
 from mohh.analysis.pof.performance_table import (
     render_csv as render_performance_csv,
@@ -181,15 +183,12 @@ def write_global_rank_reports(
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     written: dict[str, dict[str, Path]] = {}
-    scopes = sorted(
-        {(item.candidate_id, item.configuration_id) for item in resultados}
-    )
+    scopes = sorted({(item.candidate_id, item.configuration_id) for item in resultados})
     for candidate, configuration in scopes:
         scoped = [
             item
             for item in resultados
-            if item.candidate_id == candidate
-            and item.configuration_id == configuration
+            if item.candidate_id == candidate and item.configuration_id == configuration
         ]
         suffix = ""
         if len(scopes) > 1:
@@ -214,9 +213,7 @@ def write_global_rank_reports(
                 "markdown": root / f"{stem}.md",
                 "plot": root / f"{stem}-cd.png",
             }
-            paths["json"].write_text(
-                render_global_rank_json(summary), encoding="utf-8"
-            )
+            paths["json"].write_text(render_global_rank_json(summary), encoding="utf-8")
             paths["markdown"].write_text(
                 render_global_rank_markdown(summary), encoding="utf-8"
             )

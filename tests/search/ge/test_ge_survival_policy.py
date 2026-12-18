@@ -20,8 +20,7 @@ def _individual(grammar, candidate_id: str, codon: int, fitness: float) -> Indiv
 def test_lambda_only_selects_from_offspring_and_supports_lambda_greater_than_mu():
     grammar = parse_bnf("<start> ::= cx | pmx | ox")
     parents = tuple(
-        _individual(grammar, f"parent-{index}", index, 0.0)
-        for index in range(2)
+        _individual(grammar, f"parent-{index}", index, 0.0) for index in range(2)
     )
     children = tuple(
         _individual(grammar, f"child-{index}", index + 2, float(index))

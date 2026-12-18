@@ -17,11 +17,15 @@ from pathlib import Path
 from typing import Iterable
 
 import numpy as np
+from numpy.typing import NDArray
 
 from mohh.analysis.pof.hypervolume import compute_hv, compute_hv_reference
 from mohh.analysis.pof.indicator_results import IndicatorResult
 from mohh.analysis.pof.io import PofFile, read_pof_directory
 from mohh.analysis.pof.performance_table import IndicatorRun
+from mohh.analysis.pof.report_tables import (
+    PerformanceTable as PerformanceTable,
+)
 from mohh.analysis.pof.report_tables import (
     build_performance_tables,
     write_global_rank_reports,
@@ -68,9 +72,9 @@ def validate_raw_inputs(  # noqa: C901
     expected = set(expected_repetitions)
     if len(expected) != len(expected_repetitions):
         raise ValueError("expected repetitions must be unique")
-    groups: dict[
-        tuple[ScenarioKey, str, str, str], dict[int, PofFile]
-    ] = defaultdict(dict)
+    groups: dict[tuple[ScenarioKey, str, str, str], dict[int, PofFile]] = defaultdict(
+        dict
+    )
     for pof in items:
         metadata = pof.metadata
         if metadata is None:
@@ -82,8 +86,11 @@ def validate_raw_inputs(  # noqa: C901
         if metadata.artifact_kind != "run" or metadata.selection_indicator:
             raise ValueError(f"raw benchmark accepts only run POFs: {pof.path}")
         _validate_raw_front(pof)
+        scenario = scenario_key(pof)
+        if scenario is None:
+            raise ValueError(f"raw benchmark POF lacks scenario metadata: {pof.path}")
         key = (
-            scenario_key(pof),
+            scenario,
             metadata.moea,
             metadata.candidate_id,
             metadata.configuration_id,
@@ -109,6 +116,12 @@ def validate_raw_inputs(  # noqa: C901
     return items
 
 
+def _hv_reference(record: BenchmarkRawRecord) -> NDArray[np.float64]:
+    reference = record.result.hv_reference
+    assert reference is not None
+    return reference
+
+
 def _validate_raw_front(pof: PofFile) -> None:
     """Reject duplicates or dominated points before raw indicator evaluation."""
     points = np.asarray(pof.points, dtype=np.float64)
@@ -120,8 +133,8 @@ def _validate_raw_front(pof: PofFile) -> None:
         raise ValueError(f"raw POF contains dominated points: {pof.path}")
 
 
-def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, np.ndarray]:
-    grouped: dict[ScenarioKey, list[np.ndarray]] = defaultdict(list)
+def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:
+    grouped: dict[ScenarioKey, list[NDArray[np.float64]]] = defaultdict(list)
     for pof in pofs:
         key = scenario_key(pof)
         if key is None:
@@ -139,7 +152,7 @@ def evaluate_raw(
     riesz_s: float = 2.0,
     riesz_distance: str = "euclidean",
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
-) -> tuple[list[BenchmarkRawRecord], dict[ScenarioKey, np.ndarray]]:
+) -> tuple[list[BenchmarkRawRecord], dict[ScenarioKey, NDArray[np.float64]]]:
     """Evaluate a complete raw benchmark sample without normalization."""
     items = validate_raw_inputs(pofs, expected_repetitions=expected_repetitions)
     references = _scenario_reference(items)
@@ -199,17 +212,19 @@ def select_raw_medians(
     records: Iterable[BenchmarkRawRecord],
 ) -> tuple[BenchmarkRawMedian, ...]:
     """Select one median raw run per indicator and scope."""
-    groups: dict[
-        tuple[str, str, str, ScenarioKey], list[BenchmarkRawRecord]
-    ] = defaultdict(list)
+    groups: dict[tuple[str, str, str, ScenarioKey], list[BenchmarkRawRecord]] = (
+        defaultdict(list)
+    )
     for record in records:
         metadata = record.pof.metadata
         assert metadata is not None
+        scenario = scenario_key(record.pof)
+        assert scenario is not None
         key = (
             metadata.candidate_id,
             metadata.configuration_id,
             metadata.moea,
-            scenario_key(record.pof),  # type: ignore[arg-type]
+            scenario,
         )
         groups[key].append(record)
     return tuple(
@@ -221,13 +236,13 @@ def select_raw_medians(
 
 def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
     """Convert raw records to the existing scoped table contract."""
-    grouped: dict[
-        tuple[str, int, int, str, str, str, str], list[tuple[int, float]]
-    ] = defaultdict(list)
+    grouped: dict[tuple[str, int, int, str, str, str, str], list[tuple[int, float]]] = (
+        defaultdict(list)
+    )
     for record in records:
         metadata = record.pof.metadata
         assert metadata is not None
-        key = (
+        key: tuple[str, int, int, str, str, str] = (
             metadata.mop,
             metadata.n_obj,
             metadata.population_size,
@@ -240,11 +255,11 @@ def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
             grouped[key + (indicator,)].append(
                 (repetition, float(record.result.indicator_values[indicator]))
             )
-    by_cell: dict[
-        tuple[str, int, int, str, str, str, str], list[float]
-    ] = defaultdict(list)
-    for key, values in grouped.items():
-        by_cell[key] = [value for _, value in sorted(values)]
+    by_cell: dict[tuple[str, int, int, str, str, str, str], list[float]] = defaultdict(
+        list
+    )
+    for grouped_key, values in grouped.items():
+        by_cell[grouped_key] = [value for _, value in sorted(values)]
     return [
         IndicatorRun(
             mop=mop,
@@ -313,7 +328,7 @@ def write_raw_values(
                         metadata.run_id,
                         str(record.pof.path),
                         record.result.indicator_values[indicator],
-                        json.dumps(record.result.hv_reference.tolist()),
+                        json.dumps(_hv_reference(record).tolist()),
                         record.result.riesz_s,
                         record.result.riesz_distance,
                         False,
@@ -359,7 +374,7 @@ def write_raw_values(
                     str(record.pof.path),
                     record.result.indicator_values["HV"],
                     record.result.indicator_values["Riesz"],
-                    json.dumps(record.result.hv_reference.tolist()),
+                    json.dumps(_hv_reference(record).tolist()),
                     record.result.riesz_s,
                     record.result.riesz_distance,
                     False,
@@ -370,7 +385,7 @@ def write_raw_values(
 
 
 def write_raw_references(
-    references: dict[ScenarioKey, np.ndarray], directory: str | Path
+    references: dict[ScenarioKey, NDArray[np.float64]], directory: str | Path
 ) -> Path:
     """Write common scenario HV references as JSON."""
     root = Path(directory)
@@ -401,7 +416,7 @@ def build_raw_performance_tables(
     *,
     candidate_id: str,
     configuration_id: str,
-):
+) -> dict[str, PerformanceTable]:
     """Build tables for exactly one candidate/configuration scope."""
     scoped = [
         record
@@ -434,9 +449,13 @@ def write_raw_medians(
         metadata = median.pof.metadata
         if metadata is None:
             raise ValueError("median source lacks metadata")
-        output = root / median.indicator / (
-            f"median-{metadata.mop}-{metadata.moea}-{metadata.candidate_id}-"
-            f"{metadata.configuration_id}-{median.repetition}.pof"
+        output = (
+            root
+            / median.indicator
+            / (
+                f"median-{metadata.mop}-{metadata.moea}-{metadata.candidate_id}-"
+                f"{metadata.configuration_id}-{median.repetition}.pof"
+            )
         )
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(
@@ -545,7 +564,7 @@ def write_raw_figures(  # noqa: C901
 
     scatter3d = [item for item in median_items if item.pof.n_obj >= 3]
     if scatter3d:
-        from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+        from mpl_toolkits.mplot3d import Axes3D  # type: ignore[import-untyped]  # noqa: F401
 
         output = root / "scatter-3d.png"
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -580,9 +599,7 @@ def write_raw_figures(  # noqa: C901
     means = _raw_means_by_moea_scenario(materialized)
     for indicator in INDICATORS:
         indicator_means = {
-            key: value[indicator]
-            for key, value in means.items()
-            if indicator in value
+            key: value[indicator] for key, value in means.items() if indicator in value
         }
         if not indicator_means:
             continue
@@ -599,15 +616,13 @@ def write_raw_figures(  # noqa: C901
     return paths
 
 
-def _moea_colors(medians: Iterable[BenchmarkRawMedian]) -> dict[str, object]:
+def _moea_colors(
+    medians: Iterable[BenchmarkRawMedian],
+) -> dict[str, tuple[float, float, float, float]]:
     import matplotlib.pyplot as plt
 
     names = sorted(
-        {
-            item.pof.metadata.moea
-            for item in medians
-            if item.pof.metadata is not None
-        }
+        {item.pof.metadata.moea for item in medians if item.pof.metadata is not None}
     )
     palette = plt.get_cmap("tab10")
     return {name: palette(index % 10) for index, name in enumerate(names)}
@@ -750,6 +765,7 @@ def _write_raw_parallel(
     medians: Iterable[BenchmarkRawMedian], root: Path
 ) -> Path | None:
     import matplotlib.pyplot as plt
+    from matplotlib.lines import Line2D
 
     items = list(medians)
     if not items:
@@ -772,8 +788,7 @@ def _write_raw_parallel(
     axis.set_title("Raw median POFs in parallel coordinates")
     axis.set_ylabel("Raw objective value")
     handles = [
-        plt.Line2D([], [], color=colors[name], label=name)
-        for name in sorted(colors)
+        Line2D([], [], color=colors[name], label=name) for name in sorted(colors)
     ]
     axis.legend(handles=handles, fontsize="small")
     axis.grid(alpha=0.25)
@@ -785,7 +800,7 @@ def _write_raw_parallel(
 
 def write_raw_report(
     records: Iterable[BenchmarkRawRecord],
-    references: dict[ScenarioKey, np.ndarray],
+    references: dict[ScenarioKey, NDArray[np.float64]],
     directory: str | Path,
     *,
     candidate_id: str,

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from mohh.core.arrays import array_from_mapping, array_to_mapping
 from mohh.core.identity import config_id, is_sha256
@@ -53,14 +54,18 @@ class PersistentEvaluationCache:
         self,
         config: EvaluationCacheConfig,
         context: EvaluationContext,
-        instances: dict[str, object],
+        instances: Mapping[str, object],
         runner: object,
     ) -> None:
         # Ad-hoc test/custom runners do not expose a stable MOEA identity.  Do
         # not let them share a persistent result accidentally.
-        self.enabled = config.enabled and hasattr(runner, "_config") and all(
-            _is_sha256(getattr(problem, "content_sha256", None))
-            for problem in instances.values()
+        self.enabled = (
+            config.enabled
+            and hasattr(runner, "_config")
+            and all(
+                _is_sha256(getattr(problem, "content_sha256", None))
+                for problem in instances.values()
+            )
         )
         self.directory = Path(config.directory)
         self._context = context
@@ -122,7 +127,7 @@ class PersistentEvaluationCache:
 
 
 def _evaluation_identity(
-    context: EvaluationContext, instances: dict[str, object], runner: object
+    context: EvaluationContext, instances: Mapping[str, object], runner: object
 ) -> dict[str, Any]:
     config = getattr(runner, "_config", None)
     return {
@@ -163,11 +168,11 @@ def _json_value(value: Any) -> Any:
     return value
 
 
-def _array_to_mapping(array: np.ndarray) -> dict[str, Any]:
+def _array_to_mapping(array: NDArray[Any]) -> dict[str, Any]:
     return array_to_mapping(array)
 
 
-def _array_from_mapping(value: dict[str, Any]) -> np.ndarray:
+def _array_from_mapping(value: dict[str, Any]) -> NDArray[np.float64]:
     return array_from_mapping(value)
 
 

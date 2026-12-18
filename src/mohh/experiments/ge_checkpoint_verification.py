@@ -31,7 +31,10 @@ def verify_checkpoint(
     pair = (schema, protocol)
     current_pair = ("ge-checkpoint-14", "ge-search-7")
     legacy = pair in LEGACY_CHECKPOINTS
-    if legacy and config.get("search", {}).get("variation_profile", "modern") != "modern":
+    if (
+        legacy
+        and config.get("search", {}).get("variation_profile", "modern") != "modern"
+    ):
         return False
     if pair != current_pair and not legacy:
         return False
@@ -41,7 +44,11 @@ def verify_checkpoint(
         checkpoint_path,
         expected_identity=identity,
         **(
-            {"legacy_variation_profile": config["search"].get("variation_profile", "modern")}
+            {
+                "legacy_variation_profile": config["search"].get(
+                    "variation_profile", "modern"
+                )
+            }
             if legacy
             else {}
         ),

@@ -55,6 +55,14 @@ def _verified_legacy_checkpoint(
     return True
 
 
+def _consistent_legacy_profile(search: object, profile: str) -> bool:
+    return (
+        profile == "modern"
+        and isinstance(search, dict)
+        and search.get("variation_profile", profile) == profile
+    )
+
+
 def _migrate_legacy_configuration(
     directory: Path, document: dict[str, Any]
 ) -> dict[str, Any] | None:
@@ -91,13 +99,9 @@ def _migrate_legacy_configuration(
             if isinstance(search, dict)
             else "modern"
         )
-        if legacy_profile != "modern":
+        if not _consistent_legacy_profile(search, legacy_profile):
             return None
-        if (
-            not isinstance(search, dict)
-            or search.get("variation_profile", legacy_profile) != legacy_profile
-        ):
-            return None
+        assert isinstance(search, dict)
         # ``from_resolved`` uses the current default to parse the document,
         # but the verifier must expose the historical profile to checkpoint
         # validation.  New runs always persist the profile explicitly.

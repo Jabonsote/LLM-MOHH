@@ -45,8 +45,7 @@ def load_interrupted_run(source: Path) -> InterruptedRun:
     # integrity, but a resumed run uses the current explicit GE profile.
     if (
         snapshot.search_config is not None
-        and snapshot.search_config.variation_profile
-        != config.search.variation_profile
+        and snapshot.search_config.variation_profile != config.search.variation_profile
     ):
         snapshot = replace(snapshot, search_config=config.search)
     if snapshot.generation >= config.search.generations:

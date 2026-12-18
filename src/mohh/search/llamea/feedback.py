@@ -20,8 +20,11 @@ class FeedbackArtifact:
     repair_cause_type: str | None = None
     history: tuple[str, ...] = ()
     last_error: str | None = None
+    incumbent_id: str | None = None
+    proposal_id: str | None = None
+    accepted: bool | None = None
 
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> None:  # noqa: C901 - validates one immutable artifact
         if self.policy not in ("disabled", "ranking"):
             raise ValueError("unsupported feedback policy")
         if self.context_id is not None and (
@@ -44,6 +47,12 @@ class FeedbackArtifact:
             raise ValueError("feedback reason requires a nonempty disabled artifact")
         _validate_repair_context(self.repair_stage, self.repair_cause_type)
         _validate_prompt_history(self.history, self.last_error)
+        for name in ("incumbent_id", "proposal_id"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise ValueError(f"feedback {name} must be nonempty when present")
+        if self.accepted is not None and type(self.accepted) is not bool:
+            raise ValueError("feedback accepted must be a boolean when present")
         if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(

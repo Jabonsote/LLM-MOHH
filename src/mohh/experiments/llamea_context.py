@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
@@ -108,7 +109,7 @@ def build_permutation_evaluator(
     context: EvaluationContext,
     runner: ConfiguredMoeaRunner,
     sandbox: SandboxExecutor,
-    progress_path: str | None = None,
+    progress_path: str | Path | None = None,
 ) -> PermutationCohortEvaluator[PermutationSourceArtifact]:
     """Compose the source parser and shared evaluator for permutation operators."""
     from mohh.search.llamea.evaluation import permutation_cohort_evaluator

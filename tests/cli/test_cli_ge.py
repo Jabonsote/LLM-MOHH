@@ -212,7 +212,9 @@ def test_ge_verifier_rejects_modified_representative_operator_artifact(
         "operator_artifact_id"
     ]
     generation = document["result"]["generations"]
-    (output / "operators" / f"generation-{generation:04d}" / f"{artifact_id}.json").write_text("{}", encoding="utf-8")
+    (
+        output / "operators" / f"generation-{generation:04d}" / f"{artifact_id}.json"
+    ).write_text("{}", encoding="utf-8")
 
     assert not verify_run(output)
 
@@ -223,7 +225,9 @@ def test_ge_verifier_rejects_unindexed_operator_artifacts(tmp_path, capsys):
     output = _create_run(tmp_path, capsys)
     document = json.loads((output / "run.json").read_text(encoding="utf-8"))
     generation = document["result"]["generations"]
-    (output / "operators" / f"generation-{generation:04d}" / "unindexed.json").write_text("{}", encoding="utf-8")
+    (
+        output / "operators" / f"generation-{generation:04d}" / "unindexed.json"
+    ).write_text("{}", encoding="utf-8")
 
     assert not verify_run(output)
 

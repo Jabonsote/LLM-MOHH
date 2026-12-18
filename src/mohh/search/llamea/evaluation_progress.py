@@ -17,7 +17,7 @@ from mohh.core.storage import replace_text
 try:
     import fcntl
 except ImportError:  # pragma: no cover - Windows has no fcntl
-    fcntl = None
+    fcntl = None  # type: ignore[assignment]
 
 
 def record_progress_event(
@@ -126,7 +126,9 @@ def progress_snapshot(events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         "failed": sum(item["status"] == "failed" for item in ordered_cells),
         "cached": sum(item["status"] == "cached" for item in ordered_cells),
         "attempts": sum(item["attempts"] for item in ordered_cells),
-        "objective_evaluations": sum(item["objective_evaluations"] for item in ordered_cells),
+        "objective_evaluations": sum(
+            item["objective_evaluations"] for item in ordered_cells
+        ),
     }
     return {
         "schema": "llamea-evaluation-progress-snapshot-1",
@@ -137,7 +139,9 @@ def progress_snapshot(events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def write_progress_snapshot(events_path: str | Path, snapshot_path: str | Path | None = None) -> Path:
+def write_progress_snapshot(
+    events_path: str | Path, snapshot_path: str | Path | None = None
+) -> Path:
     """Materialize the matrix next to the event log using an atomic replace."""
     source = Path(events_path)
     target = Path(snapshot_path) if snapshot_path else source.with_suffix(".json")
@@ -151,9 +155,7 @@ def _snapshot_path(events_path: Path) -> Path:
     return events_path.with_suffix(".json")
 
 
-def _update_snapshot_incrementally(
-    events_path: Path, event: Mapping[str, Any]
-) -> None:
+def _update_snapshot_incrementally(events_path: Path, event: Mapping[str, Any]) -> None:
     """Update the derived matrix without replaying the complete event log.
 
     The event file descriptor is locked by the caller, so the append and this

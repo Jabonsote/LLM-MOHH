@@ -1,11 +1,11 @@
 """Minimal local publication of a new immutable text artifact."""
 
+import json
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
-
-import json
 
 
 def write_new_text(path: Path, content: str) -> None:
@@ -60,7 +60,7 @@ def replace_text(path: Path, content: str) -> None:
     replace_bytes(path, content.encode("utf-8"))
 
 
-def write_status_line(path: Path, fields: dict[str, object]) -> None:
+def write_status_line(path: Path, fields: Mapping[str, object]) -> None:
     """Publish one compact, whitespace-safe monitoring status line."""
     values = []
     for key, value in fields.items():

@@ -216,9 +216,7 @@ def rank_runs(
     Returns tuples ``(mop, m, N, indicador, moea, media, rank, candidate,
     configuration)``. The first seven fields preserve the legacy tuple layout.
     """
-    groups: dict[
-        tuple[str, int, int, str, str, str], list[tuple[str, float]]
-    ] = {}
+    groups: dict[tuple[str, int, int, str, str, str], list[tuple[str, float]]] = {}
     for item in resultados:
         key = (
             item.mop,
@@ -261,9 +259,7 @@ def significance(
     """
     from scipy.stats import mannwhitneyu  # type: ignore[import-untyped]
 
-    groups: dict[
-        tuple[str, int, int, str, str, str], dict[str, list[float]]
-    ] = {}
+    groups: dict[tuple[str, int, int, str, str, str], dict[str, list[float]]] = {}
     for item in resultados:
         key = (
             item.mop,
@@ -493,9 +489,7 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
                 if scoped:
                     prefix += " & &"
             cells = "".join(_cell_latex(row.cells.get(moea)) for moea in table.moeas)
-            lines.append(
-                f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}"
-            )
+            lines.append(f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}")
         lines.append("\\hline")
         lines.append("\\hline")
     lines += [
@@ -601,9 +595,7 @@ def global_rank_summary(
     subset = indicator_runs(resultados, ind_id)
     if not subset:
         raise ValueError(f"no runs recorded for indicator '{ind_id}'")
-    scopes = {
-        (item.candidate_id, item.configuration_id) for item in subset
-    }
+    scopes = {(item.candidate_id, item.configuration_id) for item in subset}
     if candidate_id is None and configuration_id is None:
         if len(scopes) != 1:
             raise ValueError(
@@ -612,9 +604,7 @@ def global_rank_summary(
         candidate_id, configuration_id = next(iter(scopes))
     else:
         candidate_id = "" if candidate_id is None else candidate_id
-        configuration_id = (
-            "default" if configuration_id is None else configuration_id
-        )
+        configuration_id = "default" if configuration_id is None else configuration_id
     subset = [
         item
         for item in subset
@@ -655,9 +645,7 @@ def global_rank_summary(
         for moea in available:
             rank_matrix[moea].append(ranks[moea])
 
-    average_ranks = {
-        moea: float(mean(ranks)) for moea, ranks in rank_matrix.items()
-    }
+    average_ranks = {moea: float(mean(ranks)) for moea, ranks in rank_matrix.items()}
     from scipy.stats import friedmanchisquare, studentized_range
 
     moea_count = len(available)
@@ -670,12 +658,9 @@ def global_rank_summary(
         # the rank matrix and Nemenyi comparison remain meaningful for two.
         statistic, p_value = math.nan, math.nan
     scenario_count = len(scenarios)
-    critical_quantile = float(
-        studentized_range.ppf(1.0 - alpha, moea_count, math.inf)
-    )
+    critical_quantile = float(studentized_range.ppf(1.0 - alpha, moea_count, math.inf))
     critical_difference = critical_quantile * math.sqrt(
-        moea_count * (moea_count + 1)
-        / (NEMENYI_VARIANCE_FACTOR * scenario_count)
+        moea_count * (moea_count + 1) / (NEMENYI_VARIANCE_FACTOR * scenario_count)
     )
     nemenyi = tuple(
         RankComparison(
@@ -727,8 +712,7 @@ def render_global_rank_markdown(summary: GlobalRankSummary) -> str:
         "|---|---:|",
     ]
     lines.extend(
-        f"| {moea} | {summary.average_ranks[moea]:.6f} |"
-        for moea in summary.moeas
+        f"| {moea} | {summary.average_ranks[moea]:.6f} |" for moea in summary.moeas
     )
     lines.extend(
         ("", "| Pair | Absolute difference | Significant |", "|---|---:|:---:|")

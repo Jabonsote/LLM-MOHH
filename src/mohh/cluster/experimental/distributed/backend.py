@@ -58,7 +58,7 @@ def build_tasks(
     moea: ComponentConfig,
 ) -> tuple[MoeaTask, ...]:
     """One task per (candidate, instance) with the local path's exact inputs."""
-    tasks = []
+    tasks: list[MoeaTask] = []
     for item in population:
         phenotype = item.mapping.phenotype
         if phenotype is None:
@@ -66,12 +66,17 @@ def build_tasks(
         for instance_id in context.instance_ids:
             if instance_id not in instances:
                 raise ValueError(f"missing problem for instance {instance_id!r}")
-            tasks.append(MoeaTask(
-                task_identity(len(tasks), item.candidate_id, instance_id),
-                item.candidate_id, instance_id, phenotype,
-                context.seed_for_instance(instance_id), moea.name,
-                dict(moea.parameters or {}),
-            ))
+            tasks.append(
+                MoeaTask(
+                    task_identity(len(tasks), item.candidate_id, instance_id),
+                    item.candidate_id,
+                    instance_id,
+                    phenotype,
+                    context.seed_for_instance(instance_id),
+                    moea.name,
+                    dict(moea.parameters or {}),
+                )
+            )
     return tuple(tasks)
 
 

@@ -407,8 +407,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 outcomes = parallel_map(
                     _evaluate_instance_task,
                     tuple(
-                        (subject, instance_id, spec)
-                        for subject, instance_id in tasks
+                        (subject, instance_id, spec) for subject, instance_id in tasks
                     ),
                     workers=self._workers,
                     threads=False,
@@ -445,7 +444,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             for subject in pending
         )
 
-    def _distributed_map(
+    def _distributed_map(  # noqa: C901
         self, pending: tuple[EvaluationSubject[Candidate], ...]
     ) -> tuple[EvaluationResult, ...] | None:
         """Shard one LLaMEA cohort by instance, keeping one search owner."""
@@ -473,26 +472,31 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             if isinstance(configured_policy, SandboxPolicy):
                 policy = configured_policy
                 break
-        tasks = []
+        tasks: list[dict[str, Any]] = []
         for subject in pending:
-            artifact = subject.candidate.to_payload()
+            candidate = subject.candidate
+            if not isinstance(candidate, PermutationSourceArtifact):
+                raise TypeError("candidate must be a source artifact")
+            artifact = candidate.to_payload()
             for instance_id in self._context.instance_ids:
-                tasks.append({
-                    "candidate_id": subject.candidate_id,
-                    "artifact": artifact,
-                    "instance_id": instance_id,
-                    "problem": problem_payload(self._instances[instance_id]),
-                    "seed": self._context.seed_for_instance(instance_id),
-                    "moea_name": spec.name,
-                    "moea_parameters": spec.parameters,
-                    "moea_registry": spec.registry,
-                    "sandbox_policy": policy,
-                    "progress_path": self._progress_path,
-                })
+                tasks.append(
+                    {
+                        "candidate_id": subject.candidate_id,
+                        "artifact": artifact,
+                        "instance_id": instance_id,
+                        "problem": problem_payload(self._instances[instance_id]),
+                        "seed": self._context.seed_for_instance(instance_id),
+                        "moea_name": spec.name,
+                        "moea_parameters": spec.parameters,
+                        "moea_registry": spec.registry,
+                        "sandbox_policy": policy,
+                        "progress_path": self._progress_path,
+                    }
+                )
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
         create(queue, tasks)
         try:
-            outcomes = wait(queue, len(tasks))
+            outcomes: list[tuple[str, str, MoeaResult]] = wait(queue, len(tasks))
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             raise LLaMEAEvaluationError(
                 tuple(item.candidate_id for item in pending),
@@ -578,7 +582,6 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     def ranking_snapshot(self) -> RankingSnapshot | None:
         """Expose the last published active-cohort ranking."""
         return self._ranking_snapshot
-
 
     @property
     def objective_evaluations(self) -> int:
@@ -677,7 +680,8 @@ def _assemble_instance_results(
             raise ValueError(f"invalid distributed MOEA result for {instance_id!r}")
         fronts[instance_id] = result.front
         details[instance_id] = CandidateInstanceResult(
-            result.solutions, len(result.solutions),
+            result.solutions,
+            len(result.solutions),
             len(np.unique(result.solutions, axis=0)),
             len(np.unique(result.front, axis=0)),
         )
@@ -690,6 +694,10 @@ def _assemble_instance_results(
             )
         evaluations += result.evaluations
     return EvaluationResult(
-        candidate_id, context, fronts, evaluations,
-        instance_results=details, initial_populations=initial,
+        candidate_id,
+        context,
+        fronts,
+        evaluations,
+        instance_results=details,
+        initial_populations=initial,
     )

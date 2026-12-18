@@ -131,7 +131,12 @@ class HistoricalPermutationEvaluator:
         complete historical ranking without changing the active evolutionary
         cohort or the fitness values used by replacement.
         """
-        candidate_ids = tuple(self._caches.genomes)
+        return self.rank_candidates(tuple(self._caches.genomes))
+
+    def rank_candidates(self, candidate_ids: tuple[str, ...]) -> RankingSnapshot:
+        """Re-rank cached fronts for a frozen finalist set without reevaluation."""
+        if not candidate_ids:
+            raise ValueError("finalist candidate IDs must be nonempty")
         return rank_active_cohort(self._ledger, self._caches.genomes, candidate_ids)
 
     @property

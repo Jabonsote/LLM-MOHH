@@ -8,8 +8,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from mohh.experiments.artifacts import ARTIFACT_CATEGORIES
 from mohh.core.storage import replace_text
+from mohh.experiments.artifacts import ARTIFACT_CATEGORIES
 
 MISSING = "-"
 
@@ -20,7 +20,11 @@ def write_human_progress(
     """Publish a compact multi-line view without changing machine status."""
     if kind not in {"ge", "llm"}:
         raise ValueError("unsupported progress view")
-    get = lambda key, default=MISSING: str(fields.get(key, default)).replace("_", " ")
+
+    def get(key: str, default: object = MISSING) -> str:
+        return str(fields.get(key, default)).replace("_", " ")
+
+    lines: tuple[str, ...]
     if kind == "ge":
         lines = (
             "MOHH | GE SEARCH",
@@ -31,11 +35,14 @@ def write_human_progress(
             f"best         : {get('best_id')}",
             f"best score   : {get('best_score')}   rank {get('best_rank')}",
             f"indicator     : {get('ranking_indicator')}",
-            f"evaluations  : {get('evaluations')}",
+            f"eval progress: {get('evaluation_progress')}",
             f"cohort       : {get('cohort_size')} candidates",
-            f"HV zeros     : {get('hv_zero_count')}",
-            f"reference    : {get('reference_multiplier')} x nadir ({get('reference_source')})",
-            f"operator     : {get('best_operator_sha256')}",
+            f"HV zeros     : {get('hv_zero_summary')}",
+            f"degenerate   : {get('degenerate_summary')}",
+            f"ranking scope: {get('ranking_scope')}",
+            f"reference    : {get('reference_multiplier')} x nadir "
+            f"({get('reference_source')})",
+            f"best phenotype: {get('best_phenotype')}",
         )
     else:
         lines = (
@@ -46,10 +53,14 @@ def write_human_progress(
             f"operator     : {get('operator_id')}",
             f"family       : {get('operator_family')}",
             f"accepted     : {get('accepted')}",
-            f"incumbent    : {get('incumbent')}  score {get('incumbent_score')}  rank {get('incumbent_rank')}",
-            f"proposal     : score {get('proposal_score')}  rank {get('proposal_rank')}",
+            f"incumbent    : {get('incumbent')}  score {get('incumbent_score')}  "
+            f"rank {get('incumbent_rank')}",
+            f"proposal     : score {get('proposal_score')}  "
+            f"rank {get('proposal_rank')}",
+            f"delta        : {get('ranking_delta')} ({get('ranking_direction')})",
+            f"ranking scope: {get('ranking_scope')}",
             f"indicator     : {get('indicator')}",
-            f"evaluations  : {get('objective_evaluations')}",
+            f"eval progress: {get('operator_progress')}",
             f"failures     : {get('generation_failures')} ({get('failure_counts')})",
             f"LLM attempts : {get('llm_attempts')}",
             f"operator file: {get('operator_file')}",

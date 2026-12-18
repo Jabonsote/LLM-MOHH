@@ -15,11 +15,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mohh.configuration.models import ComponentConfig
-from mohh.evaluation import EvaluationContext
-from mohh.experiments.moea_runner import build_configured_moea_runner
-from mohh.grammar import map_genome, parse_bnf
-from mohh.problems.mqap import MQAP
 from mohh.cluster.experimental.distributed import (
     MoeaTask,
     QueueDir,
@@ -32,6 +27,11 @@ from mohh.cluster.experimental.distributed import (
     task_from_payload,
     write_json,
 )
+from mohh.configuration.models import ComponentConfig
+from mohh.evaluation import EvaluationContext
+from mohh.experiments.moea_runner import build_configured_moea_runner
+from mohh.grammar import map_genome, parse_bnf
+from mohh.problems.mqap import MQAP
 from mohh.search.ge import Individual
 from mohh.search.ge._evaluator_candidates import pending_results
 
@@ -110,7 +110,9 @@ def test_two_workers_share_one_queue_and_preserve_order(tmp_path: Path) -> None:
 
     assert first + second == len(tasks)
     assert first == len(tasks) and second == 0
-    _assert_same_results(collect_results(queue.root, _population(), _context()), _local())
+    _assert_same_results(
+        collect_results(queue.root, _population(), _context()), _local()
+    )
 
 
 def test_two_real_worker_processes_do_not_duplicate_results(tmp_path: Path) -> None:
@@ -246,7 +248,9 @@ def test_assemble_result_rejects_a_failed_instance() -> None:
     context = _context()
     results = _local()
     failed = replace(
-        _instance_result(results[0]), seed=context.seed_for_instance("a"), status="failed"
+        _instance_result(results[0]),
+        seed=context.seed_for_instance("a"),
+        status="failed",
     )
     parts = [("a", failed), ("b", _instance_result(results[0]))]
 
@@ -258,9 +262,7 @@ def _instance_result(result):
     from mohh.cluster.experimental.distributed import result_from_payload
 
     task = build_tasks(_population(), _instances(), _context(), MOEA)[0]
-    queue_payload = task.result_payload(
-        _local_moea_result(task)
-    )
+    queue_payload = task.result_payload(_local_moea_result(task))
     return result_from_payload(task, json.loads(json.dumps(queue_payload)))
 
 

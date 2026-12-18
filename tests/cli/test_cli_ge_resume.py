@@ -4,12 +4,12 @@ import hashlib
 import json
 
 import pytest
-from tests.cli.test_cli_ge import _configuration, _latest_checkpoint
 
 from mohh.cli.main import main
 from mohh.core.identity import config_id
 from mohh.experiments.ge_verification import verify_run
 from mohh.infrastructure.checkpoints.codec import digest, encode
+from tests.cli.test_cli_ge import _configuration, _latest_checkpoint
 
 
 def _interrupt_after_checkpoint(monkeypatch, checkpoint_generation=1):

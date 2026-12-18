@@ -184,16 +184,13 @@ class LLaMEACheckpointWriter:
         self._summarized: set[int] = set()
         self._costs = CostTracker(run.directory)
         self._last_completed = -1
+        self._last_incumbent_id: str | None = None
         self._evaluator = evaluator
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
         persist_state_sources(self._run, state)
-        write_progress_status(
-            self._run,
-            state,
-            target_iterations=self._target_iterations,
-            ranking_snapshot=getattr(self._evaluator, "ranking_snapshot", None),
-        )
+        extra_fields: dict[str, object] = {}
+        previous_incumbent_id = self._last_incumbent_id
         refresh = getattr(self._evaluator, "refresh_progress_snapshot", None)
         if callable(refresh):
             refresh()
@@ -234,19 +231,22 @@ class LLaMEACheckpointWriter:
                 ),
             )
             self._costs.write_summary()
-            phase = (
-                "completed"
-                if completed >= self._target_iterations
-                else "running"
+            extra_fields.update(
+                {
+                    "llm_attempts": len(attempts),
+                    "objective_evaluations": objective_evaluations,
+                    "incumbent": state.incumbent_id,
+                }
             )
-            self._costs.write_status(
-                completed,
-                target=self._target_iterations,
-                phase=phase,
-                llm_attempts=len(attempts),
-                objective_evaluations=objective_evaluations,
-                incumbent=state.incumbent_id,
-            )
+        write_progress_status(
+            self._run,
+            state,
+            target_iterations=self._target_iterations,
+            ranking_snapshot=getattr(self._evaluator, "ranking_snapshot", None),
+            previous_incumbent_id=previous_incumbent_id,
+            extra_fields=extra_fields,
+        )
+        self._last_incumbent_id = state.incumbent_id
         self._run.publish_status(
             "running",
             {

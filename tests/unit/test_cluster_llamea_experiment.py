@@ -75,7 +75,7 @@ def test_prompt_history_rendering_and_last_error() -> None:
     )
     prompt = render_with_feedback(lambda _: "BASE", None, artifact)
     assert "Recent attempts" in prompt
-    assert "cycle score=1.5 rejected" in prompt
+    assert "cycle mean_rank=1.5 rejected" in prompt
     assert "Last error: iter 1: validation BadSource" in prompt
 
 
@@ -86,14 +86,14 @@ def test_configured_ranking_renderer_includes_history() -> None:
         "ranking",
         "ctx",
         {"llamea:initial": 1.0},
-        history=("iter 1: cycle score=1.5 rejected",),
+        history=("iter 1: cycle mean_rank=1.5 rejected",),
         last_error="iter 1: validation BadSource",
     )
     prompt = render_ranking_feedback(None, artifact, template="compact")
     assert "Recent attempts" in prompt
-    assert "cycle score=1.5 rejected" in prompt
+    assert "cycle mean_rank=1.5 rejected" in prompt
     assert "Last error:" in prompt
-    assert "Ranking feedback" in prompt
+    assert "Reminder:" in prompt
 
 
 def test_ranking_feedback_explains_incumbent_proposal_mean_rank() -> None:
@@ -106,13 +106,16 @@ def test_ranking_feedback_explains_incumbent_proposal_mean_rank() -> None:
             "ranking",
             "ctx",
             {"llamea:initial": 1.24, "llamea:proposal:1": 1.58},
+            incumbent_id="llamea:initial",
+            proposal_id="llamea:proposal:1",
+            accepted=False,
         ),
     )
 
     assert "incumbent_mean_rank=1.24 proposal_mean_rank=1.58 delta=+0.34" in prompt
-    assert "proposal is worse" in prompt
-    assert "Ranking scope: current_cohort_only" in prompt
-    assert "accepted=unknown" in prompt
+    assert "direction=proposal_worse" in prompt
+    assert "scope=previous_evaluated_cohort_only" in prompt
+    assert "accepted=false" in prompt
     assert "direction=proposal_worse" in prompt
     assert "best_score_so_far" not in prompt
     assert "proposal_beats_best_so_far" not in prompt

@@ -18,7 +18,8 @@ def main() -> int:
     args.root.mkdir(parents=True, exist_ok=True)
     while not (args.root / "STOP").exists():
         queues = sorted(
-            path for path in args.root.iterdir()
+            path
+            for path in args.root.iterdir()
             if (
                 path.is_dir()
                 and (path / "READY").exists()
@@ -29,9 +30,7 @@ def main() -> int:
             time.sleep(0.5)
             continue
         for queue in queues:
-            failed_before = {
-                path.name for path in (queue / "failed").glob("*.pkl")
-            }
+            failed_before = {path.name for path in (queue / "failed").glob("*.pkl")}
             try:
                 consume(queue, evaluate_task)
             except Exception as error:  # visible in the Slurm error log

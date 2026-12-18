@@ -79,16 +79,18 @@ def _artifacts_from_result(
     records = result.get("operator_artifacts")
     representatives = result.get("representatives")
     population = result.get("population")
+    historical_population = result.get("historical_population", [])
     if (
         not isinstance(records, dict)
         or set(records) != set(_REPRESENTATIVES)
         or not isinstance(representatives, dict)
         or not isinstance(population, list)
+        or not isinstance(historical_population, list)
     ):
         raise ValueError("GE result is missing representative operator identities")
     candidates = {
         item.get("candidate_id"): item
-        for item in population
+        for item in (*population, *historical_population)
         if isinstance(item, dict) and isinstance(item.get("candidate_id"), str)
     }
     artifacts = {}

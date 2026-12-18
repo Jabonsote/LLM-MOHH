@@ -1,9 +1,10 @@
 """Contract tests for isolated LLM-authored permutation crossovers."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import pytest
-from concurrent.futures import ThreadPoolExecutor
-import time
 
 from mohh.infrastructure import (
     BubblewrapSandbox,
@@ -31,9 +32,7 @@ class StubSession:
 
     def execute(self, payload: str) -> SandboxResult:
         self.requests.append(payload)
-        return SandboxResult(
-            b"__MOHH_OPERATOR_RESULT__[[[1, 0], [0, 1]]]\n", b"", 0
-        )
+        return SandboxResult(b"__MOHH_OPERATOR_RESULT__[[[1, 0], [0, 1]]]\n", b"", 0)
 
     def close(self) -> None:
         self.closed = True
@@ -125,9 +124,7 @@ def test_sandboxed_crossover_serializes_shared_session_transactions():
     pair = (np.asarray([0, 1]), np.asarray([1, 0]))
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(
-            pool.map(
-                lambda _: crossover(*pair, np.random.default_rng(1)), range(16)
-            )
+            pool.map(lambda _: crossover(*pair, np.random.default_rng(1)), range(16))
         )
     assert len(results) == 16
     assert sandbox.session.max_active == 1

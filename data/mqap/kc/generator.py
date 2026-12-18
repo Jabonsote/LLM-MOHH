@@ -27,6 +27,7 @@ del problema, parámetros del generador, fuente) + `<stem>.data.json` (datos:
 contenedor `matrices`, ver `instances/build/instance.py`). Véase
 `write_instance_json`.
 """
+
 from __future__ import annotations
 
 import math
@@ -34,6 +35,8 @@ from pathlib import Path
 
 from instances.build.instance import (
     build_data_doc as _build_data_doc,
+)
+from instances.build.instance import (
     build_manifest as _build_manifest,
 )
 
@@ -68,7 +71,7 @@ def _correl_val(v: float, c: float) -> float:
     if c == 0.0:
         return _ran0()
     p = 0.5
-    base = 1.0 - c ** p
+    base = 1.0 - c**p
     while True:
         q = _ran0()
         w = math.exp(-((q - v) ** 2) / (2.0 * base * base)) / base * 2.506
@@ -117,20 +120,22 @@ def make_qap_uni(n=30, k=2, corr=0.0, max_flow=100, max_dist=100, seed=23453464)
                         fk = 1 + int(max_flow * (1.0 - _correl_val(r1, -corr)))
                     B[kk][i][j] = B[kk][j][i] = fk
 
-    header = (f"facilities = {n} objectives = {k} max_distances = {max_dist} "
-              f"max flows = {max_flow} correlation = {corr:.6f} seed = {seed}")
+    header = (
+        f"facilities = {n} objectives = {k} max_distances = {max_dist} "
+        f"max flows = {max_flow} correlation = {corr:.6f} seed = {seed}"
+    )
     lines = [header]
     lines += _fmt_rows(A)
     for b in B:
         lines.append("")
         lines += _fmt_rows(b)
     text = "\n".join(lines) + "\n"
-    return {"n": n, "k": k, "corr": corr, "seed": seed, "A": A, "B": B,
-            "text": text}
+    return {"n": n, "k": k, "corr": corr, "seed": seed, "A": A, "B": B, "text": text}
 
 
-def make_qap_rl(n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1,
-                m0=100, seed=23453464):
+def make_qap_rl(
+    n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1, m0=100, seed=23453464
+):
     """Port de `makeQAPrl.cc`: distancias euclídeas + flujos log-uniformes.
 
     Coordenadas = clusters de puntos (Taillard'95) con radios M/m y K puntos;
@@ -160,8 +165,12 @@ def make_qap_rl(n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1,
                 break
             theta = _ran0() * 2.0 * math.pi
             r = int(_ran0() * m0)
-            pos.append((int(R * math.cos(theta_c) + r * math.cos(theta)),
-                        int(R * math.sin(theta_c) + r * math.sin(theta))))
+            pos.append(
+                (
+                    int(R * math.cos(theta_c) + r * math.cos(theta)),
+                    int(R * math.sin(theta_c) + r * math.sin(theta)),
+                )
+            )
             num += 1
 
     A = [[0] * n for _ in range(n)]
@@ -169,8 +178,9 @@ def make_qap_rl(n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1,
     max_dist = 0
     for i in range(n):
         for j in range(n):
-            d1 = int(math.sqrt((pos[i][0] - pos[j][0]) ** 2
-                               + (pos[i][1] - pos[j][1]) ** 2))
+            d1 = int(
+                math.sqrt((pos[i][0] - pos[j][0]) ** 2 + (pos[i][1] - pos[j][1]) ** 2)
+            )
             A[i][j] = A[j][i] = d1
             if d1 > max_dist:
                 max_dist = d1
@@ -190,7 +200,7 @@ def make_qap_rl(n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1,
                     if r2 > overlap:
                         if B[0][i][j] == 0:
                             r2 = _ran0() * B0
-                            fk = int(10.0 ** r2)
+                            fk = int(10.0**r2)
                             B[kk][i][j] = B[kk][j][i] = fk
                         else:
                             fk = 0
@@ -206,10 +216,12 @@ def make_qap_rl(n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1,
                     if fk > max_flow:
                         max_flow = fk
 
-    header = (f"facilities = {n} objectives = {k} max_distances = {max_dist} "
-              f"max flows = {max_flow} overlap =  {overlap:.2f} seed = {seed}\n")
+    header = (
+        f"facilities = {n} objectives = {k} max_distances = {max_dist} "
+        f"max flows = {max_flow} overlap =  {overlap:.2f} seed = {seed}\n"
+    )
     for kk in range(1, k):
-        header += f"correlation{kk} = {corr[kk-1]:.3f} "
+        header += f"correlation{kk} = {corr[kk - 1]:.3f} "
     header += f"A = {A0} B = {B0} M = {M} K = {K0} m = {m0}"
     lines = [header]
     lines += _fmt_rows(A)
@@ -217,13 +229,35 @@ def make_qap_rl(n=30, k=2, corr=(0.0,), overlap=0.7, A0=-5, B0=5, M=0, K0=1,
         lines.append("")
         lines += _fmt_rows(b)
     text = "\n".join(lines) + "\n"
-    return {"n": n, "k": k, "corr": corr, "overlap": overlap, "a": A0, "b": B0,
-            "M": M, "K": K0, "m0": m0, "seed": seed, "pos": pos, "A": A,
-            "B": B, "header": header, "text": text}
+    return {
+        "n": n,
+        "k": k,
+        "corr": corr,
+        "overlap": overlap,
+        "a": A0,
+        "b": B0,
+        "M": M,
+        "K": K0,
+        "m0": m0,
+        "seed": seed,
+        "pos": pos,
+        "A": A,
+        "B": B,
+        "header": header,
+        "text": text,
+    }
 
 
-def make_kc(n=10, k=2, corr=0.0, max_flow=100, max_dist=100, seed=23453464,
-            path=None, emit_json=True):
+def make_kc(
+    n=10,
+    k=2,
+    corr=0.0,
+    max_flow=100,
+    max_dist=100,
+    seed=23453464,
+    path=None,
+    emit_json=True,
+):
     """Instancia KC uniforme (port fiel de `makeQAPuni.cc`) y, opcional, guarda en `path`.
 
     Antes generaba matrices "sintéticas" propias; desde la verificación contra
@@ -234,8 +268,9 @@ def make_kc(n=10, k=2, corr=0.0, max_flow=100, max_dist=100, seed=23453464,
     (`.instance.json` = configuración + `.data.json` = matrices), el esquema
     declarado que usa el resto del builder para instancias reproducibles.
     """
-    out = make_qap_uni(n=n, k=k, corr=corr, max_flow=max_flow, max_dist=max_dist,
-                       seed=seed)
+    out = make_qap_uni(
+        n=n, k=k, corr=corr, max_flow=max_flow, max_dist=max_dist, seed=seed
+    )
     if path:
         Path(path).write_text(out["text"])
         if emit_json:
@@ -243,14 +278,27 @@ def make_kc(n=10, k=2, corr=0.0, max_flow=100, max_dist=100, seed=23453464,
     return out
 
 
-def make_kc_rl(n=10, k=2, corr=(0.0,), overlap=0.7, a=-5, b=5, m=0, kk=1,
-               r=100, seed=23453464, path=None, emit_json=True):
+def make_kc_rl(
+    n=10,
+    k=2,
+    corr=(0.0,),
+    overlap=0.7,
+    a=-5,
+    b=5,
+    m=0,
+    kk=1,
+    r=100,
+    seed=23453464,
+    path=None,
+    emit_json=True,
+):
     """Instancia KC real-like (port fiel de `makeQAPrl.cc`) y, opcional, guarda en `path`.
 
     `emit_json`: escribe también la instancia en el estándar único (ver `make_kc`).
     """
-    out = make_qap_rl(n=n, k=k, corr=corr, overlap=overlap, A0=a, B0=b, M=m,
-                      K0=kk, m0=r, seed=seed)
+    out = make_qap_rl(
+        n=n, k=k, corr=corr, overlap=overlap, A0=a, B0=b, M=m, K0=kk, m0=r, seed=seed
+    )
     if path:
         Path(path).write_text(out["text"])
         if emit_json:
@@ -258,7 +306,9 @@ def make_kc_rl(n=10, k=2, corr=(0.0,), overlap=0.7, a=-5, b=5, m=0, kk=1,
     return out
 
 
-def build_instance_manifest(info: dict, data_path, created_at: str | None = None) -> dict:
+def build_instance_manifest(
+    info: dict, data_path, created_at: str | None = None
+) -> dict:
     """Manifiesto `<stem>.instance.json` (CONFIGURACIÓN, sin las matrices).
 
     Formato del estándar único de instancias (ver `instances/build/instance.py`
@@ -273,7 +323,6 @@ def build_instance_manifest(info: dict, data_path, created_at: str | None = None
     instancia produce EXACTAMENTE los mismos bytes (misma instancia = mismo
     `instance_hash`).
     """
-    import json
     from datetime import datetime, timezone
 
     data_path = Path(data_path)
@@ -282,15 +331,22 @@ def build_instance_manifest(info: dict, data_path, created_at: str | None = None
     kind = str(info.get("kind", "uni"))
     if kind == "rl":
         params = {
-            "n": n, "k": k, "seed": int(info["seed"]),
+            "n": n,
+            "k": k,
+            "seed": int(info["seed"]),
             "corr": [float(c) for c in info["corr"]],
             "overlap": float(info["overlap"]),
-            "A0": int(info["a"]), "B0": int(info["b"]),
-            "M": int(info["M"]), "K": int(info["K"]), "m0": int(info["m0"]),
+            "A0": int(info["a"]),
+            "B0": int(info["b"]),
+            "M": int(info["M"]),
+            "K": int(info["K"]),
+            "m0": int(info["m0"]),
         }
     else:
         params = {
-            "n": n, "k": k, "seed": int(info["seed"]),
+            "n": n,
+            "k": k,
+            "seed": int(info["seed"]),
             "corr": float(info["corr"]),
             "max_flow": info.get("max_flow", info.get("max_flows", 100)),
             "max_dist": info.get("max_dist", info.get("max_distances", 100)),
@@ -333,8 +389,9 @@ def build_instance_manifest(info: dict, data_path, created_at: str | None = None
             "verified": True,
         },
         tags=["kc", kind, f"n{n}", f"k{k}"],
-        created_at=(created_at
-                    or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
+        created_at=(
+            created_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ),
     )
 
 
@@ -346,8 +403,9 @@ def build_data_doc(info: dict, name: str) -> dict:
     enteros exactos del `.dat`, más `n`/`k` como control. `info` es el dict
     devuelto por `make_qap_uni`/`make_qap_rl`.
     """
-    return _build_data_doc(name, info["n"], info["k"],
-                           matrices={"A": info["A"], "B": info["B"]})
+    return _build_data_doc(
+        name, info["n"], info["k"], matrices={"A": info["A"], "B": info["B"]}
+    )
 
 
 def _existing_created_at(path) -> str | None:
@@ -436,13 +494,19 @@ if __name__ == "__main__":
 
     if mode == "rl":
         info = make_kc_rl(path=path, emit_json=emit_json, **kw)
-        print(f"KC-rl generada: n={info['n']}, k={info['k']}, seed={info['seed']}"
-              f" (A={info['a']},B={info['b']},M={info['M']},K={info['K']},m={info['m0']})"
-              + (f" -> {path}" if path else ""))
+        print(
+            f"KC-rl generada: n={info['n']}, k={info['k']}, seed={info['seed']}"
+            f" (A={info['a']},B={info['b']},M={info['M']},K={info['K']},m={info['m0']})"
+            + (f" -> {path}" if path else "")
+        )
     else:
         info = make_kc(path=path, emit_json=emit_json, **kw)
-        print(f"KC-uni generada: n={info['n']}, k={info['k']}, corr={info['corr']}, "
-              f"seed={info['seed']}" + (f" -> {path}" if path else ""))
+        print(
+            f"KC-uni generada: n={info['n']}, k={info['k']}, corr={info['corr']}, "
+            f"seed={info['seed']}" + (f" -> {path}" if path else "")
+        )
     if path and emit_json:
-        print(f"    + manifiesto: {Path(path).stem}.instance.json (config)"
-              f" + {Path(path).stem}.data.json (matrices)")
+        print(
+            f"    + manifiesto: {Path(path).stem}.instance.json (config)"
+            f" + {Path(path).stem}.data.json (matrices)"
+        )

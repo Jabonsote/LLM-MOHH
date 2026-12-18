@@ -36,6 +36,9 @@ def _valid_result_record(value: Any, schema: str) -> bool:
         fields.add("instance_results")
     if schema == "ge-run-7":
         fields.update({"instance_results", "operator_artifacts"})
+        if not isinstance(value, dict):
+            return False
+        return set(value) in (fields, fields | {"historical_population"})
     return isinstance(value, dict) and set(value) == fields
 
 

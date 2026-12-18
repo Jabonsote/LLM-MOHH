@@ -5,7 +5,10 @@ import pytest
 from mohh.ranking import rank_cohort
 from mohh.search.llamea import build_feedback
 from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
-from mohh.search.llamea.generation import validate_feedback_snapshot
+from mohh.search.llamea.generation import (
+    attach_comparison_context,
+    validate_feedback_snapshot,
+)
 
 
 def test_disabled_feedback_contains_no_performance_values():
@@ -45,6 +48,23 @@ def test_feedback_snapshot_validation_checks_context_candidate_and_values():
     with pytest.raises(ValueError, match="values differ"):
         validate_feedback_snapshot(
             FeedbackArtifact("ranking", snapshot.snapshot_id, {"a": 999.0}),
+            snapshot,
+            "a",
+        )
+
+
+def test_feedback_roles_remain_evaluated_roles_after_acceptance():
+    snapshot = rank_cohort({"a": [[2.0, 3.0]], "b": [[1.0, 2.0]]})
+    feedback = attach_comparison_context(
+        build_feedback("ranking", snapshot), "b", snapshot, True
+    )
+    assert (feedback.incumbent_id, feedback.proposal_id) == ("a", "b")
+    validate_feedback_snapshot(feedback, snapshot, "b")
+    with pytest.raises(ValueError, match="disagrees"):
+        validate_feedback_snapshot(
+            attach_comparison_context(
+                build_feedback("ranking", snapshot), "a", snapshot, True
+            ),
             snapshot,
             "a",
         )

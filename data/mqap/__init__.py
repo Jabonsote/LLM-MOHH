@@ -18,13 +18,13 @@ devuelve la instancia cruda A/B/n/k. Generadores:
 Referencias y cita: `kc/reference.md`, generador oficial en instances/examples.md.
 Config: `configuration.md`.
 """
+
 from pathlib import Path
 
-from instances.build.registry import register_suite
 from instances.build.artifacts import load_manifest
+from instances.build.registry import register_suite
 from instances.mqap.kc.parser import read_kc, read_kc_header_fields, read_kc_json
 from instances.mqap.kc.problem import KCMQAP
-
 
 _SOURCE = {
     "kind": "paper/benchmark",

@@ -8,6 +8,7 @@ from mohh.evaluation.contracts import (
     InitialPopulationSnapshot,
 )
 from mohh.experiments.moea_runner import ConfiguredMoeaRunner
+from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.ranking import RankingSnapshot
 from mohh.search.ge import GESearchResult, HistoricalPermutationEvaluator
 
@@ -21,6 +22,10 @@ class GESearchExperimentResult:
     candidate_instance_results: Mapping[str, Mapping[str, CandidateInstanceResult]]
     initial_populations: Mapping[str, InitialPopulationSnapshot]
     initial_population_plan_id: str | None = None
+    historical_selection_ranking: RankingSnapshot | None = None
+    historical_representatives: Mapping[
+        str, tuple[str, GEPermutationArtifact]
+    ] | None = None
 
 
 def _experiment_result(

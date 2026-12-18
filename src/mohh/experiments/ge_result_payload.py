@@ -25,9 +25,35 @@ def result_payload(
         raise ValueError("ranking snapshot is missing its evaluation context")
     search_config = GESearchConfig(**config["search"])
     elite_size = search_config.effective_elite_size()
-    representative_size = search_config.effective_representative_size()
-    best, middle, worst = search.elite_representatives(representative_size)
-    representatives = {"Best": best, "Middle": middle, "Worst": worst}
+    historical = experiment.historical_representatives
+    if historical is None:
+        representative_size = search_config.effective_representative_size()
+        best, middle, worst = search.elite_representatives(representative_size)
+        representatives = {"Best": best, "Middle": middle, "Worst": worst}
+        representative_ids = {
+            name: item.candidate_id for name, item in representatives.items()
+        }
+        operator_artifacts = {
+            name: _representative_artifact(item)
+            for name, item in representatives.items()
+        }
+    else:
+        representative_ids = {
+            name: candidate_id for name, (candidate_id, _artifact) in historical.items()
+        }
+        operator_artifacts = {
+            name: {
+                "candidate_id": candidate_id,
+                "operator_artifact_id": artifact.artifact_sha256,
+            }
+            for name, (candidate_id, artifact) in historical.items()
+        }
+    historical_population = [
+        {"candidate_id": candidate_id, "phenotype": list(artifact.phenotype)}
+        for candidate_id, artifact in (
+            (item[0], item[1]) for item in (historical or {}).values()
+        )
+    ]
     return {
         "experiment_id": experiment_id,
         "configuration": config,
@@ -50,14 +76,17 @@ def result_payload(
             "population": [_individual_payload(item) for item in search.population],
             "representatives": {
                 "elite_size": elite_size,
-                "best": best.candidate_id,
-                "middle": middle.candidate_id,
-                "worst": worst.candidate_id,
+                "selection": (
+                    "historical_finalists"
+                    if historical is not None
+                    else "process_elite"
+                ),
+                "best": representative_ids["Best"],
+                "middle": representative_ids["Middle"],
+                "worst": representative_ids["Worst"],
             },
-            "operator_artifacts": {
-                name: _representative_artifact(item)
-                for name, item in representatives.items()
-            },
+            "operator_artifacts": operator_artifacts,
+            "historical_population": historical_population,
         },
     }
 
@@ -103,9 +132,7 @@ def _instance_results(
             "seed": context.seed_for_instance(instance),
             "nadir": ranking.instance_nadirs[instance].tolist(),
             "indicator": ranking.indicator,
-            "indicator_values": dict(
-                ranking.instance_indicator_values[instance]
-            ),
+            "indicator_values": dict(ranking.instance_indicator_values[instance]),
             "ranks": dict(ranking.instance_ranks[instance]),
         }
         for instance in context.instance_ids

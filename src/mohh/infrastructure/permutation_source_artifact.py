@@ -9,13 +9,13 @@ from typing import Mapping
 
 import rfc8785
 
+from mohh.core.identity import is_sha256
 from mohh.infrastructure.code_validation import (
     extract_source,
     normalize_entrypoint,
     validate_source,
 )
 from mohh.infrastructure.sandboxed_permutation_protocol import validate_entrypoint
-from mohh.core.identity import is_sha256
 
 _SCHEMA = "llamea-permutation-source-1"
 _DIGEST_LENGTH = 64

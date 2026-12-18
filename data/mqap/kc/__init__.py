@@ -6,6 +6,7 @@ for the Multiobjective Quadratic Assignment Problem.
 Estructura del archivo: enteros `n` (instalaciones) y `k` (#objetivos), matriz
 de distancias `A` (n x n) y `k` matrices de flujo `B1..Bk` (n x n).
 """
+
 from instances.mqap.kc.parser import read_kc
 from instances.mqap.kc.problem import KCMQAP
 

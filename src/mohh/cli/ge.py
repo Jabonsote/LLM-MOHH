@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -102,6 +103,7 @@ def _run_search(
         seed=config.seed,
         generations=config.search.generations,
     )
+    historical_selection: dict[str, Any] = {}
 
     def observe_cohort(
         generation: int,
@@ -116,6 +118,16 @@ def _run_search(
             evaluator.objective_evaluations,
             context,
         )
+        if (
+            generation == config.search.generations
+            and config.search.effective_elite_size() == 0
+        ):
+            finalist_ranking = evaluator.rank_candidates(archive.finalist_ids)
+            archive.publish_final_ranking(finalist_ranking, context)
+            historical_selection.update(
+                ranking=finalist_ranking,
+                representatives=archive.representative_artifacts(finalist_ranking),
+            )
 
     result = run_configured_ge(
         grammar,
@@ -133,6 +145,12 @@ def _run_search(
         on_cohort=observe_cohort,
         progress_path=output / "evaluation-progress.jsonl",
     )
+    if historical_selection:
+        result = replace(
+            result,
+            historical_selection_ranking=historical_selection["ranking"],
+            historical_representatives=historical_selection["representatives"],
+        )
     return result, checkpoints[-1]
 
 

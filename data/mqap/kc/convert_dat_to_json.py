@@ -16,6 +16,7 @@ Uso:
     micromamba run -n <env> python -m instances.mqap.kc.convert_dat_to_json \
         [data_dir] [--check-only]
 """
+
 from __future__ import annotations
 
 import os
@@ -23,15 +24,14 @@ import sys
 from pathlib import Path
 
 import numpy as np
-
 from instances.mqap.kc.generator import build_data_doc, build_instance_manifest
 from instances.mqap.kc.parser import read_kc, read_kc_header_fields, read_kc_json
 
 DEFAULT_DATA_DIR = Path(__file__).parent / "data" / "kc"
 
 # extensiones del estándar
-CONF_SUFFIX = ".instance.json"   # configuración (manifiesto)
-DATA_SUFFIX = ".data.json"       # datos (contenedor `matrices`)
+CONF_SUFFIX = ".instance.json"  # configuración (manifiesto)
+DATA_SUFFIX = ".data.json"  # datos (contenedor `matrices`)
 
 
 def _kind_from_name(stem: str) -> str:
@@ -56,31 +56,36 @@ def _info_from_dat(dat_path: Path):
         "B": inst["B"],
     }
     if kind == "uni":
-        base.update({
-            "corr": float(h.get("correlation") or 0.0),
-            "max_flow": int(h.get("max_flows") or 100),
-            "max_dist": int(h.get("max_distances") or 100),
-        })
+        base.update(
+            {
+                "corr": float(h.get("correlation") or 0.0),
+                "max_flow": int(h.get("max_flows") or 100),
+                "max_dist": int(h.get("max_distances") or 100),
+            }
+        )
     else:
         corrs = [float(c) for c in (h.get("correlations") or [])]
         if not corrs and "correlation" in h:
             corrs = [float(h["correlation"])]
         need = inst["k"] - 1
         corrs = (corrs + [0.0] * need)[:need]
-        base.update({
-            "corr": corrs,
-            "overlap": float(h["overlap"]) if "overlap" in h else 0.7,
-            "a": int(h.get("a") or -5),
-            "b": int(h.get("b") or 5),
-            "M": int(h.get("m") or 0),
-            "K": int(h.get("k") or 1),
-            "m0": int(h.get("m0") or 100),
-        })
+        base.update(
+            {
+                "corr": corrs,
+                "overlap": float(h["overlap"]) if "overlap" in h else 0.7,
+                "a": int(h.get("a") or -5),
+                "b": int(h.get("b") or 5),
+                "M": int(h.get("m") or 0),
+                "K": int(h.get("k") or 1),
+                "m0": int(h.get("m0") or 100),
+            }
+        )
     return base, inst
 
 
-def convert_one(dat_path: Path, out_path: Path | None = None,
-                dry_run: bool = False) -> tuple[bool, str]:
+def convert_one(
+    dat_path: Path, out_path: Path | None = None, dry_run: bool = False
+) -> tuple[bool, str]:
     """Convierte un `.dat` a JSON (config + data) y verifica la igualdad.
 
     Devuelve (ok, mensaje). `ok=False` si falla la conversión o la verificación.
@@ -104,9 +109,7 @@ def convert_one(dat_path: Path, out_path: Path | None = None,
     )
     # `data_file` relativo al manifiesto (robusto a traslados del repo).
     if conf_path.parent != dat_path.parent:
-        manifest["data_file"] = str(
-            Path(os.path.relpath(data_path, conf_path.parent))
-        )
+        manifest["data_file"] = str(Path(os.path.relpath(data_path, conf_path.parent)))
     data_doc = build_data_doc(info, dat_path.stem)
 
     if not dry_run:
@@ -118,8 +121,10 @@ def convert_one(dat_path: Path, out_path: Path | None = None,
     # ---- verificación: A/B del .json deben ser idénticos a los del .dat ----
     inst_json = read_kc_json(conf_path)
     if inst_json["n"] != inst["n"] or inst_json["k"] != inst["k"]:
-        return False, (f"n/k difieren (dat={inst['n']}/{inst['k']}, "
-                       f"json={inst_json['n']}/{inst_json['k']})")
+        return False, (
+            f"n/k difieren (dat={inst['n']}/{inst['k']}, "
+            f"json={inst_json['n']}/{inst_json['k']})"
+        )
     if not np.array_equal(inst_json["A"], inst["A"]):
         return False, "matriz A difiere del .dat"
     for i, (bj, bd) in enumerate(zip(inst_json["B"], inst["B"])):

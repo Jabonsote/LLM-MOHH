@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,6 +14,7 @@ from mohh.infrastructure.code_validation import validate_source
 from mohh.infrastructure.sandbox import (
     SandboxExecutor,
     SandboxPolicy,
+    SandboxSession,
     SandboxUnavailable,
 )
 from mohh.infrastructure.sandboxed_permutation_protocol import (
@@ -54,7 +56,7 @@ class SandboxedPermutationCrossover:
         self._executor = executor
         self._policy = policy
         self._function_name = function_name
-        self._session: object | None = None
+        self._session: SandboxSession | None = None
         self._session_lock = threading.RLock()
 
     def __getstate__(self) -> dict[str, object]:
@@ -88,8 +90,11 @@ class SandboxedPermutationCrossover:
             if len(first) != size:
                 raise ValueError("all parent pairs in a batch must have equal size")
         seeds = tuple(next_operator_seed(rng) for _ in parent_pairs)
-        session_factory = getattr(self._executor, "open_session", None)
-        if callable(session_factory):
+        session_factory = cast(
+            Callable[[str, SandboxPolicy, str], SandboxSession] | None,
+            getattr(self._executor, "open_session", None),
+        )
+        if session_factory is not None:
             # Protect both lazy session creation and the complete request /
             # response transaction.  The evaluator uses a thread pool.
             with self._session_lock:

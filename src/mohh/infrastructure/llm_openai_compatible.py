@@ -77,7 +77,8 @@ class OpenAICompatibleProvider(RecordingProvider):
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urlopen(http_request, timeout=self.timeout_seconds) as result:
+        # The endpoint is operator-configured, not request-controlled.
+        with urlopen(http_request, timeout=self.timeout_seconds) as result:  # nosec B310
             payload = json.loads(result.read())
         if not isinstance(payload, dict):
             raise ValueError("LLM endpoint returned a non-object response")

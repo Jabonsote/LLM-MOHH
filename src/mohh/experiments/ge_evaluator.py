@@ -33,7 +33,8 @@ def _prepared_evaluator(
     search_split: str | None,
     repetition: int | None,
     workers: int = 0,
-    on_candidate: Callable[[EvaluationResult], None] | None = None,
+    on_candidate: Callable[[object, EvaluationResult, float | None], None]
+    | None = None,
     progress_path: str | Path | None = None,
 ) -> tuple[ConfiguredMoeaRunner, HistoricalPermutationEvaluator]:
     selected_registry = registry or default_moea_registry()

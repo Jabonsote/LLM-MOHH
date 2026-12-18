@@ -78,9 +78,7 @@ def parse_experiment_fields(value: Mapping[str, Any]) -> dict[str, Any]:
         if unknown_evaluation:
             details.append("unknown: " + ", ".join(sorted(unknown_evaluation)))
         raise ValueError(
-            "evaluation configuration fields are invalid ("
-            + "; ".join(details)
-            + ")"
+            "evaluation configuration fields are invalid (" + "; ".join(details) + ")"
         )
     feedback = _mapping(value["feedback"], "feedback")
     _require_keys(feedback, {"policy"}, "feedback")

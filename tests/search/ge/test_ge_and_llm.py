@@ -108,9 +108,7 @@ def test_ge_tournament_pair_stays_finite_when_tournament_covers_population():
             )
         )
     )
-    first, second = tournament_pair(
-        population, size=2, rng=np.random.default_rng(2)
-    )
+    first, second = tournament_pair(population, size=2, rng=np.random.default_rng(2))
     assert first.candidate_id != second.candidate_id
 
 

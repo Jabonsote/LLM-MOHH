@@ -61,7 +61,7 @@ class GEExperimentConfig:
         if search.variation_profile != morales and not is_smoke_profile(value):
             raise ValueError(
                 "GE searches must use the Morales variation profile "
-                "(K-point crossover k=2, BitFlip mutation); "
+                "(two-point crossover, uniform integer mutation); "
                 "see mohh.search.ge.morales_variation"
             )
         if not is_canonical_search_moea(moea) and not is_smoke_profile(value):
@@ -69,7 +69,7 @@ class GEExperimentConfig:
                 "GE searches must use the canonical inner MOEA/D profile "
                 "(population 105, generations 300, Riesz-energy, no mutation); "
                 "see mohh.configuration.search_moea_profile, or mark the "
-                "config explicitly with \"profile\": \"smoke\" for tests"
+                'config explicitly with "profile": "smoke" for tests'
             )
         profile = value.get("profile", "production")
         config = cls(
@@ -105,7 +105,7 @@ class GEExperimentConfig:
                 "moea": value.get("moea"),
                 "evaluation": value.get("evaluation"),
                 "seed": value.get("seed"),
-            "profile": value.get("profile", "production"),
+                "profile": value.get("profile", "production"),
             }
         )
 

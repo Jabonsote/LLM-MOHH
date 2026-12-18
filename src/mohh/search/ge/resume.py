@@ -124,6 +124,6 @@ def _dynamics(config: GESearchConfig) -> tuple[int | float | bool | str, ...]:
         config.codon_values,
         config.rejection_attempt_factor,
         config.reject_duplicate_phenotypes,
-        config.survival_strategy,
-        config.variation_profile,
+        config.survival_strategy or "",
+        config.variation_profile or "",
     )

@@ -1,6 +1,5 @@
 """Tests for provider-backed, non-executing LLaMEA proposal generation."""
 
-import json
 from dataclasses import replace
 
 import pytest
@@ -692,7 +691,8 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         snapshot = evaluator.ranking_snapshot
         assert snapshot is not None
         artifact = FeedbackArtifact(
-            "ranking", snapshot.snapshot_id, dict(snapshot.fitness)
+                "ranking", snapshot.snapshot_id, dict(snapshot.fitness),
+                incumbent_id="incumbent", proposal_id="proposal", accepted=False,
         )
         artifacts.append(artifact)
         return artifact
@@ -708,19 +708,16 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
     )
 
     disabled_prompt = "incumbent"
-    artifact = artifacts[0]
-    ranking_prompt = "incumbent\n\nRanking feedback (lower is better): " + json.dumps(
-        {"context_id": artifact.context_id, "scores": dict(artifact.values)},
-        sort_keys=True,
-        separators=(",", ":"),
-    )
+    ranking_prompt = "incumbent"
     ranking_prompt += (
-        "\n\nRanking scope: current_cohort_only (incumbent + last proposal; "
-        "not the historical archive). The new proposal is not evaluated yet."
-        "\n\nMean-rank comparison: incumbent_mean_rank=1 "
-        "proposal_mean_rank=2 delta=+1 direction=proposal_worse; proposal is "
-        "worse; do not preserve its strategy unless a specific instance-level "
-        "gain is useful. accepted=unknown."
+            "\n\nRanking feedback (lower is better): "
+            "scope=previous_evaluated_cohort_only "
+            "incumbent_mean_rank=1 proposal_mean_rank=2 delta=+1 "
+            "direction=proposal_worse accepted=false. The comparison is only with "
+            "the previous evaluated cohort, not the historical archive. Decide whether "
+            "to "
+            "refine or redesign."
+            "\n\nReminder: answer in exactly the requested format."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,

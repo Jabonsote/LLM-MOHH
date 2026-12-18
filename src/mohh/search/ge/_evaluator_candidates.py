@@ -2,7 +2,7 @@
 
 import os
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -59,20 +59,13 @@ def pending_results(
     generation of 50 x 100 pairs gives 5 000 tasks. Results are reassembled
     in declared order, so parallelism never changes the science.
     """
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
     pending = _pending_items(population, genomes)
     identities = {item.candidate_id: item.genome for item, _ in pending}
     if not pending:
         return [], identities
-    from mohh.search.llamea.evaluation_progress import record_progress_event
-
-    for item, _ in pending:
-        for instance_id in context.instance_ids:
-            record_progress_event(
-                progress_path,
-                candidate_id=item.candidate_id,
-                instance_id=instance_id,
-                status="started",
-            )
+    _record_cell_events(identities, context, progress_path, "started")
     resolved = resolve_workers(workers)
     spec = _runner_spec(run_moea)
     queue_root = os.environ.get("MOHH_SLURM_QUEUE_ROOT")
@@ -95,25 +88,11 @@ def pending_results(
                 generation_queue,
             )
         except Exception as error:
-            for item, _ in pending:
-                for instance_id in context.instance_ids:
-                    record_progress_event(
-                        progress_path,
-                        candidate_id=item.candidate_id,
-                        instance_id=instance_id,
-                        status="failed",
-                        error=type(error).__name__,
-                    )
+            _record_cell_events(
+                identities, context, progress_path, "failed", error=type(error).__name__
+            )
             raise
-        for result in results:
-            for instance_id in result.fronts:
-                record_progress_event(
-                    progress_path,
-                    candidate_id=result.candidate_id,
-                    instance_id=instance_id,
-                    status="completed",
-                    objective_evaluations=None,
-                )
+        _record_result_events(results, progress_path)
         return results, identities
     if resolved > 1 and spec is not None:
         moea_name, moea_parameters = spec
@@ -133,15 +112,9 @@ def pending_results(
         try:
             outcomes = parallel_map(_evaluate_task, tasks, workers=resolved)
         except Exception as error:
-            for item, _ in pending:
-                for instance_id in context.instance_ids:
-                    record_progress_event(
-                        progress_path,
-                        candidate_id=item.candidate_id,
-                        instance_id=instance_id,
-                        status="failed",
-                        error=type(error).__name__,
-                    )
+            _record_cell_events(
+                identities, context, progress_path, "failed", error=type(error).__name__
+            )
             raise
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item, _ in pending
@@ -152,26 +125,21 @@ def pending_results(
             _assemble(item.candidate_id, grouped[item.candidate_id], context)
             for item, _ in pending
         ]
-        for result in results:
-            for instance_id in result.fronts:
-                record_progress_event(
-                    progress_path,
-                    candidate_id=result.candidate_id,
-                    instance_id=instance_id,
-                    status="completed",
-                )
+        _record_result_events(results, progress_path)
         return results, identities
     # Sequential / single-process fallback (1 worker, tiny cohorts, or a
     # non-reconstructible custom runner): same results, threads only.
     from mohh.evaluation.permutation import evaluate_permutation_operator
 
     try:
-        results = parallel_map(
+        sequential_results = parallel_map(
             lambda task: evaluate_permutation_operator(*task),
             tuple(
                 (
                     item.candidate_id,
-                    interpret_permutation(item.mapping.phenotype, registry).implementation,
+                    interpret_permutation(
+                        item.mapping.phenotype, registry
+                    ).implementation,
                     instances,
                     context,
                     run_moea,
@@ -193,6 +161,40 @@ def pending_results(
                     error=type(error).__name__,
                 )
         raise
+    _record_result_events(sequential_results, progress_path)
+    return list(sequential_results), identities
+
+
+def _record_cell_events(
+    pending: Mapping[str, tuple[int, ...]],
+    context: EvaluationContext,
+    progress_path: str | None,
+    status: str,
+    *,
+    error: str | None = None,
+) -> None:
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
+    if progress_path is None:
+        return
+    for candidate_id in pending:
+        for instance_id in context.instance_ids:
+            record_progress_event(
+                progress_path,
+                candidate_id=candidate_id,
+                instance_id=instance_id,
+                status=status,
+                error=error,
+            )
+
+
+def _record_result_events(
+    results: Sequence[EvaluationResult], progress_path: str | None
+) -> None:
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
+    if progress_path is None:
+        return
     for result in results:
         for instance_id in result.fronts:
             record_progress_event(
@@ -201,7 +203,6 @@ def pending_results(
                 instance_id=instance_id,
                 status="completed",
             )
-    return list(results), identities
 
 
 def _runner_spec(run_moea: MoeaRunner) -> tuple[str, dict[str, object]] | None:
@@ -234,7 +235,7 @@ def _evaluate_task(
     # adapters require a sampling strategy, and a fresh equivalent instance
     # is picklable-safe and seed-deterministic (sampling draws come from the
     # per-instance seed passed to the algorithm run).
-    from pymoo.operators.sampling.rnd import PermutationRandomSampling
+    from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 
     from mohh.configuration.models import ComponentConfig
     from mohh.experiments.moea_execution import execute_moea

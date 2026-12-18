@@ -6,8 +6,12 @@ import os
 import pickle
 import shutil
 import time
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import TypeVar
 from uuid import uuid4
+
+T = TypeVar("T")
 
 
 def _write(path: Path, value: object) -> None:
@@ -16,7 +20,7 @@ def _write(path: Path, value: object) -> None:
     os.replace(temporary, path)
 
 
-def create(root: str | Path, tasks: list[object]) -> None:
+def create(root: str | Path, tasks: Sequence[T]) -> None:
     root = Path(root)
     if root.exists():
         raise FileExistsError(root)
@@ -27,7 +31,7 @@ def create(root: str | Path, tasks: list[object]) -> None:
     (root / "READY").touch()
 
 
-def consume(root: str | Path, handler) -> int:
+def consume(root: str | Path, handler: Callable[[T], object]) -> int:
     root = Path(root)
     while not (root / "READY").exists():
         time.sleep(0.1)
@@ -36,10 +40,9 @@ def consume(root: str | Path, handler) -> int:
     while True:
         claimed = None
         for task_path in sorted((root / "pending").glob("*.pkl")):
-            if (
-                (root / "done" / task_path.name).exists()
-                or (root / "failed" / task_path.name).exists()
-            ):
+            if (root / "done" / task_path.name).exists() or (
+                root / "failed" / task_path.name
+            ).exists():
                 continue
             claim = root / "claims" / task_path.stem
             try:
@@ -70,7 +73,7 @@ def consume(root: str | Path, handler) -> int:
         shutil.rmtree(claim, ignore_errors=True)
 
 
-def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[object]:
+def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[T]:
     root = Path(root)
     deadline = time.monotonic() + timeout
     while True:

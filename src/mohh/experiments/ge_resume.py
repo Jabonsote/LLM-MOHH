@@ -1,6 +1,7 @@
 """Continue an interrupted GE search from its latest valid checkpoint."""
 
 import hashlib
+from dataclasses import replace
 from pathlib import Path
 
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
@@ -60,6 +61,7 @@ def _resume_search(
         seed=run.config.seed,
         generations=run.config.search.generations,
     )
+    historical_selection: dict[str, object] = {}
 
     def observe_cohort(
         generation: int,
@@ -74,6 +76,16 @@ def _resume_search(
             evaluator.objective_evaluations,
             context,
         )
+        if (
+            generation == run.config.search.generations
+            and run.config.search.effective_elite_size() == 0
+        ):
+            finalist_ranking = evaluator.rank_candidates(archive.finalist_ids)
+            archive.publish_final_ranking(finalist_ranking, context)
+            historical_selection.update(
+                ranking=finalist_ranking,
+                representatives=archive.representative_artifacts(finalist_ranking),
+            )
 
     try:
         result = resume_configured_ge(
@@ -94,6 +106,12 @@ def _resume_search(
     except Exception as error:
         record_failure(output, "resume", error)
         raise
+    if historical_selection:
+        result = replace(
+            result,
+            historical_selection_ranking=historical_selection["ranking"],
+            historical_representatives=historical_selection["representatives"],
+        )
     return result, checkpoints[-1]
 
 

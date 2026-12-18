@@ -26,7 +26,8 @@ def main() -> int:
     worker = os.environ.get("SLURM_PROCID", "local")
     while not (root / "STOP").exists():
         queues = sorted(
-            path for path in root.iterdir()
+            path
+            for path in root.iterdir()
             if path.is_dir() and (path / "meta.json").exists()
         )
         processed = False

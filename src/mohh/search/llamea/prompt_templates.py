@@ -37,15 +37,14 @@ _CONTRACT = (
     "Write a module-level Python function:\n\n"
     "    def crossover(parent_a, parent_b, random_seed):\n"
     "        # parent_a, parent_b: permutations of 0..n-1, n = len(parent_a)\n"
-    "        # return: a tuple of two NEW permutations of range(n)\n"
-    "        #         (or one permutation, mirrored for the second)\n\n"
+    "        # return: a tuple of two NEW permutations of range(n)\n\n"
     "Hard requirements (any violation scores 0):\n"
     "- Each child is a permutation of range(n) for ANY n >= 2: every value\n"
     "  0..n-1 appears exactly once, length n, no None, -1, duplicate or\n"
     "  missing value.\n"
     "- NEVER modify parent_a or parent_b in place; build the result in a new list\n"
     "  or array.\n"
-    "- The operator must actually recombine both parents: returning a parent\n"
+    "- The operator must recombine both parents in each child: returning a parent\n"
     "  unchanged or ignoring one parent scores 0.\n"
     "- Use ONLY Python built-ins and the arguments you receive: no imports\n"
     "  (numpy is not available inside the operator), no file, network or\n"
@@ -102,11 +101,11 @@ _FORMAT = (
 )
 
 _FEEDBACK = (
-    "After every attempt you receive: your RANK among all crossovers evaluated\n"
-    "so far (1 = best), the best value so far, and how much your operator\n"
-    "recombines (0 = copies a parent, 1 = child unlike both parents); HV ties are\n"
-    "broken in favour of operators that recombine more. If your change lowers the\n"
-    "rank, revert it; if it improves the rank, build on it. Your goal is rank 1."
+    "After an attempt, you may receive a diagnostic from the previous evaluated\n"
+    "cohort. It reports mean ranks for the incumbent and proposal, their delta,\n"
+    "direction and whether the proposal was accepted. It is not a historical\n"
+    "rank, does not measure recombination, and has no diversity tie-break.\n"
+    "Use it as evidence and decide whether to refine or redesign."
 )
 
 _ROLE = (
@@ -150,7 +149,7 @@ _PREFIX = "Target mechanism family: {family}. Use ideas from this family."
 
 
 def _cluster(candidate: object | None, family: str | None) -> str:
-    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN, _EXAMPLE, _FORMAT, _FEEDBACK]
+    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN, _EXAMPLE, _FEEDBACK]
     if family:
         parts.insert(0, _PREFIX.format(family=family))
     source = getattr(candidate, "source", None)
@@ -158,6 +157,7 @@ def _cluster(candidate: object | None, family: str | None) -> str:
         parts.append(f"Current operator source:\n{source}")
     else:
         parts.append("Generate a new implementation from scratch.")
+    parts.append(_FORMAT)
     return "\n\n".join(parts)
 
 

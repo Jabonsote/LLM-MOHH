@@ -1,10 +1,9 @@
 """Docker-backed execution for untrusted generated operators."""
 
-import shutil
 import selectors
+import shutil
 import subprocess
-from typing import TYPE_CHECKING
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 from mohh.infrastructure._docker_command import docker_command, validate_image
 from mohh.infrastructure._execution_inputs import validate_execution_inputs
@@ -17,7 +16,7 @@ from mohh.infrastructure.sandbox import (
 from mohh.infrastructure.sandbox_runtime import OutputLimitError, run_bounded
 
 if TYPE_CHECKING:
-    from mohh.infrastructure.sandbox import SandboxSession
+    pass
 
 _UNAVAILABLE_MARKERS = (b"docker:", b"Cannot connect", b"Unable to find image")
 
@@ -124,7 +123,11 @@ class DockerSession:
         if not isinstance(payload, str):
             raise TypeError("sandbox session payload must be text")
         process = self._process
-        if process.poll() is not None or process.stdin is None or process.stdout is None:
+        if (
+            process.poll() is not None
+            or process.stdin is None
+            or process.stdout is None
+        ):
             raise SandboxUnavailable("docker session is not running")
         try:
             process.stdin.write((payload + "\n").encode("utf-8"))

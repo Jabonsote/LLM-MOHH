@@ -153,9 +153,7 @@ class FinalFrameResult:
         object.__setattr__(
             self,
             "median_fronts_by_indicator",
-            MappingProxyType(
-                {key: tuple(value) for key, value in medians.items()}
-            ),
+            MappingProxyType({key: tuple(value) for key, value in medians.items()}),
         )
         for name in ("consolidated_fronts", "normalized_consolidated_fronts"):
             values = getattr(self, name)

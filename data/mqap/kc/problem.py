@@ -9,6 +9,7 @@ donde A es la matriz de distancias entre locaciones. Con k flujos se obtiene un
 problema con k objetivos. n_var = n; encaja con samplers/crossovers/mutaciones
 de permutación de pymoo sin reparación.
 """
+
 from __future__ import annotations
 
 import numpy as np

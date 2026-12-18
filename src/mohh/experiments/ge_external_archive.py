@@ -15,6 +15,7 @@ from typing import Any
 from mohh.core.storage import write_new_text
 from mohh.evaluation import EvaluationContext
 from mohh.evaluation.contracts import CandidateInstanceResult
+from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.ranking import RankingSnapshot
 from mohh.search.ge.core import Individual
 
@@ -42,6 +43,13 @@ class GEExternalArchive:
         self.generations = generations
         (directory / "records").mkdir(parents=True, exist_ok=True)
         self._recorded: set[str] = set()
+        self._finalist_ids: set[str] = set()
+        self._phenotypes: dict[str, tuple[str, ...]] = {}
+
+    @property
+    def finalist_ids(self) -> tuple[str, ...]:
+        """Candidates retained for the post-search common ranking."""
+        return tuple(sorted(self._finalist_ids))
 
     def update(
         self,
@@ -70,12 +78,13 @@ class GEExternalArchive:
             )
 
         ordered = sorted(
-            ranking.candidate_ids,
+            (item.candidate_id for item in cohort),
             key=lambda candidate_id: (
                 ranking.fitness[candidate_id],
                 candidate_id,
             ),
         )[: self.size]
+        self._finalist_ids.update(ordered)
         payload = {
             "schema": "ge-external-archive-1",
             "generation": generation,
@@ -117,6 +126,66 @@ class GEExternalArchive:
                 json.dumps(payload, indent=2, allow_nan=False) + "\n",
             )
 
+    def publish_final_ranking(
+        self, ranking: RankingSnapshot, context: EvaluationContext
+    ) -> None:
+        """Persist the common ranking of the frozen historical finalist set."""
+        expected = set(self._finalist_ids)
+        if set(ranking.candidate_ids) != expected:
+            raise ValueError("final ranking does not match retained finalists")
+        payload = {
+            "schema": "ge-historical-final-ranking-1",
+            "seed": self.seed,
+            "configured_generations": self.generations,
+            "selection": "top-k-per-generation",
+            "top_k": self.size,
+            "evaluation_context": _context_payload(context),
+            "ranking_snapshot_id": ranking.snapshot_id,
+            "candidate_ids": list(ranking.candidate_ids),
+            "ranks": dict(ranking.ranks),
+            "fitness": dict(ranking.fitness),
+            "instance_ranks": {
+                instance: dict(values)
+                for instance, values in ranking.instance_ranks.items()
+            },
+            "instance_hypervolumes": {
+                instance: dict(values)
+                for instance, values in ranking.instance_indicator_values.items()
+            },
+            "instance_nadirs": {
+                instance: values.tolist()
+                for instance, values in ranking.instance_nadirs.items()
+            },
+            "reference": "1.1 x nadir(CNDF(finalists))",
+            "fronts_reused": True,
+            "reevaluation": False,
+        }
+        write_new_text(
+            self.directory / "historical-final-ranking.json",
+            json.dumps(payload, indent=2, allow_nan=False) + "\n",
+        )
+
+    def representative_artifacts(
+        self, ranking: RankingSnapshot
+    ) -> dict[str, tuple[str, GEPermutationArtifact]]:
+        """Return Best/Middle/Worst artifacts from the frozen finalist ranking."""
+        ordered = sorted(
+            ranking.candidate_ids,
+            key=lambda candidate: (ranking.ranks[candidate], candidate),
+        )
+        indices = (0, (len(ordered) - 1) // 2, len(ordered) - 1)
+        result = {}
+        for name, index in zip(("Best", "Middle", "Worst"), indices, strict=True):
+            candidate_id = ordered[index]
+            try:
+                phenotype = self._phenotypes[candidate_id]
+            except KeyError as error:
+                raise ValueError(
+                    f"historical finalist phenotype is missing: {candidate_id}"
+                ) from error
+            result[name] = (candidate_id, GEPermutationArtifact.create(phenotype))
+        return result
+
     def _record_candidate(
         self,
         generation: int,
@@ -130,6 +199,7 @@ class GEExternalArchive:
         if candidate_id in self._recorded:
             return
         mapping = individual.mapping
+        self._phenotypes[candidate_id] = tuple(mapping.phenotype or ())
         payload: dict[str, Any] = {
             "schema": "ge-external-archive-record-1",
             "candidate_id": candidate_id,

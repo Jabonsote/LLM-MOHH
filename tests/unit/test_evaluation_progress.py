@@ -31,7 +31,9 @@ def test_progress_snapshot_counts_attempts_failures_and_cache_hits(tmp_path):
         cache_hit=True,
     )
 
-    snapshot = progress_snapshot(__import__("json").loads(line) for line in events.read_text().splitlines())
+    snapshot = progress_snapshot(
+        __import__("json").loads(line) for line in events.read_text().splitlines()
+    )
 
     assert snapshot["totals"] == {
         "cells": 2,

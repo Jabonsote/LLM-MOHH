@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from mohh.experiments.llamea_persistence import json_bytes
+from mohh.core.storage import json_bytes
 from mohh.experiments.store import ExperimentRun
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -10,6 +11,7 @@ from typing import Any
 from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.core.storage import json_bytes, replace_text
 from mohh.experiments.status_observability import (
+    MISSING,
     classify_failures,
     derive_accept_reason,
     failure_count,
@@ -90,6 +92,13 @@ def write_progress_status(
             fitness.get(proposal_id, "-") if proposal is not None else "-"
         ),
         "proposal_rank": ranks.get(proposal_id, "-") if proposal is not None else "-",
+        "ranking_delta": _ranking_delta(
+            fitness.get(state.incumbent_id), fitness.get(proposal_id)
+        ),
+        "ranking_direction": _ranking_direction(
+            fitness.get(state.incumbent_id), fitness.get(proposal_id)
+        ),
+        "ranking_scope": "current_cohort_only",
         "indicator": indicator,
         "ranking_snapshot": snapshot_id,
         "objective_evaluations": objective_evaluations,
@@ -122,10 +131,53 @@ def write_progress_status(
         fields.update(
             {key: _status_value(value) for key, value in extra_fields.items()}
         )
+    fields["operator_progress"] = _operator_progress(
+        run.directory, operator_id, state.evaluator_state
+    )
     line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
     path = run.directory / "progress.status.txt"
     replace_text(path, line + "\n")
     write_human_progress(run.directory, fields, kind="llm")
+
+
+def _operator_progress(
+    directory: Path, operator_id: str, _evaluator_state: Mapping[str, object] | None
+) -> str:
+    """Show completed cells for the current operator without hiding the raw count."""
+    try:
+        payload = json.loads(
+            (directory / "evaluation-progress.json").read_text(encoding="utf-8")
+        )
+        cells = [
+            item for item in payload.get("cells", ())
+            if item.get("candidate_id") == operator_id
+        ]
+        total = len(cells)
+        done = sum(item.get("status") in ("completed", "cached") for item in cells)
+        remaining = max(total - done, 0)
+        percent = 100.0 * done / total if total else 0.0
+        return f"{done}/{total} ({percent:.1f}%) remaining={remaining}"
+    except (FileNotFoundError, OSError, KeyError, TypeError, json.JSONDecodeError):
+        return MISSING
+
+
+def _ranking_delta(incumbent: object, proposal: object) -> object:
+    if isinstance(incumbent, (int, float)) and isinstance(proposal, (int, float)):
+        return f"{float(proposal) - float(incumbent):+.6g}"
+    return MISSING
+
+
+def _ranking_direction(incumbent: object, proposal: object) -> str:
+    if not isinstance(incumbent, (int, float)) or not isinstance(
+        proposal, (int, float)
+    ):
+        return MISSING
+    delta = float(proposal) - float(incumbent)
+    if delta < 0:
+        return "proposal_better"
+    if delta > 0:
+        return "proposal_worse"
+    return "proposal_tied"
 
 
 def _status_value(value: object) -> str:

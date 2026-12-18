@@ -8,6 +8,7 @@ Formato de archivo (ver reference.md y el generador oficial):
 Decisión de mQAP = permutación (qué instalación va en cada locación), así que
 n_var = n. Se leen los tokens con np.loadtxt y se re-arriman (fila por fila).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -49,7 +50,6 @@ def read_kc_header_fields(path):
         m = re.search(pattern, raw)
         return float(m.group(1)) if m else None
 
-    head = raw.splitlines()[0] if raw else ""
     fields = {
         "max_distances": num(r"max\s*_?\s*distances?\s*[:=]\s*([\d.]+)"),
         "max_flows": num(r"max\s*_?\s*flows?\s*[:=]\s*([\d.]+)"),
@@ -77,9 +77,7 @@ def read_kc(path, **kwargs):
     raw = Path(path).read_text()
 
     header_nk = _read_kc_header(raw)
-    tokens = np.asarray(
-        [t for t in raw.split() if _is_numeric(t)], dtype=float
-    )
+    tokens = np.asarray([t for t in raw.split() if _is_numeric(t)], dtype=float)
 
     if header_nk is not None:
         n, k = header_nk
@@ -144,9 +142,7 @@ def read_kc_json(path, **kwargs):
         raise ValueError(f"Manifiesto {path} sin `data_file`")
     data_path = Path(mf) if Path(mf).is_absolute() else Path(path).parent / mf
     if not data_path.exists():
-        raise ValueError(
-            f"Manifiesto {path}: `data_file` inexistente: {data_path}"
-        )
+        raise ValueError(f"Manifiesto {path}: `data_file` inexistente: {data_path}")
     if data_path.suffix == ".json":
         dm = load_data_doc(data_path)
         matrices = dm["matrices"]
@@ -168,9 +164,7 @@ def _from_matrices(m, A_raw, B_raw, path):
     n = int(prob.get("n_var", m.get("n", A.shape[0])))
     k = int(prob.get("n_obj", len(B)))
     if A.ndim != 2 or A.shape[0] != n or A.shape[1] != n:
-        raise ValueError(
-            f"Matriz A de {A.shape} no cuadrada n={n} en {path}"
-        )
+        raise ValueError(f"Matriz A de {A.shape} no cuadrada n={n} en {path}")
     if len(B) != k or any(b.shape != (n, n) for b in B):
         raise ValueError(
             f"Matrices B inconsistentes (esperaba {k} x {n}x{n}) en {path}"

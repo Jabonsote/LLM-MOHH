@@ -5,6 +5,7 @@ every generator; this module names the final-evaluation artifacts.
 """
 
 import numpy as np
+from numpy.typing import NDArray
 
 from mohh.core.pof_format import PofMetadata
 from mohh.core.pof_format import pof_bytes as pof_bytes
@@ -61,7 +62,9 @@ def _observation_metadata(
     )
 
 
-def _normalized_front(frame: FinalFrameResult, observation: FinalObservation):
+def _normalized_front(
+    frame: FinalFrameResult, observation: FinalObservation
+) -> NDArray[np.float64]:
     low, high = (
         np.asarray(values, dtype=np.float64)
         for values in frame.instance_bounds[observation.instance_id]
@@ -128,9 +131,10 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             )
         )
     for median in _all_medians(frame):
+        assert median.instance_id is not None
         instance = artifact_component(median.instance_id)
         prefix = _median_prefix(frame, budget, median)
-        metadata = _median_metadata(frame, median, "raw")
+        median_metadata = _median_metadata(frame, median, "raw")
         key = (
             instance,
             2,
@@ -144,7 +148,7 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             (
                 key,
                 f"budgets/{budget}/raw/{instance}/{prefix}.pof",
-                pof_bytes(median.raw_front, metadata),
+                pof_bytes(median.raw_front, median_metadata),
             )
         )
         placed.append(

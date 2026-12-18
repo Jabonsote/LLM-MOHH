@@ -7,9 +7,14 @@ from typing import Any, Mapping
 import numpy as np
 from numpy.typing import NDArray
 
+from mohh.ranking._archive_arrays import (
+    consolidate,
+    validate_derived_values,
+)
 from mohh.ranking._archive_arrays import front as _front
-from mohh.ranking._archive_arrays import consolidate, nadir
-from mohh.ranking._archive_arrays import validate_derived_values
+from mohh.ranking._archive_arrays import (
+    nadir as nadir,
+)
 from mohh.ranking._archive_payload import (
     validate_empty_payload,
     validate_payload,

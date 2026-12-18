@@ -20,7 +20,15 @@ from mohh.core.pof_format import PofMetadata
 def _pof(run: int, *, space: str = "raw") -> PofFile:
     points = np.array([[0.0, 2.0], [2.0, 0.0]]) + run * 0.001
     metadata = PofMetadata(
-        "P1", 2, 50, "NSGAII", str(run), "frame", "budget", "candidate", "cfg",
+        "P1",
+        2,
+        50,
+        "NSGAII",
+        str(run),
+        "frame",
+        "budget",
+        "candidate",
+        "cfg",
         coordinate_space=space,
     )
     return PofFile(Path(f"run-{run}.pof"), 2, 2, points, metadata)
@@ -71,8 +79,7 @@ def test_raw_protocol_uses_one_reference_and_raw_riesz() -> None:
         for record in records
     )
     assert all(
-        record.result.riesz_definition == "raw_pairwise_s_energy"
-        for record in records
+        record.result.riesz_definition == "raw_pairwise_s_energy" for record in records
     )
     assert all(record.result.riesz_bounds is None for record in records)
     raw = records[0].result.indicator_values["Riesz"]
@@ -95,8 +102,7 @@ def test_raw_median_selection_is_per_indicator() -> None:
             )
         )
     medians = {
-        median.indicator: median.repetition
-        for median in select_raw_medians(records)
+        median.indicator: median.repetition for median in select_raw_medians(records)
     }
     assert medians == {"HV": 15, "Riesz": 15}
 
@@ -113,9 +119,7 @@ def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
 
 
 def test_raw_report_writes_2d_figure_families(tmp_path) -> None:
-    records, references = evaluate_raw(
-        [_pof(run) for run in EXPECTED_REPETITIONS]
-    )
+    records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
     written = write_raw_report(
         records,
         references,
@@ -134,9 +138,7 @@ def test_raw_report_writes_2d_figure_families(tmp_path) -> None:
         path.name == "bubble.png" for paths in figures.values() for path in paths
     )
     assert any(
-        path.name == "scatter-2d.png"
-        for paths in figures.values()
-        for path in paths
+        path.name == "scatter-2d.png" for paths in figures.values() for path in paths
     )
     assert any(
         path.name == "parallel-coordinates.png"
@@ -144,4 +146,3 @@ def test_raw_report_writes_2d_figure_families(tmp_path) -> None:
         for path in paths
     )
     assert any(path.name == "radar.png" for paths in figures.values() for path in paths)
-

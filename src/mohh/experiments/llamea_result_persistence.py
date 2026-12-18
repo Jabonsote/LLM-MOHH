@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from mohh.experiments.llamea_persistence import json_bytes
+from mohh.core.storage import json_bytes
 from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,

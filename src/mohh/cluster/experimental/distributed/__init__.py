@@ -5,10 +5,8 @@ from mohh.cluster.experimental.distributed.backend import (
     DEFAULT_TIMEOUT,
     build_tasks,
     collect_results,
-    describe_instance,
     evaluate_population_distributed,
     execute_task,
-    instances_from_payload,
     main,
     run_coordinator,
     run_worker,
@@ -21,6 +19,12 @@ from mohh.cluster.experimental.distributed.task import (
     result_from_payload,
     task_from_payload,
     task_identity,
+)
+from mohh.cluster.experimental.distributed.task import (
+    describe_instance as describe_instance,
+)
+from mohh.cluster.experimental.distributed.task import (
+    instances_from_payload as instances_from_payload,
 )
 
 __all__ = [

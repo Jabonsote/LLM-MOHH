@@ -7,9 +7,7 @@ from mohh.grammar import Grammar, MappingResult, map_genome, map_genome_morales
 from mohh.moea.profile import GE_GENERATIONS, GE_OFFSPRING_SIZE, GE_POPULATION_SIZE
 
 VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
-SURVIVAL_STRATEGIES = frozenset(
-    {"mu_plus_lambda", "lambda_only", "protected_elitism"}
-)
+SURVIVAL_STRATEGIES = frozenset({"mu_plus_lambda", "lambda_only", "protected_elitism"})
 
 MORALES_VARIATION_PROFILE = "morales-operator-distributions-v1"
 # Morales production mapping limits: no wraps, depth 90 (see mapping_morales).
@@ -57,7 +55,7 @@ class GESearchConfig:
     elite_size: int | None = None
     survival_strategy: str | None = None
     crossover_probability: float = 1.0
-    # GE externo: probabilidad de mutar cada codón con BitFlipMutation de Morales.
+    # GE externo: probabilidad de mutar cada codón con mutación uniforme de Morales.
     mutation_probability: float = 0.01
     codon_values: int = 256
     rejection_attempt_factor: int = 30
@@ -99,10 +97,7 @@ def _validate_dimensions(config: GESearchConfig) -> None:
         raise ValueError("population and genome sizes must be at least two")
     if type(config.generations) is not int or config.generations < 1:
         raise ValueError("generations must be positive")
-    if (
-        type(config.offspring_size) is not int
-        or config.offspring_size < 1
-    ):
+    if type(config.offspring_size) is not int or config.offspring_size < 1:
         raise ValueError("offspring size must fit the population")
     if config.elite_size is not None and (
         type(config.elite_size) is not int

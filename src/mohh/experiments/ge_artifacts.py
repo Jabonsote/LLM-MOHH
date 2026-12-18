@@ -226,6 +226,10 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
     archive_nadirs: list[str] = []
     cohort_nadirs: list[str] = []
     zero_counts: list[str] = []
+    zero_instances = 0
+    zero_candidates = 0
+    degenerate_instances = 0
+    progress: list[str] = []
     indicator = str(state.get("ranking_indicator", "-"))
     for instance_id in instance_ids:
         archive = archives.get(instance_id)
@@ -242,8 +246,13 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
                 [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
             )
             cohort_nadirs.append(compact_values(nadir(consolidated)))
+            if consolidated.shape[0] and np.any(np.ptp(consolidated, axis=0) == 0):
+                degenerate_instances += 1
         else:
             cohort_nadirs.append(MISSING)
+        progress.extend(
+            f"{item}:{1 if item in fronts else 0}" for item in cohort
+        )
         if indicator == "hypervolume" and cohort_fronts:
             consolidated = consolidate(
                 [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
@@ -255,6 +264,8 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
                 if hypervolume(np.asarray(front, dtype=np.float64), reference) == 0.0
             )
             zero_counts.append(str(zeros))
+            zero_candidates += zeros
+            zero_instances += int(zeros > 0)
         else:
             zero_counts.append(MISSING)
     return {
@@ -262,6 +273,16 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
         "archive_nadir": ";".join(archive_nadirs) or MISSING,
         "cohort_nadir": ";".join(cohort_nadirs) or MISSING,
         "hv_zero_count": ";".join(zero_counts) or MISSING,
+        "hv_zero_summary": (
+            f"{zero_candidates} candidates/{zero_instances} instances"
+        ),
+        "degenerate_summary": f"{degenerate_instances} instances",
+        "evaluation_progress": (
+            f"{sum(int(item.rsplit(':', 1)[1]) for item in progress)} / "
+            f"{len(instance_ids) * len(cohort)} cells"
+            if instance_ids and cohort
+            else MISSING
+        ),
         "cohort_size": str(len(cohort)),
         "active_cohort": compact_id_list(cohort),
         "active_cohort_sha256": id_digest(cohort),
@@ -313,6 +334,7 @@ def _write_ge_progress_status(
         "cohort_entries": getattr(snapshot, "evaluations", 0),
         "reference_multiplier": str(MORALES_REFERENCE_MULTIPLIER),
         "reference_source": "cohort",
+        "ranking_scope": "current_cohort_only",
     }
     # Diagnostic fields are optional; the status line still publishes.
     try:
