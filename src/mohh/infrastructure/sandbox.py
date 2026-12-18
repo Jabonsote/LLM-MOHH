@@ -21,11 +21,11 @@ from mohh.infrastructure.sandbox_runtime import OutputLimitError, run_bounded
 
 @runtime_checkable
 class SandboxExecutor(Protocol):
-    def execute(self, source: str, policy: SandboxPolicy) -> object: ...
+    def execute(self, source: str, policy: SandboxPolicy) -> "SandboxResult": ...
 
 
 class SandboxSession(Protocol):
-    def execute(self, payload: str) -> object: ...
+    def execute(self, payload: str) -> "SandboxResult": ...
 
     def close(self) -> None: ...
 
@@ -37,7 +37,7 @@ class SandboxUnavailable(RuntimeError):
 class RejectingSandbox:
     """Safe default that never evaluates generated source in-process."""
 
-    def execute(self, source: str, policy: SandboxPolicy) -> object:
+    def execute(self, source: str, policy: SandboxPolicy) -> "SandboxResult":
         validate_execution_inputs(source, policy)
         raise SandboxUnavailable("validated sandbox backend is not configured")
 
@@ -49,6 +49,29 @@ class SandboxResult:
     stdout: bytes
     stderr: bytes
     returncode: int
+
+    def __post_init__(self) -> None:
+        if type(self.stdout) is not bytes or type(self.stderr) is not bytes:
+            raise SandboxUnavailable("sandbox returned a malformed result")
+        if type(self.returncode) is not int:
+            raise SandboxUnavailable("sandbox returned a malformed result")
+
+
+def require_sandbox_result(value: object) -> SandboxResult:
+    """Validate an executor/session result at the trust boundary."""
+    if not isinstance(value, SandboxResult):
+        raise SandboxUnavailable("sandbox returned a malformed result")
+    return value
+
+
+def normalize_session_result(
+    stdout: bytes, stderr: bytes, returncode: int
+) -> SandboxResult:
+    """Map the shared session error marker into stderr, once for every backend."""
+    value = stdout.rstrip(b"\n")
+    if value.startswith(b"__MOHH_SANDBOX_ERROR__"):
+        return SandboxResult(b"", value, 1)
+    return SandboxResult(value, stderr, returncode)
 
 
 @dataclass(frozen=True)
@@ -69,13 +92,11 @@ def probe_sandbox(
     """Check the configured executor with a fixed, non-operator payload."""
     backend = type(executor).__name__
     try:
-        result = executor.execute(_PROBE_SOURCE, policy)
+        result = require_sandbox_result(executor.execute(_PROBE_SOURCE, policy))
     except SandboxUnavailable as error:
         return SandboxCapability(False, backend, str(error))
-    stdout = getattr(result, "stdout", None)
-    returncode = getattr(result, "returncode", None)
-    if type(stdout) is not bytes or type(returncode) is not int:
-        return SandboxCapability(False, backend, "sandbox returned an invalid result")
+    stdout = result.stdout
+    returncode = result.returncode
     if returncode != 0 or stdout != b"sandbox-ready-v1\n":
         return SandboxCapability(False, backend, "sandbox probe did not complete")
     return SandboxCapability(True, backend)
@@ -189,11 +210,8 @@ class BubblewrapSession:
                 if stderr.startswith(b"bwrap:"):
                     self.close()
                     raise SandboxUnavailable("bubblewrap cannot initialize isolation")
-                return SandboxResult(b"", stderr, process.poll() or 1)
-            value = line.rstrip(b"\n")
-            if value.startswith(b"__MOHH_SANDBOX_ERROR__"):
-                return SandboxResult(b"", value, 1)
-            return SandboxResult(value, b"", 0)
+                return normalize_session_result(b"", stderr, process.poll() or 1)
+            return normalize_session_result(line, b"", 0)
 
     def close(self) -> None:
         with getattr(self, "_lock", threading.RLock()):

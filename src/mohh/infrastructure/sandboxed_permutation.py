@@ -14,8 +14,9 @@ from mohh.infrastructure.code_validation import validate_source
 from mohh.infrastructure.sandbox import (
     SandboxExecutor,
     SandboxPolicy,
+    SandboxResult,
     SandboxSession,
-    SandboxUnavailable,
+    require_sandbox_result,
 )
 from mohh.infrastructure.sandboxed_permutation_protocol import (
     build_batch_source,
@@ -125,15 +126,10 @@ class SandboxedPermutationCrossover:
                 seeds,
             )
             result = self._executor.execute(payload, self._policy)
-        stdout = getattr(result, "stdout", None)
-        returncode = getattr(result, "returncode", None)
-        if type(stdout) is not bytes or type(returncode) is not int:
-            raise SandboxUnavailable("sandbox returned a malformed result")
-        if returncode != 0:
-            stderr = getattr(result, "stderr", b"")
-            if type(stderr) is not bytes:
-                stderr = b""
-            raise SandboxedOperatorError(returncode, stderr)
+        checked: SandboxResult = require_sandbox_result(result)
+        stdout = checked.stdout
+        if checked.returncode != 0:
+            raise SandboxedOperatorError(checked.returncode, checked.stderr)
         results = parse_batch(stdout, len(parent_pairs), size)
         return tuple(
             (

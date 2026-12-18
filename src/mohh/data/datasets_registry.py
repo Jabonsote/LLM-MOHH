@@ -1,10 +1,11 @@
 """Identity-based dataset instance resolution."""
 
 import hashlib
-import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
+
+from mohh.core.identity import is_sha256
 
 T = TypeVar("T")
 
@@ -31,8 +32,7 @@ def resolve_instance(root: Path, manifest: dict[str, Any], instance_id: str) -> 
     if (
         not isinstance(relative_path, str)
         or not relative_path.strip()
-        or not isinstance(expected_hash, str)
-        or re.fullmatch(r"[0-9a-f]{64}", expected_hash) is None
+        or not is_sha256(expected_hash)
     ):
         raise ValueError("manifest instance requires path and sha256")
     path = (root / relative_path).resolve(strict=True)

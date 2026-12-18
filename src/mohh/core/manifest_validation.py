@@ -3,6 +3,7 @@
 from typing import Any
 
 from mohh.core.identity import config_id
+from mohh.core.identity import is_sha256 as _sha256
 
 _PAYLOAD_FIELDS = {
     "run_id",
@@ -91,14 +92,6 @@ def _valid_configuration(payload: dict[str, Any]) -> bool:
     configuration = payload["configuration"]
     return isinstance(configuration, dict) and payload["config_id"] == config_id(
         configuration
-    )
-
-
-def _sha256(value: Any) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value) == 64
-        and all(char in "0123456789abcdef" for char in value)
     )
 
 
