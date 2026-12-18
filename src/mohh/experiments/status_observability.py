@@ -30,12 +30,14 @@ def write_human_progress(
             "MOHH | GE SEARCH",
             "=" * 48,
             f"phase        : {get('phase').upper()}",
-            f"generation   : {get('generation')} / {get('target')}",
+            f"generation   : {get('generation')} / {get('target')} "
+            f"({get('generation_percent')}%)",
             f"population   : {get('population')}",
             f"best         : {get('best_id')}",
             f"best score   : {get('best_score')}   rank {get('best_rank')}",
             f"indicator     : {get('ranking_indicator')}",
-            f"eval progress: {get('evaluation_progress')}",
+            f"eval progress: {get('evaluation_progress')} "
+            f"({get('evaluation_percent')}%) remaining={get('evaluation_remaining')}",
             f"cohort       : {get('cohort_size')} candidates",
             f"HV zeros     : {get('hv_zero_summary')}",
             f"degenerate   : {get('degenerate_summary')}",

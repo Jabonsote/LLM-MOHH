@@ -104,6 +104,7 @@ def test_ge_status_includes_phenotype_hash_and_nadir_diagnostics(
     assert fields["reference_source"] == "cohort"
     assert "MOHH | GE SEARCH" in view
     assert "generation   : 1 / 30" in view
+    assert "(3.3%)" in view
     assert "best score" in view
     assert fields["cohort_size"] == "2"
     assert fields["active_cohort"] == "best-1,old-extreme"

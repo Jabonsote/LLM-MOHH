@@ -264,6 +264,8 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
             zero_instances += int(zeros > 0)
         else:
             zero_counts.append(MISSING)
+    total_cells = len(instance_ids) * len(cohort)
+    completed_cells = sum(int(item.rsplit(":", 1)[1]) for item in progress)
     return {
         "archive_size": compact_values(archive_sizes),
         "archive_nadir": ";".join(archive_nadirs) or MISSING,
@@ -272,11 +274,18 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
         "hv_zero_summary": (f"{zero_candidates} candidates/{zero_instances} instances"),
         "degenerate_summary": f"{degenerate_instances} instances",
         "evaluation_progress": (
-            f"{sum(int(item.rsplit(':', 1)[1]) for item in progress)} / "
-            f"{len(instance_ids) * len(cohort)} cells"
+            f"{completed_cells} / {total_cells} cells"
             if instance_ids and cohort
             else MISSING
         ),
+        "evaluation_percent": (
+            f"{100.0 * completed_cells / total_cells:.1f}"
+            if total_cells
+            else MISSING
+        ),
+        "evaluation_remaining": str(max(total_cells - completed_cells, 0))
+        if total_cells
+        else MISSING,
         "cohort_size": str(len(cohort)),
         "active_cohort": compact_id_list(cohort),
         "active_cohort_sha256": id_digest(cohort),
@@ -316,6 +325,11 @@ def _write_ge_progress_status(
         "phase": "completed" if generation >= int(target) else "running",
         "generation": generation,
         "target": target,
+        "generation_percent": (
+            f"{100.0 * generation / int(target):.1f}"
+            if str(target).isdigit() and int(target) > 0
+            else MISSING
+        ),
         "population": len(population),
         "best_id": best_id,
         "best_genome": ",".join(str(codon) for codon in genome) or "-",
