@@ -1,7 +1,7 @@
 """Experimental cluster-style prompt history and search summary."""
 
-from pathlib import Path
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -163,6 +163,7 @@ def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
         ranking_snapshot=Snapshot(),
     )
     status = (run.directory / "progress.status.txt").read_text(encoding="utf-8")
+    human = (run.directory / "progress.human.txt").read_text(encoding="utf-8")
     assert "phase=running" in status
     assert "iteration=1" in status
     assert "operator_id=llamea:proposal:1" in status
@@ -171,6 +172,16 @@ def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
     assert "incumbent_rank=1.0" in status
     assert "proposal_rank=2.0" in status
     assert "ranking_snapshot=ranking-snapshot-test" in status
+    assert "generation=1" in status
+    assert "best_file=operators/best.py" in status
+    assert f"best_sha256={state.incumbent.source_sha256}" in status
+    assert "source_preview=" in status
+    assert "accept_reason=rejected" in status
+    assert "generation_failures=1" in status
+    assert "MOHH | LLaMEA SEARCH" in human
+    assert "generation   : 1 / 50" in human
+    assert "incumbent" in human
+    assert "incumbent_changed=false" in status
 
 
 def test_explicit_metadata_from_pof_is_available_to_analysis() -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -10,6 +9,14 @@ from typing import Any
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.core.storage import json_bytes, replace_text
+from mohh.experiments.status_observability import (
+    classify_failures,
+    derive_accept_reason,
+    failure_count,
+    relative_artifact_path,
+    source_preview,
+    write_human_progress,
+)
 from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.checkpoints import CheckpointIdentity, save_llamea_checkpoint
 from mohh.infrastructure.permutation_source_artifact import (
@@ -25,6 +32,8 @@ def write_progress_status(
     *,
     target_iterations: int,
     ranking_snapshot: object | None = None,
+    previous_incumbent_id: str | None = None,
+    extra_fields: Mapping[str, object] | None = None,
 ) -> None:
     """Publish a compact, atomically replaced LLaMEA progress line.
 
@@ -36,19 +45,13 @@ def write_progress_status(
     completed = state.completed_iterations
     proposal = state.proposals[-1] if state.proposals else None
     proposal_id = f"llamea:proposal:{completed}" if proposal is not None else "-"
-    family = (
-        state.operator_families[-1]
-        if state.operator_families
-        else "initial"
-    )
+    family = state.operator_families[-1] if state.operator_families else "initial"
     accepted = state.accepted[-1] if state.accepted else True
     operator_file = "-"
     operator_sha256 = "-"
     if proposal is not None:
         operator_sha256 = proposal.source_sha256
-        operator_file = (
-            f"operators/generation-{completed:04d}/{operator_sha256}.py"
-        )
+        operator_file = f"operators/generation-{completed:04d}/{operator_sha256}.py"
     if completed == 0 and proposal is None:
         operator_id = state.incumbent_id
         operator_file = (
@@ -72,6 +75,7 @@ def write_progress_status(
     objective_evaluations = evaluations.get("objective_evaluations", 0)
     fields = {
         "phase": "completed" if completed >= target_iterations else "running",
+        "generation": completed,
         "iteration": completed,
         "target": target_iterations,
         "operator_id": operator_id,
@@ -91,9 +95,37 @@ def write_progress_status(
         "objective_evaluations": objective_evaluations,
         "generation_failures": len(state.generation_failures),
     }
+    preview_source = proposal if proposal is not None else state.incumbent
+    grouped_failures = classify_failures(state.generation_failures)
+    fields.update(
+        {
+            "best_file": relative_artifact_path(run.directory, "operators", "best.py"),
+            "best_sha256": state.incumbent.source_sha256,
+            "best_artifact_sha256": state.incumbent.artifact_sha256,
+            "source_preview": source_preview(preview_source),
+            "failure_counts": ";".join(
+                f"{key}:{value}" for key, value in grouped_failures.items()
+            )
+            or "-",
+            "sandbox_errors": failure_count(grouped_failures, "sandbox"),
+            "compile_errors": failure_count(
+                grouped_failures, "syntax", "invalidproposal", "parsing"
+            ),
+            "accept_reason": derive_accept_reason(state, state.scores),
+            "incumbent_changed": str(
+                previous_incumbent_id is not None
+                and previous_incumbent_id != state.incumbent_id
+            ).lower(),
+        }
+    )
+    if extra_fields:
+        fields.update(
+            {key: _status_value(value) for key, value in extra_fields.items()}
+        )
     line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
     path = run.directory / "progress.status.txt"
     replace_text(path, line + "\n")
+    write_human_progress(run.directory, fields, kind="llm")
 
 
 def _status_value(value: object) -> str:

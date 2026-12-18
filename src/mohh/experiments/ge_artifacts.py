@@ -7,17 +7,32 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from mohh.configuration.ge import GEExperimentConfig
+from mohh.core.fronts import nadir
 from mohh.core.provenance import package_provenance
 from mohh.core.storage import write_new_bytes, write_new_text, write_status_line
 from mohh.evaluation.contracts import EvaluationResult
 from mohh.experiments.ge_operator_artifacts import publish_ge_operator_artifacts
 from mohh.experiments.ge_verification import artifact_hash
+from mohh.experiments.status_observability import (
+    MISSING,
+    compact_id_list,
+    compact_values,
+    id_digest,
+    status_int,
+    write_human_progress,
+)
+from mohh.indicators import hypervolume
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
     checkpoint_state,
     save_checkpoint,
 )
+from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
+from mohh.ranking._archive_arrays import consolidate
+from mohh.ranking.reference import MORALES_REFERENCE_MULTIPLIER, morales_reference
 from mohh.search.ge.models import GEGenerationSnapshot
 
 
@@ -84,8 +99,8 @@ def _write_candidate(
         return
     fronts = {
         instance: {
-            "points": int(front.shape[0]) if hasattr(front, "shape") else len(front),  # type: ignore[union-attr]
-            "objectives": int(front.shape[1]) if hasattr(front, "shape") else 0,  # type: ignore[union-attr]
+            "points": int(front.shape[0]) if hasattr(front, "shape") else len(front),
+            "objectives": int(front.shape[1]) if hasattr(front, "shape") else 0,
         }
         for instance, front in result.fronts.items()
     }
@@ -194,6 +209,65 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
         return
 
 
+def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
+    """Derive read-only nadir/HV diagnostics from the evaluator state."""
+    if not isinstance(state, Mapping):
+        return {}
+    archives = state.get("archives")
+    active = state.get("active_cohort", ())
+    if not isinstance(archives, Mapping) or not isinstance(active, (list, tuple)):
+        return {}
+    cohort = tuple(str(item) for item in active)
+    context = state.get("context")
+    instance_ids: tuple[str, ...] = ()
+    if isinstance(context, Mapping):
+        instance_ids = tuple(str(item) for item in context.get("instance_ids", ()))
+    archive_sizes: list[int] = []
+    archive_nadirs: list[str] = []
+    cohort_nadirs: list[str] = []
+    zero_counts: list[str] = []
+    indicator = str(state.get("ranking_indicator", "-"))
+    for instance_id in instance_ids:
+        archive = archives.get(instance_id)
+        if not isinstance(archive, Mapping):
+            continue
+        fronts = archive.get("fronts")
+        if not isinstance(fronts, Mapping):
+            continue
+        archive_sizes.append(status_int({"n": len(fronts)}, "n"))
+        archive_nadirs.append(compact_values(archive.get("nadir")))
+        cohort_fronts = [fronts[item] for item in cohort if item in fronts]
+        if cohort_fronts:
+            consolidated = consolidate(
+                [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
+            )
+            cohort_nadirs.append(compact_values(nadir(consolidated)))
+        else:
+            cohort_nadirs.append(MISSING)
+        if indicator == "hypervolume" and cohort_fronts:
+            consolidated = consolidate(
+                [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
+            )
+            reference = morales_reference(nadir(consolidated))
+            zeros = sum(
+                1
+                for front in cohort_fronts
+                if hypervolume(np.asarray(front, dtype=np.float64), reference) == 0.0
+            )
+            zero_counts.append(str(zeros))
+        else:
+            zero_counts.append(MISSING)
+    return {
+        "archive_size": compact_values(archive_sizes),
+        "archive_nadir": ";".join(archive_nadirs) or MISSING,
+        "cohort_nadir": ";".join(cohort_nadirs) or MISSING,
+        "hv_zero_count": ";".join(zero_counts) or MISSING,
+        "cohort_size": str(len(cohort)),
+        "active_cohort": compact_id_list(cohort),
+        "active_cohort_sha256": id_digest(cohort),
+    }
+
+
 def _write_ge_progress_status(
     directory: Path, snapshot: GEGenerationSnapshot, evaluations: int
 ) -> None:
@@ -204,13 +278,25 @@ def _write_ge_progress_status(
     generation = int(snapshot.generation)
     state = getattr(snapshot, "evaluation_state", None)
     indicator = (
-        state.get("ranking_indicator", "-")
-        if isinstance(state, Mapping)
-        else "-"
+        state.get("ranking_indicator", "-") if isinstance(state, Mapping) else "-"
     )
     best_id = getattr(best, "candidate_id", "-") if best is not None else "-"
     best_fitness = getattr(best, "fitness", "-") if best is not None else "-"
     genome = getattr(best, "genome", ()) if best is not None else ()
+    phenotype = (
+        getattr(getattr(best, "mapping", None), "phenotype", ())
+        if best is not None
+        else ()
+    )
+    best_phenotype = compact_values(phenotype)
+    best_operator_sha256 = MISSING
+    if phenotype:
+        try:
+            best_operator_sha256 = GEPermutationArtifact.create(
+                tuple(phenotype)
+            ).artifact_sha256
+        except Exception:
+            best_operator_sha256 = MISSING
     fields = {
         "phase": "completed" if generation >= int(target) else "running",
         "generation": generation,
@@ -218,16 +304,26 @@ def _write_ge_progress_status(
         "population": len(population),
         "best_id": best_id,
         "best_genome": ",".join(str(codon) for codon in genome) or "-",
+        "best_phenotype": best_phenotype,
+        "best_operator_sha256": best_operator_sha256,
         "best_rank": 1 if best is not None else "-",
         "best_score": best_fitness,
         "ranking_indicator": indicator,
         "evaluations": evaluations,
         "cohort_entries": getattr(snapshot, "evaluations", 0),
+        "reference_multiplier": str(MORALES_REFERENCE_MULTIPLIER),
+        "reference_source": "cohort",
     }
+    # Diagnostic fields are optional; the status line still publishes.
+    try:
+        fields.update(_ge_diagnostic_fields(state))
+    except Exception:  # nosec B110
+        pass
     write_status_line(
         directory / "progress.status.txt",
         fields,
     )
+    write_human_progress(directory, fields, kind="ge")
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
