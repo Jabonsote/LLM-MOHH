@@ -64,7 +64,7 @@ def write_human_progress(
             )
         except (FileNotFoundError, OSError, KeyError, TypeError, json.JSONDecodeError):
             pass
-    replace_text(directory / "progress.human.txt", "\n".join(lines) + "\n")
+    replace_text(directory / "progress.view.txt", "\n".join(lines) + "\n")
 
 
 def relative_artifact_path(directory: Path, category: str, name: str) -> str:

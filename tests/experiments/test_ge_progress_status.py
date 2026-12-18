@@ -94,7 +94,7 @@ def test_ge_status_includes_phenotype_hash_and_nadir_diagnostics(
 ) -> None:
     _write_ge_progress_status(tmp_path, _snapshot(), evaluations=42)
     fields = _read_status(tmp_path)
-    human = (tmp_path / "progress.human.txt").read_text(encoding="utf-8")
+    view = (tmp_path / "progress.view.txt").read_text(encoding="utf-8")
     assert fields["best_genome"] == "1,2,3"
     assert fields["best_phenotype"] == "move_right,x"
     assert len(fields["best_operator_sha256"]) == 64
@@ -102,9 +102,9 @@ def test_ge_status_includes_phenotype_hash_and_nadir_diagnostics(
     assert fields["cohort_nadir"] == "9.0,9.0;2.0,2.0"
     assert fields["hv_zero_count"] == "1;0"
     assert fields["reference_source"] == "cohort"
-    assert "MOHH | GE SEARCH" in human
-    assert "generation   : 1 / 30" in human
-    assert "best score" in human
+    assert "MOHH | GE SEARCH" in view
+    assert "generation   : 1 / 30" in view
+    assert "best score" in view
     assert fields["cohort_size"] == "2"
     assert fields["active_cohort"] == "best-1,old-extreme"
     assert fields["reference_multiplier"] == "1.1"

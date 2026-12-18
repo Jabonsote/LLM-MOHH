@@ -163,7 +163,7 @@ def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
         ranking_snapshot=Snapshot(),
     )
     status = (run.directory / "progress.status.txt").read_text(encoding="utf-8")
-    human = (run.directory / "progress.human.txt").read_text(encoding="utf-8")
+    view = (run.directory / "progress.view.txt").read_text(encoding="utf-8")
     assert "phase=running" in status
     assert "iteration=1" in status
     assert "operator_id=llamea:proposal:1" in status
@@ -178,9 +178,9 @@ def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
     assert "source_preview=" in status
     assert "accept_reason=rejected" in status
     assert "generation_failures=1" in status
-    assert "MOHH | LLaMEA SEARCH" in human
-    assert "generation   : 1 / 50" in human
-    assert "incumbent" in human
+    assert "MOHH | LLaMEA SEARCH" in view
+    assert "generation   : 1 / 50" in view
+    assert "incumbent" in view
     assert "incumbent_changed=false" in status
 
 
