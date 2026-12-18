@@ -17,22 +17,22 @@ working.
 
 from __future__ import annotations
 
-from mohh.analysis.pof.front_evaluation import (  # noqa: F401 - re-exported
+from mohh.analysis.pof.front_evaluation import (  # noqa: F401
     IndicatorResult,
     evaluate_front,
     evaluate_fronts,
 )
-from mohh.analysis.pof.hypervolume import (  # noqa: F401 - re-exported
+from mohh.analysis.pof.hypervolume import (  # noqa: F401
     HV_MODOS,
     compute_hv,
     compute_hv_reference,
 )
-from mohh.analysis.pof.riesz_indicators import (  # noqa: F401 - re-exported
+from mohh.analysis.pof.riesz_indicators import (  # noqa: F401
     RIESZ_DISTANCES,
     compute_riesz_energy,
     normalize_by_bounds,
 )
-from mohh.analysis.pof.scenario_reference import (  # noqa: F401 - re-exported
+from mohh.analysis.pof.scenario_reference import (  # noqa: F401
     rescope_hv,
     scenario_references,
     shared_hv_reference,

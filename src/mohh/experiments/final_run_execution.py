@@ -12,7 +12,7 @@ from mohh.experiments._final_cell_evidence import (
     final_cell_key,
     missing_checkpoint_record,
 )
-from mohh.experiments._final_cell_run import run_cell  # noqa: F401 - re-exported
+from mohh.experiments._final_cell_run import run_cell  # noqa: F401
 from mohh.experiments._final_cell_tasks import (
     _CellOutcome,
     _CellPlan,

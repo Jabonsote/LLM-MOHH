@@ -61,7 +61,6 @@ def compute_hv_reference(
 
     ideal, nadir = _estimate_ideal_nadir(P)
     if hv_modo == "nadir_x1.1":
-        # 10% margin of the range per objective
         return np.ascontiguousarray(nadir + 0.1 * (nadir - ideal))
     return nadir
 

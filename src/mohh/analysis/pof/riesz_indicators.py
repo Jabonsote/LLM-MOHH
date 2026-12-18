@@ -82,10 +82,9 @@ def compute_riesz_energy(
     if normalize:
         P = _unit_box(P)
     dist = _pairwise_distances(P, distance, p_minkowski)
-    # Zero diagonal -> ignore; guard against duplicate points
+    # Exclude self-pairs; collapse duplicate points instead of dividing by zero.
     np.fill_diagonal(dist, np.inf)
     dist[dist == 0] = np.finfo(np.float64).eps
-    # Sum over i<j (upper triangle)
     iu = np.triu_indices(n, k=1)
     pair_energies = 1.0 / (dist[iu] ** s)
     return float(pair_energies.sum())

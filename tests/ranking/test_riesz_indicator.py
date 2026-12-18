@@ -15,7 +15,7 @@ from mohh.ranking.positions import ascending_positions, descending_positions
 
 
 def _reference_potential_energy(pfa: np.ndarray) -> float:
-    """The doctor's script, copied verbatim for equivalence checking."""
+    """Direct pairwise Riesz reference used to check the vectorized kernel."""
 
     def riesz_kernel(x, y, s):
         if np.all(x == y):

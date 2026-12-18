@@ -22,7 +22,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
 from typing import Literal, TypeVar, overload
 
-from mohh.core._worker_pool import (  # noqa: F401 - re-exported
+from mohh.core._worker_pool import (  # noqa: F401
     available_workers,
     limit_blas_threads,
     resolve_workers,

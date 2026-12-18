@@ -9,7 +9,7 @@ from pathlib import Path
 from mohh.analysis.pof.indicators import IndicatorResult
 from mohh.analysis.pof.io import PofFile
 from mohh.analysis.pof.ordering import pof_order_key
-from mohh.analysis.pof.report_tables import (  # noqa: F401 - re-exported
+from mohh.analysis.pof.report_tables import (  # noqa: F401
     build_performance_tables,
     runs_from_indicator_values,
     write_global_rank_reports,
