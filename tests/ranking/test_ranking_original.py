@@ -176,7 +176,12 @@ def test_historical_candidate_changes_nadir_without_entering_active_ranks():
     )
     assert snapshot.instance_archive_ids != without_removed.instance_archive_ids
     assert snapshot.snapshot_id != without_removed.snapshot_id
-    assert snapshot.instance_nadirs == without_removed.instance_nadirs
+    assert all(
+        np.array_equal(
+            snapshot.instance_nadirs[instance], without_removed.instance_nadirs[instance]
+        )
+        for instance in snapshot.instance_nadirs
+    )
     assert snapshot.instance_hypervolumes == without_removed.instance_hypervolumes
     assert snapshot.instance_ranks == without_removed.instance_ranks
     assert snapshot.fitness == without_removed.fitness
