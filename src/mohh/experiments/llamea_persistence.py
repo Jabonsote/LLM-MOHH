@@ -149,7 +149,8 @@ def _operator_progress(
             (directory / "evaluation-progress.json").read_text(encoding="utf-8")
         )
         cells = [
-            item for item in payload.get("cells", ())
+            item
+            for item in payload.get("cells", ())
             if item.get("candidate_id") == operator_id
         ]
         total = len(cells)

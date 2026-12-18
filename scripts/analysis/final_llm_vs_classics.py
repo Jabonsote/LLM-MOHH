@@ -45,9 +45,7 @@ def _incumbent(run_dir: Path) -> tuple[str, str]:
         or "openai/gpt-oss-20b"
     )
     selection = payload.get("historical_selection") or {}
-    artifact = selection.get("best_artifact_sha256") or payload.get(
-        "incumbent_sha256"
-    )
+    artifact = selection.get("best_artifact_sha256") or payload.get("incumbent_sha256")
     if not artifact:
         raise SystemExit("LLaMEA result has no final operator artifact")
     return str(artifact), model

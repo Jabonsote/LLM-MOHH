@@ -23,9 +23,9 @@ class GESearchExperimentResult:
     initial_populations: Mapping[str, InitialPopulationSnapshot]
     initial_population_plan_id: str | None = None
     historical_selection_ranking: RankingSnapshot | None = None
-    historical_representatives: Mapping[
-        str, tuple[str, GEPermutationArtifact]
-    ] | None = None
+    historical_representatives: (
+        Mapping[str, tuple[str, GEPermutationArtifact]] | None
+    ) = None
 
 
 def _experiment_result(

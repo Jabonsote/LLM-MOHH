@@ -18,6 +18,7 @@ ARTIFACT_CATEGORIES = frozenset(
         "prompts",
         "llm",
         "analysis",
+        "benchmark",
         "reports",
         "resources",
     }

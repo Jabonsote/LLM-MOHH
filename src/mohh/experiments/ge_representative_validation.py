@@ -33,13 +33,15 @@ def representatives_match(
         ):
             return False
         candidate_ids = set(historical_ids)
-        return (
-            set(value) == {"elite_size", "selection", "best", "middle", "worst"}
-            and all(
-                isinstance(value.get(name), str)
-                and value[name] in candidate_ids
-                for name in ("best", "middle", "worst")
-            )
+        return set(value) == {
+            "elite_size",
+            "selection",
+            "best",
+            "middle",
+            "worst",
+        } and all(
+            isinstance(value.get(name), str) and value[name] in candidate_ids
+            for name in ("best", "middle", "worst")
         )
     try:
         search_config = GESearchConfig(**search)

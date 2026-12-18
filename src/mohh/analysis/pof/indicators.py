@@ -2,8 +2,9 @@
 
 HV parameters from https://github.com/CibrianA04/moeas-BenchMarkApp
 The final Riesz indicator is the reference ``potential_energy`` of a ``.pof``
-front (``s = m + 1``, no normalization, ``log(1 + U)``), provided by
-:mod:`mohh.indicators.riesz`. It is distinct from pymoo's Riesz-energy
+front (``s = m + 1``, ``log(1 + U)``) after the caller supplies unit-box
+coordinates. :mod:`mohh.indicators.riesz` itself does not normalize. It is
+distinct from pymoo's Riesz-energy
 reference-direction factory used by MOEA/D, NSGA-III and RVEA.
 
 The implementations live in :mod:`mohh.analysis.pof.hypervolume` (HV and its

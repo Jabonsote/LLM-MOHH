@@ -422,9 +422,9 @@ The final evaluation configuration declares `dataset_root`, `manifest_path`,
 The default final candidate set is `ge`, `llamea`, `cx`, `pmx` and `ox`.
 `pbx` and `uobx` are supported optional candidates and can be added in the
 final configuration. The complete supported set is `ge`, `llamea`, `cx`,
-`pmx`, `ox`, `pbx` and `uobx`. All declared candidates pass through one plan,
-one fitness module and one table module (`experiments/final_evaluation.py`,
-`evaluation/final.py`).
+`pmx`, `ox`, `pbx` and `uobx`. The default final run uses only `Best` for the
+generated operator plus `cx`, `pmx` and `ox`. All candidates use the raw
+`moeas-BenchMarkApp` statistical protocol.
 
 - **Budgets 10k/30k/50k**: one canonical run of 500 generations (105 individuals
   × 500) with generation-boundary checkpoints at 10 500 (generation 100),
@@ -438,11 +438,11 @@ one fitness module and one table module (`experiments/final_evaluation.py`,
   (0 uses every available CPU). Results are returned in the declared order, so
   the output is identical to a sequential run. `search.ge` and `search.llamea`
   accept the same `workers` key for per-generation and per-cohort evaluation.
-- **Frames**: `ge_vs_classics`, `llamea_vs_classics`, `llamea_vs_ge` and
-  `all`. The classic frames use the declared classic candidates; by default
-  these are `cx`, `pmx` and `ox`, with `pbx` and `uobx` available optionally.
-- **Normalization**: per-instance reference front, min–max bounds and a fixed
-  hypervolume reference point `1.1`.
+- **Comparison**: two independent comparisons are produced: `ge` with
+  `cx/pmx/ox`, and `llamea` with `cx/pmx/ox`. GE and LLaMEA are not ranked
+  against each other by default.
+- **Reference**: raw objective coordinates and one common `nadir × 1.1`
+  hypervolume reference per `(MOP, m, N)` scenario.
 - **Outputs**: one result per budget and frame, consolidated and median fronts
   as `.pof` files (`# N M` header, `f"{value:1.6e}"` rows), a deterministic
   `pofs.zip` archive with the same entries, and a JSON frame payload with
@@ -537,18 +537,14 @@ MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run fast/final.json \
   --operator-artifact-dir fast/ge/run1 \
   --operator-artifact-dir fast/llm/run1/<run-id>
 
-# 3. Both clearly separated indicator protocols. The default writes the
-#    normalized platform analysis under final-normalized/ and the raw
-#    BenchmarkApp analysis under moeas-benchmark-raw/<candidate>/<config>/.
+# 3. Unified raw benchmark analysis: per-run values, common references,
+#    median POFs, candidate tables and statistical rank reports.
 uv run python scripts/analysis/analyze_pofs.py fast/final --out fast/final/analysis
 ```
 
-Use `--normalized-only` only when the input directory intentionally contains
-no complete raw-run sample. The raw report includes separate HV/Riesz boxplots,
-2D/3D median-front scatter plots when the objective dimension permits them,
-parallel coordinates, radar, bubble and heatmap figures, plus the existing
-critical-difference diagrams. Every figure is generated from raw values or raw
-median POFs and is stored under the raw report directory.
+The final run retains the former frame payloads as audit snapshots. The
+official result is the raw benchmark report under `benchmark/`; snapshots are
+evidence and are not used as a second scoring protocol.
 
 The final evaluation can be resumed with
 `uv run mohh evaluate final resume <run_dir> --output-dir <out> --operator-artifact-dir ...`.
@@ -559,14 +555,11 @@ The final evaluation can be resumed with
   respect to a reference point (`indicators/`, `analysis/pof/indicators.py`).
   Reference-point modes are `nadir`, `nadir_x1.1` (nadir + 10% of the range, the
   default) and `fijo` (user-supplied vector). Higher is better.
-- **Riesz potential (final indicator)**: for a `.pof` front,
-  `potential_energy = log(1 + U)` with `s = m + 1` and
-  `U = Σ_i Σ_j 1 / ||x_i - x_j||^s`; identical points contribute kernel `0`
-  and no normalization is applied. Lower values indicate a more uniform
-  distribution. Each of the 31 final repetitions is evaluated with it, and the
-  ranked HV/Riesz tables in `analysis/pof/performance_table.py` use these
-  values. This quality indicator is distinct from the generic pairwise
-  `riesz_energy` kept for explicit analysis/search configurations.
+- **Riesz potential (audit snapshot indicator)**: `potential_energy = log(1 + U)`
+  with `s = m + 1` and `U = Σ_i Σ_j 1 / ||x_i - x_j||^s`; the snapshot
+  pipeline supplies consolidated unit-box coordinates before calling it.
+  This is distinct from the official benchmark report, which uses generic raw
+  pairwise Riesz s-energy with `s=2` and `normalize=False`.
 - **Reference directions**: MOEA/D, NSGA-III and RVEA continue to use pymoo's
   `RieszEnergyReferenceDirectionFactory` through
   `moea/reference_directions.py`; that factory generates directions for the
@@ -617,9 +610,8 @@ The final evaluation can be resumed with
 
 ### 11.1 Raw benchmark protocol
 
-The repository keeps a separate `moeas_benchmark_raw` protocol for reproducing
-the raw-front part of `moeas-BenchMarkApp`. It must not be mixed with the final
-evaluation's normalized protocol.
+The final evaluation uses `moeas_benchmark_raw` as its single scoring protocol,
+reproducing the raw-front part of `moeas-BenchMarkApp`.
 
 - Input POFs must be metadata-bearing `artifact=run, space=raw` files. Median,
   consolidated and normalized POFs are rejected instead of being counted.
@@ -632,8 +624,9 @@ evaluation's normalized protocol.
   `normalize=False`). It does not use HV values or normalized coordinates.
 - Statistics use all 31 run values. Medians are separate representative POFs
   selected independently for HV and Riesz and are never substituted for the
-  31-run sample. Tables and global ranks require one candidate/configuration
-  scope at a time.
+  31-run sample. Candidate comparison tables are written separately for each
+  evaluator MOEA, with the operator candidate as the treatment, under
+  `benchmark/budgets/<budget>/ge/` and `benchmark/budgets/<budget>/llamea/`.
 
 Run it with:
 
@@ -695,6 +688,8 @@ uv run pytest -q
 uv run ruff check src scripts tests
 uv run ruff format --check src scripts tests
 uv run mypy
+uv run bandit -q -r src/mohh -c pyproject.toml
+uv run python scripts/quality/audit_dependencies.py
 uv run python scripts/quality/check_code_size.py src/mohh --check
 uv run python scripts/quality/check_branch_coverage.py coverage.json --minimum 85
 
@@ -706,8 +701,8 @@ scripts/campaigns/run_llm_vs_ge_campaign.sh
 
 Integration tests that require the original KC instances are skipped when the
 dataset folder is not available; tests requiring Docker are skipped when the
-daemon is not reachable. See `DEVELOPMENT.md` for the architecture, extension
-guide, seeds and commit conventions.
+daemon is not reachable. See `CONTRIBUTING.md` for the gates and contribution rules; the architecture,
+extension guide and seeds are in sections 3, 12 and 13 of this document.
 
 ### Cluster (SLURM, ixachi)
 

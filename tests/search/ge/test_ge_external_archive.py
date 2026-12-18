@@ -74,9 +74,7 @@ def test_archive_records_all_observed_candidates_and_publishes_top_k(tmp_path):
         fitness={"child:0": 1.0, "child:1": 2.0},
         indicator_values={"child:0": 1.0, "child:1": 2.0},
         instance_ranks={"instance": {"child:0": 1.0, "child:1": 2.0}},
-        instance_indicator_values={
-            "instance": {"child:0": 1.0, "child:1": 2.0}
-        },
+        instance_indicator_values={"instance": {"child:0": 1.0, "child:1": 2.0}},
     )
     archive.publish_final_ranking(final, context)
     summary = json.loads(

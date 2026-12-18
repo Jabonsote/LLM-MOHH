@@ -1,9 +1,10 @@
 """Evaluate one .pof front: hypervolume plus the final Riesz potential.
 
 The final Riesz indicator is the reference ``potential_energy`` of a front
-(``s = m + 1``, no normalization, ``log(1 + U)``), applied to unit-box
-coordinates; the generic pairwise s-energy remains available for explicit
-Riesz arguments. It is distinct from pymoo's Riesz-energy reference-direction
+(``s = m + 1``, ``log(1 + U)``) applied to consolidated unit-box
+coordinates; ``potential_energy`` itself does not normalize. The generic
+pairwise s-energy remains available for explicit Riesz arguments. It is
+distinct from pymoo's Riesz-energy reference-direction
 factory used by MOEA/D, NSGA-III and RVEA.
 """
 

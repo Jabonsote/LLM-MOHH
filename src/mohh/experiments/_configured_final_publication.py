@@ -80,7 +80,7 @@ def publish_execution_result(
     snapshot_artifacts = publish_final_evaluation_series(
         run, observations, frames, plan=design.plan, allow_missing_frames=True
     )
-    benchmark_artifacts = _publish_benchmark_report(
+    _publish_benchmark_report(
         run,
         observations,
         expected_repetitions=tuple(
@@ -95,7 +95,7 @@ def publish_execution_result(
     return FinalExecutionResult(
         run,
         observations,
-        (*snapshot_artifacts, *benchmark_artifacts),
+        snapshot_artifacts,
         "completed",
         (),
     )
@@ -108,26 +108,48 @@ def _publish_benchmark_report(
     expected_repetitions: tuple[int, ...],
 ) -> tuple[dict[str, Any], ...]:
     """Publish the benchmark comparison while retaining legacy snapshots."""
-    pofs = pofs_from_final_observations(observations)
-    records, references = evaluate_raw(
-        pofs, expected_repetitions=expected_repetitions
-    )
-    with TemporaryDirectory(prefix="mohh-benchmark-") as temporary:
-        report = write_candidate_comparison_report(
-            records,
-            references,
-            temporary,
-            expected_repetitions=expected_repetitions,
+    published: list[dict[str, Any]] = []
+    budgets = sorted({str(observation.budget_id) for observation in observations})
+    comparison_sets = {
+        "ge": frozenset({"ge", "cx", "pmx", "ox"}),
+        "llamea": frozenset({"llamea", "cx", "pmx", "ox"}),
+    }
+    for budget in budgets:
+        all_budget_observations = tuple(
+            observation
+            for observation in observations
+            if str(observation.budget_id) == budget
         )
-        root = Path(temporary)
-        published: list[dict[str, Any]] = []
-        for path in sorted(root.rglob("*")):
-            if path.is_file():
-                published.append(
-                    run.write_artifact(
-                        "benchmark",
-                        path.relative_to(root).as_posix(),
-                        path.read_bytes(),
-                    )
+        for comparison, candidates in comparison_sets.items():
+            budget_observations = tuple(
+                observation
+                for observation in all_budget_observations
+                if str(observation.candidate_id) in candidates
+            )
+            if not any(
+                str(observation.candidate_id) == comparison
+                for observation in budget_observations
+            ):
+                continue
+            pofs = pofs_from_final_observations(budget_observations)
+            records, references = evaluate_raw(
+                pofs, expected_repetitions=expected_repetitions
+            )
+            with TemporaryDirectory(prefix="mohh-benchmark-") as temporary:
+                write_candidate_comparison_report(
+                    records,
+                    references,
+                    temporary,
+                    expected_repetitions=expected_repetitions,
                 )
-        return tuple(published)
+                root = Path(temporary)
+                for path in sorted(root.rglob("*")):
+                    if path.is_file():
+                        published.append(
+                            run.write_artifact(
+                                "benchmark",
+                                f"budgets/{budget}/{comparison}/{path.relative_to(root).as_posix()}",
+                                path.read_bytes(),
+                            )
+                        )
+    return tuple(published)

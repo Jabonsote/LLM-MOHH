@@ -250,9 +250,7 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
                 degenerate_instances += 1
         else:
             cohort_nadirs.append(MISSING)
-        progress.extend(
-            f"{item}:{1 if item in fronts else 0}" for item in cohort
-        )
+        progress.extend(f"{item}:{1 if item in fronts else 0}" for item in cohort)
         if indicator == "hypervolume" and cohort_fronts:
             consolidated = consolidate(
                 [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
@@ -273,9 +271,7 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
         "archive_nadir": ";".join(archive_nadirs) or MISSING,
         "cohort_nadir": ";".join(cohort_nadirs) or MISSING,
         "hv_zero_count": ";".join(zero_counts) or MISSING,
-        "hv_zero_summary": (
-            f"{zero_candidates} candidates/{zero_instances} instances"
-        ),
+        "hv_zero_summary": (f"{zero_candidates} candidates/{zero_instances} instances"),
         "degenerate_summary": f"{degenerate_instances} instances",
         "evaluation_progress": (
             f"{sum(int(item.rsplit(':', 1)[1]) for item in progress)} / "

@@ -29,7 +29,8 @@ def verify_run(directory: Path) -> bool:
         if (
             not _RUN_FIELDS <= set(document)
             or extra_fields not in (set(), {"historical_selection"})
-            or schema not in {
+            or schema
+            not in {
                 "ge-run-1",
                 "ge-run-2",
                 "ge-run-3",

@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,7 @@ from mohh.analysis.pof.benchmark_raw import (
     indicator_runs,
     select_raw_medians,
     validate_raw_inputs,
+    write_candidate_comparison_report,
     write_raw_report,
 )
 from mohh.analysis.pof.indicator_results import IndicatorResult
@@ -107,6 +109,28 @@ def test_raw_median_selection_is_per_indicator() -> None:
     assert medians == {"HV": 15, "Riesz": 15}
 
 
+def test_raw_median_uses_lower_position_for_even_samples() -> None:
+    records = []
+    for run in range(4):
+        pof = _pof(run)
+        records.append(
+            BenchmarkRawRecord(
+                pof=pof,
+                result=IndicatorResult(
+                    hv=float(run),
+                    riesz_energy=float(run),
+                    n_points=2,
+                    n_obj=2,
+                ),
+            )
+        )
+    medians = {
+        median.indicator: median.repetition
+        for median in select_raw_medians(records)
+    }
+    assert medians == {"HV": 1, "Riesz": 1}
+
+
 def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
     records, _ = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
     runs = indicator_runs(records)
@@ -146,3 +170,25 @@ def test_raw_report_writes_2d_figure_families(tmp_path) -> None:
         for path in paths
     )
     assert any(path.name == "radar.png" for paths in figures.values() for path in paths)
+
+
+def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
+    pofs = []
+    for candidate in ("generated", "cx"):
+        for run in EXPECTED_REPETITIONS:
+            source = _pof(run)
+            metadata = replace(source.metadata, candidate_id=candidate)
+            pofs.append(
+                PofFile(
+                    source.path, source.n_points, source.n_obj, source.points, metadata
+                )
+            )
+    records, references = evaluate_raw(pofs)
+    write_candidate_comparison_report(
+        records,
+        references,
+        tmp_path,
+        expected_repetitions=EXPECTED_REPETITIONS,
+    )
+    table = (tmp_path / "tables" / "NSGAII" / "hv-performance.md").read_text()
+    assert "generated" in table and "cx" in table

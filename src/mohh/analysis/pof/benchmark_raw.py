@@ -22,8 +22,7 @@ from numpy.typing import NDArray
 from mohh.analysis.pof.hypervolume import compute_hv, compute_hv_reference
 from mohh.analysis.pof.indicator_results import IndicatorResult
 from mohh.analysis.pof.io import PofFile, read_pof_directory
-from mohh.analysis.pof.performance_table import IndicatorRun
-from mohh.analysis.pof.performance_table import performance_table
+from mohh.analysis.pof.performance_table import IndicatorRun, performance_table
 from mohh.analysis.pof.report_tables import (
     PerformanceTable as PerformanceTable,
 )
@@ -247,7 +246,9 @@ def candidate_indicator_runs(
                     indicator,
                 )
             ].append(float(record.result.indicator_values[indicator]))
-    for (mop, m, population, evaluator, candidate, indicator), raw_values in sorted(values.items()):
+    for (mop, m, population, evaluator, candidate, indicator), raw_values in sorted(
+        values.items()
+    ):
         by_scope[evaluator].append(
             IndicatorRun(
                 mop=mop,
@@ -328,13 +329,12 @@ def _median(records: list[BenchmarkRawRecord], indicator: str) -> BenchmarkRawMe
     ordered = sorted(
         records,
         key=lambda record: (
-            record.result.indicator_values[indicator]
-            if indicator == "HV"
-            else -record.result.indicator_values[indicator],
+            record.result.indicator_values[indicator],
             int(record.pof.metadata.run_id),  # type: ignore[union-attr]
         ),
     )
-    selected = ordered[len(ordered) // 2]
+    # Match moeas-BenchMarkApp: for an even sample use the lower median.
+    selected = ordered[(len(ordered) - 1) // 2]
     metadata = selected.pof.metadata
     assert metadata is not None
     return BenchmarkRawMedian(
