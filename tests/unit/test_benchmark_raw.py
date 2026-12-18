@@ -1,4 +1,5 @@
 from dataclasses import replace
+import json
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ from mohh.analysis.pof.benchmark_raw import (
     select_raw_medians,
     validate_raw_inputs,
     write_candidate_comparison_report,
+    write_raw_references,
     write_raw_report,
 )
 from mohh.analysis.pof.indicator_results import IndicatorResult
@@ -194,3 +196,16 @@ def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
     )
     table = (tmp_path / "tables" / "NSGAII" / "hv-performance.md").read_text()
     assert "generated" in table and "cx" in table
+
+
+def test_raw_reference_metadata_describes_professor_riesz(tmp_path) -> None:
+    path = write_raw_references({("P1", 2, 50): np.array([3.0, 4.0])}, tmp_path)
+    payload = json.loads(path.read_text())
+    riesz = payload["moeas_benchmark_raw_v1"]["riesz"]
+    assert riesz == {
+        "definition": "professor_potential_energy_log1p",
+        "s": "m+1",
+        "distance": "euclidean",
+        "normalization": False,
+        "duplicate_kernel": 0,
+    }

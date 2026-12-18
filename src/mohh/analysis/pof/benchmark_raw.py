@@ -536,8 +536,11 @@ def write_raw_references(
             },
             "hv_formula": "nadir + 0.1 * (nadir - ideal)",
             "riesz": {
-                "definition": "pairwise s-energy",
+                "definition": "professor_potential_energy_log1p",
+                "s": "m+1",
+                "distance": "euclidean",
                 "normalization": False,
+                "duplicate_kernel": 0,
             },
             "expected_repetitions": list(EXPECTED_REPETITIONS),
         }
