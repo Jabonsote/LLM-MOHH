@@ -1,9 +1,11 @@
 """Continue an interrupted GE search from its latest valid checkpoint."""
 
 import hashlib
+import os
 import shutil
 from dataclasses import replace
 from pathlib import Path
+from typing import Any, cast
 
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 
@@ -55,9 +57,9 @@ def _copy_prior_archive(source: Path, output: Path) -> None:
     archive = source / "archive"
     if not archive.is_dir() or archive.is_symlink():
         raise ValueError("resume source is missing a safe archive directory")
-    for root, directories, files in archive.walk():
+    for current, directories, files in os.walk(archive):
         for name in (*directories, *files):
-            if (root / name).is_symlink():
+            if Path(current, name).is_symlink():
                 raise ValueError("resume archive contains a symlink")
     shutil.copytree(archive, output / "archive", symlinks=False)
 
@@ -127,11 +129,12 @@ def _resume_search(
     except Exception as error:
         record_failure(output, "resume", error)
         raise
-    if historical_selection:
+    if isinstance(historical_selection, dict):
+        selection = cast(dict[str, Any], historical_selection)
         result = replace(
             result,
-            historical_selection_ranking=historical_selection["ranking"],
-            historical_representatives=historical_selection["representatives"],
+            historical_selection_ranking=selection["ranking"],
+            historical_representatives=selection["representatives"],
         )
     return result, checkpoints[-1]
 

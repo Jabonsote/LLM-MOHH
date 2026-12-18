@@ -101,6 +101,8 @@ def validate_feedback_snapshot(  # noqa: C901 - validates one complete snapshot
     ):
         raise ValueError("ranking feedback values differ from the active snapshot")
     if feedback.accepted is not None:
+        if feedback.proposal_id is None or feedback.incumbent_id is None:
+            raise ValueError("ranking feedback acceptance requires both identities")
         delta = (
             snapshot.fitness[feedback.proposal_id]
             - snapshot.fitness[feedback.incumbent_id]

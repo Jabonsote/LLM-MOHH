@@ -128,11 +128,11 @@ def _valid_historical_selection(value: object, result: object) -> bool:
     representatives = result.get("representatives")
     if not isinstance(representatives, dict):
         return False
-    return value["representative_ids"] == {
+    return bool(value["representative_ids"] == {
         "Best": representatives.get("best"),
         "Middle": representatives.get("middle"),
         "Worst": representatives.get("worst"),
-    }
+    })
 
 
 _RUN_FIELDS = {
