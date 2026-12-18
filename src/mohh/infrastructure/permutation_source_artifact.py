@@ -18,7 +18,6 @@ from mohh.infrastructure.code_validation import (
 from mohh.infrastructure.sandboxed_permutation_protocol import validate_entrypoint
 
 _SCHEMA = "llamea-permutation-source-1"
-_DIGEST_LENGTH = 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +36,7 @@ class PermutationSourceArtifact:
             raise ValueError("unsupported permutation source artifact schema")
         if not _is_function_name(self.function_name):
             raise ValueError("permutation source function name is invalid")
-        if not _is_sha256(self.source_sha256):
+        if not is_sha256(self.source_sha256):
             raise ValueError("permutation source hash must be a SHA-256 digest")
         if sha256(self.source.encode("utf-8")).hexdigest() != self.source_sha256:
             raise ValueError("permutation source hash does not match source")
@@ -110,6 +109,3 @@ def _validate_function_contract(source: str, function_name: str) -> None:
 
 def _is_function_name(value: str) -> bool:
     return isinstance(value, str) and value.isidentifier() and not value.startswith("_")
-
-
-_is_sha256 = is_sha256

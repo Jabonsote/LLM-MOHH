@@ -31,6 +31,7 @@ import shutil
 import subprocess
 import time
 from dataclasses import asdict, dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -125,6 +126,8 @@ class CostTracker:
         wall_delta = max(0.0, now_wall - self._last_wall)
         cpu_delta = max(0.0, now_cpu - self._last_cpu)
         operations = int(objective_evaluations) * int(terms_per_evaluation)
+        gpu = _gpu_snapshot()
+        gpu_memory = _gpu_number(gpu, "memory.used", int, 1024 * 1024)
         sample = CostSample(
             generation=int(generation),
             elapsed_seconds=round(now_wall - self._started_wall, 3),
@@ -133,12 +136,14 @@ class CostTracker:
             system_memory_used_bytes=_system_memory_used(),
             disk_used_bytes=_directory_bytes(self.run_directory),
             disk_free_bytes=_disk_free(self.run_directory),
-            gpu_memory_used_bytes=_gpu_memory_bytes(),
-            gpu_utilization_percent=_gpu_utilization(),
-            gpu_power_watts=_gpu_power(),
-            gpu_voltage_volts=_gpu_float("voltage.gpu"),
-            gpu_temperature_celsius=_gpu_float("temperature.gpu"),
-            gpu_clock_mhz=_gpu_float("clocks.gr"),
+            gpu_memory_used_bytes=(
+                int(gpu_memory) if gpu_memory is not None else None
+            ),
+            gpu_utilization_percent=_gpu_number(gpu, "utilization.gpu", float),
+            gpu_power_watts=_gpu_number(gpu, "power.draw", float),
+            gpu_voltage_volts=_gpu_number(gpu, "voltage.gpu", float),
+            gpu_temperature_celsius=_gpu_number(gpu, "temperature.gpu", float),
+            gpu_clock_mhz=_gpu_number(gpu, "clocks.gr", float),
             cpu_clock_mhz=_cpu_clock_mhz(),
             cpu_count=self.cpu_count,
             llm_calls=int(llm_calls),
@@ -381,7 +386,7 @@ def _disk_free(directory: Path | None) -> int | None:
 
 
 def _gpu_query(format_spec: str) -> str | None:
-    binary = shutil.which("nvidia-smi")
+    binary = _nvidia_smi()
     if binary is None:
         return None
     try:
@@ -398,6 +403,53 @@ def _gpu_query(format_spec: str) -> str | None:
         return None
     lines = [line.strip() for line in completed.stdout.splitlines() if line.strip()]
     return lines[0] if lines else None
+
+
+@lru_cache(maxsize=1)
+def _nvidia_smi() -> str | None:
+    """Resolve the executable once; its presence does not change mid-run."""
+    return shutil.which("nvidia-smi")
+
+
+def _gpu_snapshot() -> dict[str, str]:
+    binary = _nvidia_smi()
+    if binary is None:
+        return {}
+    fields = (
+        "memory.used",
+        "utilization.gpu",
+        "power.draw",
+        "voltage.gpu",
+        "temperature.gpu",
+        "clocks.gr",
+    )
+    try:
+        completed = subprocess.run(
+            [
+                binary,
+                f"--query-gpu={','.join(fields)}",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True, text=True, timeout=5, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    if completed.returncode != 0 or not completed.stdout.strip():
+        return {}
+    values = [item.strip() for item in completed.stdout.splitlines()[0].split(",")]
+    return dict(zip(fields, values, strict=False))
+
+
+def _gpu_number(
+    snapshot: dict[str, str],
+    field: str,
+    converter: type[int] | type[float],
+    scale: int = 1,
+) -> int | float | None:
+    try:
+        return converter(snapshot[field]) * scale
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def _gpu_memory_bytes() -> int | None:

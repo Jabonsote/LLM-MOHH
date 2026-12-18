@@ -117,3 +117,5 @@ def test_vllm_adapter_rejects_parameters_that_override_protocol_fields():
         )
 
     assert provider.attempt_records[0].status == "error"
+    assert provider.attempt_records[0].error is not None
+    assert provider.attempt_records[0].error.retryable is False

@@ -39,12 +39,17 @@ class OllamaProvider(RecordingProvider):
         if request.model != self.model:
             raise ValueError("Ollama request model does not match provider model")
         started = time.monotonic()
+        protocol_parameters = {"model", "prompt", "stream"}.intersection(
+            dict(request.parameters)
+        )
         try:
             payload = self._generate(request)
             response = self._response(request, payload, started)
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError) as error:
             detail = getattr(error, "reason", str(error))
-            failed = self._failure(request, str(detail), started)
+            failed = self._failure(
+                request, str(detail), started, retryable=not protocol_parameters
+            )
             self._responses.append(failed)
             self.record_attempt(request, failed, "error")
             raise LlmProviderError(
@@ -98,7 +103,12 @@ class OllamaProvider(RecordingProvider):
         )
 
     def _failure(
-        self, request: LlmRequest, message: str, started: float
+        self,
+        request: LlmRequest,
+        message: str,
+        started: float,
+        *,
+        retryable: bool = True,
     ) -> LlmResponse:
         return LlmResponse(
             text="",
@@ -108,7 +118,7 @@ class OllamaProvider(RecordingProvider):
             effective_sha256=request.effective_sha256,
             parameters=request.parameters,
             latency_ms=(time.monotonic() - started) * 1000,
-            error=LlmError("OLLAMA_LOCAL", message, retryable=True),
+            error=LlmError("OLLAMA_LOCAL", message, retryable=retryable),
         )
 
 

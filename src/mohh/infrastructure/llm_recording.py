@@ -20,6 +20,8 @@ class RecordingProvider:
     def __init__(self, ledger: JsonlLlmLedger | None = None) -> None:
         self._requests: list[LlmRequestRecord] = []
         self._attempts: list[LlmAttemptRecord] = []
+        self._requests_by_id: dict[str, LlmRequestRecord] = {}
+        self._attempt_counts: dict[str, int] = {}
         self._ledger = ledger
 
     @property
@@ -34,9 +36,7 @@ class RecordingProvider:
         self, request: LlmRequest, response: LlmResponse, status: str
     ) -> None:
         request_id = request.request_id or f"request-{len(self._requests)}"
-        existing = next(
-            (item for item in self._requests if item.request_id == request_id), None
-        )
+        existing = self._requests_by_id.get(request_id)
         if existing is not None and (
             existing.model != request.model
             or existing.prompt_sha256 != request.prompt_sha256
@@ -54,7 +54,8 @@ class RecordingProvider:
             )
             self._persist_request(request_record)
             self._requests.append(request_record)
-        ordinal = sum(item.request_id == request_id for item in self._attempts)
+            self._requests_by_id[request_id] = request_record
+        ordinal = self._attempt_counts.get(request_id, 0)
         attempt_record = LlmAttemptRecord(
             request_id,
             f"{request_id}-attempt-{ordinal}",
@@ -69,6 +70,7 @@ class RecordingProvider:
         )
         self._persist_attempt(attempt_record, response)
         self._attempts.append(attempt_record)
+        self._attempt_counts[request_id] = ordinal + 1
 
     def _persist_request(self, record: LlmRequestRecord) -> None:
         if self._ledger is None:

@@ -1,7 +1,6 @@
 """Pure permutation crossover functions and their explicit registry."""
 
-import importlib
-from typing import Callable, cast
+from typing import Callable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -73,7 +72,8 @@ def ordered_child(first: Permutation, second: Permutation, rng: object) -> Permu
     left, right = int(points[0]), int(points[1])
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
-    remaining = [int(value) for value in second if value not in child]
+    placed = set(int(value) for value in child[left:right])
+    remaining = [int(value) for value in second if int(value) not in placed]
     positions = list(range(right, len(first))) + list(range(0, left))
     child[positions] = remaining
     return child
@@ -154,7 +154,8 @@ def _ordered_child_at(
 ) -> Permutation:
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
-    remaining = [int(value) for value in second if value not in child]
+    placed = set(int(value) for value in child[left:right])
+    remaining = [int(value) for value in second if int(value) not in placed]
     positions = list(range(right, len(first))) + list(range(0, left))
     child[positions] = remaining
     return child
@@ -305,15 +306,15 @@ def first_child(operator: PairOperator) -> Operator:
 
 
 def available_operators() -> tuple[str, ...]:
-    resolve = importlib.import_module("mohh.operators.registry").available_operators
+    from mohh.operators.registry import default_operator_registry
 
-    return cast(Callable[[], tuple[str, ...]], resolve)()
+    return default_operator_registry().names()
 
 
 def permutation_operator(name: str) -> Operator:
-    resolve = importlib.import_module("mohh.operators.registry").permutation_operator
+    from mohh.operators.registry import default_operator_registry
 
-    return cast(Callable[[str], Operator], resolve)(name)
+    return default_operator_registry().operator(name)
 
 
 def pmx_pair(
@@ -344,6 +345,6 @@ def _validate_parents(first: Permutation, second: Permutation) -> None:
 
 
 def permutation_pair(name: str) -> PairOperator:
-    resolve = importlib.import_module("mohh.operators.registry").permutation_pair
+    from mohh.operators.registry import default_operator_registry
 
-    return cast(Callable[[str], PairOperator], resolve)(name)
+    return default_operator_registry().pair(name)

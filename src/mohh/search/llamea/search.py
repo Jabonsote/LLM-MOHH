@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from mohh.search.llamea._proposal_attempts import notify_checkpoint
 from mohh.search.llamea.contracts import (
     Candidate,
     CandidateFingerprint,
@@ -121,15 +122,6 @@ def _start_state(
     return restore_state(
         initial, config, fingerprint, evaluate, resume, generator_callback
     )
-
-
-def notify_checkpoint(
-    observer: CheckpointObserver[Candidate] | None,
-    state: LLaMEASearchState[Candidate],
-) -> None:
-    """Publish a state boundary to ``observer`` when one is configured."""
-    if observer is not None:
-        observer(state)
 
 
 def validate_run_limit(max_new_iterations: int | None) -> None:

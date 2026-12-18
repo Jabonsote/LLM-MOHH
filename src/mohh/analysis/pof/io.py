@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.core.pof_format import PofMetadata, pof_metadata, pof_points, pof_rows
+from mohh.core.pof_format import PofMetadata, parse_pof
 
 
 @dataclass(frozen=True)
@@ -33,8 +33,10 @@ class PofFile:
 
 def parse_pof_bytes(path: str | Path, content: bytes) -> PofFile:
     """Parse POF bytes while retaining their source path and metadata."""
-    n_points, n_obj, _ = pof_rows(content)
-    points = pof_points(content)
+    metadata, n_points, n_obj, rows = parse_pof(content)
+    points = np.asarray(
+        [[float(value) for value in row] for row in rows], dtype=np.float64
+    )
     if points.shape != (n_points, n_obj):
         raise ValueError(f"Empty .pof file: {path}")
     return PofFile(
@@ -42,7 +44,7 @@ def parse_pof_bytes(path: str | Path, content: bytes) -> PofFile:
         n_points=n_points,
         n_obj=n_obj,
         points=points,
-        metadata=pof_metadata(content),
+        metadata=metadata,
     )
 
 

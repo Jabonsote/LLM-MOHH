@@ -121,7 +121,7 @@ def pof_bytes(front: NDArray[np.float64], metadata: PofMetadata | None = None) -
 
 def pof_rows(content: bytes) -> tuple[int, int, tuple[tuple[str, ...], ...]]:
     """Parse a POF header and its numeric rows, validating the declared shape."""
-    _, n, m, rows = _parse_pof(content)
+    _, n, m, rows = parse_pof(content)
     return n, m, rows
 
 
@@ -132,7 +132,7 @@ def pof_metadata(content: bytes) -> PofMetadata | None:
     coordinates must supply them separately instead of inferring them from a
     filename or the point count.
     """
-    metadata, _, _, _ = _parse_pof(content)
+    metadata, _, _, _ = parse_pof(content)
     return metadata
 
 
@@ -147,7 +147,7 @@ def _leading_metadata(lines: list[str]) -> tuple[PofMetadata | None, int]:
     return metadata, index
 
 
-def _parse_pof(
+def parse_pof(
     content: bytes,
 ) -> tuple[PofMetadata | None, int, int, tuple[tuple[str, ...], ...]]:
     try:
@@ -215,7 +215,7 @@ def _parse_metadata(comment: str) -> PofMetadata:
 
 def pof_points(content: bytes) -> NDArray[np.float64]:
     """Decode a POF into a (N, M) float matrix."""
-    _, _, rows = pof_rows(content)
+    _, _, rows = parse_pof(content)[1:]
     return np.asarray(
         [[float(value) for value in row] for row in rows], dtype=np.float64
     )

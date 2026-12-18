@@ -79,7 +79,7 @@ def experiment_id(
 ) -> str:
     """Identify configuration plus explicit content-addressed provenance."""
     for digest in (dataset_sha256, code_sha256, lock_sha256):
-        if re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        if not is_sha256(digest):
             raise ValueError("provenance hashes must be full lowercase SHA-256 digests")
     payload = {
         "kind": "experiment",

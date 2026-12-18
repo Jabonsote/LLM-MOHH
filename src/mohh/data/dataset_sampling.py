@@ -8,8 +8,8 @@ returns a deterministic subset of it according to a registered strategy:
   fixed seed.
 - ``incremental``: nested prefixes of ``round(factor * N)`` instances for a
   growing training schedule (e.g. 0.1, 0.25, 0.5, 0.75, 1.0).
-- ``decremental``: every instance except the last ``round((1-fraction) * N)``,
-  a shrinking schedule that keeps the leading (most representative) instances.
+- ``decremental``: the leading ``round(fraction * N)`` instances, a shrinking
+  schedule that keeps the leading (most representative) instances.
 
 The selection is deterministic for a given (mode, fraction, seed, instances),
 so it can be recorded in a resolved configuration and reproduced exactly.

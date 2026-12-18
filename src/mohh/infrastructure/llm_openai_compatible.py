@@ -35,6 +35,9 @@ class OpenAICompatibleProvider(RecordingProvider):
 
     def complete(self, request: LlmRequest) -> LlmResponse:
         started = time.monotonic()
+        protocol_parameters = {"model", "messages", "stream"}.intersection(
+            dict(request.parameters)
+        )
         try:
             payload = self._complete_request(request)
             response = self._parse_response(request, payload, started)
@@ -47,7 +50,9 @@ class OpenAICompatibleProvider(RecordingProvider):
             IndexError,
         ) as error:
             detail = getattr(error, "reason", str(error))
-            response = self._failure(request, str(detail), started)
+            response = self._failure(
+                request, str(detail), started, retryable=not protocol_parameters
+            )
             self.record_attempt(request, response, "error")
             raise LlmProviderError(
                 response.error or LlmError("LLM_ENDPOINT", str(detail)),
@@ -131,7 +136,12 @@ class OpenAICompatibleProvider(RecordingProvider):
         )
 
     def _failure(
-        self, request: LlmRequest, message: str, started: float
+        self,
+        request: LlmRequest,
+        message: str,
+        started: float,
+        *,
+        retryable: bool = True,
     ) -> LlmResponse:
         return LlmResponse(
             text="",
@@ -141,7 +151,7 @@ class OpenAICompatibleProvider(RecordingProvider):
             effective_sha256=request.effective_sha256,
             parameters=request.parameters,
             latency_ms=(time.monotonic() - started) * 1000,
-            error=LlmError("LLM_ENDPOINT", message, retryable=True),
+            error=LlmError("LLM_ENDPOINT", message, retryable=retryable),
         )
 
 

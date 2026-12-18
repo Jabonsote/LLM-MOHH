@@ -25,7 +25,7 @@ class OperatorArtifactStore:
 
     def load(self, artifact_sha256: str) -> OperatorArtifact:
         """Read and verify a GE or LLaMEA artifact without executing its source."""
-        if not _is_sha256(artifact_sha256):
+        if not is_sha256(artifact_sha256):
             raise ValueError("operator artifact ID must be a lowercase SHA-256 digest")
         artifacts = []
         for root in self._roots:
@@ -80,6 +80,3 @@ def _decode_artifact(path: Path) -> OperatorArtifact:
     if schema == "llamea-permutation-source-1":
         return PermutationSourceArtifact.from_payload(payload)
     raise ValueError(f"unsupported operator artifact schema {schema!r}")
-
-
-_is_sha256 = is_sha256

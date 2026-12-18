@@ -31,7 +31,7 @@ class MQAP:
         raw = np.asarray(solution)
         if raw.ndim != 1 or not np.issubdtype(raw.dtype, np.integer):
             raise ValueError("solution must be an integer permutation")
-        if sorted(raw.tolist()) != list(range(self.n_var)):
+        if not np.array_equal(np.sort(raw), np.arange(self.n_var)):
             raise ValueError("solution must be a permutation")
         permutation = raw.astype(np.int64, copy=False)
         assigned = self.distance[np.ix_(permutation, permutation)]
