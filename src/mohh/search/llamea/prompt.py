@@ -26,6 +26,39 @@ def render_with_feedback(
         separators=(",", ":"),
     )
     sections.append(f"Ranking feedback (lower is better): {payload}")
+    if len(feedback.values) == 2:
+        incumbent_mean, proposal_mean = tuple(feedback.values.values())
+        delta = float(proposal_mean) - float(incumbent_mean)
+        accepted = "unknown"
+        if feedback.history:
+            outcome = feedback.history[-1].rsplit(" ", 1)[-1]
+            if outcome in ("accepted", "rejected"):
+                accepted = str(outcome == "accepted").lower()
+        if delta > 0:
+            direction = "proposal_worse"
+            verdict = (
+                "proposal is worse; do not preserve its strategy unless a "
+                "specific instance-level gain is useful"
+            )
+        elif delta < 0:
+            direction = "proposal_better"
+            verdict = "proposal is better; preserve and refine its useful strategy"
+        else:
+            direction = "proposal_tied"
+            verdict = (
+                "proposal is tied; preserve diversity and improve a specific weakness"
+            )
+        sections.append(
+            "Ranking scope: current_cohort_only (incumbent + last proposal; "
+            "not the historical archive). The new proposal is not evaluated yet."
+        )
+        sections.append(
+            "Mean-rank comparison: "
+            f"incumbent_mean_rank={float(incumbent_mean):.6g} "
+            f"proposal_mean_rank={float(proposal_mean):.6g} "
+            f"delta={delta:+.6g} direction={direction}; {verdict}. "
+            f"accepted={accepted}."
+        )
     return "\n\n".join(sections)
 
 

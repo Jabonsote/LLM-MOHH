@@ -96,6 +96,28 @@ def test_configured_ranking_renderer_includes_history() -> None:
     assert "Ranking feedback" in prompt
 
 
+def test_ranking_feedback_explains_incumbent_proposal_mean_rank() -> None:
+    from mohh.search.llamea.prompt import render_with_feedback
+
+    prompt = render_with_feedback(
+        lambda _: "BASE",
+        None,
+        FeedbackArtifact(
+            "ranking",
+            "ctx",
+            {"llamea:initial": 1.24, "llamea:proposal:1": 1.58},
+        ),
+    )
+
+    assert "incumbent_mean_rank=1.24 proposal_mean_rank=1.58 delta=+0.34" in prompt
+    assert "proposal is worse" in prompt
+    assert "Ranking scope: current_cohort_only" in prompt
+    assert "accepted=unknown" in prompt
+    assert "direction=proposal_worse" in prompt
+    assert "best_score_so_far" not in prompt
+    assert "proposal_beats_best_so_far" not in prompt
+
+
 def test_feedback_history_validation_rejects_multiline_entries() -> None:
     with pytest.raises(ValueError, match="single-line"):
         build_feedback("disabled", history=("two\nlines",))

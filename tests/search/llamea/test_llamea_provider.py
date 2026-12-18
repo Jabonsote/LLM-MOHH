@@ -714,6 +714,14 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         sort_keys=True,
         separators=(",", ":"),
     )
+    ranking_prompt += (
+        "\n\nRanking scope: current_cohort_only (incumbent + last proposal; "
+        "not the historical archive). The new proposal is not evaluated yet."
+        "\n\nMean-rank comparison: incumbent_mean_rank=1 "
+        "proposal_mean_rank=2 delta=+1 direction=proposal_worse; proposal is "
+        "worse; do not preserve its strategy unless a specific instance-level "
+        "gain is useful. accepted=unknown."
+    )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,
         LlmRequest(ranking_prompt, "mock").prompt_sha256,
