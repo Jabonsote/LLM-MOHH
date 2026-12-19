@@ -246,7 +246,9 @@ def candidate_indicator_runs(
     # The evaluator MOEA is encoded in the report scope; candidate_id becomes
     # the treatment column consumed by the benchmark table implementation.
     by_scope: dict[str, list[IndicatorRun]] = defaultdict(list)
-    values: dict[tuple[str, int, int, str, str, str], list[float]] = defaultdict(list)
+    values: dict[tuple[str, int, int, str, str, str, str], list[float]] = defaultdict(
+        list
+    )
     for record in records:
         metadata = record.pof.metadata
         assert metadata is not None
@@ -258,10 +260,19 @@ def candidate_indicator_runs(
                     metadata.population_size,
                     metadata.moea,
                     metadata.candidate_id,
+                    metadata.configuration_id,
                     indicator,
                 )
             ].append(float(record.result.indicator_values[indicator]))
-    for (mop, m, population, evaluator, candidate, indicator), raw_values in sorted(
+    for (
+        mop,
+        m,
+        population,
+        evaluator,
+        candidate,
+        configuration,
+        indicator,
+    ), raw_values in sorted(
         values.items()
     ):
         by_scope[evaluator].append(
@@ -272,6 +283,7 @@ def candidate_indicator_runs(
                 moea=candidate,
                 indicador=indicator,
                 valores=tuple(raw_values),
+                configuration_id=configuration,
             )
         )
     return dict(by_scope)

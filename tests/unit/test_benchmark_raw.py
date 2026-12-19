@@ -8,6 +8,7 @@ import pytest
 from mohh.analysis.pof.benchmark_raw import (
     EXPECTED_REPETITIONS,
     BenchmarkRawRecord,
+    candidate_indicator_runs,
     evaluate_raw,
     indicator_runs,
     select_raw_medians,
@@ -147,6 +148,31 @@ def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
     assert {(run.moea, run.indicador) for run in runs} == {
         ("NSGAII", "HV"),
         ("NSGAII", "Riesz"),
+    }
+    assert all(len(run.valores) == 31 for run in runs)
+
+
+def test_candidate_tables_keep_configurations_separate() -> None:
+    pofs = []
+    for configuration in ("cfg-a", "cfg-b"):
+        for run in EXPECTED_REPETITIONS:
+            source = _pof(run)
+            pofs.append(
+                PofFile(
+                    source.path,
+                    source.n_points,
+                    source.n_obj,
+                    source.points,
+                    replace(source.metadata, configuration_id=configuration),
+                )
+            )
+    records, _ = evaluate_raw(pofs)
+    runs = candidate_indicator_runs(records)["NSGAII"]
+    assert {(run.configuration_id, run.indicador) for run in runs} == {
+        ("cfg-a", "HV"),
+        ("cfg-a", "Riesz"),
+        ("cfg-b", "HV"),
+        ("cfg-b", "Riesz"),
     }
     assert all(len(run.valores) == 31 for run in runs)
 

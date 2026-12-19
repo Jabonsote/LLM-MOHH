@@ -3,11 +3,12 @@
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from mohh.core.arrays import array_from_mapping
 
 
-def _array(value: Any, dtype: Any | None = None) -> np.ndarray:
+def _array(value: Any, dtype: Any | None = None) -> NDArray[Any]:
     """Decode the shared array payload and retain compatibility with lists."""
     result = array_from_mapping(value) if isinstance(value, dict) else np.asarray(value)
     return np.asarray(result, dtype=dtype) if dtype is not None else result
