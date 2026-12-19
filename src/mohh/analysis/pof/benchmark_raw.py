@@ -288,6 +288,7 @@ def write_candidate_comparison_report(
     materialized = list(records)
     root = Path(directory)
     values = write_raw_values(materialized, root / "per-run-values")
+    prepared = write_prepared_pofs(materialized, root / "prepared-pofs")
     reference_path = write_raw_references(
         references, root / "references", expected_repetitions=expected_repetitions
     )
@@ -344,6 +345,7 @@ def write_candidate_comparison_report(
                 ),
                 "evaluators": sorted(candidate_indicator_runs(materialized)),
                 "raw_pofs": True,
+                "prepared_pofs": True,
                 "median_pofs": True,
             },
             indent=2,
@@ -354,6 +356,7 @@ def write_candidate_comparison_report(
     )
     return {
         "values": values,
+        "prepared_pofs": prepared,
         "references": reference_path,
         "medians": medians,
         "tables": tables,
@@ -645,6 +648,44 @@ def write_raw_medians(
                 ),
             )
         )
+        paths.append(output)
+    return tuple(paths)
+
+
+def write_prepared_pofs(
+    records: Iterable[BenchmarkRawRecord], directory: str | Path
+) -> tuple[Path, ...]:
+    """Persist the in-memory preprocessed fronts without replacing source POFs."""
+    root = Path(directory)
+    paths: list[Path] = []
+    for record in records:
+        metadata = record.pof.metadata
+        if metadata is None:
+            raise ValueError("prepared POF source lacks metadata")
+        output = (
+            root
+            / metadata.budget_id
+            / metadata.moea
+            / metadata.candidate_id
+            / metadata.mop
+            / metadata.configuration_id
+            / f"run-{metadata.run_id}.pof"
+        )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        prepared_metadata = PofMetadata(
+            mop=metadata.mop,
+            n_obj=metadata.n_obj,
+            population_size=metadata.population_size,
+            moea=metadata.moea,
+            run_id=metadata.run_id,
+            frame_id=metadata.frame_id,
+            budget_id=metadata.budget_id,
+            candidate_id=metadata.candidate_id,
+            configuration_id=metadata.configuration_id,
+            coordinate_space="raw",
+            artifact_kind="consolidated",
+        )
+        output.write_bytes(pof_bytes(record.pof.points, prepared_metadata))
         paths.append(output)
     return tuple(paths)
 
@@ -1034,6 +1075,7 @@ __all__ = [
     "read_pof_directory",
     "select_raw_medians",
     "validate_raw_inputs",
+    "write_prepared_pofs",
     "write_raw_references",
     "write_raw_medians",
     "write_raw_figures",

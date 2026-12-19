@@ -13,6 +13,7 @@ from mohh.analysis.pof.benchmark_raw import (
     select_raw_medians,
     validate_raw_inputs,
     write_candidate_comparison_report,
+    write_prepared_pofs,
     write_raw_references,
     write_raw_report,
 )
@@ -178,6 +179,15 @@ def test_raw_report_writes_2d_figure_families(tmp_path) -> None:
         for path in paths
     )
     assert any(path.name == "radar.png" for paths in figures.values() for path in paths)
+
+
+def test_report_persists_prepared_pofs_separately(tmp_path) -> None:
+    records, _ = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
+    paths = write_prepared_pofs(records, tmp_path / "prepared-pofs")
+    assert len(paths) == 31
+    content = paths[0].read_text()
+    assert "artifact=consolidated" in content
+    assert content.count("\n") == records[0].pof.n_points + 2
 
 
 def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
