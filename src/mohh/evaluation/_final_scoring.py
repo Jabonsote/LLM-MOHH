@@ -17,7 +17,7 @@ def score_observation(
     low, high = (np.asarray(values, dtype=np.float64) for values in bounds)
     normalized = (item.front - low) / (high - low)
     value = hypervolume(normalized, np.full(normalized.shape[1], FINAL_REFERENCE))
-    # The professor's indicator is evaluated on the PFA as stored: only HV
+    # Riesz is evaluated on the PFA as stored; the final benchmark uses raw HV.
     # uses the normalized coordinates and its common reference point.
     riesz = potential_energy(item.front)
     indicator_values = {"HV": value, "Riesz": riesz}

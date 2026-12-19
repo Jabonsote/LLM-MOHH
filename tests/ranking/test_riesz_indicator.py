@@ -81,7 +81,7 @@ def test_rank_cohort_rejects_unknown_indicator():
         rank_cohort({"a": np.array([[0.0, 1.0]])}, indicator="igd")
 
 
-def test_potential_energy_matches_doctor_script_exactly():
+def test_potential_energy_matches_reference_definition_exactly():
     fronts = [
         np.array([[0.0, 0.0], [1.0, 1.0]]),
         np.array([[0.0, 2.0], [1.0, 1.0], [2.0, 0.0]]),

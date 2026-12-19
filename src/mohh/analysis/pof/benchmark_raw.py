@@ -171,7 +171,7 @@ def evaluate_raw(
                     n_obj=pof.n_obj,
                     hv_reference=reference,
                     riesz_s=float(pof.n_obj + 1),
-                    riesz_definition="professor_potential_energy_log1p_raw",
+                    riesz_definition="riesz_potential_energy_log1p_raw",
                 ),
             )
         )
@@ -558,7 +558,7 @@ def write_raw_references(
                 for (mop, m, n), reference in sorted(references.items())
             },
             "hv_formula": "nadir + 0.1 * (nadir - ideal)",
-            "riesz_definition": "professor_potential_energy_log1p_raw",
+            "riesz_definition": "riesz_potential_energy_log1p_raw",
             "riesz_direction": "min",
             "expected_repetitions": list(expected_repetitions),
         }

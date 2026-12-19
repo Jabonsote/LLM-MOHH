@@ -88,7 +88,7 @@ def test_raw_protocol_uses_one_reference_and_retains_riesz() -> None:
         for record in records
     )
     assert all(
-        record.result.riesz_definition == "professor_potential_energy_log1p_raw"
+        record.result.riesz_definition == "riesz_potential_energy_log1p_raw"
         for record in records
     )
     assert all(
@@ -210,7 +210,7 @@ def test_raw_reference_metadata_describes_moea_benchmark(tmp_path) -> None:
         "nadir + 0.1 * (nadir - ideal)"
     )
     assert payload["moeas_benchmark_raw_v2_with_riesz"]["riesz_definition"] == (
-        "professor_potential_energy_log1p_raw"
+        "riesz_potential_energy_log1p_raw"
     )
 
 
