@@ -2,10 +2,12 @@
 
 This module is the single final scoring protocol. It evaluates only run POFs in
 raw objective coordinates and uses one HV reference per ``(MOP, m, N)``
-scenario. The normalized final frames are audit snapshots only.
+scenario. The normalized final frames are audit snapshots only. Each POF is
+prepared with the documented duplicate-removal and nondominated filtering
+before indicators are calculated.
 The input contract is intentionally strict about artifact identity so a
 recursive directory scan cannot silently count normalized or median artifacts
-as repetitions. Points are passed to the reference calculation unchanged.
+as repetitions. Source POF files are never overwritten; preparation is in-memory.
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ from mohh.analysis.pof.scenarios import (
     ScenarioKey,
     scenario_key,
 )
+from mohh.core.fronts import nondominated
 from mohh.core.pof_format import PofMetadata, pof_bytes
 from mohh.indicators.riesz import potential_energy
 
@@ -127,11 +130,18 @@ def _hv_reference(record: BenchmarkRawRecord) -> NDArray[np.float64]:
 
 
 def _prepare_raw_pof(pof: PofFile) -> PofFile:
-    """Keep the loaded raw POF unchanged, as ``evaluacion.evaluar`` does."""
+    """Apply the documented PFA preprocessing in memory."""
     points = np.asarray(pof.points, dtype=np.float64)
     if len(points) == 0:
         raise ValueError(f"raw POF has no usable points: {pof.path}")
-    return pof
+    prepared = nondominated(points)
+    return PofFile(
+        path=pof.path,
+        n_points=int(prepared.shape[0]),
+        n_obj=int(prepared.shape[1]),
+        points=prepared,
+        metadata=pof.metadata,
+    )
 
 
 def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:

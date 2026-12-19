@@ -52,7 +52,7 @@ def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
         validate_raw_inputs([_pof(0, space="normalized")])
 
 
-def test_raw_protocol_keeps_duplicate_and_dominated_front_points() -> None:
+def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
     dominated = _pof(0)
     dominated_points = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
@@ -65,7 +65,7 @@ def test_raw_protocol_keeps_duplicate_and_dominated_front_points() -> None:
     )
     pofs[0] = dominated
     prepared = validate_raw_inputs(pofs)
-    assert prepared[0].n_points == 3
+    assert prepared[0].n_points == 1
 
     duplicate = _pof(0)
     duplicate_points = np.vstack((duplicate.points, duplicate.points[0]))
@@ -77,7 +77,7 @@ def test_raw_protocol_keeps_duplicate_and_dominated_front_points() -> None:
         duplicate.metadata,
     )
     prepared = validate_raw_inputs(pofs)
-    assert prepared[0].n_points == 3
+    assert prepared[0].n_points == 2
 
 
 def test_raw_protocol_uses_one_reference_and_retains_riesz() -> None:
