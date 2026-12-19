@@ -287,7 +287,9 @@ def write_candidate_comparison_report(
     materialized = list(records)
     root = Path(directory)
     values = write_raw_values(materialized, root / "per-run-values")
-    reference_path = write_raw_references(references, root / "references")
+    reference_path = write_raw_references(
+        references, root / "references", expected_repetitions=expected_repetitions
+    )
     medians = write_raw_medians(select_raw_medians(materialized), root / "medians")
     tables: dict[str, object] = {}
     ranks: dict[str, object] = {}
@@ -536,7 +538,10 @@ def write_raw_values(
 
 
 def write_raw_references(
-    references: dict[ScenarioKey, NDArray[np.float64]], directory: str | Path
+    references: dict[ScenarioKey, NDArray[np.float64]],
+    directory: str | Path,
+    *,
+    expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
 ) -> Path:
     """Write common scenario HV references as JSON."""
     root = Path(directory)
@@ -556,7 +561,7 @@ def write_raw_references(
                 "normalization": False,
                 "duplicate_kernel": 0,
             },
-            "expected_repetitions": list(EXPECTED_REPETITIONS),
+            "expected_repetitions": list(expected_repetitions),
         }
     }
     path.write_text(

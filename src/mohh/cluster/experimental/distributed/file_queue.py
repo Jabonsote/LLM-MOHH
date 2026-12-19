@@ -47,6 +47,8 @@ class QueueDir:
         self.claims = self.root / "claims"
         self.done = self.root / "done"
         self.failed = self.root / "failed"
+        self._pending_ids: tuple[str, ...] | None = None
+        self._cursor = 0
 
     def create(self, meta: dict[str, Any], tasks: Sequence[MoeaTask]) -> None:
         """Materialize the immutable queue; ``meta.json`` is written last."""
@@ -56,6 +58,8 @@ class QueueDir:
             path.mkdir(parents=True, exist_ok=True)
         for task in tasks:
             write_json(self.pending / f"{task.task_id}.json", task.payload())
+        self._pending_ids = tuple(sorted(task.task_id for task in tasks))
+        self._cursor = 0
         write_json(self.meta_path, meta)
 
     def wait_ready(self, timeout: float, poll: float = 0.1) -> dict[str, Any]:
@@ -72,7 +76,11 @@ class QueueDir:
 
     def pending_ids(self) -> list[str]:
         """Task identities in creation order; pending is immutable."""
-        return sorted(path.stem for path in self.pending.glob("*.json"))
+        if self._pending_ids is None:
+            self._pending_ids = tuple(
+                sorted(path.stem for path in self.pending.glob("*.json"))
+            )
+        return list(self._pending_ids)
 
     def read_task(self, task_id: str) -> MoeaTask:
         path = self.pending / f"{task_id}.json"
@@ -80,9 +88,17 @@ class QueueDir:
 
     def claim_next(self, stale_after: float) -> MoeaTask | None:
         """Claim the first free task, reclaiming stale claims on the way."""
-        for task_id in self.pending_ids():
+        task_ids = self.pending_ids()
+        if not task_ids:
+            return None
+        start = self._cursor % len(task_ids)
+        for offset in range(len(task_ids)):
+            index = (start + offset) % len(task_ids)
+            task_id = task_ids[index]
             if not self._finished(task_id) and self._claim(task_id, stale_after):
+                self._cursor = (index + 1) % len(task_ids)
                 return self.read_task(task_id)
+        self._cursor = (start + 1) % len(task_ids)
         return None
 
     def consume(

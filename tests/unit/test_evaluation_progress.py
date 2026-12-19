@@ -52,3 +52,41 @@ def test_progress_snapshot_counts_attempts_failures_and_cache_hits(tmp_path):
         "cached": 1,
     }
     assert write_progress_snapshot(events).is_file()
+
+
+def test_recording_events_does_not_rewrite_the_snapshot_per_event(tmp_path):
+    events = tmp_path / "evaluation-progress.jsonl"
+    record_progress_event(
+        events,
+        candidate_id="operator-a",
+        instance_id="instance-1",
+        status="started",
+    )
+
+    assert not events.with_suffix(".json").exists()
+    write_progress_snapshot(events)
+    assert events.with_suffix(".json").exists()
+
+
+def test_final_progress_key_keeps_evaluators_and_repetitions_separate(tmp_path):
+    events = tmp_path / "evaluation-progress.jsonl"
+    for evaluator, repetition in (("moead-a", 0), ("moead-b", 1)):
+        record_progress_event(
+            events,
+            candidate_id="generated",
+            instance_id="instance-1",
+            evaluator_id=evaluator,
+            repetition=repetition,
+            budget_id="budget-1",
+            status="completed",
+        )
+
+    snapshot = progress_snapshot(
+        __import__("json").loads(line) for line in events.read_text().splitlines()
+    )
+
+    assert snapshot["totals"]["cells"] == 2
+    assert {cell["evaluator_id"] for cell in snapshot["cells"]} == {
+        "moead-a",
+        "moead-b",
+    }

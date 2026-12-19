@@ -89,6 +89,8 @@ class CostTracker:
     _last_cpu: float = field(init=False)
     _samples: list[CostSample] = field(default_factory=list)
     _progress_path: Path | None = field(default=None, init=False)
+    _directory_bytes_value: int | None = field(default=None, init=False)
+    _directory_bytes_at: float = field(default=0.0, init=False)
 
     def __post_init__(self) -> None:
         self._last_wall = self._started_wall
@@ -134,7 +136,7 @@ class CostTracker:
             cpu_seconds=round(cpu_delta, 3),
             rss_bytes=_rss_bytes(),
             system_memory_used_bytes=_system_memory_used(),
-            disk_used_bytes=_directory_bytes(self.run_directory),
+            disk_used_bytes=self._directory_bytes_sample(now_wall),
             disk_free_bytes=_disk_free(self.run_directory),
             gpu_memory_used_bytes=(
                 int(gpu_memory) if gpu_memory is not None else None
@@ -300,6 +302,13 @@ class CostTracker:
         with self._progress_path.open("a", encoding="utf-8") as handle:
             handle.write(line)
             handle.flush()
+
+    def _directory_bytes_sample(self, now: float) -> int | None:
+        """Refresh the recursive size at most once per five seconds."""
+        if self._directory_bytes_value is None or now - self._directory_bytes_at >= 5.0:
+            self._directory_bytes_value = _directory_bytes(self.run_directory)
+            self._directory_bytes_at = now
+        return self._directory_bytes_value
 
 
 _PROGRESS_KEYS = (

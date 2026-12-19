@@ -30,6 +30,9 @@ def record_progress_event(
     elapsed_seconds: float | None = None,
     error: str | None = None,
     cache_hit: bool = False,
+    evaluator_id: str | None = None,
+    repetition: int | None = None,
+    budget_id: str | None = None,
 ) -> None:
     """Append one atomic progress event without affecting evaluation state."""
     if path is None:
@@ -50,6 +53,9 @@ def record_progress_event(
         "elapsed_seconds": elapsed_seconds,
         "error": error,
         "cache_hit": cache_hit,
+        "evaluator_id": evaluator_id,
+        "repetition": repetition,
+        "budget_id": budget_id,
     }
     line = (json.dumps(event, separators=(",", ":")) + "\n").encode("utf-8")
     descriptor = os.open(target, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o644)
@@ -57,7 +63,6 @@ def record_progress_event(
         if fcntl is not None:
             fcntl.flock(descriptor, fcntl.LOCK_EX)
         os.write(descriptor, line)
-        _update_snapshot_incrementally(target, event)
     finally:
         if fcntl is not None:
             fcntl.flock(descriptor, fcntl.LOCK_UN)
@@ -83,18 +88,27 @@ def read_progress_events(path: str | Path) -> list[dict[str, Any]]:
 
 def progress_snapshot(events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Build an operator-by-instance matrix from the append-only event log."""
-    cells: dict[tuple[str, str], dict[str, Any]] = {}
+    cells: dict[tuple[str, str, str, int | None, str], dict[str, Any]] = {}
     for event in events:
         candidate_id = str(event.get("candidate_id", ""))
         instance_id = str(event.get("instance_id", ""))
         if not candidate_id or not instance_id:
             continue
-        key = (candidate_id, instance_id)
+        key = (
+            candidate_id,
+            instance_id,
+            str(event.get("evaluator_id") or ""),
+            event.get("repetition"),
+            str(event.get("budget_id") or ""),
+        )
         cell = cells.setdefault(
             key,
             {
                 "candidate_id": candidate_id,
                 "instance_id": instance_id,
+                "evaluator_id": event.get("evaluator_id"),
+                "repetition": event.get("repetition"),
+                "budget_id": event.get("budget_id"),
                 "status": "pending",
                 "attempts": 0,
                 "completed": 0,
@@ -108,7 +122,14 @@ def progress_snapshot(events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         _apply_event(cell, event)
 
     ordered_cells = sorted(
-        cells.values(), key=lambda item: (item["candidate_id"], item["instance_id"])
+        cells.values(),
+        key=lambda item: (
+            item["candidate_id"],
+            item["instance_id"],
+            item.get("evaluator_id") or "",
+            item.get("repetition") if item.get("repetition") is not None else -1,
+            item.get("budget_id") or "",
+        ),
     )
     operators: dict[str, dict[str, int]] = defaultdict(
         lambda: {"instances": 0, "completed": 0, "running": 0, "failed": 0, "cached": 0}
@@ -153,80 +174,6 @@ def write_progress_snapshot(
 
 def _snapshot_path(events_path: Path) -> Path:
     return events_path.with_suffix(".json")
-
-
-def _update_snapshot_incrementally(events_path: Path, event: Mapping[str, Any]) -> None:
-    """Update the derived matrix without replaying the complete event log.
-
-    The event file descriptor is locked by the caller, so the append and this
-    snapshot update form one serialized writer section across worker processes.
-    A missing snapshot is rebuilt once; subsequent events only touch one cell
-    and the aggregate counters.
-    """
-    target = _snapshot_path(events_path)
-    try:
-        snapshot = json.loads(target.read_text(encoding="utf-8"))
-        if snapshot.get("schema") != "llamea-evaluation-progress-snapshot-1":
-            raise ValueError
-    except (FileNotFoundError, OSError, ValueError, json.JSONDecodeError):
-        snapshot = progress_snapshot(read_progress_events(events_path))
-        # The just-appended event is already present in the rebuilt snapshot.
-        replace_text(target, json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
-        return
-
-    candidate_id = str(event.get("candidate_id", ""))
-    instance_id = str(event.get("instance_id", ""))
-    if not candidate_id or not instance_id:
-        return
-    cells = snapshot.setdefault("cells", [])
-    cell = next(
-        (
-            item
-            for item in cells
-            if item.get("candidate_id") == candidate_id
-            and item.get("instance_id") == instance_id
-        ),
-        None,
-    )
-    if cell is None:
-        cell = {
-            "candidate_id": candidate_id,
-            "instance_id": instance_id,
-            "status": "pending",
-            "attempts": 0,
-            "completed": 0,
-            "failures": 0,
-            "cache_hits": 0,
-            "objective_evaluations": 0,
-            "elapsed_seconds": None,
-            "updated_at": None,
-        }
-        cells.append(cell)
-    before = dict(cell)
-    _apply_event(cell, event)
-    operators = snapshot.setdefault("operators", {})
-    summary = operators.setdefault(
-        candidate_id,
-        {"instances": 0, "completed": 0, "running": 0, "failed": 0, "cached": 0},
-    )
-    if before["status"] not in {"completed", "running", "failed", "cached"}:
-        summary["instances"] += 1
-    if before["status"] in summary:
-        summary[before["status"]] -= 1
-    if cell["status"] in summary:
-        summary[cell["status"]] += 1
-    totals = snapshot.setdefault("totals", {})
-    totals["cells"] = len(cells)
-    for status in ("completed", "running", "failed", "cached"):
-        totals[status] = sum(item.get("status") == status for item in cells)
-    totals["attempts"] = sum(int(item.get("attempts", 0)) for item in cells)
-    totals["objective_evaluations"] = sum(
-        int(item.get("objective_evaluations", 0)) for item in cells
-    )
-    cells.sort(key=lambda item: (item["candidate_id"], item["instance_id"]))
-    snapshot["operators"] = dict(sorted(operators.items()))
-    snapshot["updated_at"] = time.time()
-    replace_text(target, json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
 
 
 def _apply_event(cell: dict[str, Any], event: Mapping[str, Any]) -> None:

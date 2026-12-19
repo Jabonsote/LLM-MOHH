@@ -165,11 +165,23 @@ def test_stale_claim_is_reclaimed_after_a_worker_crash(tmp_path: Path) -> None:
     reclaimed = queue.claim_next(stale_after=3600)
 
     assert reclaimed is not None
-    assert reclaimed.task_id == claimed.task_id
+    assert reclaimed.task_id != claimed.task_id
     # ``reclaimed`` represents a worker that crashed after claiming the task;
     # make the second worker's stale-claim policy explicit in the test.
     assert run_worker(queue.root, stale_after=0) == len(tasks)
     assert len(queue.done_ids()) == len(tasks)
+
+
+def test_queue_cursor_advances_after_each_claim(tmp_path: Path) -> None:
+    queue = QueueDir(tmp_path / "queue")
+    tasks = build_tasks(_population(), _instances(), _context(), MOEA)
+    queue.create({"instances": _meta_instances()}, tasks)
+
+    first = queue.claim_next(stale_after=3600)
+    second = queue.claim_next(stale_after=3600)
+
+    assert first is not None and second is not None
+    assert second.task_id != first.task_id
 
 
 def test_result_from_payload_rejects_a_mismatched_task(tmp_path: Path) -> None:

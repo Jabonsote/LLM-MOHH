@@ -212,3 +212,13 @@ def test_raw_reference_metadata_describes_professor_riesz(tmp_path) -> None:
         "normalization": False,
         "duplicate_kernel": 0,
     }
+
+
+def test_raw_reference_metadata_uses_declared_repetitions(tmp_path) -> None:
+    path = write_raw_references(
+        {("P1", 2, 50): np.array([3.0, 4.0])},
+        tmp_path,
+        expected_repetitions=(0, 1, 2),
+    )
+    payload = json.loads(path.read_text())
+    assert payload["moeas_benchmark_raw_v1"]["expected_repetitions"] == [0, 1, 2]

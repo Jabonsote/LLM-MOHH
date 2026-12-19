@@ -239,6 +239,7 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
         archive_sizes.append(status_int({"n": len(fronts)}, "n"))
         archive_nadirs.append(compact_values(archive.get("nadir")))
         cohort_fronts = [fronts[item] for item in cohort if item in fronts]
+        consolidated = None
         if cohort_fronts:
             consolidated = consolidate(
                 [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
@@ -249,10 +250,7 @@ def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
         else:
             cohort_nadirs.append(MISSING)
         progress.extend(f"{item}:{1 if item in fronts else 0}" for item in cohort)
-        if indicator == "hypervolume" and cohort_fronts:
-            consolidated = consolidate(
-                [np.asarray(item, dtype=np.float64) for item in cohort_fronts]
-            )
+        if indicator == "hypervolume" and consolidated is not None:
             reference = morales_reference(nadir(consolidated))
             zeros = sum(
                 1
