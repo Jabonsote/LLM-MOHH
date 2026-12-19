@@ -37,11 +37,13 @@ from mohh.analysis.pof.scenarios import (
     scenario_key,
 )
 from mohh.core.pof_format import PofMetadata, pof_bytes
+from mohh.indicators.riesz import potential_energy
 
-PROTOCOL_ID = "moeas_benchmark_raw_v2"
+PROTOCOL_ID = "moeas_benchmark_raw_v2_with_riesz"
 EXPECTED_REPETITIONS = tuple(range(31))
-# MOEA Benchmark's implemented primary indicator used by this experiment.
-INDICATORS = ("HV",)
+# HV is the MOEA Benchmark primary indicator. Riesz is retained as a separate
+# secondary diversity indicator and never changes the HV ranking.
+INDICATORS = ("HV", "Riesz")
 
 
 @dataclass(frozen=True)
@@ -164,11 +166,12 @@ def evaluate_raw(
                 pof=pof,
                 result=IndicatorResult(
                     hv=hv,
-                    riesz_energy=0.0,
+                    riesz_energy=potential_energy(pof.points),
                     n_points=pof.n_points,
                     n_obj=pof.n_obj,
                     hv_reference=reference,
-                    riesz_definition="not_computed_by_moea_benchmark",
+                    riesz_s=float(pof.n_obj + 1),
+                    riesz_definition="professor_potential_energy_log1p_raw",
                 ),
             )
         )
@@ -447,7 +450,7 @@ def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
 def write_raw_values(
     records: Iterable[BenchmarkRawRecord], directory: str | Path
 ) -> tuple[Path, ...]:
-    """Write the MOEA Benchmark HV CSV and one combined audit CSV."""
+    """Write per-run HV/Riesz CSVs and one combined audit CSV."""
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     materialized = list(records)
@@ -469,6 +472,7 @@ def write_raw_values(
                     "pof",
                     "value",
                     "hv_reference",
+                    "riesz_definition",
                 ]
             )
             for record in materialized:
@@ -487,6 +491,7 @@ def write_raw_values(
                         str(record.pof.path),
                         record.result.indicator_values[indicator],
                         json.dumps(_hv_reference(record).tolist()),
+                        record.result.riesz_definition,
                     ]
                 )
         paths.append(path)
@@ -506,7 +511,9 @@ def write_raw_values(
                 "repetition",
                 "pof",
                 "HV",
+                "Riesz",
                 "hv_reference",
+                "riesz_definition",
             ]
         )
         for record in materialized:
@@ -524,7 +531,9 @@ def write_raw_values(
                     metadata.run_id,
                     str(record.pof.path),
                     record.result.indicator_values["HV"],
+                    record.result.indicator_values["Riesz"],
                     json.dumps(_hv_reference(record).tolist()),
+                    record.result.riesz_definition,
                 ]
             )
     paths.append(path)
@@ -548,6 +557,8 @@ def write_raw_references(
                 for (mop, m, n), reference in sorted(references.items())
             },
             "hv_formula": "nadir + 0.1 * (nadir - ideal)",
+            "riesz_definition": "professor_potential_energy_log1p_raw",
+            "riesz_direction": "min",
             "expected_repetitions": list(expected_repetitions),
         }
     }
