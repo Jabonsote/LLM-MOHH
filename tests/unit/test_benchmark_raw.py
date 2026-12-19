@@ -195,6 +195,7 @@ def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
     )
     table = (tmp_path / "tables" / "NSGAII" / "hv-performance.md").read_text()
     assert "generated" in table and "cx" in table
+    assert (tmp_path / "figures" / "NSGAII" / "HV" / "boxplot.png").exists()
 
 
 def test_raw_reference_metadata_describes_moea_benchmark(tmp_path) -> None:

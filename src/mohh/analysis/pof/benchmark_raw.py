@@ -281,6 +281,7 @@ def write_candidate_comparison_report(
     medians = write_raw_medians(select_raw_medians(materialized), root / "medians")
     tables: dict[str, object] = {}
     ranks: dict[str, object] = {}
+    figures: dict[str, object] = {}
     for evaluator, runs in candidate_indicator_runs(materialized).items():
         scope = root / "tables" / evaluator
         tables[evaluator] = write_performance_tables(
@@ -294,6 +295,24 @@ def write_candidate_comparison_report(
         )
         ranks[evaluator] = write_global_rank_reports(
             runs, root / "global-ranks" / evaluator
+        )
+        evaluator_records = [
+            record
+            for record in materialized
+            if record.pof.metadata is not None
+            and record.pof.metadata.moea == evaluator
+        ]
+        evaluator_medians = [
+            median
+            for median in select_raw_medians(evaluator_records)
+            if median.pof.metadata is not None
+            and median.pof.metadata.moea == evaluator
+        ]
+        figures[evaluator] = write_raw_figures(
+            evaluator_records,
+            evaluator_medians,
+            tables[evaluator],
+            root / "figures" / evaluator,
         )
     manifest = root / "manifest.json"
     manifest.write_text(
@@ -325,6 +344,7 @@ def write_candidate_comparison_report(
         "medians": medians,
         "tables": tables,
         "global_ranks": ranks,
+        "figures": figures,
         "manifest": manifest,
     }
 
