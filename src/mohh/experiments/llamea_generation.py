@@ -52,6 +52,9 @@ def build_configured_generator(
     *,
     generation_config: LlmGenerationConfig | None = None,
     prior_sources: tuple[PermutationSourceArtifact, ...] = (),
+    parse: Callable[[str], PermutationSourceArtifact] = (
+        PermutationSourceArtifact.create
+    ),
 ) -> LlmProposalGenerator:
     """Compose configured provider, prompt renderers, and source parser."""
     return build_proposal_generator(
@@ -60,7 +63,7 @@ def build_configured_generator(
         lambda candidate: render_permutation_prompt(
             candidate, config.search.prompt_template
         ),
-        PermutationSourceArtifact.create,
+        parse,
         lambda candidate, feedback: render_ranking_feedback(
             candidate, feedback, config.search.prompt_template
         ),

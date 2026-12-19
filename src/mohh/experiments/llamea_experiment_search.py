@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import cast
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
+from mohh.core.storage import json_bytes
+from mohh.experiments.llamea_behavior import behavior_fingerprint
 from mohh.experiments.llamea_context import (
     build_permutation_evaluator,
     evaluation_context,
@@ -94,14 +96,26 @@ def run_search(
     provider_factories: ProviderFactories | None,
     ledger_path: Path,
     prior_sources: tuple[PermutationSourceArtifact, ...] = (),
+    *,
+    sandbox: SandboxExecutor,
 ) -> LLaMEAResult[PermutationSourceArtifact]:
     """Generate proposals and run the LLaMEA acceptance loop."""
+    fingerprints: dict[str, str] = {}
+
+    def parse_proposal(text: str) -> PermutationSourceArtifact:
+        candidate = PermutationSourceArtifact.create(text)
+        key = candidate.artifact_sha256
+        if key not in fingerprints:
+            fingerprints[key] = behavior_fingerprint(candidate, sandbox, config.sandbox)
+        return candidate
+
     generation = replace(config.generation, ledger_path=str(ledger_path))
     generator = build_configured_generator(
         config,
         build_provider_factories(generation, provider_factories),
         generation_config=generation,
         prior_sources=prior_sources,
+        parse=parse_proposal,
     )
     checkpoint_writer = LLaMEACheckpointWriter(
         run,
@@ -135,6 +149,24 @@ def run_search(
         )
     finally:
         checkpoint_writer.finalize()
+    first_seen: dict[str, int] = {}
+    diagnostics = []
+    for index, proposal in enumerate(result.proposals, start=1):
+        digest = fingerprints[proposal.artifact_sha256]
+        diagnostics.append(
+            {
+                "iteration": index,
+                "artifact_sha256": proposal.artifact_sha256,
+                "behavior_sha256": digest,
+                "matches_iteration": first_seen.get(digest),
+            }
+        )
+        first_seen.setdefault(digest, index)
+    run.write_artifact(
+        "results",
+        "behavior-fingerprints.json",
+        json_bytes({"schema": "llamea-behavior-v1", "proposals": diagnostics}),
+    )
     candidate_pairs = _accepted_candidates(result)
     ranking = evaluator.rank_candidates(tuple(item[0] for item in candidate_pairs))
     return replace(

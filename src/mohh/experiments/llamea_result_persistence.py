@@ -16,6 +16,11 @@ def persist_result(
     result: LLaMEAResult[PermutationSourceArtifact],
 ) -> None:
     """Save the immutable summary of the completed LLaMEA search."""
+    state = result.checkpoint_state
+    generation = state.generation_state if state else None
+    notes = (generation or {}).get("proposal_notes", ())
+    if not isinstance(notes, (tuple, list)):
+        raise ValueError("invalid proposal notes")
     _persist_individuals(run, result)
     selection = _historical_selection_payload(result)
     if selection is not None:
@@ -35,6 +40,7 @@ def persist_result(
                     else None
                 ),
                 "proposal_generation": _proposal_contexts(result),
+                "proposal_notes": [dict(item) for item in notes],
                 "scores": list(result.scores),
                 "accepted": list(result.accepted),
                 "incumbent_id": result.incumbent_id,

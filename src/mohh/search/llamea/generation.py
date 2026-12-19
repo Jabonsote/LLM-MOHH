@@ -60,18 +60,8 @@ def attach_comparison_context(
     evaluated_incumbent_id, evaluated_proposal_id = (
         (other_id, incumbent_id) if accepted else (incumbent_id, other_id)
     )
-    differences = [
-        ranks[evaluated_proposal_id] - ranks[evaluated_incumbent_id]
-        for ranks in snapshot.instance_ranks.values()
-    ]
-    outcomes = None
-    if differences:
-        wins = sum(d < 0 for d in differences)
-        ties = differences.count(0)
-        outcomes = (wins, ties, len(differences) - wins - ties)
     return replace(
         feedback,
-        outcomes=outcomes,
         incumbent_id=evaluated_incumbent_id,
         proposal_id=evaluated_proposal_id,
         accepted=accepted,

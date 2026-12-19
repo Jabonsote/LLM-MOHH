@@ -11,6 +11,8 @@ References:
 
 from __future__ import annotations
 
+import ast
+import re
 from typing import TypeVar
 
 S = TypeVar("S")
@@ -18,20 +20,26 @@ S = TypeVar("S")
 OPERATOR_FAMILIES = ("order", "position", "cycle", "adjacency", "exploratory")
 
 _FAMILY_MARKERS = {
-    "cycle": ("cycle", "ciclo"),
+    "cycle": ("cycle", "cycles", "ciclo"),
     "position": ("position", "pos"),
-    "adjacency": ("edge", "adjacen", "neighbor", "vecin"),
+    "adjacency": ("edge", "adjacency", "adjacent", "neighbor", "vecin"),
     "order": ("order", "orden", "ox", "obx"),
 }
 
 
-def operator_family(source: str) -> str:
+def operator_family(source: str, description: str = "") -> str:
     """Classify a proposed operator by the permutation structure it preserves."""
-    lowered = source.lower()
-    for family, markers in _FAMILY_MARKERS.items():
-        if any(marker in lowered for marker in markers):
-            return family
-    return "exploratory"
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return "unknown"
+    names = " ".join(n.id for n in ast.walk(tree) if isinstance(n, ast.Name))
+    for text in (names, description):
+        words = set(re.findall(r"[a-z]+", text.lower()))
+        for family, markers in _FAMILY_MARKERS.items():
+            if words.intersection(markers):
+                return family
+    return "unknown"
 
 
 def least_used_family(history: tuple[str, ...]) -> str:
@@ -48,12 +56,12 @@ def repeated_incumbent(history: tuple[str, ...], limit: int = 2) -> bool:
     return len(set(tail)) == 1
 
 
-def record_operator_family(state: S, proposal: object) -> S:
+def record_operator_family(state: S, proposal: object, description: str = "") -> S:
     """Append the proposal family to the resumable search state."""
     from dataclasses import replace
 
     source = getattr(proposal, "source", "")
-    family = operator_family(source if isinstance(source, str) else "")
+    family = operator_family(source if isinstance(source, str) else "", description)
     return replace(  # type: ignore[type-var]
         state,
         operator_families=(*getattr(state, "operator_families", ()), family),

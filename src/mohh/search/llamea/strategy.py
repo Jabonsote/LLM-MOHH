@@ -1,21 +1,21 @@
 """Reproducible create/refine proposal selection and provenance."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Literal, TypeVar
 
 Candidate = TypeVar("Candidate")
-ProposalStrategy = Literal["create", "refine"]
+ProposalStrategy = Literal["create", "refine", "refine_prior", "combine"]
 
 
 @dataclass(frozen=True)
 class ProposalStrategyContext:
     """Auditable record of how one proposal was steered and from what.
 
-    ``strategy`` is ``create`` (no prompt source) or ``refine`` (the prompt is
-    seeded from ``prompt_source_candidate_id`` with fingerprint
-    ``prompt_source_fingerprint``). ``compared_incumbent_id`` and
+    ``combine`` supplies both prior and incumbent. ``refine`` uses one source
+    identified by ``prompt_source_candidate_id`` and
+    ``prompt_source_fingerprint``. ``compared_incumbent_id`` and
     ``compared_incumbent_fingerprint`` always identify the incumbent the
     proposal will be scored against. ``targeting_family`` records the operator
     family the prompt asked for, and ``prior_source`` indexes the prior
@@ -37,8 +37,16 @@ class ProposalStrategyContext:
     def __post_init__(self) -> None:
         if type(self.iteration) is not int or self.iteration < 0:
             raise ValueError("proposal strategy iteration must be non-negative")
-        if self.strategy not in ("create", "refine"):
-            raise ValueError("proposal strategy must be create or refine")
+        if self.strategy not in ("create", "refine", "refine_prior", "combine"):
+            raise ValueError("proposal strategy must be create or refine or combine")
+        if self.prior_source is not None and (
+            type(self.prior_source) is not int
+            or self.prior_source < 0
+            or self.strategy == "create"
+        ):
+            raise ValueError("invalid prior index")
+        if self.strategy in ("combine", "refine_prior") and self.prior_source is None:
+            raise ValueError("prior strategy requires a prior")
         if (
             not isinstance(self.compared_incumbent_id, str)
             or not self.compared_incumbent_id.strip()
@@ -51,7 +59,7 @@ class ProposalStrategyContext:
             or self.prompt_source_fingerprint is not None
         ):
             raise ValueError("create strategy cannot include a prompt source")
-        if self.strategy == "refine" and (
+        if self.strategy != "create" and (
             not isinstance(self.prompt_source_candidate_id, str)
             or not self.prompt_source_candidate_id.strip()
             or not isinstance(self.prompt_source_fingerprint, str)
@@ -121,6 +129,7 @@ def build_proposal_context(
     prior_every: int = 0,
     prior_candidates: tuple[tuple[str, str], ...] = (),
     operator_policy: str | None = None,
+    prior_usage: Mapping[int, int] | None = None,
 ) -> ProposalStrategyContext:
     """Decide the create/refine strategy for one iteration and record its lineage.
 
@@ -128,8 +137,8 @@ def build_proposal_context(
     ``create`` when the recent family history keeps repeating the same target.
     Two mechanisms can then redirect the prompt source to a prior candidate:
     periodic refinement every ``prior_every`` iterations, and the ``cluster``
-    operator policy when it draws ``combine`` with at least two priors. Both
-    set ``strategy`` to ``refine`` and record the chosen prior index.
+    operator policy when it draws ``combine`` with at least two priors.
+    Combination includes the incumbent as a second source.
 
     The result depends only on the seed, the iteration and the passed history,
     so replays reproduce identical contexts. A blank incumbent identity or a
@@ -160,14 +169,21 @@ def build_proposal_context(
     ):
         prior_source = (iteration // prior_every - 1) % len(prior_candidates)
         source_id, source_fingerprint = prior_candidates[prior_source]
-        strategy = "refine"
+        strategy = "refine_prior"
     elif operator_policy == "cluster" and len(prior_candidates) >= 2:
         from mohh.search.llamea.operator_policy import resolve_policy
 
         if resolve_policy(operator_policy).choose(seed, iteration, True) == "combine":
-            prior_source = least_used_index(prior_candidates, family_history)
-            source_id, source_fingerprint = prior_candidates[prior_source]
-            strategy = "refine"
+            eligible = [
+                i
+                for i, (_, digest) in enumerate(prior_candidates)
+                if digest != incumbent_fingerprint
+            ]
+            if eligible:
+                usage = prior_usage or {}
+                prior_source = min(eligible, key=lambda i: usage.get(i, 0))
+                source_id, source_fingerprint = prior_candidates[prior_source]
+                strategy = "combine"
     return ProposalStrategyContext(
         iteration,
         strategy,
@@ -178,14 +194,3 @@ def build_proposal_context(
         targeting,
         prior_source,
     )
-
-
-def least_used_index(
-    candidates: tuple[tuple[str, str], ...], family_history: tuple[str, ...]
-) -> int:
-    """Index of the prior whose label appeared least often in the family history."""
-    counts = [
-        (sum(family == label for family in family_history), index)
-        for index, (label, _) in enumerate(candidates)
-    ]
-    return min(counts)[1]

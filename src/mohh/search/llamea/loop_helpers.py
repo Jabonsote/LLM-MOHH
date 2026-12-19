@@ -11,6 +11,7 @@ from mohh.search.llamea.contracts import (
 )
 from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
 from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.proposal_notes import mechanism
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.transitions import advance_state
 
@@ -25,6 +26,7 @@ def _with_prompt_history(
         return artifact
     entries: list[str] = []
     families = state.operator_families
+    notes = (state.generation_state or {}).get("proposal_notes", ())
     start = max(0, len(state.accepted) - config.prompt_history)
     for index in range(start, len(state.accepted)):
         accepted = state.accepted[index]
@@ -36,6 +38,10 @@ def _with_prompt_history(
         family = families[index] if index < len(families) else "unknown"
         outcome = "accepted" if accepted else "rejected"
         entry = f"iter {index + 1}: {family}"
+        if isinstance(notes, (tuple, list)) and index < len(notes):
+            description = mechanism(notes[index])
+            if description:
+                entry += f" [{description}]"
         values = comparison.values
         if len(values) == 2 and proposal_id in values:
             proposal = values[proposal_id]

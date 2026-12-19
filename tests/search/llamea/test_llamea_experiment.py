@@ -496,13 +496,41 @@ def test_local_operator_prompt_specifies_valid_cycle_crossover_without_imports()
     assert "random_seed is required by the signature but unused" in prompt
 
 
+def test_mechanism_history_and_synthetic_matches_are_diagnostic(tmp_path):
+    class Described(SourceProvider):
+        def complete(self, request):
+            response = super().complete(request)
+            return replace(
+                response,
+                text="# Mechanism: Alternate cycles by length.\n```python\n"
+                + PROPOSAL_SOURCE + "```",
+            )
+
+    provider = Described()
+    base = _config()
+    config = replace(
+        base,
+        search=replace(base.search, iterations=2, prompt_history=2, diversity=True),
+        feedback_policy="ranking", generation=replace(base.generation, max_requests=2),
+    )
+    result = _run(tmp_path, config, provider)
+    directory = _run_directory(tmp_path / "experiments") / "results"
+    report = json.loads((directory / "behavior-fingerprints.json").read_text())
+    assert result.iterations == 2
+    assert report["proposals"][1]["matches_iteration"] == 1
+    assert "Alternate cycles by length." in provider.prompts[1]
+    assert result.proposals[0].source == PROPOSAL_SOURCE.strip()
+    data = json.loads((directory / "llamea-result.json").read_text())
+    assert data["proposal_notes"][0]["mechanism"] == "Alternate cycles by length."
+
+
 def test_default_operator_prompt_uses_the_cluster_template():
     from mohh.experiments.llamea_generation import render_permutation_prompt
 
     prompt = render_permutation_prompt(PermutationSourceArtifact.create(INITIAL_SOURCE))
 
     assert "multi-objective Quadratic Assignment Problem" in prompt
-    assert "# Design idea" in prompt
+    assert "# Mechanism:" in prompt and "# Complexity:" in prompt
     assert "def crossover(parent_a, parent_b, random_seed)" in prompt
 
 

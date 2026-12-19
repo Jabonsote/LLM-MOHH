@@ -35,24 +35,46 @@ def strategy_prompt(
     feedback: FeedbackArtifact,
     context: ProposalStrategyContext,
     memory_capacity: int = 0,
+    second_source: str | None = None,
 ) -> str:
     """Render a strategy-labelled prompt while validating context iteration."""
     from mohh.search.llamea.mechanism_memory import memory_note
 
     if context.iteration != iteration:
         raise ValueError("proposal context iteration does not match generator call")
-    source = incumbent if context.strategy == "refine" else None
+    if feedback.repair_stage:
+        return append_repair_context(
+            "Proposal strategy: REPAIR. Preserve the failed mechanism.\n"
+            + render(None).replace("Generate a new implementation from scratch.", ""),
+            feedback,
+        )
+    source = None if context.strategy == "create" else incumbent
     prompt = (
         render(source)
         if feedback.policy == "disabled"
         else render_feedback(source, feedback)
     )
-    prefix = f"Proposal strategy: {context.strategy.upper()}.\n"
-    if context.prior_source is not None:
-        prefix += (
-            f"Refinement source: {context.prompt_source_candidate_id} (prior). "
-            "Previous scores describe the evaluated pair, not this source.\n"
+    strategy = context.strategy.upper()
+    if strategy == "COMBINE":
+        if not second_source:
+            raise ValueError("combination requires incumbent code")
+        instruction = (
+            "Integrate complementary mechanisms from the prior and incumbent "
+            "into one procedure. Do not switch randomly between implementations.\n"
+            f"Incumbent source:\n{second_source}\nThe other source is a prior."
         )
+    elif strategy == "CREATE":
+        instruction = "Invent a distinct structural rule, not a cosmetic variation."
+    else:
+        if context.prior_source is not None:
+            strategy = "REFINE_PRIOR"
+        instruction = (
+            "Change one meaningful inheritance decision in the supplied source. "
+            "Preserve useful properties and describe the change."
+        )
+    prefix = f"Proposal strategy: {strategy}.\n{instruction}\n"
+    if context.prior_source is not None:
+        prefix += "Previous ranks describe the evaluated pair, not the prior.\n"
     if context.targeting_family:
         prefix += (
             f"Target mechanism family: {context.targeting_family} "

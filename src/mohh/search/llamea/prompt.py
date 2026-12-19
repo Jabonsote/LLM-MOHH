@@ -45,12 +45,6 @@ def render_with_feedback(
             "historical "
             "archive. Follow the requested strategy."
         )
-        if feedback.outcomes is not None:
-            wins, ties, losses = feedback.outcomes
-            sections.append(
-                f"Proposal by instance (diagnostic only): wins={wins} ties={ties} "
-                f"losses={losses}. Acceptance uses mean ranks only."
-            )
     sections.append("Reminder: answer in exactly the requested format.")
     return "\n\n".join(sections)
 

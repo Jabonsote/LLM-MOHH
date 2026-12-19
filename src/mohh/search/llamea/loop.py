@@ -1,5 +1,6 @@
 """Iteration loop and (1+1) acceptance transition for LLaMEA."""
 
+from collections import Counter
 from dataclasses import replace
 
 from mohh.search.llamea._proposal_attempts import (
@@ -31,6 +32,7 @@ from mohh.search.llamea.loop_helpers import (
     _with_prompt_history,
 )
 from mohh.search.llamea.models import LLaMEAConfig
+from mohh.search.llamea.proposal_notes import mechanism
 from mohh.search.llamea.resume import evaluator_snapshot
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.strategy import build_proposal_context
@@ -67,7 +69,15 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     source raises ``InvalidProposalError`` when ``novelty_threshold`` is set,
     and patience can stop the loop before ``stop_at``.
     """
+    from mohh.search.llamea._generator_context_codec import read_contexts
+
     iteration = state.completed_iterations
+    contexts = read_contexts(
+        (state.generation_state or {}).get("proposal_contexts", ())
+    )
+    prior_usage = Counter(
+        c.prior_source for c in contexts[:iteration] if c.prior_source is not None
+    )
     while iteration < stop_at:
         if config.patience and iteration - state.best_iteration >= config.patience:
             break
@@ -88,9 +98,17 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         artifact = _restore_repair_context(artifact, state, iteration)
         artifact = _with_prompt_history(artifact, state, config)
         if config.operator_memory:
-            artifact = replace(
-                artifact, mechanisms=state.operator_families[-config.operator_memory :]
-            )
+            notes = (state.generation_state or {}).get("proposal_notes", ())
+            recent = state.operator_families[-config.operator_memory :]
+            labels = list(recent)
+            if isinstance(notes, (list, tuple)):
+                for i in range(len(recent)):
+                    index = iteration - len(recent) + i
+                    if index < len(notes) and index < iteration - config.prompt_history:
+                        description = mechanism(notes[index])
+                        if description:
+                            labels[i] += f" [{description}]"
+            artifact = replace(artifact, mechanisms=tuple(labels))
         validate_feedback_snapshot(
             artifact,
             getattr(evaluate, "ranking_snapshot", None),
@@ -109,6 +127,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 config.prior_every,
                 prior_candidates,
                 config.operator_policy,
+                prior_usage,
             )
             if strategy_seed is not None
             else None
@@ -154,14 +173,19 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                     raise
             if config.generation_retries < 1:
                 raise
+            generator = generate_with_context or generate_with_feedback or generate
+            owner = getattr(generator, "__self__", generator)
+            remember_failure = getattr(owner, "remember_evaluation_failure", None)
+            if callable(remember_failure):
+                remember_failure(proposal)
             state = record_generation_failure(
                 state,
                 evaluate,
                 "validation",
                 "EvaluationError",
-                generate_with_context or generate_with_feedback or generate,
+                generator,
                 None,
-                False,
+                callable(remember_failure),
                 True,
             )
             notify_checkpoint(observer, state)
@@ -170,8 +194,13 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             # aligned with the accepted trace.
             iteration = state.completed_iterations
             continue
+        if context is not None and context.prior_source is not None:
+            prior_usage[context.prior_source] += 1
         if config.diversity or config.operator_memory:
-            state = record_operator_family(state, proposal)
+            owner = getattr(generate_with_context, "__self__", generate)
+            state = record_operator_family(
+                state, proposal, getattr(owner, "latest_mechanism", "")
+            )
         state = _accept_or_reject(
             state,
             proposal,

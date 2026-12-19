@@ -118,6 +118,7 @@ def run_llamea_experiment(
             provider_factories,
             ledger_path_value,
             setup.prior_sources,
+            sandbox=active_sandbox,
         )
         persist_operator(run, result.incumbent, generation=result.iterations)
         persist_result(run, result)

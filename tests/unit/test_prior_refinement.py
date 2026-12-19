@@ -1,5 +1,7 @@
 """Periodic prior refinement and combine selection in the LLaMEA strategy."""
 
+from collections import Counter
+
 from mohh.search.llamea.strategy import build_proposal_context
 
 PRIORS = (
@@ -39,7 +41,7 @@ def test_prior_every_refines_a_prior_at_each_multiple_without_replacement() -> N
 def test_prior_every_wraps_around_and_forces_refine() -> None:
     context = _context(8, prior_every=2, prior_candidates=PRIORS)
     assert context.prior_source == 0
-    assert context.strategy == "refine"
+    assert context.strategy == "refine_prior"
     assert context.prompt_source_candidate_id == PRIORS[0][0]
 
 
@@ -56,6 +58,19 @@ def test_combine_policy_selects_a_prior_when_two_exist() -> None:
         for iteration in range(40)
     ]
     assert any(context.prior_source is not None for context in contexts)
+
+
+def test_combine_balances_actual_prior_uses_and_excludes_incumbent():
+    used = []
+    for iteration in range(1550):
+        context = _context(
+            iteration, operator_policy="cluster", prior_candidates=PRIORS,
+            prior_usage=Counter(used), fingerprint=lambda _: PRIORS[0][1],
+        )
+        if context.strategy == "combine":
+            used.append(context.prior_source)
+    assert used and 0 not in used
+    assert abs(used.count(1) - used.count(2)) <= 1
 
 
 def test_minimal_policy_never_combines() -> None:

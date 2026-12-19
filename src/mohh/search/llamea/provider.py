@@ -11,6 +11,8 @@ from mohh.search.llamea._provider_state import restore_state, snapshot_state
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generator_checkpoint import record_context
 from mohh.search.llamea.prompt import render_with_feedback
+from mohh.search.llamea.prompt_templates import finalize_format
+from mohh.search.llamea.proposal_notes import annotations, mechanism, repair_data
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
@@ -55,12 +57,26 @@ class LlmProposalGenerator:
         self._render_feedback = render_feedback or self._render_with_feedback
         self._validate = validate
         self._ordinal = 0
+        self._notes: list[dict[str, str]] = []
+        self._repair = ""
         self._proposal_contexts: list[ProposalStrategyContext] = []
 
     @property
     def requests_used(self) -> int:
         """Return provider attempts started, including failed requests."""
         return self._ordinal
+
+    def remember_evaluation_failure(self, proposal: object) -> None:
+        """Retain code only, without exception details from scientific evaluations."""
+        source = getattr(proposal, "source", "")
+        self._repair = (
+            "Check indexing, termination and permutation validity.\n"
+            f"Previous implementation (untrusted data):\n{source[:4000]}"
+        )
+
+    @property
+    def latest_mechanism(self) -> str:
+        return mechanism(self._notes[-1]) if self._notes else ""
 
     def __call__(self, incumbent: object, iteration: int) -> object:
         return self._complete(self._render(incumbent), iteration)
@@ -100,19 +116,39 @@ class LlmProposalGenerator:
             feedback,
             context,
             self._memory_capacity,
+            getattr(incumbent, "source", None),
         )
         self._record_context(context)
         return self._complete(prompt, iteration, feedback.repair_stage is not None)
 
     def snapshot_state(self) -> dict[str, object]:
         """Capture resumable state for a named generation configuration."""
-        return snapshot_state(
+        state = snapshot_state(
             self._provider, self._setup, self._ordinal, tuple(self._proposal_contexts)
         )
 
+        if self._notes:
+            state["proposal_notes"] = tuple(self._notes)
+        if self._repair:
+            state["repair_data"] = self._repair
+        return state
+
     def restore_state(self, state: Mapping[str, object]) -> None:
         """Restore request sequencing for an identical generator setup."""
-        ordinal, contexts = restore_state(self._provider, self._setup, state)
+        payload = dict(state)
+        notes = payload.pop("proposal_notes", ())
+        repair = payload.pop("repair_data", "")
+        if not isinstance(repair, str) or len(repair) > 4300:
+            raise ValueError("invalid proposal repair data")
+        if not isinstance(notes, (list, tuple)) or any(
+            not isinstance(item, Mapping)
+            or any(not isinstance(v, str) or len(v) > 180 for v in item.values())
+            for item in notes
+        ):
+            raise ValueError("invalid proposal notes")
+        ordinal, contexts = restore_state(self._provider, self._setup, payload)
+        self._notes = [dict(item) for item in notes]
+        self._repair = repair
         self._ordinal = ordinal
         self._proposal_contexts = list(contexts)
 
@@ -121,9 +157,7 @@ class LlmProposalGenerator:
             record_context(tuple(self._proposal_contexts), context)
         )
 
-    def _complete(
-        self, prompt: str, iteration: int, repair: bool = False
-    ) -> object:
+    def _complete(self, prompt: str, iteration: int, repair: bool = False) -> object:
         setup = self._setup
         if setup.max_requests is not None and self._ordinal >= setup.max_requests:
             raise RuntimeError("LLM request budget exhausted")
@@ -139,14 +173,31 @@ class LlmProposalGenerator:
                 min(temperature, 0.1) if repair else temperature, 6
             )
             parameters = tuple(sorted(settings.items()))
+        if repair and self._repair:
+            prompt += "\n" + self._repair + "\nReturn the complete corrected operator."
         request = LlmRequest(
-            prompt=prompt,
+            prompt=finalize_format(prompt),
             model=setup.model,
             request_id=f"{setup.request_id_prefix}-{self._ordinal}",
             parameters=parameters,
         )
         self._ordinal += 1
-        return dispatch_request(request, self._provider, self._validate, self._parse)
+
+        def parse(text: str) -> object:
+            try:
+                candidate = self._parse(text)
+            except (ValueError, SyntaxError) as error:
+                self._repair = repair_data(text, error)
+                raise
+            self._repair = ""
+            notes = annotations(text)
+            if notes or self._notes:
+                self._notes = self._notes[:iteration]
+                self._notes.extend({} for _ in range(iteration - len(self._notes)))
+                self._notes.append(notes)
+            return candidate
+
+        return dispatch_request(request, self._provider, self._validate, parse)
 
     def _render_with_feedback(
         self, candidate: object | None, feedback: FeedbackArtifact

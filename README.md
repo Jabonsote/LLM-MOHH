@@ -328,7 +328,7 @@ published operators.
 Prompts come from a named catalog (`search/llamea/prompt_templates.py`). The
 default is `cluster`, with mQAP mathematics, the
 `crossover(parent_a, parent_b, random_seed)` contract, structural cues and
-the `# Design idea / # Description / # Code` output format. The
+the `# Name / # Mechanism / # Complexity / # Code` output format. The
 previous short CX prompt remains available as `compact`, and `skeleton` fixes
 only the interface. Select one with `search.prompt_template`; extra templates
 register through `MOHH_PROMPT_MODULES`, the same way MOEAs extend their registry.
@@ -338,9 +338,12 @@ Optional mechanisms are grouped into named profiles
 prior refinement every 10 iterations) is the default and `minimal` keeps the
 historical behaviour. Periodic refinement cycles through the configured priors in order.
 The selected prior supplies the prompt source while the incumbent remains
-the comparison baseline. The cluster policy can also select a prior between
-periodic refinements. Each history entry describes its own pair. Instance
-wins, ties and losses are diagnostic only. The acceptance rule uses mean ranks.
+the comparison baseline. Between periodic refinements, COMBINE supplies the incumbent and the
+least-used eligible prior, skipping identical artifacts. CREATE starts from
+scratch. REFINE uses the incumbent. REPAIR supplies bounded failed code and
+a sanitized diagnostic on parsing or synthetic validation errors. Each history entry describes its own pair. The prompt reports the previous
+pair's mean ranks, signed difference, direction and acceptance decision.
+Instance identities and outcome counts stay out of the feedback.
 
 The 50-instance LLaMEA configuration allows 4,650 requests for 1,550 iterations
 with up to two retries each. Temperature decreases linearly from 0.8 to 0.3
@@ -349,7 +352,13 @@ at 0.1 and do not advance the schedule. Remove `generation.temperature_end`
 for fixed sampling. The endpoints are experimental settings, inspired by
 [adaptive sampling in LMEA](https://arxiv.org/abs/2310.19046), and have
 not been tuned for GPT-OSS. Family counts summarize the last 12 proposals
-using source-based labels. Set `search.operator_memory` to zero to omit them.
+using identifier tokens and model descriptions. Recent comparisons include
+the proposed mechanism when provided. Descriptions and complexity estimates
+in `results/llamea-result.json` are unverified model annotations.
+`results/behavior-fingerprints.json` reports matches on deterministic
+synthetic parent pairs tested in the configured sandbox before evaluation.
+Matches never reject candidates or affect scores. The coordinator must
+support the configured sandbox. Set `search.operator_memory` to zero to omit them.
 
 Code-diversity statistics (CrystalBLEU, Eghbali & Pradel) are analysis only:
 they never enter the prompt, the ranking or the evaluator. The report is

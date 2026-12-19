@@ -62,7 +62,7 @@ def _state(completed: int = 1) -> LLaMEASearchState[PermutationSourceArtifact]:
 
 
 @pytest.mark.parametrize("accepted", [True, False])
-def test_instance_outcomes_follow_the_evaluated_roles(accepted):
+def test_prompt_uses_only_pair_ranks_for_both_decisions(accepted):
     from mohh.ranking import rank_cohort
     from mohh.search.llamea.generation import attach_comparison_context
 
@@ -76,8 +76,11 @@ def test_instance_outcomes_follow_the_evaluated_roles(accepted):
     feedback = attach_comparison_context(
         build_feedback("ranking", snapshot), "a", snapshot, accepted
     )
-    assert feedback.outcomes == ((2, 1, 0) if accepted else (0, 1, 2))
-    assert "ties=1" in render_with_feedback(lambda _: "BASE", None, feedback)
+    prompt = render_with_feedback(lambda _: "BASE", None, feedback)
+    assert feedback.proposal_id == ("a" if accepted else "b")
+    assert f"accepted={str(accepted).lower()}" in prompt
+    assert "incumbent_mean_rank=" in prompt and "proposal_mean_rank=" in prompt
+    assert all(key not in prompt for key in ("wins=", "ties=", "losses="))
 
 
 def test_prompt_history_is_disabled_by_default() -> None:

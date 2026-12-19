@@ -14,7 +14,7 @@ _CONTEXT_KEYS = frozenset(
         "compared_incumbent_fingerprint",
     }
 )
-_STRATEGIES = frozenset({"create", "refine"})
+_STRATEGIES = frozenset({"create", "refine", "refine_prior", "combine"})
 
 
 def record_context(

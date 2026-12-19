@@ -23,7 +23,6 @@ class FeedbackArtifact:
     incumbent_id: str | None = None
     proposal_id: str | None = None
     accepted: bool | None = None
-    outcomes: tuple[int, int, int] | None = None
     mechanisms: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:  # noqa: C901 - validates one immutable artifact

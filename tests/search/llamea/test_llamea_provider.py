@@ -50,7 +50,7 @@ def test_cluster_schedule_prior_and_repair():
     )
     generator = build_proposal_generator(
         settings, {settings.provider: lambda _: provider},
-        lambda candidate: candidate.source, str,
+        lambda candidate: candidate.source if candidate else "contract", str,
         prior_sources=(prior,), iterations=search["iterations"], memory_capacity=2,
     )
     feedback = FeedbackArtifact("disabled", None, {}, mechanisms=("order", "cycle"))
@@ -70,6 +70,36 @@ def test_cluster_schedule_prior_and_repair():
     assert [dict(r.parameters)["temperature"] for r in (first, second, last)] == [
         0.8, 0.1, 0.3
     ]
+
+
+def test_combine_supplies_two_sources_and_repair_uses_failed_source():
+    from types import SimpleNamespace
+
+    prior = SimpleNamespace(source="prior-code", artifact_sha256="prior-id")
+    parent = SimpleNamespace(source="incumbent-code")
+    provider = MockProvider(LlmResponse("def crossover(bad): pass", "mock"))
+
+    def reject(_text):
+        raise ValueError("permutation secret internal details")
+
+    generator = LlmProposalGenerator(
+        provider, "mock", lambda c: c.source if c else "contract", reject,
+        prior_sources=(prior,), configuration_id="test",
+    )
+    context = ProposalStrategyContext(
+        0, "combine", "prior", "prior-id", "parent", "parent-id", prior_source=0
+    )
+    feedback = FeedbackArtifact("disabled", None, {})
+    with pytest.raises(InvalidProposalError):
+        generator.generate_with_context(parent, 0, feedback, context)
+    generator.restore_state(generator.snapshot_state())
+    repair = replace(feedback, repair_stage="parsing", repair_cause_type="ValueError")
+    with pytest.raises(InvalidProposalError):
+        generator.generate_with_context(parent, 0, repair, context)
+    first, retry = (r.prompt for r in provider.request_records)
+    assert "COMBINE" in first and "prior-code" in first and "incumbent-code" in first
+    assert "REPAIR" in retry and "COMBINE" not in retry
+    assert "def crossover(bad)" in retry and "secret" not in retry
 
 
 def test_provider_generator_renders_parses_and_records_request():

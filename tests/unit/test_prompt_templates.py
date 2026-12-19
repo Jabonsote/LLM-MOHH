@@ -17,6 +17,15 @@ class _Candidate:
     )
 
 
+def test_family_uses_identifier_tokens_and_description():
+    from mohh.search.llamea.diversity import operator_family
+
+    source = "possible_values = []  # position"
+    assert operator_family(source) == "unknown"
+    assert operator_family(source, "alternate cycles") == "cycle"
+    assert operator_family("pos_map = {}") == "position"
+
+
 def test_cluster_template_is_the_default() -> None:
     assert DEFAULT_TEMPLATE == "cluster"
     assert resolve_template().name == "cluster"
@@ -26,7 +35,7 @@ def test_cluster_template_contains_the_cluster_contract() -> None:
     prompt = render_template(None)
     assert "multi-objective Quadratic Assignment Problem" in prompt
     assert "def crossover(parent_a, parent_b, random_seed)" in prompt
-    assert "# Design idea" in prompt
+    assert "# Mechanism:" in prompt and "# Complexity:" in prompt
     assert "# Code:" in prompt
     assert "Generate a new implementation from scratch" in prompt
 
