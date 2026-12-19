@@ -323,6 +323,7 @@ def write_candidate_comparison_report(
             {
                 "protocol": PROTOCOL_ID,
                 "comparison": "candidate_operator",
+                "indicators": list(INDICATORS),
                 "expected_repetitions": list(expected_repetitions),
                 "candidates": sorted(
                     {
