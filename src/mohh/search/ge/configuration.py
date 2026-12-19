@@ -1,9 +1,11 @@
 """Validated configuration for grammatical evolution search."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from mohh.grammar import Grammar, MappingResult, map_genome, map_genome_morales
+from mohh.grammar.observability import MappingEvent
 from mohh.moea.profile import GE_GENERATIONS, GE_OFFSPRING_SIZE, GE_POPULATION_SIZE
 
 VARIATION_PROFILES = frozenset({"modern", "morales-operator-distributions-v1"})
@@ -25,6 +27,9 @@ def map_genome_for_profile(
     genome: tuple[int, ...],
     *,
     variation_profile: str,
+    observer: Callable[[MappingEvent], None] | None = None,
+    mapping_id: str | None = None,
+    grammar_id: str | None = None,
 ) -> MappingResult:
     """Map a genome with the mapper selected by the variation profile.
 
@@ -40,8 +45,17 @@ def map_genome_for_profile(
             genome,
             max_wraps=MORALES_MAX_WRAPS,
             max_depth=MORALES_MAX_DEPTH,
+            observer=observer,
+            mapping_id=mapping_id,
+            grammar_id=grammar_id,
         )
-    return map_genome(grammar, genome)
+    return map_genome(
+        grammar,
+        genome,
+        observer=observer,
+        mapping_id=mapping_id,
+        grammar_id=grammar_id,
+    )
 
 
 @dataclass(frozen=True)

@@ -19,6 +19,7 @@ from mohh.experiments.ge_composition import moea_budget_id
 from mohh.experiments.ge_evaluator import _prepared_evaluator
 from mohh.experiments.ge_result import GESearchExperimentResult, _experiment_result
 from mohh.grammar import Grammar
+from mohh.grammar.observability import MappingEvent
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.primitives import PrimitiveRegistry
 from mohh.problems.contracts import Problem
@@ -55,6 +56,7 @@ def run_configured_ge(
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
     | None = None,
     progress_path: str | Path | None = None,
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> GESearchExperimentResult:
     """Run GE using configured MOEA adapters and the historical rank ledger."""
     run_moea, evaluator = _prepared_evaluator(
@@ -92,6 +94,7 @@ def run_configured_ge(
         candidate_validator=lambda phenotype: is_functionally_valid(
             phenotype, primitives
         ),
+        mapping_observer=mapping_observer,
     )
     return _experiment_result(result, evaluator, run_moea)
 
@@ -119,6 +122,7 @@ def resume_configured_ge(
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
     | None = None,
     progress_path: str | Path | None = None,
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> GESearchExperimentResult:
     """Resume persisted GE state through the same configured evaluator."""
     run_moea, evaluator = _prepared_evaluator(
@@ -157,5 +161,6 @@ def resume_configured_ge(
         candidate_validator=lambda phenotype: is_functionally_valid(
             phenotype, primitives
         ),
+        mapping_observer=mapping_observer,
     )
     return _experiment_result(result, evaluator, run_moea, resumed=True)

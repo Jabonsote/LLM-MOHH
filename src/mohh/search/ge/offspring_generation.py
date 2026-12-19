@@ -5,6 +5,7 @@ from collections.abc import Callable
 import numpy as np
 
 from mohh.grammar import Grammar
+from mohh.grammar.observability import MappingEvent
 from mohh.search.ge.configuration import GESearchConfig
 from mohh.search.ge.core import Individual, tournament_pair
 from mohh.search.ge.variation import make_children
@@ -47,6 +48,7 @@ def generate_offspring(
     generation: int,
     rng: np.random.Generator,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> tuple[tuple[Individual, ...], tuple[Individual, ...]]:
     """Resample invalid children until the configured offspring count is met."""
     parents: list[Individual] = []
@@ -80,6 +82,7 @@ def generate_offspring(
             child_count=min(2, config.offspring_size - len(children)),
             rng=rng,
             variation_profile=config.variation_profile,
+            mapping_observer=mapping_observer,
         )
         accepted = []
         for child in siblings:

@@ -5,6 +5,7 @@ from collections.abc import Callable
 import numpy as np
 
 from mohh.grammar import Grammar, fingerprint_grammar
+from mohh.grammar.observability import MappingEvent
 from mohh.search.ge.contracts import CohortObserver, Evaluator, GenerationObserver
 from mohh.search.ge.core import Individual, initialize, replace
 from mohh.search.ge.fitness import _evaluate, _objective_evaluations
@@ -22,6 +23,7 @@ def run_ge(
     on_generation: GenerationObserver | None = None,
     on_cohort: CohortObserver | None = None,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> GESearchResult:
     _validate_seed(seed)
     rng = np.random.default_rng(seed)
@@ -35,6 +37,7 @@ def run_ge(
         reject_duplicate_phenotypes=config.reject_duplicate_phenotypes,
         candidate_validator=candidate_validator,
         variation_profile=config.variation_profile,
+        mapping_observer=mapping_observer,
     )
     population, evaluations = _evaluate(population, evaluate)
     if on_cohort is not None:
@@ -66,6 +69,7 @@ def run_ge(
         on_cohort,
         seed,
         candidate_validator,
+        mapping_observer,
     )
 
 
@@ -87,12 +91,19 @@ def _continue_ge(
     on_cohort: CohortObserver | None,
     seed: int,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None,
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> GESearchResult:
     grammar_fingerprint = fingerprint_grammar(grammar)
     events = list(previous_events)
     for generation in range(start_generation, config.generations):
         parents, children = generate_offspring(
-            grammar, population, config, generation, rng, candidate_validator
+            grammar,
+            population,
+            config,
+            generation,
+            rng,
+            candidate_validator,
+            mapping_observer,
         )
         events.append(
             GEVariationEvent(

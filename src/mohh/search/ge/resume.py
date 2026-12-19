@@ -4,6 +4,7 @@ import math
 from collections.abc import Callable
 
 from mohh.grammar import Grammar, fingerprint_grammar
+from mohh.grammar.observability import MappingEvent
 from mohh.search.ge.configuration import map_genome_for_profile
 from mohh.search.ge.contracts import (
     CohortObserver,
@@ -26,6 +27,7 @@ def resume_ge(
     on_generation: GenerationObserver | None = None,
     on_cohort: CohortObserver | None = None,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> GESearchResult:
     _validate_seed(seed)
     if snapshot.generation >= config.generations:
@@ -65,6 +67,7 @@ def resume_ge(
         on_cohort,
         seed,
         candidate_validator,
+        mapping_observer,
     )
 
 

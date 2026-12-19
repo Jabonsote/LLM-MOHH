@@ -29,11 +29,13 @@ from mohh.experiments.ge_result_payload import result_payload
 from mohh.experiments.ge_resume import resume_ge_run
 from mohh.experiments.ge_verification import verify_run
 from mohh.grammar import Grammar
+from mohh.grammar.observability import MappingEvent
 from mohh.infrastructure.checkpoints import CheckpointIdentity
 from mohh.operators.primitives import default_primitive_registry
 from mohh.problems.contracts import Problem
 from mohh.search.ge.core import Individual
 from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
+from mohh.telemetry import EventLog, record_mapping_event
 
 
 def run_ge_command(args: argparse.Namespace) -> None:
@@ -136,22 +138,41 @@ def _run_search(
                 representatives=archive.representative_artifacts(finalist_ranking),
             )
 
-    result = run_configured_ge(
-        grammar,
-        config.search,
-        instances,
-        context,
-        config.moea,
-        seed=config.seed,
-        primitives=default_primitive_registry(),
-        sampling=PermutationRandomSampling(),
-        on_generation=lambda snap: checkpoints.append(
-            publish_checkpoint(output, identity, snap)
-        ),
-        on_candidate=make_candidate_observer(output),
-        on_cohort=observe_cohort,
-        progress_path=output / "evaluation-progress.jsonl",
-    )
+    mapping_log = EventLog(experiment_id=identity.experiment_id, run_id=output.name)
+
+    def observe_mapping(event: MappingEvent) -> None:
+        try:
+            record_mapping_event(
+                mapping_log,
+                event,
+                mapping_id=event.mapping_id or "unidentified",
+            )
+        except Exception:  # noqa: BLE001 - audit must not stop GE
+            return
+
+    try:
+        result = run_configured_ge(
+            grammar,
+            config.search,
+            instances,
+            context,
+            config.moea,
+            seed=config.seed,
+            primitives=default_primitive_registry(),
+            sampling=PermutationRandomSampling(),
+            on_generation=lambda snap: checkpoints.append(
+                publish_checkpoint(output, identity, snap)
+            ),
+            on_candidate=make_candidate_observer(output),
+            on_cohort=observe_cohort,
+            progress_path=output / "evaluation-progress.jsonl",
+            mapping_observer=observe_mapping,
+        )
+    finally:
+        try:
+            mapping_log.publish(output / "events" / "mapping.jsonl")
+        except Exception:  # noqa: BLE001 - audit must not stop GE
+            pass
     if historical_selection:
         result = replace(
             result,

@@ -44,3 +44,22 @@ def test_mapper_rejects_empty_observation_identities():
     grammar = parse_bnf("<start> ::= x")
     with pytest.raises(ValueError, match="mapping identity"):
         map_genome(grammar, (0,), mapping_id=" ")
+
+
+def test_morales_mapper_emits_audit_lifecycle_events():
+    grammar = parse_bnf("<start> ::= x")
+    log = EventLog("experiment", "run")
+    from mohh.grammar import map_genome_morales
+
+    map_genome_morales(
+        grammar,
+        (0,),
+        max_wraps=0,
+        max_depth=90,
+        observer=lambda event: record_mapping_event(log, event, mapping_id="m-1"),
+        mapping_id="m-1",
+    )
+    assert [event.event_type for event in log.snapshot()] == [
+        "mapping_started",
+        "mapping_completed",
+    ]

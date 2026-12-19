@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from mohh.grammar import Grammar, MappingResult
+from mohh.grammar.observability import MappingEvent
 from mohh.search.ge._individual_fields import (
     resolved_candidate_id,
     validate_fitness,
@@ -43,6 +44,7 @@ def initialize(
     reject_duplicate_phenotypes: bool = True,
     candidate_validator: Callable[[tuple[str, ...] | None], bool] | None = None,
     variation_profile: str = "modern",
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> tuple[Individual, ...]:
     samples = sample_initial_mappings(
         grammar,
@@ -54,6 +56,7 @@ def initialize(
         reject_duplicate_phenotypes=reject_duplicate_phenotypes,
         candidate_validator=candidate_validator,
         variation_profile=variation_profile,
+        mapping_observer=mapping_observer,
     )
     return tuple(
         Individual(

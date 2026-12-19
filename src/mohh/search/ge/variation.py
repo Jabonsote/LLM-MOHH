@@ -1,10 +1,12 @@
 """Pure genotypic variation operators for the GE search state."""
 
 import random
+from collections.abc import Callable
 
 import numpy as np
 
 from mohh.grammar import Grammar
+from mohh.grammar.observability import MappingEvent
 from mohh.search.ge.configuration import VARIATION_PROFILES, map_genome_for_profile
 from mohh.search.ge.core import Individual
 from mohh.search.ge.morales_variation import k_point_crossover, uniform_mutation
@@ -23,6 +25,7 @@ def make_children(
     child_count: int = 2,
     rng: np.random.Generator,
     variation_profile: str = "modern",
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> tuple[Individual, ...]:
     """Apply configured crossover and mutation, then map a sibling pair."""
     if (
@@ -57,6 +60,7 @@ def make_children(
             generation,
             offspring_index,
             variation_profile,
+            mapping_observer,
         )
     genomes = _cross(parents, crossover_probability, codon_values, rng)
     mutated = tuple(
@@ -69,7 +73,13 @@ def make_children(
         for genome in genomes[:child_count]
     )
     return _individuals(
-        grammar, mutated, codon_values, generation, offspring_index, variation_profile
+        grammar,
+        mutated,
+        codon_values,
+        generation,
+        offspring_index,
+        variation_profile,
+        mapping_observer,
     )
 
 
@@ -80,12 +90,19 @@ def _individuals(
     generation: int,
     offspring_index: int,
     variation_profile: str = "modern",
+    mapping_observer: Callable[[MappingEvent], None] | None = None,
 ) -> tuple[Individual, ...]:
     return tuple(
         Individual(
             genome,
             map_genome_for_profile(
-                grammar, genome, variation_profile=variation_profile
+                grammar,
+                genome,
+                variation_profile=variation_profile,
+                observer=mapping_observer,
+                mapping_id=(
+                    f"generation:{generation}:offspring:{offspring_index + offset}"
+                ),
             ),
             codon_values=codon_values,
             candidate_id=(
