@@ -32,7 +32,9 @@ class IndicatorResult:
 
     def __post_init__(self) -> None:
         """Expose named and future indicators through one immutable mapping."""
-        values = {"HV": float(self.hv), "Riesz": float(self.riesz_energy)}
+        values = {"HV": float(self.hv)}
+        if self.riesz_definition != "not_computed_by_moea_benchmark":
+            values["Riesz"] = float(self.riesz_energy)
         for name, value in self.indicator_values.items():
             if not isinstance(name, str) or not name.strip():
                 raise ValueError("indicator names must be non-empty strings")

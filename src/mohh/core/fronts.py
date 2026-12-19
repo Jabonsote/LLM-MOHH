@@ -7,6 +7,9 @@ historical search protocol.
 import numpy as np
 from numpy.typing import NDArray
 from pymoo.indicators.hv import HV  # type: ignore[import-untyped]
+from pymoo.util.nds.non_dominated_sorting import (  # type: ignore[import-untyped]
+    NonDominatedSorting,
+)
 
 
 def _points(values: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -27,16 +30,12 @@ def nondominated(values: NDArray[np.float64]) -> NDArray[np.float64]:
     # sorted again to recover the original (first occurrence) order.
     unique, first_occurrence = np.unique(points, axis=0, return_index=True)
     ordered = unique[np.argsort(first_occurrence, kind="stable")]
-    # A row is dominated when another row is <= it everywhere and < it in at
-    # least one objective. Rows are unique here, and a row never dominates
-    # itself because strict inequality is required in some coordinate, so the
-    # whole matrix is scanned once row by row without excluding self matches.
-    dominated = np.zeros(len(ordered), dtype=bool)
-    for row in ordered:
-        dominated |= np.all(row <= ordered, axis=1) & np.any(row < ordered, axis=1)
-        if dominated.all():
-            break
-    return np.asarray(ordered[~dominated], dtype=np.float64)
+    # Keep first-occurrence order because archive identities include the front
+    # payload. Pymoo performs the dominance test without the quadratic scan.
+    front_indices = NonDominatedSorting().do(
+        ordered, only_non_dominated_front=True
+    )
+    return np.asarray(ordered[np.sort(front_indices)], dtype=np.float64)
 
 
 def nadir(values: NDArray[np.float64]) -> NDArray[np.float64]:

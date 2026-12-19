@@ -542,9 +542,9 @@ MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final run fast/final.json \
 uv run python scripts/analysis/analyze_pofs.py fast/final --out fast/final/analysis
 ```
 
-The final run retains the former frame payloads as audit snapshots. The
-official result is the raw benchmark report under `benchmark/`; snapshots are
-evidence and are not used as a second scoring protocol.
+The final run retains frame payloads as audit snapshots. The only scoring
+protocol is the raw MOEA Benchmark report under `benchmark/`; snapshots are
+evidence and never determine scores, medians or statistical conclusions.
 
 The final evaluation can be resumed with
 `uv run mohh evaluate final resume <run_dir> --output-dir <out> --operator-artifact-dir ...`.
@@ -555,10 +555,6 @@ The final evaluation can be resumed with
   respect to a reference point (`indicators/`, `analysis/pof/indicators.py`).
   Reference-point modes are `nadir`, `nadir_x1.1` (nadir + 10% of the range, the
   default) and `fijo` (user-supplied vector). Higher is better.
-- **Riesz potential (audit snapshot indicator)**: `potential_energy = log(1 + U)`
-  with `s = m + 1` and `U = Σ_i Σ_j 1 / ||x_i - x_j||^s`; the snapshot
-  pipeline supplies consolidated unit-box coordinates before calling it. The
-  final POF indicator uses the same professor-provided function on the raw POF.
 - **Reference directions**: MOEA/D, NSGA-III and RVEA continue to use pymoo's
   `RieszEnergyReferenceDirectionFactory` through
   `moea/reference_directions.py`; that factory generates directions for the
@@ -567,13 +563,13 @@ The final evaluation can be resumed with
   reference front to the approximation (lower is better). IGD is available for
   analyses that provide a reference front; it is not part of the default final
   evaluation protocol.
-- **Ranking**: per instance, indicator values are ordered (descending for HV,
-  ascending for Riesz) and ties receive the average rank
+- **Ranking**: per instance, HV values are ordered descending and ties receive
+  the average rank
   (`ranking/positions.py`); the fitness of a candidate is the mean rank across
   instances. The fitness indicator is selectable through the MOEA
-  configuration key `ranking_indicator` (`hypervolume` by default, `riesz`
-  optional), and the choice is recorded in the ranking snapshot. The final
-  evaluation always reports both HV and Riesz energy.
+  configuration key `ranking_indicator` (`hypervolume` by default), and the
+  choice is recorded in the search ranking snapshot. Final benchmarking uses
+  HV only.
 
 ## 11. Statistical analysis
 
@@ -594,13 +590,11 @@ The final evaluation can be resumed with
   the reference cell marks (`0.5` gray for rank 1, `0.8` for rank 2, `\#` when
   significant) and renders missing cells as `N/A`; CSV and Markdown expose the
   same structured table.
-- **31 repetitions**: all run values remain in one statistical record per
-  indicator and scope; the median POF is only an additional representative
-  artifact. HV and Riesz are selected and reported independently from the same
-  run fronts. A scope is never silently merged with another candidate or
-  evaluation configuration.
-- **Global comparison**: `analyze_pofs.py` writes separate `HV` and `Riesz`
-  global-rank JSON/Markdown reports and critical-difference PNG diagrams.
+- **31 repetitions**: all run values remain in one HV statistical record per
+  scope; the median POF is only an additional representative artifact. A scope
+  is never silently merged with another candidate or evaluation configuration.
+- **Global comparison**: `analyze_pofs.py` writes HV global-rank
+  JSON/Markdown reports and critical-difference PNG diagrams.
   Each report ranks MOEAs per complete `(MOP, m, N)` scenario, then records
   average ranks, Friedman (when applicable), Nemenyi comparisons and the
   critical difference. The result record exposes an immutable generic
@@ -610,23 +604,21 @@ The final evaluation can be resumed with
 ### 11.1 Raw benchmark protocol
 
 The final evaluation uses `moeas_benchmark_raw` as its single scoring protocol,
-reproducing the raw-front part of `moeas-BenchMarkApp`.
+following the raw-front evaluation path of `moeas-BenchMarkApp`.
 
 - Input POFs must be metadata-bearing `artifact=run, space=raw` files. Median,
-  consolidated and normalized POFs are rejected instead of being counted;
-  duplicate and dominated points are removed using the benchmark preprocessing.
+  consolidated and normalized POFs are rejected instead of being counted. Raw
+  points are passed unchanged to the scenario union, exactly as the reference
+  evaluator does; no local deduplication or dominance filtering changes the
+  reference point.
 - Each `(MOP, m, N, MOEA, candidate_id, configuration_id)` group must contain
   exactly repetitions `0..30` (31 files), with no duplicate repetition.
 - HV uses the same scenario reference for every run in `(MOP, m, N)`, computed
   from the union of all raw points as
   `nadir + 0.1 * (nadir - ideal)`.
-- Riesz is computed independently with the professor-provided potential:
-  `s = m + 1`, Euclidean distance, full symmetric `pdist/squareform` sum and
-  `log1p(U)`, on the raw POF. It does not use HV values or normalized
-  coordinates.
-- Statistics use all 31 run values. Medians are separate representative POFs
-  selected independently for HV and Riesz and are never substituted for the
-  31-run sample. Candidate comparison tables are written separately for each
+- Statistics use all 31 HV run values. The median is a representative POF and
+  is never substituted for the 31-run sample. Candidate comparison tables are
+  written separately for each
   evaluator MOEA, with the operator candidate as the treatment, under
   `benchmark/budgets/<budget>/ge/` and `benchmark/budgets/<budget>/llamea/`.
 
@@ -640,11 +632,10 @@ uv run python scripts/analysis/analyze_benchmark_raw.py \
   --out <output-directory>
 ```
 
-The report writes `per-run-values/HV.csv`, `per-run-values/Riesz.csv` and the
-combined audit CSV, common scenario references, indicator-specific raw medians,
-HV/Riesz performance tables and critical-difference reports. The normal
-`analyze_pofs.py` command remains the
-entry point for the existing normalized/final analysis.
+The report writes `per-run-values/HV.csv`, the combined audit CSV, common
+scenario references, HV median POFs, HV performance tables and
+critical-difference reports. The normalized frame snapshots remain available
+as audit artifacts and are not another scoring entry point.
 
 ## 12. Extending the platform
 

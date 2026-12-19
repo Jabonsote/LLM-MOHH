@@ -12,7 +12,7 @@ from mohh.analysis.pof.io import read_pof_directory
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Analyze exactly 31 raw POF repetitions with HV and raw Riesz."
+        description="Analyze exactly 31 raw POF repetitions with MOEA Benchmark HV."
     )
     parser.add_argument("pof_root", type=Path, help="Raw run POF directory.")
     parser.add_argument("--out", type=Path, default=Path("benchmark-raw-analysis"))

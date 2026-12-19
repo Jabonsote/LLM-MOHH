@@ -44,14 +44,25 @@ def add_fronts(
     if not candidate_fronts:
         return archive
     fronts = dict(archive.fronts)
+    replaced = False
+    incoming: list[NDArray[np.float64]] = []
     for candidate_id, candidate_front in candidate_fronts.items():
         if not isinstance(candidate_id, str) or not candidate_id.strip():
             raise ValueError("candidate_id must not be empty")
-        fronts[candidate_id] = _readonly(_front(candidate_front))
+        if candidate_id in fronts:
+            replaced = True
+        validated = _readonly(_front(candidate_front))
+        fronts[candidate_id] = validated
+        incoming.append(validated)
+    # A new candidate cannot remove points from the existing consolidated
+    # front. Reuse it and only compare the incoming fronts in that common case.
+    if archive.consolidated.size and not replaced:
+        consolidated = _readonly(consolidate((archive.consolidated, *incoming)))
+    else:
+        consolidated = _readonly(consolidate(fronts.values()))
     # Derive both values once, then hand them to the trusted constructor:
     # ArchiveState(...) would recompute consolidate() and nadir() from the same
     # fronts, doubling this O(n^2) work on every insertion.
-    consolidated = _readonly(consolidate(fronts.values()))
     reference = _readonly(nadir(consolidated))
     return ArchiveState._trusted(
         archive.context_id,

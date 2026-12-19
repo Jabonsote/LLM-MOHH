@@ -1,11 +1,11 @@
 """Strict raw-front protocol compatible with ``moeas-BenchMarkApp``.
 
-This module is deliberately separate from the normalized final protocol.  It
-evaluates only run POFs in raw objective coordinates, uses one HV reference
-per ``(MOP, m, N)`` scenario, and computes raw Riesz energy independently.
+This module is the single final scoring protocol. It evaluates only run POFs in
+raw objective coordinates and uses one HV reference per ``(MOP, m, N)``
+scenario. The normalized final frames are audit snapshots only.
 The input contract is intentionally strict about artifact identity so a
 recursive directory scan cannot silently count normalized or median artifacts
-as repetitions. Point preprocessing follows the reference benchmark.
+as repetitions. Points are passed to the reference calculation unchanged.
 """
 
 from __future__ import annotations
@@ -34,15 +34,14 @@ from mohh.analysis.pof.report_tables import (
 )
 from mohh.analysis.pof.scenarios import (
     ScenarioKey,
-    _filter_nondominated,
     scenario_key,
 )
 from mohh.core.pof_format import PofMetadata, pof_bytes
-from mohh.indicators.riesz import potential_energy
 
-PROTOCOL_ID = "moeas_benchmark_raw_v1"
+PROTOCOL_ID = "moeas_benchmark_raw_v2"
 EXPECTED_REPETITIONS = tuple(range(31))
-INDICATORS = ("HV", "Riesz")
+# MOEA Benchmark's implemented primary indicator used by this experiment.
+INDICATORS = ("HV",)
 
 
 @dataclass(frozen=True)
@@ -126,18 +125,11 @@ def _hv_reference(record: BenchmarkRawRecord) -> NDArray[np.float64]:
 
 
 def _prepare_raw_pof(pof: PofFile) -> PofFile:
-    """Apply the benchmark preprocessing before raw indicator evaluation."""
+    """Keep the loaded raw POF unchanged, as ``evaluacion.evaluar`` does."""
     points = np.asarray(pof.points, dtype=np.float64)
-    prepared = _filter_nondominated(np.unique(points, axis=0))
-    if len(prepared) == 0:
+    if len(points) == 0:
         raise ValueError(f"raw POF has no usable points: {pof.path}")
-    return PofFile(
-        path=pof.path,
-        n_points=int(prepared.shape[0]),
-        n_obj=pof.n_obj,
-        points=prepared,
-        metadata=pof.metadata,
-    )
+    return pof
 
 
 def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:
@@ -158,7 +150,7 @@ def evaluate_raw(
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
 ) -> tuple[list[BenchmarkRawRecord], dict[ScenarioKey, NDArray[np.float64]]]:
-    """Evaluate raw HV plus the professor's final Riesz potential."""
+    """Evaluate raw HV with the MOEA Benchmark scenario protocol."""
     items = validate_raw_inputs(pofs, expected_repetitions=expected_repetitions)
     references = _scenario_reference(items)
     records: list[BenchmarkRawRecord] = []
@@ -167,20 +159,16 @@ def evaluate_raw(
         assert key is not None
         reference = references[key]
         hv = compute_hv(pof.points, reference=reference)
-        riesz = potential_energy(pof.points)
         records.append(
             BenchmarkRawRecord(
                 pof=pof,
                 result=IndicatorResult(
                     hv=hv,
-                    riesz_energy=riesz,
+                    riesz_energy=0.0,
                     n_points=pof.n_points,
                     n_obj=pof.n_obj,
                     hv_reference=reference,
-                    riesz_distance="euclidean",
-                    riesz_s=float(pof.n_obj + 1),
-                    riesz_definition="potential_energy_raw",
-                    riesz_bounds=None,
+                    riesz_definition="not_computed_by_moea_benchmark",
                 ),
             )
         )
@@ -439,7 +427,7 @@ def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
 def write_raw_values(
     records: Iterable[BenchmarkRawRecord], directory: str | Path
 ) -> tuple[Path, ...]:
-    """Write separate per-indicator CSVs and one combined audit CSV."""
+    """Write the MOEA Benchmark HV CSV and one combined audit CSV."""
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     materialized = list(records)
@@ -461,9 +449,6 @@ def write_raw_values(
                     "pof",
                     "value",
                     "hv_reference",
-                    "riesz_s",
-                    "riesz_distance",
-                    "riesz_normalized",
                 ]
             )
             for record in materialized:
@@ -482,9 +467,6 @@ def write_raw_values(
                         str(record.pof.path),
                         record.result.indicator_values[indicator],
                         json.dumps(_hv_reference(record).tolist()),
-                        record.result.riesz_s,
-                        record.result.riesz_distance,
-                        False,
                     ]
                 )
         paths.append(path)
@@ -504,11 +486,7 @@ def write_raw_values(
                 "repetition",
                 "pof",
                 "HV",
-                "Riesz",
                 "hv_reference",
-                "riesz_s",
-                "riesz_distance",
-                "riesz_normalized",
             ]
         )
         for record in materialized:
@@ -526,11 +504,7 @@ def write_raw_values(
                     metadata.run_id,
                     str(record.pof.path),
                     record.result.indicator_values["HV"],
-                    record.result.indicator_values["Riesz"],
                     json.dumps(_hv_reference(record).tolist()),
-                    record.result.riesz_s,
-                    record.result.riesz_distance,
-                    False,
                 ]
             )
     paths.append(path)
@@ -554,13 +528,6 @@ def write_raw_references(
                 for (mop, m, n), reference in sorted(references.items())
             },
             "hv_formula": "nadir + 0.1 * (nadir - ideal)",
-            "riesz": {
-                "definition": "professor_potential_energy_log1p",
-                "s": "m+1",
-                "distance": "euclidean",
-                "normalization": False,
-                "duplicate_kernel": 0,
-            },
             "expected_repetitions": list(expected_repetitions),
         }
     }

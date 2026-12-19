@@ -52,7 +52,7 @@ def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
         validate_raw_inputs([_pof(0, space="normalized")])
 
 
-def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> None:
+def test_raw_protocol_keeps_duplicate_and_dominated_front_points() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
     dominated = _pof(0)
     dominated_points = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
@@ -65,7 +65,7 @@ def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> Non
     )
     pofs[0] = dominated
     prepared = validate_raw_inputs(pofs)
-    assert prepared[0].n_points == 1
+    assert prepared[0].n_points == 3
 
     duplicate = _pof(0)
     duplicate_points = np.vstack((duplicate.points, duplicate.points[0]))
@@ -77,10 +77,10 @@ def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> Non
         duplicate.metadata,
     )
     prepared = validate_raw_inputs(pofs)
-    assert prepared[0].n_points == 2
+    assert prepared[0].n_points == 3
 
 
-def test_raw_protocol_uses_one_reference_and_raw_riesz() -> None:
+def test_raw_protocol_uses_one_reference_and_only_hv() -> None:
     records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
     assert set(references) == {("P1", 2, 50)}
     assert all(
@@ -88,14 +88,13 @@ def test_raw_protocol_uses_one_reference_and_raw_riesz() -> None:
         for record in records
     )
     assert all(
-        record.result.riesz_definition == "potential_energy_raw" for record in records
+        record.result.riesz_definition == "not_computed_by_moea_benchmark"
+        for record in records
     )
-    assert all(record.result.riesz_bounds is None for record in records)
-    raw = records[0].result.indicator_values["Riesz"]
-    assert raw > 0.0
+    assert all(set(record.result.indicator_values) == {"HV"} for record in records)
 
 
-def test_raw_median_selection_is_per_indicator() -> None:
+def test_raw_median_selection_uses_hv() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
     records: list[BenchmarkRawRecord] = []
     for run, pof in enumerate(pofs):
@@ -113,7 +112,7 @@ def test_raw_median_selection_is_per_indicator() -> None:
     medians = {
         median.indicator: median.repetition for median in select_raw_medians(records)
     }
-    assert medians == {"HV": 15, "Riesz": 15}
+    assert medians == {"HV": 15}
 
 
 def test_raw_median_uses_lower_position_for_even_samples() -> None:
@@ -135,17 +134,14 @@ def test_raw_median_uses_lower_position_for_even_samples() -> None:
         median.indicator: median.repetition
         for median in select_raw_medians(records)
     }
-    assert medians == {"HV": 1, "Riesz": 1}
+    assert medians == {"HV": 1}
 
 
 def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
     records, _ = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
     runs = indicator_runs(records)
-    assert len(runs) == 2
-    assert {(run.moea, run.indicador) for run in runs} == {
-        ("NSGAII", "HV"),
-        ("NSGAII", "Riesz"),
-    }
+    assert len(runs) == 1
+    assert {(run.moea, run.indicador) for run in runs} == {("NSGAII", "HV")}
     assert all(len(run.valores) == 31 for run in runs)
 
 
@@ -201,17 +197,13 @@ def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
     assert "generated" in table and "cx" in table
 
 
-def test_raw_reference_metadata_describes_professor_riesz(tmp_path) -> None:
+def test_raw_reference_metadata_describes_moea_benchmark(tmp_path) -> None:
     path = write_raw_references({("P1", 2, 50): np.array([3.0, 4.0])}, tmp_path)
     payload = json.loads(path.read_text())
-    riesz = payload["moeas_benchmark_raw_v1"]["riesz"]
-    assert riesz == {
-        "definition": "professor_potential_energy_log1p",
-        "s": "m+1",
-        "distance": "euclidean",
-        "normalization": False,
-        "duplicate_kernel": 0,
-    }
+    assert payload["moeas_benchmark_raw_v2"]["hv_formula"] == (
+        "nadir + 0.1 * (nadir - ideal)"
+    )
+    assert "riesz" not in payload["moeas_benchmark_raw_v2"]
 
 
 def test_raw_reference_metadata_uses_declared_repetitions(tmp_path) -> None:
@@ -221,4 +213,4 @@ def test_raw_reference_metadata_uses_declared_repetitions(tmp_path) -> None:
         expected_repetitions=(0, 1, 2),
     )
     payload = json.loads(path.read_text())
-    assert payload["moeas_benchmark_raw_v1"]["expected_repetitions"] == [0, 1, 2]
+    assert payload["moeas_benchmark_raw_v2"]["expected_repetitions"] == [0, 1, 2]
