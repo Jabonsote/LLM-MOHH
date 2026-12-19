@@ -29,6 +29,49 @@ from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
+def test_cluster_schedule_prior_and_repair():
+    import json
+    from pathlib import Path
+
+    from mohh.infrastructure.permutation_source_artifact import (
+        PermutationSourceArtifact,
+    )
+
+    path = Path("configs/llamea/cluster-50-experiment.json")
+    config = json.loads(path.read_text())
+    settings = LlmGenerationConfig.from_mapping(config["generation"])
+    search = config["search"]
+    assert settings.max_requests == search["iterations"] * (
+        1 + search["generation_retries"]
+    )
+    provider = MockProvider(LlmResponse("result", settings.model))
+    prior = PermutationSourceArtifact.create(
+        (path.parent / config["strong_priors"][0]).read_text()
+    )
+    generator = build_proposal_generator(
+        settings, {settings.provider: lambda _: provider},
+        lambda candidate: candidate.source, str,
+        prior_sources=(prior,), iterations=search["iterations"], memory_capacity=2,
+    )
+    feedback = FeedbackArtifact("disabled", None, {}, mechanisms=("order", "cycle"))
+    context = ProposalStrategyContext(
+        0, "refine", "prior", prior.artifact_sha256, "parent", "parent-id",
+        prior_source=0,
+    )
+    generator.generate_with_context("parent", 0, feedback, context)
+    repair = replace(feedback, repair_stage="parsing", repair_cause_type="ValueError")
+    generator.generate_with_context("parent", 0, repair, context)
+    generator(prior, 1549)
+    first, second, last = provider.request_records
+    assert prior.source in first.prompt
+    assert "order=1, cycle=1" in first.prompt
+    assert "same output format" in second.prompt
+    assert "Return only Python" not in second.prompt
+    assert [dict(r.parameters)["temperature"] for r in (first, second, last)] == [
+        0.8, 0.1, 0.3
+    ]
+
+
 def test_provider_generator_renders_parses_and_records_request():
     provider = MockProvider(LlmResponse("candidate-2", "mock"))
     generate = LlmProposalGenerator(
@@ -718,9 +761,8 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "scope=previous_evaluated_cohort_only "
         "incumbent_mean_rank=1 proposal_mean_rank=2 delta=+1 "
         "direction=proposal_worse accepted=false. The comparison is only with "
-        "the previous evaluated cohort, not the historical archive. Decide whether "
-        "to "
-        "refine or redesign."
+        "the previous evaluated cohort, not the historical archive. Follow the "
+        "requested strategy."
         "\n\nReminder: answer in exactly the requested format."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [

@@ -1,5 +1,7 @@
 """Iteration loop and (1+1) acceptance transition for LLaMEA."""
 
+from dataclasses import replace
+
 from mohh.search.llamea._proposal_attempts import (
     CheckpointObserver,
     ensure_retry_budget,
@@ -65,12 +67,6 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     source raises ``InvalidProposalError`` when ``novelty_threshold`` is set,
     and patience can stop the loop before ``stop_at``.
     """
-    from mohh.search.llamea.mechanism_memory import remember, reset
-
-    if config.operator_memory:
-        reset(config.operator_memory)
-        for family in state.operator_families[-config.operator_memory :]:
-            remember(config.operator_memory, family)
     iteration = state.completed_iterations
     while iteration < stop_at:
         if config.patience and iteration - state.best_iteration >= config.patience:
@@ -91,6 +87,10 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         )
         artifact = _restore_repair_context(artifact, state, iteration)
         artifact = _with_prompt_history(artifact, state, config)
+        if config.operator_memory:
+            artifact = replace(
+                artifact, mechanisms=state.operator_families[-config.operator_memory :]
+            )
         validate_feedback_snapshot(
             artifact,
             getattr(evaluate, "ranking_snapshot", None),
@@ -172,10 +172,6 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             continue
         if config.diversity or config.operator_memory:
             state = record_operator_family(state, proposal)
-        if config.operator_memory:
-            from mohh.search.llamea.mechanism_memory import remember
-
-            remember(config.operator_memory, state.operator_families[-1])
         state = _accept_or_reject(
             state,
             proposal,

@@ -22,7 +22,9 @@ def feedback_prompt(
         if feedback.policy == "disabled"
         else render_feedback(incumbent, feedback)
     )
-    return append_repair_context(prompt + memory_note(memory_capacity), feedback)
+    return append_repair_context(
+        prompt + memory_note(memory_capacity, feedback.mechanisms), feedback
+    )
 
 
 def strategy_prompt(
@@ -46,11 +48,16 @@ def strategy_prompt(
         else render_feedback(source, feedback)
     )
     prefix = f"Proposal strategy: {context.strategy.upper()}.\n"
+    if context.prior_source is not None:
+        prefix += (
+            f"Refinement source: {context.prompt_source_candidate_id} (prior). "
+            "Previous scores describe the evaluated pair, not this source.\n"
+        )
     if context.targeting_family:
         prefix += (
             f"Target mechanism family: {context.targeting_family} "
             "(least explored so far).\n"
         )
     return append_repair_context(
-        prefix + prompt + memory_note(memory_capacity), feedback
+        prefix + prompt + memory_note(memory_capacity, feedback.mechanisms), feedback
     )

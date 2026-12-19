@@ -61,6 +61,25 @@ def _state(completed: int = 1) -> LLaMEASearchState[PermutationSourceArtifact]:
     )
 
 
+@pytest.mark.parametrize("accepted", [True, False])
+def test_instance_outcomes_follow_the_evaluated_roles(accepted):
+    from mohh.ranking import rank_cohort
+    from mohh.search.llamea.generation import attach_comparison_context
+
+    snapshot = replace(
+        rank_cohort({"a": [[1, 2]], "b": [[2, 1]]}),
+        instance_ranks={
+            "x": {"a": 1, "b": 2}, "y": {"a": 1.5, "b": 1.5},
+            "z": {"a": 1, "b": 2},
+        },
+    )
+    feedback = attach_comparison_context(
+        build_feedback("ranking", snapshot), "a", snapshot, accepted
+    )
+    assert feedback.outcomes == ((2, 1, 0) if accepted else (0, 1, 2))
+    assert "ties=1" in render_with_feedback(lambda _: "BASE", None, feedback)
+
+
 def test_prompt_history_is_disabled_by_default() -> None:
     state = _state()
     artifact = FeedbackArtifact("disabled", None, {})
@@ -75,8 +94,18 @@ def test_prompt_history_rendering_and_last_error() -> None:
     )
     prompt = render_with_feedback(lambda _: "BASE", None, artifact)
     assert "Recent attempts" in prompt
-    assert "cycle mean_rank=1.5 rejected" in prompt
-    assert "Last error: iter 1: validation BadSource" in prompt
+    assert "cycle rejected" in prompt
+    assert "Last error" not in prompt
+
+
+def test_history_keeps_both_evaluated_ranks_after_rejection():
+    feedback = FeedbackArtifact(
+        "ranking", "snapshot", {"llamea:proposal:1": 1.8, "llamea:initial": 1.2}
+    )
+    artifact = _with_prompt_history(feedback, _state(), LLaMEAConfig(prompt_history=1))
+    assert artifact.history == (
+        "iter 1: cycle incumbent=1.2 proposal=1.8 delta=+0.6 rejected",
+    )
 
 
 def test_configured_ranking_renderer_includes_history() -> None:

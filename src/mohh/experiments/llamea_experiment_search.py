@@ -93,7 +93,7 @@ def run_search(
     search_initial: PermutationSourceArtifact,
     provider_factories: ProviderFactories | None,
     ledger_path: Path,
-    prior_candidates: tuple[tuple[str, str], ...] = (),
+    prior_sources: tuple[PermutationSourceArtifact, ...] = (),
 ) -> LLaMEAResult[PermutationSourceArtifact]:
     """Generate proposals and run the LLaMEA acceptance loop."""
     generation = replace(config.generation, ledger_path=str(ledger_path))
@@ -101,6 +101,7 @@ def run_search(
         config,
         build_provider_factories(generation, provider_factories),
         generation_config=generation,
+        prior_sources=prior_sources,
     )
     checkpoint_writer = LLaMEACheckpointWriter(
         run,
@@ -127,7 +128,10 @@ def run_search(
             evaluate_cohort=evaluator,
             candidate_fingerprint=lambda item: item.artifact_sha256,
             checkpoint_observer=checkpoint_writer,
-            prior_candidates=prior_candidates,
+            prior_candidates=tuple(
+                (f"llamea:prior:{i:04}", source.artifact_sha256)
+                for i, source in enumerate(prior_sources, start=1)
+            ),
         )
     finally:
         checkpoint_writer.finalize()

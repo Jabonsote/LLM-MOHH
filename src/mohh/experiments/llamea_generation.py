@@ -51,6 +51,7 @@ def build_configured_generator(
     providers: ProviderFactories,
     *,
     generation_config: LlmGenerationConfig | None = None,
+    prior_sources: tuple[PermutationSourceArtifact, ...] = (),
 ) -> LlmProposalGenerator:
     """Compose configured provider, prompt renderers, and source parser."""
     return build_proposal_generator(
@@ -64,6 +65,8 @@ def build_configured_generator(
             candidate, feedback, config.search.prompt_template
         ),
         config.search.operator_memory,
+        prior_sources=prior_sources,
+        iterations=config.search.iterations,
     )
 
 

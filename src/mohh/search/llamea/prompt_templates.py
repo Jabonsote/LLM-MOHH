@@ -1,10 +1,7 @@
 """Named prompt templates for LLM operator proposals.
 
-The ``cluster`` template is the default: it mirrors the prompt used by the
-cluster configuration that produced good operators (role, mQAP mathematics,
-hard contract, crossover families, negative constraints, one minimal example
-and a parseable output format). ``compact`` is the previous short CX prompt and
-``skeleton`` fixes only the interface.
+The default cluster template specifies the mQAP domain and output contract.
+Compact requests CX and skeleton fixes only the interface.
 
 Adding a template is one registry entry; modules listed in
 ``MOHH_PROMPT_MODULES`` can register more at import time.
@@ -38,14 +35,14 @@ _CONTRACT = (
     "    def crossover(parent_a, parent_b, random_seed):\n"
     "        # parent_a, parent_b: permutations of 0..n-1, n = len(parent_a)\n"
     "        # return: a tuple of two NEW permutations of range(n)\n\n"
-    "Hard requirements (any violation scores 0):\n"
+    "Hard requirements:\n"
     "- Each child is a permutation of range(n) for ANY n >= 2: every value\n"
     "  0..n-1 appears exactly once, length n, no None, -1, duplicate or\n"
     "  missing value.\n"
     "- NEVER modify parent_a or parent_b in place; build the result in a new list\n"
     "  or array.\n"
-    "- The operator must recombine both parents in each child: returning a parent\n"
-    "  unchanged or ignoring one parent scores 0.\n"
+    "- Use both parents. Avoid systematic copying or simply reversing a parent.\n"
+    "  Identical parents and small permutations may yield unchanged children.\n"
     "- Use ONLY Python built-ins and the arguments you receive: no imports\n"
     "  (numpy is not available inside the operator), no file, network or\n"
     "  console access, and keep no global mutable state.\n"
@@ -57,36 +54,11 @@ _CONTRACT = (
 )
 
 _DOMAIN = (
-    "Domain knowledge: permutation crossovers trade off three kinds of\n"
-    "structure, and mQAP rewards recombination that respects them:\n"
-    "- Order/precedence: OX and OBX keep the relative order of a subset.\n"
-    "- Position: PBX and PMX keep elements in absolute positions.\n"
-    "- Adjacency/linkage: ERX keeps consecutive neighbours together; in mQAP\n"
-    "  f_k is a sum of pairwise W_k[i,j]*D[p[i],p[j]] terms, so preserving good\n"
-    "  neighbour pairs can lower cost directly.\n"
-    "- Cycles: CX exchanges whole permutation cycles.\n"
-    "No single family dominates across QAP instances, and operators that\n"
-    "adaptively combine two ideas tend to generalize better."
-)
-
-_EXAMPLE = (
-    "A minimal reference implementation (a simple order-based crossover) fixes\n"
-    "the interface. Do NOT copy it; design something different and better for mQAP:\n\n"
-    "```python\n"
-    "def crossover(parent_a, parent_b, random_seed):\n"
-    "    n = len(parent_a)\n"
-    "    start = random_seed % n\n"
-    "    length = 1 + random_seed % (n - 1)\n"
-    "    end = min(n, start + length)\n"
-    "    child = [None] * n\n"
-    "    child[start:end] = parent_a[start:end]\n"
-    "    used = set(parent_a[start:end])\n"
-    "    fill = [v for v in parent_b if v not in used]\n"
-    "    positions = list(range(end, n)) + list(range(0, start))\n"
-    "    for pos, value in zip(positions, fill):\n"
-    "        child[pos] = value\n"
-    "    return child, child[::-1]\n"
-    "```"
+    "Only the parents and seed are available, not flow or distance matrices "
+    "or objective values. Consecutive indices need not be spatial neighbours. "
+    "Consider common assignments, cycles, disagreements, position and order. "
+    "Explain which structure each child inherits. Check n=2, identical parents "
+    "and a single disagreement cycle."
 )
 
 _FORMAT = (
@@ -105,7 +77,7 @@ _FEEDBACK = (
     "cohort. It reports mean ranks for the incumbent and proposal, their delta,\n"
     "direction and whether the proposal was accepted. It is not a historical\n"
     "rank, does not measure recombination, and has no diversity tie-break.\n"
-    "Use it as evidence and decide whether to refine or redesign."
+    "Use it as evidence within the requested proposal strategy."
 )
 
 _ROLE = (
@@ -149,7 +121,7 @@ _PREFIX = "Target mechanism family: {family}. Use ideas from this family."
 
 
 def _cluster(candidate: object | None, family: str | None) -> str:
-    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN, _EXAMPLE, _FEEDBACK]
+    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN, _FEEDBACK]
     if family:
         parts.insert(0, _PREFIX.format(family=family))
     source = getattr(candidate, "source", None)

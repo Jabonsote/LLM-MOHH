@@ -65,10 +65,9 @@ def test_builtin_templates_are_immutable() -> None:
 
 
 def test_cluster_template_matches_the_no_import_contract() -> None:
-    from mohh.infrastructure.code_validation import validate_source
-
     prompt = render_template(None)
     assert "no imports" in prompt
     assert "np.random" not in prompt
-    example = prompt.split("```python\n", 1)[1].split("```", 1)[0]
-    validate_source(example)
+    assert "child[::-1]" not in prompt
+    assert "scores 0" not in prompt
+    assert "Consecutive indices need not be spatial neighbours" in prompt

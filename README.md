@@ -288,7 +288,7 @@ Configuration (`configs/fast-medium-llamea.json`,
 | `generation_retries` | 0 | local configs use 2 |
 | `provider` | `ollama` | endpoint `http://127.0.0.1:11434` |
 | `model` | (config) | e.g. `qwen2.5-coder:7b-instruct`, `gpt-oss:20b` |
-| `temperature` | (config) | typically 0 |
+| `temperature` | (config) | starting temperature, fixed when `temperature_end` is omitted |
 | `num_predict` | (config) | 512–4096 |
 | `think` | (config) | optional reasoning capture |
 | `max_requests` | (config) | provider request budget |
@@ -326,10 +326,9 @@ The cache is safe to remove; it does not contain experiment checkpoints or
 published operators.
 
 Prompts come from a named catalog (`search/llamea/prompt_templates.py`). The
-default is `cluster`, the prompt of the cluster configuration that produced good
-operators: mQAP mathematics, the hard `crossover(parent_a, parent_b,
-random_seed)` contract, crossover families, negative constraints, one minimal
-example and the `# Design idea / # Description / # Code` output format. The
+default is `cluster`, with mQAP mathematics, the
+`crossover(parent_a, parent_b, random_seed)` contract, structural cues and
+the `# Design idea / # Description / # Code` output format. The
 previous short CX prompt remains available as `compact`, and `skeleton` fixes
 only the interface. Select one with `search.prompt_template`; extra templates
 register through `MOHH_PROMPT_MODULES`, the same way MOEAs extend their registry.
@@ -337,12 +336,20 @@ register through `MOHH_PROMPT_MODULES`, the same way MOEAs extend their registry
 Optional mechanisms are grouped into named profiles
 (`search/llamea/mechanisms.py`): `cluster` (mechanism memory of 12, periodic
 prior refinement every 10 iterations) is the default and `minimal` keeps the
-historical behaviour. Every `prior_every` iterations the loop refines a
-random prior (without replacement) instead of the incumbent, like the cluster
-loop. Weighted operator policies (`search/llamea/operator_policy.py`) mix
-`refine`/`redesign` 0.5/0.5, or `refine`/`redesign`/`combine` 0.35/0.35/0.30
-when two parents are available. Individual `search.*` fields still override
-any profile inline.
+historical behaviour. Periodic refinement cycles through the configured priors in order.
+The selected prior supplies the prompt source while the incumbent remains
+the comparison baseline. The cluster policy can also select a prior between
+periodic refinements. Each history entry describes its own pair. Instance
+wins, ties and losses are diagnostic only. The acceptance rule uses mean ranks.
+
+The 50-instance LLaMEA configuration allows 4,650 requests for 1,550 iterations
+with up to two retries each. Temperature decreases linearly from 0.8 to 0.3
+by iteration. Parsing and validation repairs with repair context are capped
+at 0.1 and do not advance the schedule. Remove `generation.temperature_end`
+for fixed sampling. The endpoints are experimental settings, inspired by
+[adaptive sampling in LMEA](https://arxiv.org/abs/2310.19046), and have
+not been tuned for GPT-OSS. Family counts summarize the last 12 proposals
+using source-based labels. Set `search.operator_memory` to zero to omit them.
 
 Code-diversity statistics (CrystalBLEU, Eghbali & Pradel) are analysis only:
 they never enter the prompt, the ranking or the evaluator. The report is

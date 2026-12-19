@@ -43,8 +43,14 @@ def render_with_feedback(
             f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
             "The comparison is only with the previous evaluated cohort, not the "
             "historical "
-            "archive. Decide whether to refine or redesign."
+            "archive. Follow the requested strategy."
         )
+        if feedback.outcomes is not None:
+            wins, ties, losses = feedback.outcomes
+            sections.append(
+                f"Proposal by instance (diagnostic only): wins={wins} ties={ties} "
+                f"losses={losses}. Acceptance uses mean ranks only."
+            )
     sections.append("Reminder: answer in exactly the requested format.")
     return "\n\n".join(sections)
 
@@ -53,16 +59,11 @@ def append_repair_context(prompt: str, feedback: FeedbackArtifact) -> str:
     if feedback.repair_stage is None:
         return prompt
     cause = feedback.repair_cause_type
-    contract = (
-        " Return only Python code defining exactly one synchronous function "
-        "crossover(parent_a, parent_b, random_seed). It must return a tuple "
-        "containing two valid child permutation lists. Include no imports, "
-        "examples, top-level calls, or prose."
-        if feedback.repair_stage in ("validation", "parsing")
-        else ""
-    )
     return (
         f"{prompt}\n\nThe previous proposal failed {feedback.repair_stage} "
-        f"({cause}). Repair it and return a valid result.{contract} "
+        f"({cause}). Repair it using the same output format. "
+        "Define exactly one synchronous crossover(parent_a, parent_b, random_seed) "
+        "returning a tuple of two valid permutation lists. No imports or calls "
+        "at module scope. "
         "Use this diagnostic only to repair the code; do not include it in the output."
     )

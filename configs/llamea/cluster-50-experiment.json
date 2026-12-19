@@ -17,10 +17,11 @@
     "provider": "vllm",
     "model": "openai/gpt-oss-20b",
     "parameters": {
-      "temperature": 0,
+      "temperature": 0.8,
       "max_tokens": 16384
     },
-    "max_requests": 200
+    "temperature_end": 0.3,
+    "max_requests": 4650
   },
   "instances": [
     {

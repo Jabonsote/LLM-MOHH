@@ -30,10 +30,16 @@ class LlmProposalGenerator:
         configuration_id: str | None = None,
         parameters: tuple[Parameter, ...] = (),
         memory_capacity: int = 0,
+        prior_sources: tuple[object, ...] = (),
+        temperature_end: float | None = None,
+        iterations: int = 1,
     ) -> None:
         if type(memory_capacity) is not int or memory_capacity < 0:
             raise ValueError("memory capacity must be a non-negative integer")
         self._memory_capacity = memory_capacity
+        self._prior_sources = prior_sources
+        self._temperature_end = temperature_end
+        self._iterations = iterations
         setup = GeneratorSetup(
             model=model,
             request_id_prefix=request_id_prefix,
@@ -57,7 +63,7 @@ class LlmProposalGenerator:
         return self._ordinal
 
     def __call__(self, incumbent: object, iteration: int) -> object:
-        return self._complete(self._render(incumbent))
+        return self._complete(self._render(incumbent), iteration)
 
     def generate_with_feedback(
         self, incumbent: object, iteration: int, feedback: FeedbackArtifact
@@ -66,7 +72,7 @@ class LlmProposalGenerator:
         prompt = feedback_prompt(
             self._render, self._render_feedback, incumbent, feedback
         )
-        return self._complete(prompt)
+        return self._complete(prompt, iteration, feedback.repair_stage is not None)
 
     def generate_with_context(
         self,
@@ -76,17 +82,27 @@ class LlmProposalGenerator:
         context: ProposalStrategyContext,
     ) -> object:
         """Generate under an explicit create/refine policy and record its lineage."""
+        source = incumbent
+        if context.prior_source is not None:
+            index = context.prior_source
+            if not 0 <= index < len(self._prior_sources):
+                raise ValueError("missing prior prompt source")
+            source = self._prior_sources[index]
+            if getattr(source, "artifact_sha256", None) != (
+                context.prompt_source_fingerprint
+            ):
+                raise ValueError("prior prompt fingerprint mismatch")
         prompt = strategy_prompt(
             self._render,
             self._render_feedback,
-            incumbent,
+            source,
             iteration,
             feedback,
             context,
             self._memory_capacity,
         )
         self._record_context(context)
-        return self._complete(prompt)
+        return self._complete(prompt, iteration, feedback.repair_stage is not None)
 
     def snapshot_state(self) -> dict[str, object]:
         """Capture resumable state for a named generation configuration."""
@@ -105,15 +121,29 @@ class LlmProposalGenerator:
             record_context(tuple(self._proposal_contexts), context)
         )
 
-    def _complete(self, prompt: str) -> object:
+    def _complete(
+        self, prompt: str, iteration: int, repair: bool = False
+    ) -> object:
         setup = self._setup
         if setup.max_requests is not None and self._ordinal >= setup.max_requests:
             raise RuntimeError("LLM request budget exhausted")
+        parameters = setup.parameters
+        if self._temperature_end is not None:
+            settings = dict(parameters)
+            start = settings.get("temperature")
+            if not isinstance(start, (float, int)):
+                raise ValueError("schedule requires a starting temperature")
+            progress = min(1.0, iteration / max(1, self._iterations - 1))
+            temperature = start + progress * (self._temperature_end - start)
+            settings["temperature"] = round(
+                min(temperature, 0.1) if repair else temperature, 6
+            )
+            parameters = tuple(sorted(settings.items()))
         request = LlmRequest(
             prompt=prompt,
             model=setup.model,
             request_id=f"{setup.request_id_prefix}-{self._ordinal}",
-            parameters=setup.parameters,
+            parameters=parameters,
         )
         self._ordinal += 1
         return dispatch_request(request, self._provider, self._validate, self._parse)

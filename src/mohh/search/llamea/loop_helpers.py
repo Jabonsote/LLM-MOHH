@@ -25,18 +25,32 @@ def _with_prompt_history(
         return artifact
     entries: list[str] = []
     families = state.operator_families
-    for index, accepted in enumerate(state.accepted):
-        score = (
-            state.scores[index + 1]
-            if index + 1 < len(state.scores)
-            else state.incumbent_score
+    start = max(0, len(state.accepted) - config.prompt_history)
+    for index in range(start, len(state.accepted)):
+        accepted = state.accepted[index]
+        # The prompt for iteration i+1 carries the comparison from iteration i.
+        comparison = (
+            state.feedback[index + 1] if index + 1 < len(state.feedback) else artifact
         )
+        proposal_id = f"llamea:proposal:{index + 1}"
         family = families[index] if index < len(families) else "unknown"
         outcome = "accepted" if accepted else "rejected"
-        entries.append(f"iter {index + 1}: {family} mean_rank={score:.6g} {outcome}")
-    history = tuple(entries[-config.prompt_history :])
+        entry = f"iter {index + 1}: {family}"
+        values = comparison.values
+        if len(values) == 2 and proposal_id in values:
+            proposal = values[proposal_id]
+            incumbent = next(v for k, v in values.items() if k != proposal_id)
+            entry += (
+                f" incumbent={incumbent:.6g} proposal={proposal:.6g}"
+                f" delta={proposal - incumbent:+.6g}"
+            )
+        entries.append(f"{entry} {outcome}")
+    history = tuple(entries)
     last_error = None
-    if state.generation_failures:
+    if (
+        state.generation_failures
+        and state.generation_failures[-1].iteration == state.completed_iterations
+    ):
         failure = state.generation_failures[-1]
         last_error = (
             f"iter {failure.iteration + 1}: {failure.stage} {failure.cause_type}"

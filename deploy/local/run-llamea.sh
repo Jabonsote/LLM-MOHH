@@ -80,7 +80,7 @@ generation["model"] = os.environ["MODEL"]
 generation["endpoint"] = os.environ["ENDPOINT"]
 parameters = dict(generation.get("parameters", {}))
 parameters.pop("num_predict", None)
-parameters["temperature"] = 0
+parameters.setdefault("temperature", 0)
 parameters["max_tokens"] = int(os.environ["MAX_TOKENS"])
 if os.environ.get("PARAMETERS_JSON"):
     extra = json.loads(os.environ["PARAMETERS_JSON"])

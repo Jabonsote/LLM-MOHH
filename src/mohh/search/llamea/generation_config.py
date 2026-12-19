@@ -18,6 +18,7 @@ class LlmGenerationConfig:
     max_requests: int = 1
     endpoint: str | None = None
     ledger_path: str | None = None
+    temperature_end: float | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -30,6 +31,15 @@ class LlmGenerationConfig:
         if type(self.max_requests) is not int or self.max_requests < 1:
             raise ValueError("LLM request budget must be a positive integer")
         validate_parameters(self.parameters)
+        if self.temperature_end is not None:
+            start = dict(self.parameters).get("temperature")
+            for value in (start, self.temperature_end):
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, (float, int))
+                    or not 0 <= value <= 2
+                ):
+                    raise ValueError("schedule requires temperatures in [0, 2]")
         if self.endpoint is not None:
             _validate_endpoint(self.endpoint)
         if self.ledger_path is not None and (
@@ -44,6 +54,7 @@ class LlmGenerationConfig:
             "model",
             "parameters",
             "max_requests",
+            "temperature_end",
             "endpoint",
             "ledger_path",
         }
@@ -58,6 +69,7 @@ class LlmGenerationConfig:
             model=value.get("model", ""),
             parameters=parameters,
             max_requests=value.get("max_requests", 1),
+            temperature_end=value.get("temperature_end"),
             endpoint=value.get("endpoint"),
             ledger_path=value.get("ledger_path"),
         )
@@ -74,6 +86,8 @@ class LlmGenerationConfig:
             "max_requests": self.max_requests,
             "endpoint": self.endpoint,
         }
+        if self.temperature_end is not None:
+            value["temperature_end"] = self.temperature_end
         if self.ledger_path is not None:
             value["ledger_path"] = self.ledger_path
         return value
