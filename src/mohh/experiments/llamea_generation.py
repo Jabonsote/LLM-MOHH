@@ -55,6 +55,7 @@ def build_configured_generator(
     parse: Callable[[str], PermutationSourceArtifact] = (
         PermutationSourceArtifact.create
     ),
+    describe: Callable[[object], str] | None = None,
 ) -> LlmProposalGenerator:
     """Compose configured provider, prompt renderers, and source parser."""
     return build_proposal_generator(
@@ -70,6 +71,7 @@ def build_configured_generator(
         config.search.operator_memory,
         prior_sources=prior_sources,
         iterations=config.search.iterations,
+        describe=describe,
     )
 
 

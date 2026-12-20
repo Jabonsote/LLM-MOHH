@@ -35,6 +35,7 @@ class LlmProposalGenerator:
         prior_sources: tuple[object, ...] = (),
         temperature_end: float | None = None,
         iterations: int = 1,
+        describe: Callable[[object], str] | None = None,
     ) -> None:
         if type(memory_capacity) is not int or memory_capacity < 0:
             raise ValueError("memory capacity must be a non-negative integer")
@@ -54,6 +55,7 @@ class LlmProposalGenerator:
         self._provider = provider
         self._render = render
         self._parse = parse
+        self._describe = describe
         self._render_feedback = render_feedback or self._render_with_feedback
         self._validate = validate
         self._ordinal = 0
@@ -191,6 +193,10 @@ class LlmProposalGenerator:
                 raise
             self._repair = ""
             notes = annotations(text)
+            if self._describe is not None:
+                observation = self._describe(candidate)
+                if observation:
+                    notes["behavior"] = " ".join(observation.split())[:180]
             if notes or self._notes:
                 self._notes = self._notes[:iteration]
                 self._notes.extend({} for _ in range(iteration - len(self._notes)))

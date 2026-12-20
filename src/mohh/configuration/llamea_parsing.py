@@ -21,6 +21,7 @@ from mohh.search.llamea.models import LLaMEAConfig
 OPTIONAL_SEARCH_KEYS = {
     "workers",
     "diversity",
+    "family_targeting",
     "operator_memory",
     "patience",
     "prior_every",

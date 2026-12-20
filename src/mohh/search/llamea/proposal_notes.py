@@ -9,7 +9,13 @@ from mohh.infrastructure.code_validation import extract_source, strip_reasoning
 def annotations(response: str) -> dict[str, str]:
     header = strip_reasoning(response).partition("```")[0][:1500]
     notes = {}
-    for key in ("Name", "Mechanism", "Complexity", "Description", "Design idea"):
+    for key in (
+        "Name",
+        "Mechanism",
+        "Modification",
+        "Description",
+        "Design idea",
+    ):
         match = re.search(rf"(?im)^# *{key}: *(.+)$", header)
         if match:
             notes[key.lower()] = " ".join(match[1].split())[:180]
@@ -28,7 +34,11 @@ def repair_data(response: str, error: Exception) -> str:
         source = extract_source(response)
     except ValueError:
         source = "".join(strip_reasoning(response).partition("def crossover")[1:])
-    diagnostic = "Check the function signature, syntax and allowed built-ins."
+    diagnostic = (
+        "Validation did not accept the implementation. Check the required function "
+        "signature, two independent valid permutation children, parent immutability, "
+        "termination and use of permitted built-ins."
+    )
     if isinstance(error, SyntaxError):
         diagnostic = f"Invalid Python syntax at line {error.lineno}."
     elif "permutation" in str(error).lower():

@@ -36,14 +36,20 @@ def render_with_feedback(
             direction = "proposal_better"
         else:
             direction = "proposal_tied"
+        decision = (
+            "The previous proposal was accepted and is now the incumbent."
+            if feedback.accepted
+            else "The incumbent was retained."
+            if feedback.accepted is False
+            else "The acceptance decision is unavailable."
+        )
         sections.append(
             "Ranking feedback (lower is better): scope=previous_evaluated_cohort_only "
             f"incumbent_mean_rank={float(incumbent_mean):.6g} "
             f"proposal_mean_rank={float(proposal_mean):.6g} "
             f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
             "The comparison is only with the previous evaluated cohort, not the "
-            "historical "
-            "archive. Follow the requested strategy."
+            "historical archive. " + decision + " Follow the requested strategy."
         )
     sections.append("Reminder: answer in exactly the requested format.")
     return "\n\n".join(sections)
@@ -56,8 +62,5 @@ def append_repair_context(prompt: str, feedback: FeedbackArtifact) -> str:
     return (
         f"{prompt}\n\nThe previous proposal failed {feedback.repair_stage} "
         f"({cause}). Repair it using the same output format. "
-        "Define exactly one synchronous crossover(parent_a, parent_b, random_seed) "
-        "returning a tuple of two valid permutation lists. No imports or calls "
-        "at module scope. "
-        "Use this diagnostic only to repair the code; do not include it in the output."
+        "Use the diagnostic only to repair the code; do not include it in the output."
     )

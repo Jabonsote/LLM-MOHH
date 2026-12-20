@@ -17,7 +17,7 @@ from typing import TypeVar
 
 S = TypeVar("S")
 
-OPERATOR_FAMILIES = ("order", "position", "cycle", "adjacency", "exploratory")
+OPERATOR_FAMILIES = ("order", "position", "cycle", "adjacency")
 
 _FAMILY_MARKERS = {
     "cycle": ("cycle", "cycles", "ciclo"),
@@ -43,9 +43,16 @@ def operator_family(source: str, description: str = "") -> str:
 
 
 def least_used_family(history: tuple[str, ...]) -> str:
-    """Return the family with the fewest attempts, preserving a stable order."""
-    counts = {family: history.count(family) for family in OPERATOR_FAMILIES}
-    return min(OPERATOR_FAMILIES, key=lambda family: counts[family])
+    """Return the least-used actionable family, ignoring unknown classifications."""
+    counts = {
+        family: sum(observed == family for observed in history)
+        for family in OPERATOR_FAMILIES
+    }
+    least_used = min(counts.values())
+    choices = tuple(
+        family for family in OPERATOR_FAMILIES if counts[family] == least_used
+    )
+    return choices[len(history) % len(choices)]
 
 
 def repeated_incumbent(history: tuple[str, ...], limit: int = 2) -> bool:

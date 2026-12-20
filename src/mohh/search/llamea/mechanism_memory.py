@@ -1,14 +1,13 @@
-"""Summarize recent family labels from the current LLaMEA run."""
+"""Render accepted design observations for LLaMEA."""
 
-from collections import Counter
-
-
-def memory_note(capacity: int, families: tuple[str, ...]) -> str:
-    if not capacity or not families:
+def memory_note(capacity: int, mechanisms: tuple[str, ...]) -> str:
+    """Render distinct, bounded proposal observations without counting labels."""
+    if not capacity or not mechanisms:
         return ""
-    counts = Counter(families[-capacity:])
-    usage = ", ".join(f"{family}={count}" for family, count in counts.items())
+    entries = "\n".join(f"- {item[:360]}" for item in mechanisms[-capacity:])
     return (
-        f"\n\nRecent proposal families (estimated from source): {usage}. "
-        "Seek a distinct mechanism within the requested strategy."
+        "\n\nACCEPTED DESIGN MEMORY\n"
+        f"{entries}\n"
+        "These entries were accepted in separate cohort comparisons. Use them as "
+        "design hypotheses, not as directly comparable historical scores."
     )

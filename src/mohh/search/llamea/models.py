@@ -19,6 +19,7 @@ class LLaMEAConfig:
     generation_retries: int = 0
     workers: int = 0
     diversity: bool = False
+    family_targeting: bool = False
     operator_memory: int = 0
     patience: int = 0
     prior_every: int = 0
@@ -44,6 +45,8 @@ class LLaMEAConfig:
             raise ValueError("workers must be a non-negative integer")
         if type(self.diversity) is not bool:
             raise ValueError("diversity must be a boolean")
+        if type(self.family_targeting) is not bool:
+            raise ValueError("family targeting must be a boolean")
         _validate_options(self)
 
 

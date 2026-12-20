@@ -1,6 +1,7 @@
 """Iteration loop and (1+1) acceptance transition for LLaMEA."""
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import replace
 
 from mohh.search.llamea._proposal_attempts import (
@@ -32,7 +33,6 @@ from mohh.search.llamea.loop_helpers import (
     _with_prompt_history,
 )
 from mohh.search.llamea.models import LLaMEAConfig
-from mohh.search.llamea.proposal_notes import mechanism
 from mohh.search.llamea.resume import evaluator_snapshot
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.strategy import build_proposal_context
@@ -75,6 +75,11 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     contexts = read_contexts(
         (state.generation_state or {}).get("proposal_contexts", ())
     )
+    targeted_families = [
+        context.targeting_family
+        for context in contexts[:iteration]
+        if context.targeting_family is not None
+    ]
     prior_usage = Counter(
         c.prior_source for c in contexts[:iteration] if c.prior_source is not None
     )
@@ -99,16 +104,26 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         artifact = _with_prompt_history(artifact, state, config)
         if config.operator_memory:
             notes = (state.generation_state or {}).get("proposal_notes", ())
-            recent = state.operator_families[-config.operator_memory :]
-            labels = list(recent)
+            recent_start = max(0, iteration - config.prompt_history)
+            accepted_memory: list[str] = []
             if isinstance(notes, (list, tuple)):
-                for i in range(len(recent)):
-                    index = iteration - len(recent) + i
-                    if index < len(notes) and index < iteration - config.prompt_history:
-                        description = mechanism(notes[index])
-                        if description:
-                            labels[i] += f" [{description}]"
-            artifact = replace(artifact, mechanisms=tuple(labels))
+                for index in range(recent_start):
+                    if index >= len(state.accepted) or not state.accepted[index]:
+                        continue
+                    note = notes[index]
+                    if not isinstance(note, Mapping):
+                        continue
+                    fields = tuple(
+                        f"{key}={note[key]}"
+                        for key in ("mechanism", "modification", "behavior")
+                        if isinstance(note.get(key), str) and note[key]
+                    )
+                    if fields:
+                        accepted_memory.append("; ".join(fields))
+            artifact = replace(
+                artifact,
+                mechanisms=tuple(accepted_memory[-config.operator_memory :]),
+            )
         validate_feedback_snapshot(
             artifact,
             getattr(evaluate, "ranking_snapshot", None),
@@ -121,13 +136,14 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 state.incumbent_id,
                 state.incumbent,
                 fingerprint,
-                state.operator_families if config.diversity else (),
+                tuple(targeted_families) if config.family_targeting else (),
                 config.exploration_decay,
                 stop_at,
                 config.prior_every,
                 prior_candidates,
                 config.operator_policy,
                 prior_usage,
+                family_targeting=config.family_targeting,
             )
             if strategy_seed is not None
             else None
@@ -196,6 +212,8 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             continue
         if context is not None and context.prior_source is not None:
             prior_usage[context.prior_source] += 1
+        if context is not None and context.targeting_family is not None:
+            targeted_families.append(context.targeting_family)
         if config.diversity or config.operator_memory:
             owner = getattr(generate_with_context, "__self__", generate)
             state = record_operator_family(

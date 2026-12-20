@@ -1,6 +1,6 @@
 """Acceptance transition and repair-context helpers for the LLaMEA loop."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace as _replace
 
 from mohh.search.llamea.contracts import (
@@ -16,7 +16,7 @@ from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.transitions import advance_state
 
 
-def _with_prompt_history(
+def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
     artifact: FeedbackArtifact,
     state: LLaMEASearchState[Candidate],
     config: LLaMEAConfig,
@@ -25,32 +25,46 @@ def _with_prompt_history(
     if not config.prompt_history:
         return artifact
     entries: list[str] = []
-    families = state.operator_families
-    notes = (state.generation_state or {}).get("proposal_notes", ())
-    start = max(0, len(state.accepted) - config.prompt_history)
-    for index in range(start, len(state.accepted)):
+    generation = state.generation_state or {}
+    notes = generation.get("proposal_notes", ())
+    contexts = generation.get("proposal_contexts", ())
+    end = len(state.accepted)
+    start = max(0, end - config.prompt_history)
+    for index in range(start, end):
         accepted = state.accepted[index]
         # The prompt for iteration i+1 carries the comparison from iteration i.
         comparison = (
             state.feedback[index + 1] if index + 1 < len(state.feedback) else artifact
         )
         proposal_id = f"llamea:proposal:{index + 1}"
-        family = families[index] if index < len(families) else "unknown"
         outcome = "accepted" if accepted else "rejected"
-        entry = f"iter {index + 1}: {family}"
+        strategy = "unknown"
+        if isinstance(contexts, (tuple, list)) and index < len(contexts):
+            context = contexts[index]
+            if isinstance(context, Mapping):
+                strategy = str(context.get("strategy", "unknown"))
+        entry = f"{strategy}; decision={outcome}"
         if isinstance(notes, (tuple, list)) and index < len(notes):
-            description = mechanism(notes[index])
-            if description:
-                entry += f" [{description}]"
+            note = notes[index]
+            if isinstance(note, Mapping):
+                description = mechanism(note)
+                modification = str(note.get("modification", ""))
+                behavior = str(note.get("behavior", ""))
+                if description:
+                    entry += f"; mechanism={description}"
+                if modification:
+                    entry += f"; modification={modification}"
+                if behavior:
+                    entry += f"; behavior={behavior}"
         values = comparison.values
-        if len(values) == 2 and proposal_id in values:
+        if index < end - 1 and len(values) == 2 and proposal_id in values:
             proposal = values[proposal_id]
             incumbent = next(v for k, v in values.items() if k != proposal_id)
             entry += (
                 f" incumbent={incumbent:.6g} proposal={proposal:.6g}"
                 f" delta={proposal - incumbent:+.6g}"
             )
-        entries.append(f"{entry} {outcome}")
+        entries.append(entry[:512])
     history = tuple(entries)
     last_error = None
     if (

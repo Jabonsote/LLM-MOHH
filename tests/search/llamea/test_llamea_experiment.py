@@ -444,7 +444,7 @@ def test_create_refine_prompts_and_lineage_are_persisted(tmp_path):
                 entry["prompt_source_fingerprint"]
                 == entry["compared_incumbent_fingerprint"]
             )
-            assert "Current operator source:" in prompt
+            assert "INCUMBENT OPERATOR SOURCE:" in prompt
             assert INITIAL_SOURCE.strip() in prompt or PROPOSAL_SOURCE.strip() in prompt
 
     state = result.checkpoint_state
@@ -516,9 +516,15 @@ def test_mechanism_history_and_synthetic_matches_are_diagnostic(tmp_path):
     result = _run(tmp_path, config, provider)
     directory = _run_directory(tmp_path / "experiments") / "results"
     report = json.loads((directory / "behavior-fingerprints.json").read_text())
+    assert report["schema"] == "llamea-behavior-v2"
     assert result.iterations == 2
     assert report["proposals"][1]["matches_iteration"] == 1
-    assert "Alternate cycles by length." in provider.prompts[1]
+    assert report["proposals"][0]["behavior"] == (
+        "Synthetic probes produced only parent copies."
+    )
+    assert "matches proposal 1" in report["proposals"][1]["behavior"]
+    assert "mechanism=Alternate cycles by length." in provider.prompts[1]
+    assert "Synthetic probes produced only parent copies." in provider.prompts[1]
     assert result.proposals[0].source == PROPOSAL_SOURCE.strip()
     data = json.loads((directory / "llamea-result.json").read_text())
     assert data["proposal_notes"][0]["mechanism"] == "Alternate cycles by length."
@@ -530,7 +536,7 @@ def test_default_operator_prompt_uses_the_cluster_template():
     prompt = render_permutation_prompt(PermutationSourceArtifact.create(INITIAL_SOURCE))
 
     assert "multi-objective Quadratic Assignment Problem" in prompt
-    assert "# Mechanism:" in prompt and "# Complexity:" in prompt
+    assert "# Mechanism:" in prompt and "# Modification:" in prompt
     assert "def crossover(parent_a, parent_b, random_seed)" in prompt
 
 

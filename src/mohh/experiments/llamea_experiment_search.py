@@ -9,7 +9,7 @@ from typing import cast
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
 from mohh.core.storage import json_bytes
-from mohh.experiments.llamea_behavior import behavior_fingerprint
+from mohh.experiments.llamea_behavior import behavior_profile
 from mohh.experiments.llamea_context import (
     build_permutation_evaluator,
     evaluation_context,
@@ -101,13 +101,37 @@ def run_search(
 ) -> LLaMEAResult[PermutationSourceArtifact]:
     """Generate proposals and run the LLaMEA acceptance loop."""
     fingerprints: dict[str, str] = {}
+    behavior_notes: dict[str, str] = {}
+    first_behavior: dict[str, str] = {}
+    latest_behavior_note = ""
 
     def parse_proposal(text: str) -> PermutationSourceArtifact:
+        nonlocal latest_behavior_note
         candidate = PermutationSourceArtifact.create(text)
         key = candidate.artifact_sha256
         if key not in fingerprints:
-            fingerprints[key] = behavior_fingerprint(candidate, sandbox, config.sandbox)
+            digest, observation = behavior_profile(candidate, sandbox, config.sandbox)
+            fingerprints[key] = digest
+            if digest in first_behavior:
+                observation = (
+                    "Synthetic probe behavior matched an earlier proposal. "
+                    + observation
+                )
+            else:
+                first_behavior[digest] = key
+            behavior_notes[key] = observation
+            latest_behavior_note = observation
+        else:
+            latest_behavior_note = (
+                "The source artifact was proposed earlier; its synthetic probe "
+                "behavior is unchanged."
+            )
         return candidate
+
+    def describe(candidate: object) -> str:
+        if not isinstance(candidate, PermutationSourceArtifact):
+            return ""
+        return latest_behavior_note
 
     generation = replace(config.generation, ledger_path=str(ledger_path))
     generator = build_configured_generator(
@@ -116,6 +140,7 @@ def run_search(
         generation_config=generation,
         prior_sources=prior_sources,
         parse=parse_proposal,
+        describe=describe,
     )
     checkpoint_writer = LLaMEACheckpointWriter(
         run,
@@ -153,19 +178,25 @@ def run_search(
     diagnostics = []
     for index, proposal in enumerate(result.proposals, start=1):
         digest = fingerprints[proposal.artifact_sha256]
+        match = first_seen.get(digest)
         diagnostics.append(
             {
                 "iteration": index,
                 "artifact_sha256": proposal.artifact_sha256,
                 "behavior_sha256": digest,
-                "matches_iteration": first_seen.get(digest),
+                "behavior": (
+                    f"Synthetic behavior matches proposal {match}."
+                    if match is not None
+                    else behavior_notes.get(proposal.artifact_sha256, "")
+                ),
+                "matches_iteration": match,
             }
         )
         first_seen.setdefault(digest, index)
     run.write_artifact(
         "results",
         "behavior-fingerprints.json",
-        json_bytes({"schema": "llamea-behavior-v1", "proposals": diagnostics}),
+        json_bytes({"schema": "llamea-behavior-v2", "proposals": diagnostics}),
     )
     candidate_pairs = _accepted_candidates(result)
     ranking = evaluator.rank_candidates(tuple(item[0] for item in candidate_pairs))

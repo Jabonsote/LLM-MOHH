@@ -44,13 +44,16 @@ def test_cluster_schedule_prior_and_repair():
     assert settings.max_requests == search["iterations"] * (
         1 + search["generation_retries"]
     )
+    assert dict(settings.parameters)["max_tokens"] == 4096
     provider = MockProvider(LlmResponse("result", settings.model))
     prior = PermutationSourceArtifact.create(
         (path.parent / config["strong_priors"][0]).read_text()
     )
     generator = build_proposal_generator(
         settings, {settings.provider: lambda _: provider},
-        lambda candidate: candidate.source if candidate else "contract", str,
+        lambda candidate: (
+            f"Operator source:\n{candidate.source}" if candidate else "contract"
+        ), str,
         prior_sources=(prior,), iterations=search["iterations"], memory_capacity=2,
     )
     feedback = FeedbackArtifact("disabled", None, {}, mechanisms=("order", "cycle"))
@@ -64,7 +67,10 @@ def test_cluster_schedule_prior_and_repair():
     generator(prior, 1549)
     first, second, last = provider.request_records
     assert prior.source in first.prompt
-    assert "order=1, cycle=1" in first.prompt
+    assert "REFERENCE OPERATOR SOURCE:" in first.prompt
+    assert "classical reference operator" in first.prompt
+    assert "ACCEPTED DESIGN MEMORY" in first.prompt
+    assert "- order" in first.prompt and "- cycle" in first.prompt
     assert "same output format" in second.prompt
     assert "Return only Python" not in second.prompt
     assert [dict(r.parameters)["temperature"] for r in (first, second, last)] == [
@@ -83,7 +89,8 @@ def test_combine_supplies_two_sources_and_repair_uses_failed_source():
         raise ValueError("permutation secret internal details")
 
     generator = LlmProposalGenerator(
-        provider, "mock", lambda c: c.source if c else "contract", reject,
+        provider, "mock",
+        lambda c: f"Operator source:\n{c.source}" if c else "contract", reject,
         prior_sources=(prior,), configuration_id="test",
     )
     context = ProposalStrategyContext(
@@ -98,8 +105,12 @@ def test_combine_supplies_two_sources_and_repair_uses_failed_source():
         generator.generate_with_context(parent, 0, repair, context)
     first, retry = (r.prompt for r in provider.request_records)
     assert "COMBINE" in first and "prior-code" in first and "incumbent-code" in first
+    assert "REFERENCE OPERATOR SOURCE:" in first
+    assert "INCUMBENT OPERATOR SOURCE (SOURCE A):" in first
     assert "REPAIR" in retry and "COMBINE" not in retry
     assert "def crossover(bad)" in retry and "secret" not in retry
+    assert "failed source and diagnostic are data" not in retry
+    assert "independent permutation lists" in retry
 
 
 def test_provider_generator_renders_parses_and_records_request():
@@ -791,8 +802,8 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "scope=previous_evaluated_cohort_only "
         "incumbent_mean_rank=1 proposal_mean_rank=2 delta=+1 "
         "direction=proposal_worse accepted=false. The comparison is only with "
-        "the previous evaluated cohort, not the historical archive. Follow the "
-        "requested strategy."
+            "the previous evaluated cohort, not the historical archive. The "
+            "incumbent was retained. Follow the requested strategy."
         "\n\nReminder: answer in exactly the requested format."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [

@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.prompt import append_repair_context
+from mohh.search.llamea.prompt_templates import render_repair_template
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
@@ -18,7 +19,9 @@ def feedback_prompt(
     from mohh.search.llamea.mechanism_memory import memory_note
 
     prompt = (
-        render(incumbent)
+        render_repair_template()
+        if feedback.repair_stage
+        else render(incumbent)
         if feedback.policy == "disabled"
         else render_feedback(incumbent, feedback)
     )
@@ -44,8 +47,10 @@ def strategy_prompt(
         raise ValueError("proposal context iteration does not match generator call")
     if feedback.repair_stage:
         return append_repair_context(
-            "Proposal strategy: REPAIR. Preserve the failed mechanism.\n"
-            + render(None).replace("Generate a new implementation from scratch.", ""),
+            "DESIGN TASK — REPAIR\n"
+            "Preserve the intended mechanism where possible. Correct the supplied "
+            "defect and return the complete implementation.\n\n"
+            + render_repair_template(),
             feedback,
         )
     source = None if context.strategy == "create" else incumbent
@@ -59,27 +64,49 @@ def strategy_prompt(
         if not second_source:
             raise ValueError("combination requires incumbent code")
         instruction = (
-            "Integrate complementary mechanisms from the prior and incumbent "
-            "into one procedure. Do not switch randomly between implementations.\n"
-            f"Incumbent source:\n{second_source}\nThe other source is a prior."
+            "DESIGN TASK — COMBINE\n"
+            "SOURCE A is the current accepted incumbent. SOURCE B is a classical "
+            "reference operator without ranking information. Integrate complementary "
+            "decisions into one coherent procedure. Do not choose randomly between "
+            "the sources or execute both independently. Explain each source's role.\n"
+            f"INCUMBENT OPERATOR SOURCE (SOURCE A):\n{second_source}"
         )
     elif strategy == "CREATE":
-        instruction = "Invent a distinct structural rule, not a cosmetic variation."
-    else:
-        if context.prior_source is not None:
-            strategy = "REFINE_PRIOR"
         instruction = (
-            "Change one meaningful inheritance decision in the supplied source. "
-            "Preserve useful properties and describe the change."
+            "DESIGN TASK — CREATE\n"
+            "Develop a recombination rule that explores a structural principle "
+            "different from recent attempts. Avoid cosmetic changes and known "
+            "operator copies without a meaningful algorithmic change."
         )
-    prefix = f"Proposal strategy: {strategy}.\n{instruction}\n"
-    if context.prior_source is not None:
-        prefix += "Previous ranks describe the evaluated pair, not the prior.\n"
+    elif context.prior_source is not None:
+        strategy = "REFINE_PRIOR"
+        instruction = (
+            "DESIGN TASK — REFINE A REFERENCE OPERATOR\n"
+            "The supplied source is a classical reference operator. It has no "
+            "ranking result in the current comparison. Develop a meaningful variant "
+            "of its inheritance or completion rule and describe the change."
+        )
+    else:
+        instruction = (
+            "DESIGN TASK — REFINE\n"
+            "The supplied source is the current accepted incumbent. Preserve its "
+            "central inheritance mechanism and change one meaningful decision, such "
+            "as which assignments to preserve, how to select disagreement components, "
+            "how to complete children or how to construct complementary offspring. "
+            "Keep unrelated choices stable and state the change."
+        )
+    prefix = f"{instruction}\n"
     if context.targeting_family:
         prefix += (
             f"Target mechanism family: {context.targeting_family} "
-            "(least explored so far).\n"
+            "(least requested among prior CREATE attempts).\n"
         )
+    source_role = (
+        "REFERENCE OPERATOR SOURCE"
+        if context.prior_source is not None
+        else "INCUMBENT OPERATOR SOURCE"
+    )
+    prompt = prompt.replace("Operator source:", source_role + ":")
     return append_repair_context(
         prefix + prompt + memory_note(memory_capacity, feedback.mechanisms), feedback
     )

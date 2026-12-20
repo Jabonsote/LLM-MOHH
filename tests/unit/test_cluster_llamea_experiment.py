@@ -97,18 +97,20 @@ def test_prompt_history_rendering_and_last_error() -> None:
     )
     prompt = render_with_feedback(lambda _: "BASE", None, artifact)
     assert "Recent attempts" in prompt
-    assert "cycle rejected" in prompt
+    assert "decision=rejected" in prompt
+    assert "estimated_family=cycle" not in prompt
     assert "Last error" not in prompt
 
 
-def test_history_keeps_both_evaluated_ranks_after_rejection():
+def test_history_keeps_outcome_without_duplicating_current_ranking():
     feedback = FeedbackArtifact(
         "ranking", "snapshot", {"llamea:proposal:1": 1.8, "llamea:initial": 1.2}
     )
     artifact = _with_prompt_history(feedback, _state(), LLaMEAConfig(prompt_history=1))
-    assert artifact.history == (
-        "iter 1: cycle incumbent=1.2 proposal=1.8 delta=+0.6 rejected",
-    )
+    assert len(artifact.history) == 1
+    assert "decision=rejected" in artifact.history[0]
+    assert "estimated_family=cycle" not in artifact.history[0]
+    assert "incumbent=1.2 proposal=1.8" not in artifact.history[0]
 
 
 def test_configured_ranking_renderer_includes_history() -> None:

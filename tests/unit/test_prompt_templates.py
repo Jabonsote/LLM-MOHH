@@ -35,14 +35,15 @@ def test_cluster_template_contains_the_cluster_contract() -> None:
     prompt = render_template(None)
     assert "multi-objective Quadratic Assignment Problem" in prompt
     assert "def crossover(parent_a, parent_b, random_seed)" in prompt
-    assert "# Mechanism:" in prompt and "# Complexity:" in prompt
+    assert "# Mechanism:" in prompt and "# Modification:" in prompt
+    assert "# Complexity:" not in prompt and "# Inheritance:" not in prompt
     assert "# Code:" in prompt
     assert "Generate a new implementation from scratch" in prompt
 
 
 def test_cluster_template_includes_incumbent_source_when_refining() -> None:
     prompt = render_template(_Candidate())
-    assert "Current operator source:" in prompt
+    assert "Operator source:" in prompt
     assert "return parent_a, parent_b" in prompt
 
 
@@ -79,4 +80,4 @@ def test_cluster_template_matches_the_no_import_contract() -> None:
     assert "np.random" not in prompt
     assert "child[::-1]" not in prompt
     assert "scores 0" not in prompt
-    assert "Consecutive indices need not be spatial neighbours" in prompt
+    assert "Numerical labels and consecutive indices carry no quality" in prompt

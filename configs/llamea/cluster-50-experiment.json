@@ -6,6 +6,7 @@
     "generation_retries": 2,
     "workers": 0,
     "diversity": true,
+    "family_targeting": false,
     "operator_memory": 12,
     "prior_every": 10,
     "prompt_history": 8,
@@ -18,7 +19,7 @@
     "model": "openai/gpt-oss-20b",
     "parameters": {
       "temperature": 0.8,
-      "max_tokens": 16384
+      "max_tokens": 4096
     },
     "temperature_end": 0.3,
     "max_requests": 4650

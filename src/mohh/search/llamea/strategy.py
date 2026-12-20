@@ -130,6 +130,7 @@ def build_proposal_context(
     prior_candidates: tuple[tuple[str, str], ...] = (),
     operator_policy: str | None = None,
     prior_usage: Mapping[int, int] | None = None,
+    family_targeting: bool = False,
 ) -> ProposalStrategyContext:
     """Decide the create/refine strategy for one iteration and record its lineage.
 
@@ -155,11 +156,11 @@ def build_proposal_context(
     if not isinstance(incumbent_id, str) or not incumbent_id.strip():
         raise ValueError("incumbent identity must be a nonempty string")
     strategy = choose_proposal_strategy(seed, iteration, decay, horizon)
-    if family_history and repeated_incumbent(family_history):
+    if family_targeting and family_history and repeated_incumbent(family_history):
         strategy = "create"
     source_id = incumbent_id if strategy == "refine" else None
     source_fingerprint = incumbent_fingerprint if strategy == "refine" else None
-    targeting = least_used_family(family_history) if family_history else None
+    targeting = None
     prior_source: int | None = None
     if (
         prior_candidates
@@ -184,6 +185,8 @@ def build_proposal_context(
                 prior_source = min(eligible, key=lambda i: usage.get(i, 0))
                 source_id, source_fingerprint = prior_candidates[prior_source]
                 strategy = "combine"
+    if family_targeting and strategy == "create":
+        targeting = least_used_family(family_history)
     return ProposalStrategyContext(
         iteration,
         strategy,
