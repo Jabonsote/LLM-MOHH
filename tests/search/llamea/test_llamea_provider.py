@@ -50,15 +50,24 @@ def test_cluster_schedule_prior_and_repair():
         (path.parent / config["strong_priors"][0]).read_text()
     )
     generator = build_proposal_generator(
-        settings, {settings.provider: lambda _: provider},
+        settings,
+        {settings.provider: lambda _: provider},
         lambda candidate: (
             f"Operator source:\n{candidate.source}" if candidate else "contract"
-        ), str,
-        prior_sources=(prior,), iterations=search["iterations"], memory_capacity=2,
+        ),
+        str,
+        prior_sources=(prior,),
+        iterations=search["iterations"],
+        memory_capacity=2,
     )
     feedback = FeedbackArtifact("disabled", None, {}, mechanisms=("order", "cycle"))
     context = ProposalStrategyContext(
-        0, "refine", "prior", prior.artifact_sha256, "parent", "parent-id",
+        0,
+        "refine",
+        "prior",
+        prior.artifact_sha256,
+        "parent",
+        "parent-id",
         prior_source=0,
     )
     generator.generate_with_context("parent", 0, feedback, context)
@@ -74,7 +83,9 @@ def test_cluster_schedule_prior_and_repair():
     assert "same output format" in second.prompt
     assert "Return only Python" not in second.prompt
     assert [dict(r.parameters)["temperature"] for r in (first, second, last)] == [
-        0.8, 0.1, 0.3
+        0.8,
+        0.1,
+        0.3,
     ]
 
 
@@ -89,9 +100,12 @@ def test_combine_supplies_two_sources_and_repair_uses_failed_source():
         raise ValueError("permutation secret internal details")
 
     generator = LlmProposalGenerator(
-        provider, "mock",
-        lambda c: f"Operator source:\n{c.source}" if c else "contract", reject,
-        prior_sources=(prior,), configuration_id="test",
+        provider,
+        "mock",
+        lambda c: f"Operator source:\n{c.source}" if c else "contract",
+        reject,
+        prior_sources=(prior,),
+        configuration_id="test",
     )
     context = ProposalStrategyContext(
         0, "combine", "prior", "prior-id", "parent", "parent-id", prior_source=0
@@ -801,10 +815,8 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "\n\nRanking feedback (lower is better): "
         "scope=previous_evaluated_cohort_only "
         "incumbent_mean_rank=1 proposal_mean_rank=2 delta=+1 "
-        "direction=proposal_worse accepted=false. The comparison is only with "
-            "the previous evaluated cohort, not the historical archive. The "
-            "incumbent was retained. Follow the requested strategy."
-        "\n\nReminder: answer in exactly the requested format."
+        "direction=proposal_worse accepted=false. Delta = proposal minus incumbent. "
+        "Ranks are local to each comparison. The incumbent was retained."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,

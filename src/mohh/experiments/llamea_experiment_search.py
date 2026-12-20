@@ -114,7 +114,7 @@ def run_search(
             fingerprints[key] = digest
             if digest in first_behavior:
                 observation = (
-                    "Synthetic probe behavior matched an earlier proposal. "
+                    "Probe match with an earlier proposal. Equivalence is uncertain. "
                     + observation
                 )
             else:
@@ -233,38 +233,33 @@ def _accepted_candidates(
     return tuple(unique)
 
 
-def _recent_llm_attempts(run: ExperimentRun, completed: int) -> list[dict[str, object]]:
-    """Return attempt payloads recorded since the previous boundary.
-
-    The durable ledger is read incrementally by keeping only attempts whose
-    ordinal is at or after ``completed`` (one proposal per iteration, plus
-    its retries). Missing or unreadable ledgers yield no attempts rather
-    than failing checkpoint persistence.
-    """
+def _recent_llm_attempts(
+    run: ExperimentRun, offset: int
+) -> tuple[list[dict[str, object]], int]:
+    """Consume complete ledger lines once, including retries since the last boundary."""
     import json
 
-    ledger_path = run.directory / "llm" / "events.jsonl"
-    if not ledger_path.is_file():
-        return []
-    attempts: list[dict[str, object]] = []
+    attempts = []
     try:
-        lines = ledger_path.read_text(encoding="utf-8").splitlines()
+        with (run.directory / "llm" / "events.jsonl").open("rb") as stream:
+            stream.seek(offset)
+            while line := stream.readline():
+                if not line.endswith(b"\n"):
+                    break
+                offset = stream.tell()
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                if (
+                    isinstance(event, dict)
+                    and event.get("event_type") == "llm.attempt"
+                    and isinstance(event.get("payload"), dict)
+                ):
+                    attempts.append(event["payload"])
     except OSError:
-        return []
-    for line in lines:
-        try:
-            event = json.loads(line)
-        except ValueError:
-            continue
-        if event.get("event_type") != "llm.attempt":
-            continue
-        payload = event.get("payload") or {}
-        request_id = str(payload.get("request_id", ""))
-        digits = "".join(ch for ch in request_id.rsplit("-", 1)[-1] if ch.isdigit())
-        ordinal = int(digits) if digits else -1
-        if ordinal >= max(0, completed - 1):
-            attempts.append(payload)
-    return attempts
+        pass
+    return attempts, offset
 
 
 class LLaMEACheckpointWriter:
@@ -283,25 +278,37 @@ class LLaMEACheckpointWriter:
         self._run = run
         self._target_iterations = target_iterations
         self._summary_every = summary_every
+        from mohh.infrastructure.checkpoints.llamea_delta import CheckpointSeries
+
+        self._series = CheckpointSeries()
         self._sequence = 0
         self._summarized: set[int] = set()
         self._costs = CostTracker(run.directory)
+        self._ledger_offset = 0
         self._last_completed = -1
         self._last_incumbent_id: str | None = None
         self._evaluator = evaluator
 
     def finalize(self) -> None:
         """Write the full cost summary once, after the search ends."""
+        refresh = getattr(self._evaluator, "refresh_progress_snapshot", None)
+        if callable(refresh):
+            refresh(final=True)
         self._costs.write_summary()
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
-        persist_state_sources(self._run, state)
+        persist_state_sources(self._run, state, start=self._last_completed + 1)
         extra_fields: dict[str, object] = {}
         previous_incumbent_id = self._last_incumbent_id
         refresh = getattr(self._evaluator, "refresh_progress_snapshot", None)
         if callable(refresh):
             refresh()
-        content = checkpoint_bytes(self._run.experiment_id, state)
+        content = checkpoint_bytes(
+            self._run.experiment_id,
+            state,
+            self._series,
+            final=state.completed_iterations == self._target_iterations,
+        )
         checkpoint_name = f"checkpoint-{self._sequence:06d}.json"
         self._sequence += 1
         self._run.write_artifact("checkpoints", checkpoint_name, content)
@@ -321,7 +328,9 @@ class LLaMEACheckpointWriter:
             )
         if completed != self._last_completed:
             self._last_completed = completed
-            attempts = _recent_llm_attempts(self._run, completed)
+            attempts, self._ledger_offset = _recent_llm_attempts(
+                self._run, self._ledger_offset
+            )
             evaluations = getattr(state, "evaluator_state", None) or {}
             objective_evaluations = 0
             if isinstance(evaluations, Mapping):

@@ -18,7 +18,7 @@ from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.loop_helpers import _with_prompt_history
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.prompt import (
-    compact_prompt,
+    bounded_prompt,
     fit_generation_parameters,
     render_with_feedback,
 )
@@ -73,7 +73,8 @@ def test_prompt_uses_only_pair_ranks_for_both_decisions(accepted):
     snapshot = replace(
         rank_cohort({"a": [[1, 2]], "b": [[2, 1]]}),
         instance_ranks={
-            "x": {"a": 1, "b": 2}, "y": {"a": 1.5, "b": 1.5},
+            "x": {"a": 1, "b": 2},
+            "y": {"a": 1.5, "b": 1.5},
             "z": {"a": 1, "b": 2},
         },
     )
@@ -131,22 +132,33 @@ def test_configured_ranking_renderer_includes_history() -> None:
     assert "Recent attempts" in prompt
     assert "cycle mean_rank=1.5 rejected" in prompt
     assert "Last error:" in prompt
-    assert "Reminder:" in prompt
+    assert "Reminder:" not in prompt
 
 
 def test_prompt_compaction_drops_optional_memory_before_output_contract():
-    prompt = (
-        "CORE CONTRACT\n\nACCEPTED DESIGN MEMORY\n"
-        + ("old observation " * 2000)
-        + "\n\nAnswer in exactly this format:\n# Code:"
+    feedback = FeedbackArtifact(
+        "disabled",
+        None,
+        {},
+        history=("recent",),
+        mechanisms=("old observation " * 2000,),
     )
-    compacted = compact_prompt(prompt, 4096, (("max_tokens", 4096),))
-    assert "ACCEPTED DESIGN MEMORY" not in compacted
+    compacted = bounded_prompt(
+        lambda item: (
+            "CORE CONTRACT "
+            + str(item.history)
+            + str(item.mechanisms)
+            + " Answer in exactly this format:"
+        ),
+        feedback,
+        4096,
+        (("max_tokens", 4096),),
+    )
+    assert "recent" in compacted
+    assert "old observation" not in compacted
     assert "CORE CONTRACT" in compacted
     assert "Answer in exactly this format:" in compacted
-    parameters = fit_generation_parameters(
-        compacted, 4096, (("max_tokens", 4096),)
-    )
+    parameters = fit_generation_parameters(compacted, 4096, (("max_tokens", 4096),))
     assert dict(parameters)["max_tokens"] < 4096
 
 

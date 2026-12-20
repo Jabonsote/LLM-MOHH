@@ -26,7 +26,13 @@ def feedback_prompt(
         else render_feedback(incumbent, feedback)
     )
     return append_repair_context(
-        prompt + memory_note(memory_capacity, feedback.mechanisms), feedback
+        prompt
+        + (
+            ""
+            if feedback.repair_stage
+            else memory_note(memory_capacity, feedback.mechanisms)
+        ),
+        feedback,
     )
 
 
@@ -75,7 +81,8 @@ def strategy_prompt(
         instruction = (
             "DESIGN TASK — CREATE\n"
             "Develop a recombination rule that explores a structural principle "
-            "different from recent attempts. Avoid cosmetic changes and known "
+            "different from recent attempts. Explain how both parents "
+            "contribute. Avoid cosmetic changes and known "
             "operator copies without a meaningful algorithmic change."
         )
     elif context.prior_source is not None:
@@ -90,9 +97,7 @@ def strategy_prompt(
         instruction = (
             "DESIGN TASK — REFINE\n"
             "The supplied source is the current accepted incumbent. Preserve its "
-            "central inheritance mechanism and change one meaningful decision, such "
-            "as which assignments to preserve, how to select disagreement components, "
-            "how to complete children or how to construct complementary offspring. "
+            "central inheritance mechanism and change one meaningful decision. "
             "Keep unrelated choices stable and state the change."
         )
     prefix = f"{instruction}\n"

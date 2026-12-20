@@ -254,6 +254,9 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._context = context
         self._run_moea = run_moea
         self._workers = workers
+        from mohh.search.llamea.evaluation_progress import ProgressProjection
+
+        self._projection = ProgressProjection()
         self._progress_path = None if progress_path is None else str(progress_path)
         self._population_plan = getattr(run_moea, "population_plan", None)
         validate_cohort_population_plan(self._population_plan, run_moea, context)
@@ -570,13 +573,12 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         """Append-only operator/instance progress log used by this evaluator."""
         return None if self._progress_path is None else Path(self._progress_path)
 
-    def refresh_progress_snapshot(self) -> Path | None:
+    def refresh_progress_snapshot(self, *, final: bool = False) -> Path | None:
         """Materialize the current matrix without changing ranking state."""
         if self._progress_path is None:
             return None
-        from mohh.search.llamea.evaluation_progress import write_progress_snapshot
-
-        return write_progress_snapshot(self._progress_path)
+        path = Path(self._progress_path)
+        return self._projection.refresh(path, final=final) if path.exists() else None
 
     @property
     def ranking_snapshot(self) -> RankingSnapshot | None:

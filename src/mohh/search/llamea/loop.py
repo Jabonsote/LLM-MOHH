@@ -1,6 +1,6 @@
 """Iteration loop and (1+1) acceptance transition for LLaMEA."""
 
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Mapping
 from dataclasses import replace
 
@@ -83,6 +83,8 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     prior_usage = Counter(
         c.prior_source for c in contexts[:iteration] if c.prior_source is not None
     )
+    accepted_memory: deque[str] = deque(maxlen=config.operator_memory)
+    memory_cursor = 0
     while iteration < stop_at:
         if config.patience and iteration - state.best_iteration >= config.patience:
             break
@@ -105,9 +107,9 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         if config.operator_memory:
             notes = (state.generation_state or {}).get("proposal_notes", ())
             recent_start = max(0, iteration - config.prompt_history)
-            accepted_memory: list[str] = []
+
             if isinstance(notes, (list, tuple)):
-                for index in range(recent_start):
+                for index in range(memory_cursor, min(recent_start, len(notes))):
                     if index >= len(state.accepted) or not state.accepted[index]:
                         continue
                     note = notes[index]
@@ -120,9 +122,9 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                     )
                     if fields:
                         accepted_memory.append("; ".join(fields))
+                memory_cursor = min(recent_start, len(notes))
             artifact = replace(
-                artifact,
-                mechanisms=tuple(accepted_memory[-config.operator_memory :]),
+                artifact, mechanisms=tuple(dict.fromkeys(accepted_memory))
             )
         validate_feedback_snapshot(
             artifact,

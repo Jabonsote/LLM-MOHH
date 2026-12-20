@@ -2,18 +2,19 @@
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from mohh.search.llamea.contracts import Candidate
 from mohh.search.llamea.state import LLaMEASearchState
 
-from .codec import digest, encode, publish_once, read_object
+from .codec import digest, encode, publish_once
 from .llamea_codec import (
     CandidateDecoder,
     CandidateEncoder,
     decode_state_payload,
     encode_state_payload,
 )
+from .llamea_delta import read_series
 from .models import CheckpointIdentity
 from .validation import read_identity
 
@@ -28,6 +29,16 @@ def save_llamea_checkpoint(
     encode_candidate: CandidateEncoder[Candidate],
 ) -> str:
     """Write one checkpoint atomically using an explicit candidate codec."""
+    document = checkpoint_document(identity, state, encode_candidate)
+    publish_once(path, encode(document))
+    return cast(str, document["checkpoint_sha256"])
+
+
+def checkpoint_document(
+    identity: CheckpointIdentity,
+    state: LLaMEASearchState[Candidate],
+    encode_candidate: CandidateEncoder[Candidate],
+) -> dict[str, Any]:
     body = {
         "schema": _SCHEMA,
         "identity": {
@@ -36,9 +47,7 @@ def save_llamea_checkpoint(
         },
         "state": encode_state_payload(state, encode_candidate),
     }
-    document = {**body, "checkpoint_sha256": digest(encode(body))}
-    publish_once(path, encode(document))
-    return cast(str, document["checkpoint_sha256"])
+    return {**body, "checkpoint_sha256": digest(encode(body))}
 
 
 def load_llamea_checkpoint(
@@ -48,7 +57,7 @@ def load_llamea_checkpoint(
     decode_candidate: CandidateDecoder[Candidate],
 ) -> tuple[CheckpointIdentity, LLaMEASearchState[Candidate]]:
     """Load only verified JSON state bound to the requested experiment."""
-    document = read_object(path)
+    document = read_series(path)
     recorded = document.pop("checkpoint_sha256", None)
     if not isinstance(recorded, str) or digest(encode(document)) != recorded:
         raise ValueError("LLaMEA checkpoint hash does not match content")

@@ -88,76 +88,149 @@ def read_progress_events(path: str | Path) -> list[dict[str, Any]]:
 
 def progress_snapshot(events: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """Build an operator-by-instance matrix from the append-only event log."""
-    cells: dict[tuple[str, str, str, int | None, str], dict[str, Any]] = {}
-    for event in events:
-        candidate_id = str(event.get("candidate_id", ""))
-        instance_id = str(event.get("instance_id", ""))
-        if not candidate_id or not instance_id:
-            continue
-        key = (
-            candidate_id,
-            instance_id,
-            str(event.get("evaluator_id") or ""),
-            event.get("repetition"),
-            str(event.get("budget_id") or ""),
-        )
-        cell = cells.setdefault(
-            key,
-            {
-                "candidate_id": candidate_id,
-                "instance_id": instance_id,
-                "evaluator_id": event.get("evaluator_id"),
-                "repetition": event.get("repetition"),
-                "budget_id": event.get("budget_id"),
-                "status": "pending",
-                "attempts": 0,
-                "completed": 0,
-                "failures": 0,
-                "cache_hits": 0,
-                "objective_evaluations": 0,
-                "elapsed_seconds": None,
-                "updated_at": None,
-            },
-        )
-        _apply_event(cell, event)
+    projection = ProgressProjection()
+    projection.update(events)
+    return projection.snapshot()
 
-    ordered_cells = sorted(
-        cells.values(),
-        key=lambda item: (
-            item["candidate_id"],
-            item["instance_id"],
-            item.get("evaluator_id") or "",
-            item.get("repetition") if item.get("repetition") is not None else -1,
-            item.get("budget_id") or "",
-        ),
-    )
-    operators: dict[str, dict[str, int]] = defaultdict(
-        lambda: {"instances": 0, "completed": 0, "running": 0, "failed": 0, "cached": 0}
-    )
-    for cell in ordered_cells:
-        summary = operators[cell["candidate_id"]]
-        summary["instances"] += 1
-        status = cell["status"]
-        if status in summary:
-            summary[status] += 1
-    totals = {
-        "cells": len(ordered_cells),
-        "completed": sum(item["status"] == "completed" for item in ordered_cells),
-        "running": sum(item["status"] == "running" for item in ordered_cells),
-        "failed": sum(item["status"] == "failed" for item in ordered_cells),
-        "cached": sum(item["status"] == "cached" for item in ordered_cells),
-        "attempts": sum(item["attempts"] for item in ordered_cells),
-        "objective_evaluations": sum(
-            item["objective_evaluations"] for item in ordered_cells
-        ),
-    }
-    return {
-        "schema": "llamea-evaluation-progress-snapshot-1",
-        "updated_at": time.time(),
-        "totals": totals,
-        "operators": dict(sorted(operators.items())),
-        "cells": ordered_cells,
-    }
+
+class ProgressProjection:
+    """Coordinator-local projection, rebuilt once on restart."""
+
+    def __init__(self) -> None:
+        self.cells: dict[tuple[str, str, str, int | None, str], dict[str, Any]] = {}
+        self.offset = 0
+        self.publications = 0
+        self.totals = dict.fromkeys(
+            (
+                "cells",
+                "completed",
+                "running",
+                "failed",
+                "cached",
+                "attempts",
+                "objective_evaluations",
+            ),
+            0,
+        )
+
+    def refresh(self, path: Path, *, final: bool = False) -> Path:
+        with path.open("rb") as stream:
+            stat = os.fstat(stream.fileno())
+            identity = (stat.st_dev, stat.st_ino)
+            if (
+                getattr(self, "identity", identity) != identity
+                or stat.st_size < self.offset
+            ):
+                self.cells.clear()
+                self.offset = self.publications = 0
+                self.totals = dict.fromkeys(self.totals, 0)
+            self.identity = identity
+            stream.seek(self.offset)
+            while line := stream.readline():
+                if not line.endswith(b"\n"):
+                    break
+                try:
+                    event = json.loads(line)
+                except (ValueError, UnicodeError):
+                    continue
+                finally:
+                    self.offset = stream.tell()
+                if (
+                    isinstance(event, dict)
+                    and event.get("schema") == "llamea-evaluation-progress-1"
+                ):
+                    self.update((event,))
+        self.publications += 1
+        target = path.with_suffix(".json")
+        replace_text(
+            path.with_suffix(".totals.json"),
+            json.dumps({"totals": self.totals, "updated_at": time.time()}),
+        )
+        # Geometric snapshots bound cumulative matrix writes.
+        if final or self.publications & (self.publications - 1) == 0:
+            replace_text(target, json.dumps(self.snapshot(), sort_keys=True) + "\n")
+        return target
+
+    def update(self, events: Iterable[Mapping[str, Any]]) -> None:
+        cells = self.cells
+        for event in events:
+            candidate_id = str(event.get("candidate_id", ""))
+            instance_id = str(event.get("instance_id", ""))
+            if not candidate_id or not instance_id:
+                continue
+            key = (
+                candidate_id,
+                instance_id,
+                str(event.get("evaluator_id") or ""),
+                event.get("repetition"),
+                str(event.get("budget_id") or ""),
+            )
+            cell = cells.setdefault(
+                key,
+                {
+                    "candidate_id": candidate_id,
+                    "instance_id": instance_id,
+                    "evaluator_id": event.get("evaluator_id"),
+                    "repetition": event.get("repetition"),
+                    "budget_id": event.get("budget_id"),
+                    "status": "pending",
+                    "attempts": 0,
+                    "completed": 0,
+                    "failures": 0,
+                    "cache_hits": 0,
+                    "objective_evaluations": 0,
+                    "elapsed_seconds": None,
+                    "updated_at": None,
+                },
+            )
+            previous = cell["status"]
+            if previous in self.totals:
+                self.totals[previous] -= 1
+            for field in ("attempts", "objective_evaluations"):
+                self.totals[field] -= cell[field]
+            _apply_event(cell, event)
+            if cell["status"] in self.totals:
+                self.totals[cell["status"]] += 1
+            for field in ("attempts", "objective_evaluations"):
+                self.totals[field] += cell[field]
+            self.totals["cells"] = len(cells)
+
+    def snapshot(self) -> dict[str, Any]:
+        cells = self.cells
+
+        ordered_cells = sorted(
+            cells.values(),
+            key=lambda item: (
+                item["candidate_id"],
+                item["instance_id"],
+                item.get("evaluator_id") or "",
+                item.get("repetition") if item.get("repetition") is not None else -1,
+                item.get("budget_id") or "",
+            ),
+        )
+        operators: dict[str, dict[str, int]] = defaultdict(
+            lambda: {
+                "instances": 0,
+                "completed": 0,
+                "running": 0,
+                "failed": 0,
+                "cached": 0,
+            }
+        )
+        for cell in ordered_cells:
+            summary = operators[cell["candidate_id"]]
+            summary["instances"] += 1
+            status = cell["status"]
+            if status in summary:
+                summary[status] += 1
+        totals = self.totals.copy()
+        return {
+            "schema": "llamea-evaluation-progress-snapshot-1",
+            "updated_at": time.time(),
+            "totals": totals,
+            "operators": dict(sorted(operators.items())),
+            "cells": ordered_cells,
+        }
 
 
 def write_progress_snapshot(

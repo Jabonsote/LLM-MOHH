@@ -137,6 +137,7 @@ print(path)
 PY
 )"
 mohh_log "weights   : $MODEL_PATH"
+export MOHH_TOKENIZER_JSON="$MODEL_PATH/tokenizer.json"
 
 MAXLEN_ARG=""
 if [ -n "${MAX_MODEL_LEN:-}" ]; then

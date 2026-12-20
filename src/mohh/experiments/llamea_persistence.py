@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -20,7 +19,9 @@ from mohh.experiments.status_observability import (
     write_human_progress,
 )
 from mohh.experiments.store import ExperimentRun
-from mohh.infrastructure.checkpoints import CheckpointIdentity, save_llamea_checkpoint
+from mohh.infrastructure.checkpoints import CheckpointIdentity
+from mohh.infrastructure.checkpoints.llamea import checkpoint_document
+from mohh.infrastructure.checkpoints.llamea_delta import CheckpointSeries
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
@@ -267,6 +268,8 @@ def persist_prior_screening(
 def persist_state_sources(
     run: ExperimentRun,
     state: LLaMEASearchState[PermutationSourceArtifact],
+    *,
+    start: int = 0,
 ) -> None:
     """Ensure every source referenced by a checkpoint is persisted.
 
@@ -276,16 +279,13 @@ def persist_state_sources(
     (incumbent) is additionally mirrored to ``best.py`` and updated whenever
     the incumbent changes, so it is always trivial to locate and import.
     """
-    candidates = (state.initial_candidate, *state.proposals)
-    seen: set[tuple[str, int]] = set()
-    for generation, candidate in enumerate(candidates):
-        if not isinstance(candidate, PermutationSourceArtifact):
-            raise TypeError("LLaMEA candidates must be permutation source artifacts")
-        identity = (candidate.source_sha256, generation)
-        if identity in seen:
-            continue
-        seen.add(identity)
-        persist_operator(run, candidate, generation=generation)
+    for generation in range(start, len(state.proposals) + 1):
+        candidate = (
+            state.initial_candidate
+            if generation == 0
+            else state.proposals[generation - 1]
+        )
+        persist_operator(run, _as_artifact(candidate), generation=generation)
     incumbent = state.incumbent
     if not isinstance(incumbent, PermutationSourceArtifact):
         raise TypeError("LLaMEA candidates must be permutation source artifacts")
@@ -295,18 +295,16 @@ def persist_state_sources(
 def checkpoint_bytes(
     experiment_id: str,
     state: LLaMEASearchState[PermutationSourceArtifact],
+    series: CheckpointSeries,
+    *,
+    final: bool,
 ) -> bytes:
     """Serialize a search-state checkpoint without leaving temporary files."""
     identity = CheckpointIdentity(experiment_id, protocol_version="llamea-source-1")
-    with tempfile.TemporaryDirectory(prefix="llamea-checkpoint-") as directory:
-        path = Path(directory) / "checkpoint.json"
-        save_llamea_checkpoint(
-            path,
-            identity=identity,
-            state=state,
-            encode_candidate=lambda candidate: _as_artifact(candidate).to_payload(),
-        )
-        return path.read_bytes()
+    document = checkpoint_document(
+        identity, state, lambda candidate: _as_artifact(candidate).to_payload()
+    )
+    return series.serialize(document, final=final)
 
 
 def persist_search_summary(

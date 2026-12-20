@@ -1,0 +1,107 @@
+"""Regression tests for bounded LLaMEA state and incremental persistence."""
+
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from mohh.experiments.llamea_behavior import _insensitive_parents
+from mohh.infrastructure.checkpoints.codec import digest, encode
+from mohh.infrastructure.checkpoints.llamea_delta import CheckpointSeries, read_series
+from mohh.search.llamea.evaluation_progress import (
+    ProgressProjection,
+    progress_snapshot,
+    read_progress_events,
+    record_progress_event,
+)
+from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.loop_helpers import _with_prompt_history
+
+
+def test_delta_chain_replays_and_rejects_tampering(tmp_path):
+    series = CheckpointSeries()
+    for i in range(5):
+        doc = {
+            "identity": {},
+            "schema": "llamea-checkpoint-1",
+            "state": {
+                "values": list(range(i)),
+                "typed": [[1, True, 1.0, -0.0, 0.0][i]],
+                "archive": {str(j): [j] for j in range(i)},
+            },
+        }
+        doc["checkpoint_sha256"] = digest(encode(doc))
+        path = tmp_path / f"checkpoint-{i:06d}.json"
+        path.write_bytes(series.serialize(doc, final=i == 4))
+        assert encode(read_series(path)) == encode(doc)
+    base = tmp_path / "checkpoint-000000.json"
+    base.write_text(base.read_text().replace('"values":[]', '"values":[1]'))
+    with pytest.raises(ValueError, match="hash"):
+        read_series(tmp_path / "checkpoint-000003.json")
+    assert read_series(path) == doc
+
+
+def test_projection_handles_partial_tail_and_retry(tmp_path):
+    path = tmp_path / "evaluation-progress.jsonl"
+    projection = ProgressProjection()
+    for status in ("started", "failed", "started", "completed", "cache_hit"):
+        record_progress_event(path, candidate_id="a", instance_id="b", status=status)
+        projection.refresh(path)
+        expected = progress_snapshot(read_progress_events(path))
+        assert projection.totals == expected["totals"]
+        assert projection.snapshot()["cells"] == expected["cells"]
+    offset = projection.offset
+    with path.open("ab") as stream:
+        stream.write(b'{"schema":')
+    target = projection.refresh(path, final=True)
+    assert projection.offset == offset
+    assert json.loads(target.read_text())["totals"] == expected["totals"]
+
+
+def test_history_preserves_result_under_truncation():
+    artifact = FeedbackArtifact("disabled", None, {})
+    state = SimpleNamespace(
+        accepted=[False, True],
+        generation_failures=[],
+        feedback=[
+            artifact,
+            SimpleNamespace(values={"llamea:proposal:1": 1.8, "a": 1.2}),
+        ],
+        generation_state={
+            "proposal_notes": [
+                dict.fromkeys(("mechanism", "modification", "behavior"), "x" * 180)
+            ]
+        },
+    )
+    entry = _with_prompt_history(
+        artifact, state, SimpleNamespace(prompt_history=2)
+    ).history[0]
+    assert len(entry) <= 512
+    assert "decision=rejected" in entry and "delta=+0.6" in entry
+
+
+def test_probe_holds_seed_fixed_when_changing_one_parent():
+    class IgnoresB:
+        def cross_batch(self, pairs, rng):
+            return [(np.roll(a, rng.integers(7)), a[::-1]) for a, _ in pairs]
+
+    pairs = ((np.arange(7), np.arange(7)[::-1]),)
+    assert _insensitive_parents(IgnoresB(), pairs) == ["B"]
+
+
+def test_attempts_are_consumed_once_even_with_retries(tmp_path):
+    from mohh.experiments.llamea_experiment_search import _recent_llm_attempts
+
+    run = SimpleNamespace(directory=tmp_path)
+    path = tmp_path / "llm" / "events.jsonl"
+    path.parent.mkdir()
+    line = b'{"event_type":"llm.attempt","payload":{"attempt":1}}\n'
+    path.write_bytes(line * 2 + line[:10])
+    attempts, offset = _recent_llm_attempts(run, 0)
+    assert len(attempts) == 2
+    with path.open("ab") as stream:
+        stream.write(line[10:])
+    attempts, offset = _recent_llm_attempts(run, offset)
+    assert len(attempts) == 1
+    assert _recent_llm_attempts(run, offset) == ([], offset)

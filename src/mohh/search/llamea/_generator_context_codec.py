@@ -18,21 +18,21 @@ _STRATEGIES = frozenset({"create", "refine", "refine_prior", "combine"})
 
 
 def record_context(
-    contexts: tuple[ProposalStrategyContext, ...],
+    contexts: list[ProposalStrategyContext],
     context: ProposalStrategyContext,
-) -> tuple[ProposalStrategyContext, ...]:
+) -> None:
     """Append one contiguous strategy context, tolerating an identical retry."""
     if contexts:
         previous = contexts[-1]
         if context.iteration == previous.iteration:
             if context != previous:
                 raise ValueError("proposal retry changed its strategy context")
-            return contexts
+            return
         if context.iteration != previous.iteration + 1:
             raise ValueError("proposal strategy history is not contiguous")
     elif context.iteration != 0:
         raise ValueError("proposal strategy history must start at iteration zero")
-    return (*contexts, context)
+    contexts.append(context)
 
 
 def read_contexts(value: object) -> tuple[ProposalStrategyContext, ...]:

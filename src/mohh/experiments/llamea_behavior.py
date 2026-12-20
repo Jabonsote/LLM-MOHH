@@ -7,6 +7,7 @@ import numpy as np
 from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
 from mohh.infrastructure.sandbox import SandboxExecutor, SandboxPolicy
 from mohh.infrastructure.sandboxed_permutation import (
+    Permutation,
     SandboxedOperatorError,
     SandboxedPermutationCrossover,
 )
@@ -63,6 +64,7 @@ def behavior_profile(
                     )
                     novel_offspring |= child_tuple not in parent_values
                 identical_pair_count += child_tuples[0] == child_tuples[1]
+        insensitive = _insensitive_parents(operator, pairs)
     except SandboxedOperatorError as error:
         raise ValueError("sandbox execution failed") from error
     finally:
@@ -74,4 +76,25 @@ def behavior_profile(
         observation = "Synthetic probes produced only reversed parent copies."
     elif pair_count and identical_pair_count == pair_count:
         observation = "Synthetic probes produced identical sibling children."
-    return digest.hexdigest(), observation
+    if insensitive:
+        observation += (
+            f" Changing parent {'/'.join(insensitive)} had no effect on probes."
+        )
+    return digest.hexdigest(), observation.strip()
+
+
+def _insensitive_parents(
+    operator: SandboxedPermutationCrossover,
+    pairs: tuple[tuple[Permutation, Permutation], ...],
+) -> list[str]:
+    # Replay the same seeds while varying each parent independently.
+    baseline = operator.cross_batch(pairs, np.random.default_rng(42))
+    insensitive = []
+    for index, label in enumerate(("A", "B")):
+        variants = tuple(
+            (np.roll(a, 3), b) if index == 0 else (a, np.roll(b, 3)) for a, b in pairs
+        )
+        changed = operator.cross_batch(variants, np.random.default_rng(42))
+        if np.array_equal(baseline, changed):
+            insensitive.append(label)
+    return insensitive

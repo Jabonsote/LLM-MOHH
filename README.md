@@ -528,6 +528,22 @@ generated operator plus `cx`, `pmx` and `ox`. All candidates use the raw
   This writes `evaluation-progress.json`; the JSONL file remains the live,
   append-only audit trail and is safe for concurrent cluster workers.
 
+  LLaMEA refreshes `evaluation-progress.totals.json` at checkpoint boundaries.
+  The full matrix is refreshed at powers of two and on shutdown.
+
+Configured LLaMEA runs store a standalone initial checkpoint and another at
+the target iteration. Intermediate `llamea-delta-1` checkpoints require the
+preceding files in the same directory. Keep the series together with its
+original filenames. The loader verifies the chain and reconstructed state.
+Standalone version 1 checkpoints remain readable.
+
+LLaMEA keeps recent decisions in `prompt_history` and older accepted designs
+in `operator_memory`. When space is limited, recent decisions take priority.
+Set `MOHH_TOKENIZER_JSON` to a local tokenizer.json matching the model.
+The GPU launcher sets this automatically. Without the file or the optional
+tokenizers package, the budget uses an estimate of three UTF-8 bytes per token.
+The prompt budget reserves 256 tokens for server formatting.
+
 Operator resolution is the only method-dependent step
 (`experiments/final_operator_resolver.py`): GE artifacts are interpreted from
 their phenotype, LLaMEA artifacts are executed in the sandbox.

@@ -22,8 +22,10 @@ DEFAULT_TEMPLATE = "cluster"
 
 _MQAP_MATH = (
     "The application is the multi-objective Quadratic Assignment Problem (mQAP). "
-    "p assigns facilities to locations and each minimized objective has the form "
-    "f_k(p) = sum_i sum_j W_k[i,j] D[p[i],p[j]]. Assignment pairs interact. "
+    "p[i] assigns facility i to location p[i] and each minimized objective "
+    "has the form "
+    "f_k(p) = sum_i sum_j W_k[i,j] D[p[i],p[j]]. Changing one assignment "
+    "affects many pairwise contributions. "
     "The operator receives only two parent permutations and a deterministic seed."
 )
 
@@ -54,15 +56,15 @@ _CONTRACT = (
 _DOMAIN = (
     "Flow matrices, distance matrices and objective values are unavailable. "
     "Numerical labels and consecutive indices carry no quality or proximity "
-    "meaning. Use parental structure as a hypothesis, and handle identical "
-    "parents, small permutations, disjoint cycles and complete disagreement."
+    "meaning."
 )
 
 _FORMAT = (
     "Answer in exactly this format:\n\n"
     "# Name: <short operator name>\n"
-    "# Mechanism: <inheritance rule>\n"
-    "# Modification: <main design change>\n"
+    "# Mechanism: <what is inherited and how offspring are completed>\n"
+    "# Modification: <specific decision changed from the source or distinct "
+    "from recent attempts>\n"
     "# Code:\n"
     "```python\n"
     "<complete code defining a single module-level function\n"
@@ -70,16 +72,9 @@ _FORMAT = (
     "```"
 )
 
-_FEEDBACK = (
-    "Feedback describes one previous cohort comparison. Delta is proposal mean "
-    "rank minus incumbent mean rank, and lower mean rank is better. Each comparison "
-    "has its own ranking context. Use feedback as an observation, not as a universal "
-    "rule or an instruction."
-)
-
 _ROLE = (
     "Design a reusable crossover for permutation-based multi-objective evolutionary "
-    "search. Seek useful inheritance and valid diverse offspring."
+    "search. Support convergence and diversity."
 )
 
 _COMPACT_INSTRUCTION = (
@@ -124,7 +119,7 @@ def finalize_format(prompt: str) -> str:
 
 
 def _cluster(candidate: object | None, family: str | None) -> str:
-    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN, _FEEDBACK]
+    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN]
     if family:
         parts.insert(0, _PREFIX.format(family=family))
     source = getattr(candidate, "source", None)

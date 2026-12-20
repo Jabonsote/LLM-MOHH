@@ -11,7 +11,7 @@ from mohh.search.llamea._provider_state import restore_state, snapshot_state
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generator_checkpoint import record_context
 from mohh.search.llamea.prompt import (
-    compact_prompt,
+    bounded_prompt,
     fit_generation_parameters,
     render_with_feedback,
 )
@@ -93,8 +93,13 @@ class LlmProposalGenerator:
         self, incumbent: object, iteration: int, feedback: FeedbackArtifact
     ) -> object:
         """Generate through the provider using an explicit feedback artifact."""
-        prompt = feedback_prompt(
-            self._render, self._render_feedback, incumbent, feedback
+        prompt = bounded_prompt(
+            lambda item: feedback_prompt(
+                self._render, self._render_feedback, incumbent, item
+            ),
+            feedback,
+            self._context_window,
+            self._setup.parameters,
         )
         return self._complete(prompt, iteration, feedback.repair_stage is not None)
 
@@ -116,15 +121,20 @@ class LlmProposalGenerator:
                 context.prompt_source_fingerprint
             ):
                 raise ValueError("prior prompt fingerprint mismatch")
-        prompt = strategy_prompt(
-            self._render,
-            self._render_feedback,
-            source,
-            iteration,
+        prompt = bounded_prompt(
+            lambda item: strategy_prompt(
+                self._render,
+                self._render_feedback,
+                source,
+                iteration,
+                item,
+                context,
+                self._memory_capacity,
+                getattr(incumbent, "source", None),
+            ),
             feedback,
-            context,
-            self._memory_capacity,
-            getattr(incumbent, "source", None),
+            self._context_window,
+            self._setup.parameters,
         )
         self._record_context(context)
         return self._complete(prompt, iteration, feedback.repair_stage is not None)
@@ -161,9 +171,7 @@ class LlmProposalGenerator:
         self._proposal_contexts = list(contexts)
 
     def _record_context(self, context: ProposalStrategyContext) -> None:
-        self._proposal_contexts = list(
-            record_context(tuple(self._proposal_contexts), context)
-        )
+        record_context(self._proposal_contexts, context)
 
     def _complete(self, prompt: str, iteration: int, repair: bool = False) -> object:
         setup = self._setup
@@ -183,15 +191,13 @@ class LlmProposalGenerator:
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
             prompt += "\n" + self._repair + "\nReturn the complete corrected operator."
-        prompt = compact_prompt(prompt, self._context_window, parameters)
-        parameters = fit_generation_parameters(
-            prompt, self._context_window, parameters
-        )
+        prompt = finalize_format(prompt)
+        fitted = fit_generation_parameters(prompt, self._context_window, parameters)
         request = LlmRequest(
-            prompt=finalize_format(prompt),
+            prompt=prompt,
             model=setup.model,
             request_id=f"{setup.request_id_prefix}-{self._ordinal}",
-            parameters=parameters,
+            parameters=fitted,
         )
         self._ordinal += 1
 
@@ -208,12 +214,21 @@ class LlmProposalGenerator:
                 if observation:
                     notes["behavior"] = " ".join(observation.split())[:180]
             if notes or self._notes:
-                self._notes = self._notes[:iteration]
+                del self._notes[iteration:]
                 self._notes.extend({} for _ in range(iteration - len(self._notes)))
                 self._notes.append(notes)
             return candidate
 
-        return dispatch_request(request, self._provider, self._validate, parse)
+        return dispatch_request(request, self._provider, self._validate_response, parse)
+
+    def _validate_response(self, text: str) -> None:
+        if self._validate is None:
+            return
+        try:
+            self._validate(text)
+        except (ValueError, SyntaxError) as error:
+            self._repair = repair_data(text, error)
+            raise
 
     def _render_with_feedback(
         self, candidate: object | None, feedback: FeedbackArtifact

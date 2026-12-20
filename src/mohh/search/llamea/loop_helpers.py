@@ -44,6 +44,10 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
             if isinstance(context, Mapping):
                 strategy = str(context.get("strategy", "unknown"))
         entry = f"{strategy}; decision={outcome}"
+        values = comparison.values
+        if index < end - 1 and len(values) == 2 and proposal_id in values:
+            incumbent = next(v for k, v in values.items() if k != proposal_id)
+            entry += f"; delta={values[proposal_id] - incumbent:+.6g}"
         if isinstance(notes, (tuple, list)) and index < len(notes):
             note = notes[index]
             if isinstance(note, Mapping):
@@ -56,14 +60,6 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                     entry += f"; modification={modification}"
                 if behavior:
                     entry += f"; behavior={behavior}"
-        values = comparison.values
-        if index < end - 1 and len(values) == 2 and proposal_id in values:
-            proposal = values[proposal_id]
-            incumbent = next(v for k, v in values.items() if k != proposal_id)
-            entry += (
-                f" incumbent={incumbent:.6g} proposal={proposal:.6g}"
-                f" delta={proposal - incumbent:+.6g}"
-            )
         entries.append(entry[:512])
     history = tuple(entries)
     last_error = None
@@ -84,6 +80,8 @@ def _restore_repair_context(
     iteration: int,
 ) -> FeedbackArtifact:
     for failure in reversed(state.generation_failures):
+        if failure.iteration < iteration:
+            break
         if (
             failure.iteration == iteration
             and failure.response_received

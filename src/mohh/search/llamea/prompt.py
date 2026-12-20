@@ -1,70 +1,83 @@
 """Prompt rendering helpers for LLM-backed LLaMEA proposal generation."""
 
+import os
 from collections.abc import Callable, Mapping
+from dataclasses import replace
+from functools import lru_cache
 from math import ceil
+from pathlib import Path
 
+from mohh.infrastructure.llm_contract_validation import ParameterValue
 from mohh.search.llamea.feedback import FeedbackArtifact
 
 
-def compact_prompt(
-    prompt: str,
-    context_window: int | None,
-    parameters: Mapping[str, object] | tuple[tuple[str, object], ...],
+@lru_cache(maxsize=1)
+def _counter(path: str) -> Callable[[str], int]:
+    if path and Path(path).is_file():
+        try:
+            from importlib import import_module
+
+            Tokenizer = import_module("tokenizers").Tokenizer
+
+            tokenizer = Tokenizer.from_file(path)
+        except (ImportError, OSError, ValueError):
+            pass
+        else:
+            return lambda text: len(
+                tokenizer.encode(text, add_special_tokens=False).ids
+            )
+    # shortcut: approximate plain text for providers without a local tokenizer.
+    return lambda text: ceil(len(text.encode()) / 3)
+
+
+def token_count(text: str) -> int:
+    return _counter(os.getenv("MOHH_TOKENIZER_JSON", ""))(text)
+
+
+def bounded_prompt(
+    render: Callable[[FeedbackArtifact], str],
+    feedback: FeedbackArtifact,
+    window: int | None,
+    parameters: tuple[tuple[str, ParameterValue], ...],
 ) -> str:
-    """Drop optional observations first when the prompt plus output may not fit."""
-    if context_window is None:
-        return prompt
-    settings = dict(parameters)
-    output_tokens = settings.get("max_tokens", 1024)
-    if isinstance(output_tokens, bool) or not isinstance(output_tokens, int):
-        output_tokens = 1024
-    # A conservative four-character/token estimate avoids requiring a tokenizer.
-    budget = max(1024, (context_window - min(output_tokens, 1024) - 256) * 4)
-    if len(prompt) <= budget:
-        return prompt
-    for marker, next_markers in (
-        ("ACCEPTED DESIGN MEMORY", ("Answer in exactly this format:",)),
-        (
-            "Recent attempts (most recent last):",
-            ("Last error:", "Ranking feedback", "Reminder:"),
-        ),
-    ):
-        prompt = _remove_prompt_section(prompt, marker, next_markers)
-        if len(prompt) <= budget:
-            return prompt
+    """Keep required sections intact and add newest observations first."""
+    if window is None or feedback.repair_stage:
+        return render(feedback)
+    requested = dict(parameters).get("max_tokens", 1024)
+    reserve = min(requested if isinstance(requested, int) else 1024, window // 2)
+    budget = window - reserve - 256
+    full = render(feedback)
+    if token_count(full) <= budget:
+        return full
+    current = replace(feedback, history=(), mechanisms=())
+    prompt = render(current)
+    for field in ("history", "mechanisms"):
+        values = getattr(feedback, field)
+        for count in range(1, len(values) + 1):
+            trial = replace(current, **{field: values[-count:]})
+            candidate = render(trial)
+            if token_count(candidate) > budget:
+                return prompt
+            current, prompt = trial, candidate
     return prompt
 
 
 def fit_generation_parameters(
     prompt: str,
     context_window: int | None,
-    parameters: Mapping[str, object] | tuple[tuple[str, object], ...],
-) -> tuple[tuple[str, object], ...]:
+    parameters: Mapping[str, ParameterValue] | tuple[tuple[str, ParameterValue], ...],
+) -> tuple[tuple[str, ParameterValue], ...]:
     """Reserve context for the prompt and cap only the requested output budget."""
     settings = dict(parameters)
     if context_window is None:
         return tuple(sorted(settings.items()))
-    available = context_window - ceil(len(prompt) / 4) - 256
+    available = context_window - token_count(prompt) - 256
     if available < 512:
         raise ValueError("prompt exceeds the configured LLM context window")
     output_tokens = settings.get("max_tokens")
     if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
         settings["max_tokens"] = min(output_tokens, available)
     return tuple(sorted(settings.items()))
-
-
-def _remove_prompt_section(
-    prompt: str, marker: str, next_markers: tuple[str, ...]
-) -> str:
-    start = prompt.find(marker)
-    if start < 0:
-        return prompt
-    end = len(prompt)
-    for next_marker in next_markers:
-        position = prompt.find(next_marker, start + len(marker))
-        if position >= 0:
-            end = min(end, position)
-    return (prompt[:start].rstrip() + "\n\n" + prompt[end:].lstrip()).strip()
 
 
 def render_with_feedback(
@@ -110,10 +123,10 @@ def render_with_feedback(
             f"incumbent_mean_rank={float(incumbent_mean):.6g} "
             f"proposal_mean_rank={float(proposal_mean):.6g} "
             f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
-            "The comparison is only with the previous evaluated cohort, not the "
-            "historical archive. " + decision + " Follow the requested strategy."
+            "Delta = proposal minus incumbent. Ranks are local to each comparison. "
+            + decision
         )
-    sections.append("Reminder: answer in exactly the requested format.")
+
     return "\n\n".join(sections)
 
 
