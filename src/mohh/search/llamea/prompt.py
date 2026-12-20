@@ -1,8 +1,70 @@
 """Prompt rendering helpers for LLM-backed LLaMEA proposal generation."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from math import ceil
 
 from mohh.search.llamea.feedback import FeedbackArtifact
+
+
+def compact_prompt(
+    prompt: str,
+    context_window: int | None,
+    parameters: Mapping[str, object] | tuple[tuple[str, object], ...],
+) -> str:
+    """Drop optional observations first when the prompt plus output may not fit."""
+    if context_window is None:
+        return prompt
+    settings = dict(parameters)
+    output_tokens = settings.get("max_tokens", 1024)
+    if isinstance(output_tokens, bool) or not isinstance(output_tokens, int):
+        output_tokens = 1024
+    # A conservative four-character/token estimate avoids requiring a tokenizer.
+    budget = max(1024, (context_window - min(output_tokens, 1024) - 256) * 4)
+    if len(prompt) <= budget:
+        return prompt
+    for marker, next_markers in (
+        ("ACCEPTED DESIGN MEMORY", ("Answer in exactly this format:",)),
+        (
+            "Recent attempts (most recent last):",
+            ("Last error:", "Ranking feedback", "Reminder:"),
+        ),
+    ):
+        prompt = _remove_prompt_section(prompt, marker, next_markers)
+        if len(prompt) <= budget:
+            return prompt
+    return prompt
+
+
+def fit_generation_parameters(
+    prompt: str,
+    context_window: int | None,
+    parameters: Mapping[str, object] | tuple[tuple[str, object], ...],
+) -> tuple[tuple[str, object], ...]:
+    """Reserve context for the prompt and cap only the requested output budget."""
+    settings = dict(parameters)
+    if context_window is None:
+        return tuple(sorted(settings.items()))
+    available = context_window - ceil(len(prompt) / 4) - 256
+    if available < 512:
+        raise ValueError("prompt exceeds the configured LLM context window")
+    output_tokens = settings.get("max_tokens")
+    if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
+        settings["max_tokens"] = min(output_tokens, available)
+    return tuple(sorted(settings.items()))
+
+
+def _remove_prompt_section(
+    prompt: str, marker: str, next_markers: tuple[str, ...]
+) -> str:
+    start = prompt.find(marker)
+    if start < 0:
+        return prompt
+    end = len(prompt)
+    for next_marker in next_markers:
+        position = prompt.find(next_marker, start + len(marker))
+        if position >= 0:
+            end = min(end, position)
+    return (prompt[:start].rstrip() + "\n\n" + prompt[end:].lstrip()).strip()
 
 
 def render_with_feedback(

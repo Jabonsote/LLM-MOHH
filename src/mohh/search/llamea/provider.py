@@ -10,7 +10,11 @@ from mohh.search.llamea._provider_setup import GeneratorSetup
 from mohh.search.llamea._provider_state import restore_state, snapshot_state
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generator_checkpoint import record_context
-from mohh.search.llamea.prompt import render_with_feedback
+from mohh.search.llamea.prompt import (
+    compact_prompt,
+    fit_generation_parameters,
+    render_with_feedback,
+)
 from mohh.search.llamea.prompt_templates import finalize_format
 from mohh.search.llamea.proposal_notes import annotations, mechanism, repair_data
 from mohh.search.llamea.strategy import ProposalStrategyContext
@@ -34,6 +38,7 @@ class LlmProposalGenerator:
         memory_capacity: int = 0,
         prior_sources: tuple[object, ...] = (),
         temperature_end: float | None = None,
+        context_window: int | None = None,
         iterations: int = 1,
         describe: Callable[[object], str] | None = None,
     ) -> None:
@@ -42,6 +47,7 @@ class LlmProposalGenerator:
         self._memory_capacity = memory_capacity
         self._prior_sources = prior_sources
         self._temperature_end = temperature_end
+        self._context_window = context_window
         self._iterations = iterations
         setup = GeneratorSetup(
             model=model,
@@ -177,6 +183,10 @@ class LlmProposalGenerator:
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
             prompt += "\n" + self._repair + "\nReturn the complete corrected operator."
+        prompt = compact_prompt(prompt, self._context_window, parameters)
+        parameters = fit_generation_parameters(
+            prompt, self._context_window, parameters
+        )
         request = LlmRequest(
             prompt=finalize_format(prompt),
             model=setup.model,

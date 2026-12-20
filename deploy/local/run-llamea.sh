@@ -61,6 +61,7 @@ INSTANCE_LIMIT="$INSTANCE_LIMIT" \
 INSTANCE_IDS="$INSTANCE_IDS" \
 PROFILE="$PROFILE" \
 PARAMETERS_JSON="${PARAMETERS_JSON:-}" \
+CONTEXT_WINDOW="$CTX_SIZE" \
 ITERATIONS="${ITERATIONS:-}" \
 MOEA_GENERATIONS="$MOEA_GENERATIONS" \
 MOEA_POPULATION_SIZE="$MOEA_POPULATION_SIZE" \
@@ -88,6 +89,7 @@ if os.environ.get("PARAMETERS_JSON"):
         raise SystemExit("PARAMETERS_JSON must contain a JSON object")
     parameters.update(extra)
 generation["parameters"] = parameters
+generation["context_window"] = int(os.environ["CONTEXT_WINDOW"])
 if os.environ.get("ITERATIONS"):
     config.setdefault("search", {})["iterations"] = int(os.environ["ITERATIONS"])
 if os.environ.get("MAX_REQUESTS"):

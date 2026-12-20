@@ -49,6 +49,7 @@ def build_proposal_generator(
         memory_capacity=memory_capacity,
         prior_sources=prior_sources,
         temperature_end=config.temperature_end,
+        context_window=config.context_window,
         iterations=iterations,
         describe=describe,
     )

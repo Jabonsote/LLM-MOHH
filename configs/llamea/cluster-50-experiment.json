@@ -21,6 +21,7 @@
       "temperature": 0.8,
       "max_tokens": 4096
     },
+    "context_window": 16384,
     "temperature_end": 0.3,
     "max_requests": 4650
   },

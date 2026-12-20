@@ -19,6 +19,7 @@ class LlmGenerationConfig:
     endpoint: str | None = None
     ledger_path: str | None = None
     temperature_end: float | None = None
+    context_window: int | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -40,6 +41,10 @@ class LlmGenerationConfig:
                     or not 0 <= value <= 2
                 ):
                     raise ValueError("schedule requires temperatures in [0, 2]")
+        if self.context_window is not None and (
+            type(self.context_window) is not int or self.context_window < 1
+        ):
+            raise ValueError("context_window must be a positive integer")
         if self.endpoint is not None:
             _validate_endpoint(self.endpoint)
         if self.ledger_path is not None and (
@@ -57,6 +62,7 @@ class LlmGenerationConfig:
             "temperature_end",
             "endpoint",
             "ledger_path",
+            "context_window",
         }
         if set(value) - allowed:
             raise ValueError("unknown LLM generation configuration fields")
@@ -72,6 +78,7 @@ class LlmGenerationConfig:
             temperature_end=value.get("temperature_end"),
             endpoint=value.get("endpoint"),
             ledger_path=value.get("ledger_path"),
+            context_window=value.get("context_window"),
         )
 
     @property
@@ -90,6 +97,8 @@ class LlmGenerationConfig:
             value["temperature_end"] = self.temperature_end
         if self.ledger_path is not None:
             value["ledger_path"] = self.ledger_path
+        if self.context_window is not None:
+            value["context_window"] = self.context_window
         return value
 
 

@@ -17,7 +17,11 @@ from mohh.infrastructure.permutation_source_artifact import PermutationSourceArt
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.loop_helpers import _with_prompt_history
 from mohh.search.llamea.models import LLaMEAConfig
-from mohh.search.llamea.prompt import render_with_feedback
+from mohh.search.llamea.prompt import (
+    compact_prompt,
+    fit_generation_parameters,
+    render_with_feedback,
+)
 from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
 
 SOURCE_A = (
@@ -128,6 +132,22 @@ def test_configured_ranking_renderer_includes_history() -> None:
     assert "cycle mean_rank=1.5 rejected" in prompt
     assert "Last error:" in prompt
     assert "Reminder:" in prompt
+
+
+def test_prompt_compaction_drops_optional_memory_before_output_contract():
+    prompt = (
+        "CORE CONTRACT\n\nACCEPTED DESIGN MEMORY\n"
+        + ("old observation " * 2000)
+        + "\n\nAnswer in exactly this format:\n# Code:"
+    )
+    compacted = compact_prompt(prompt, 4096, (("max_tokens", 4096),))
+    assert "ACCEPTED DESIGN MEMORY" not in compacted
+    assert "CORE CONTRACT" in compacted
+    assert "Answer in exactly this format:" in compacted
+    parameters = fit_generation_parameters(
+        compacted, 4096, (("max_tokens", 4096),)
+    )
+    assert dict(parameters)["max_tokens"] < 4096
 
 
 def test_ranking_feedback_explains_incumbent_proposal_mean_rank() -> None:
