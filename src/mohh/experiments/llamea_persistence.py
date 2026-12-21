@@ -19,8 +19,6 @@ from mohh.experiments.status_observability import (
     write_human_progress,
 )
 from mohh.experiments.store import ExperimentRun
-from mohh.infrastructure.checkpoints import CheckpointIdentity
-from mohh.infrastructure.checkpoints.llamea import checkpoint_document
 from mohh.infrastructure.checkpoints.llamea_delta import CheckpointSeries
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
@@ -300,11 +298,12 @@ def checkpoint_bytes(
     final: bool,
 ) -> bytes:
     """Serialize a search-state checkpoint without leaving temporary files."""
-    identity = CheckpointIdentity(experiment_id, protocol_version="llamea-source-1")
-    document = checkpoint_document(
-        identity, state, lambda candidate: _as_artifact(candidate).to_payload()
+    return series.boundary(
+        {"experiment_id": experiment_id, "protocol_version": "llamea-source-1"},
+        state,
+        lambda candidate: _as_artifact(candidate).to_payload(),
+        final=final,
     )
-    return series.serialize(document, final=final)
 
 
 def persist_search_summary(

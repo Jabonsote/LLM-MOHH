@@ -24,11 +24,7 @@ def ensure_retry_budget(
     state: LLaMEASearchState[Candidate], iteration: int, config: LLaMEAConfig
 ) -> None:
     """Stop before an iteration whose failures cannot be retried."""
-    failures = [
-        failure
-        for failure in state.generation_failures
-        if failure.iteration == iteration
-    ]
+    failures = state.current_failures(iteration)
     if any(failure.retryable is False for failure in failures):
         raise RuntimeError("proposal generation failure is not retryable")
     if len(failures) > config.generation_retries:
@@ -48,9 +44,7 @@ def generate_proposal_with_retries(
     observer: CheckpointObserver[Candidate] | None,
 ) -> tuple[LLaMEASearchState[Candidate], Candidate, FeedbackArtifact]:
     """Generate one proposal, repairing feedback after each invalid attempt."""
-    failures = sum(
-        failure.iteration == iteration for failure in state.generation_failures
-    )
+    failures = len(state.current_failures(iteration))
     while True:
         try:
             proposal = create_proposal(

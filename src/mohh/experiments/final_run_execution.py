@@ -19,6 +19,7 @@ from mohh.experiments._final_cell_tasks import (
     _CellTask,
     build_task,
 )
+from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
@@ -98,15 +99,27 @@ def _pending_tasks(
 
 
 def _execute(
-    pending: list[_CellTask], config: FinalRunConfig
+    pending: list[_CellTask], config: FinalRunConfig, run: ExperimentRun, reused: int
 ) -> tuple[_CellOutcome, ...]:
-    """Run every pending cell, threads by default since cells are independent."""
-    return parallel_map(
-        run_cell,
-        pending,
-        workers=resolve_workers(config.workers),
-        threads=True,
-    )
+    workers = resolve_workers(config.workers)
+    progress = FinalProgress(run.directory, len(pending), reused, workers)
+
+    def execute(task: _CellTask) -> _CellOutcome:
+        try:
+            result = run_cell(task)
+        except Exception:
+            progress.record(failed=True)
+            raise
+        progress.record()
+        return result
+
+    try:
+        results = parallel_map(execute, pending, workers=workers, threads=True)
+    except BaseException:
+        progress.publish("FAILED")
+        raise
+    progress.publish("COMPLETE")
+    return results
 
 
 def evaluate_final_cells(
@@ -129,7 +142,9 @@ def evaluate_final_cells(
         next_attempt_numbers,
         str(run.directory / "evaluation-progress.jsonl"),
     )
-    outcomes = _execute(_pending_tasks(plan, design, candidates), config)
+    outcomes = _execute(
+        _pending_tasks(plan, design, candidates), config, run, len(completed_cell_keys)
+    )
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
     observations: list[FinalObservation] = list(completed_observations)
     missing_checkpoints: list[dict[str, object]] = []

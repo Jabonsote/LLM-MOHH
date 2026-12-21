@@ -80,6 +80,10 @@ class OllamaProvider(RecordingProvider):
             result = json.loads(response.read())
         if not isinstance(result, dict) or not isinstance(result.get("response"), str):
             raise ValueError("Ollama returned an invalid response")
+        if result.get("done") is False or result.get("done_reason") == "length":
+            raise ValueError("Ollama returned an incomplete generation")
+        if not result["response"].strip():
+            raise ValueError("Ollama returned no final answer")
         return result
 
     def _response(

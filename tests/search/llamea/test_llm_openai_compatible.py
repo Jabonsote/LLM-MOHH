@@ -119,3 +119,38 @@ def test_vllm_adapter_rejects_parameters_that_override_protocol_fields():
     assert provider.attempt_records[0].status == "error"
     assert provider.attempt_records[0].error is not None
     assert provider.attempt_records[0].error.retryable is False
+
+
+@pytest.mark.parametrize(
+    ("finish", "content"),
+    [
+        ("length", "partial"),
+        ("stop", ""),
+        ("stop", "  "),
+        ("content_filter", "x"),
+        (None, "x"),
+    ],
+)
+def test_incomplete_answer_never_becomes_source(monkeypatch, finish, content):
+    provider = OpenAICompatibleProvider("http://localhost:8000")
+    choice = {
+        "finish_reason": finish,
+        "message": {"content": content, "reasoning_content": "draft"},
+    }
+    monkeypatch.setattr(
+        provider, "_complete_request", lambda request: {"choices": [choice]}
+    )
+    with pytest.raises(LlmProviderError) as caught:
+        provider.complete(LlmRequest("prompt", "openai/gpt-oss-20b", "test-1"))
+    assert caught.value.response_received
+    if finish == "length":
+        assert caught.value.error.code == "LLM_TRUNCATED"
+        assert caught.value.error.retryable
+
+
+def test_gpt_oss_requires_explicit_completion(monkeypatch):
+    provider = OpenAICompatibleProvider("http://localhost:8000")
+    payload = {"choices": [{"message": {"content": "draft"}}]}
+    monkeypatch.setattr(provider, "_complete_request", lambda request: payload)
+    with pytest.raises(LlmProviderError, match="finish"):
+        provider.complete(LlmRequest("prompt", "openai/gpt-oss-20b", "test-2"))

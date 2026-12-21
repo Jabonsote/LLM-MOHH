@@ -79,9 +79,7 @@ def _restore_repair_context(
     state: LLaMEASearchState[Candidate],
     iteration: int,
 ) -> FeedbackArtifact:
-    for failure in reversed(state.generation_failures):
-        if failure.iteration < iteration:
-            break
+    for failure in reversed(state.current_failures(iteration)):
         if (
             failure.iteration == iteration
             and failure.response_received

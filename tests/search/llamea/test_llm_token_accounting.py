@@ -89,7 +89,7 @@ def test_vllm_token_ledger_maps_openai_usage_counts(tmp_path, monkeypatch):
     payload = {
         "id": "chat-1",
         "model": "gpt-oss-20b",
-        "choices": [{"message": {"content": "operator"}}],
+        "choices": [{"finish_reason": "stop", "message": {"content": "operator"}}],
         "usage": {"prompt_tokens": 19, "completion_tokens": 8},
     }
     monkeypatch.setattr(
@@ -182,7 +182,7 @@ def test_multiple_requests_sum_ledger_token_usage(tmp_path, monkeypatch):
     payload = {
         "id": "chat-2",
         "model": "gpt-oss-20b",
-        "choices": [{"message": {"content": "operator"}}],
+        "choices": [{"finish_reason": "stop", "message": {"content": "operator"}}],
         "usage": {"prompt_tokens": 10, "completion_tokens": 2},
     }
     monkeypatch.setattr(

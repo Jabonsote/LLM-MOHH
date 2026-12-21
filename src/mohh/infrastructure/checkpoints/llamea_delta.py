@@ -1,11 +1,58 @@
 """Hash-linked changes between consecutive configured LLaMEA checkpoints."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from .codec import digest, encode, read_object
+from mohh.search.llamea.state import LLaMEASearchState
+
+from .codec import digest, encode, json_value, read_object
+from .llamea_codec_encode import encode_state_payload
+from .llamea_codec_types import Candidate, CandidateEncoder
 
 _SCHEMA = "llamea-delta-1"
+_TRANSITION = "llamea-delta-2"
+_INTERVAL = 100
+_TRACES = (
+    "candidate_fingerprints",
+    "scores",
+    "accepted",
+    "proposals",
+    "feedback",
+    "generation_failures",
+    "operator_families",
+)
+
+
+def _evaluator_patch(
+    snapshot: Mapping[str, object] | None, candidate: str
+) -> dict[str, Any]:
+    """The historical ledger never replaces previously evaluated fronts."""
+    if not snapshot or snapshot.get("schema") != "historical-ranking-ledger-7":
+        return {"set": json_value(snapshot)}
+    archives: Any = snapshot["archives"]
+    updates = {}
+    for instance, archive in archives.items():
+        fronts = archive["fronts"]
+        additions = (
+            {candidate: {"set": json_value(fronts[candidate])}}
+            if candidate in fronts
+            else {}
+        )
+        updates[instance] = {
+            "update": {
+                "fronts": {"update": additions},
+                "nadir": {"set": json_value(archive["nadir"])},
+                "consolidated": {"set": json_value(archive["consolidated"])},
+            }
+        }
+    fields = {
+        key: {"set": json_value(value)}
+        for key, value in snapshot.items()
+        if key not in ("archives", "initial_populations")
+    }
+    fields["archives"] = {"update": updates}
+    return {"update": fields}
 
 
 def _same(left: Any, right: Any) -> bool:
@@ -63,6 +110,59 @@ class CheckpointSeries:
     def __init__(self) -> None:
         self.previous: dict[str, Any] = {}
         self.parent = ""
+        self.offsets: dict[str, int] = {}
+        self.sequence = 0
+        self.generator: Any = None
+        self.populations: object = None
+
+    def boundary(
+        self,
+        identity: dict[str, str],
+        state: LLaMEASearchState[Candidate],
+        encoder: CandidateEncoder[Candidate],
+        *,
+        final: bool,
+    ) -> bytes:
+        full = final or self.sequence % _INTERVAL == 0
+        payload = encode_state_payload(
+            state, encoder, offsets=None if full else self.offsets
+        )
+        populations = (state.evaluator_state or {}).get("initial_populations")
+        document: dict[str, Any]
+        if full:
+            document = {
+                "schema": "llamea-checkpoint-1",
+                "identity": identity,
+                "state": payload,
+            }
+        else:
+            patch = {
+                key: {"append" if key in _TRACES else "set": value}
+                for key, value in payload.items()
+            }
+            patch["evaluator_state"] = _evaluator_patch(
+                state.evaluator_state, f"llamea:proposal:{state.completed_iterations}"
+            )
+            evaluator_patch = patch["evaluator_state"]
+            if "update" in evaluator_patch and populations != self.populations:
+                evaluator_patch["update"]["initial_populations"] = {
+                    "set": json_value(populations)
+                }
+            patch["generation_state"] = _changes(
+                self.generator, payload["generation_state"]
+            )
+            document = {
+                "schema": _TRANSITION,
+                "identity": identity,
+                "parent": self.parent,
+                "changes": {"update": patch},
+            }
+        self.populations = populations
+        self.generator = payload["generation_state"]
+        self.offsets = {key: len(getattr(state, key)) for key in _TRACES}
+        self.sequence += 1
+        self.parent = digest(encode(document))
+        return encode({**document, "checkpoint_sha256": self.parent}).encode()
 
     def serialize(self, document: dict[str, Any], *, final: bool) -> bytes:
         state = document["state"]
@@ -82,12 +182,13 @@ class CheckpointSeries:
 
 def read_series(path: Path) -> dict[str, Any]:
     document = read_object(path)
-    if document.get("schema") != _SCHEMA:
+    schema = document.get("schema")
+    if schema not in (_SCHEMA, _TRANSITION):
         return document
     sequence = int(path.stem.removeprefix("checkpoint-"))
     result = document.get("result")
     patches = []
-    while document.get("schema") == _SCHEMA:
+    while document.get("schema") == schema:
         recorded = document.pop("checkpoint_sha256", None)
         if sequence <= 0 or digest(encode(document)) != recorded:
             raise ValueError("invalid LLaMEA delta hash or sequence")
@@ -103,6 +204,8 @@ def read_series(path: Path) -> dict[str, Any]:
         raise ValueError("invalid LLaMEA base checkpoint hash")
     for patch in reversed(patches):
         document["state"] = _apply(document["state"], patch)
+    if schema == _TRANSITION:
+        result = digest(encode(document))
     if digest(encode(document)) != result:
         raise ValueError("reconstructed checkpoint hash mismatch")
     document["checkpoint_sha256"] = result

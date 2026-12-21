@@ -1,7 +1,6 @@
 """Iteration loop and (1+1) acceptance transition for LLaMEA."""
 
-from collections import Counter, deque
-from collections.abc import Mapping
+from collections import Counter
 from dataclasses import replace
 
 from mohh.search.llamea._proposal_attempts import (
@@ -32,8 +31,8 @@ from mohh.search.llamea.loop_helpers import (
     _restore_repair_context,
     _with_prompt_history,
 )
+from mohh.search.llamea.mechanism_memory import DesignMemory
 from mohh.search.llamea.models import LLaMEAConfig
-from mohh.search.llamea.resume import evaluator_snapshot
 from mohh.search.llamea.state import LLaMEASearchState
 from mohh.search.llamea.strategy import build_proposal_context
 from mohh.search.llamea.transitions import record_generation_failure
@@ -83,8 +82,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     prior_usage = Counter(
         c.prior_source for c in contexts[:iteration] if c.prior_source is not None
     )
-    accepted_memory: deque[str] = deque(maxlen=config.operator_memory)
-    memory_cursor = 0
+    memory = DesignMemory(config.operator_memory)
     while iteration < stop_at:
         if config.patience and iteration - state.best_iteration >= config.patience:
             break
@@ -106,26 +104,11 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         artifact = _with_prompt_history(artifact, state, config)
         if config.operator_memory:
             notes = (state.generation_state or {}).get("proposal_notes", ())
-            recent_start = max(0, iteration - config.prompt_history)
-
             if isinstance(notes, (list, tuple)):
-                for index in range(memory_cursor, min(recent_start, len(notes))):
-                    if index >= len(state.accepted) or not state.accepted[index]:
-                        continue
-                    note = notes[index]
-                    if not isinstance(note, Mapping):
-                        continue
-                    fields = tuple(
-                        f"{key}={note[key]}"
-                        for key in ("mechanism", "modification", "behavior")
-                        if isinstance(note.get(key), str) and note[key]
-                    )
-                    if fields:
-                        accepted_memory.append("; ".join(fields))
-                memory_cursor = min(recent_start, len(notes))
-            artifact = replace(
-                artifact, mechanisms=tuple(dict.fromkeys(accepted_memory))
-            )
+                memory.advance(
+                    notes, state.accepted, max(0, iteration - config.prompt_history)
+                )
+                artifact = replace(artifact, mechanisms=memory.entries())
         validate_feedback_snapshot(
             artifact,
             getattr(evaluate, "ranking_snapshot", None),
@@ -168,7 +151,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             raise InvalidProposalError(
                 "validation", "DuplicateProposal", retryable=True
             )
-        evaluator_before = evaluator_snapshot(evaluate)
+        evaluator_before = state.evaluator_state
         try:
             scores = score_incumbent_and_proposal(
                 state.incumbent,

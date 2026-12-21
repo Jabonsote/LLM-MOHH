@@ -7,6 +7,7 @@ from typing import Any
 
 from mohh.search.llamea.failure import ProposalGenerationFailure
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.history_trace import Trace
 
 
 def validate_counts(state: Any) -> None:
@@ -20,7 +21,7 @@ def validate_counts(state: Any) -> None:
     ):
         raise ValueError("LLaMEA checkpoint progress is outside its budget")
     if any(
-        not isinstance(value, tuple)
+        not isinstance(value, (tuple, Trace))
         for value in (
             state.candidate_fingerprints,
             state.scores,
@@ -107,10 +108,8 @@ def validate_failures(state: Any) -> None:
         previous_iteration = failure.iteration
 
 
-def _incumbent_id(accepted: tuple[bool, ...]) -> str:
-    accepted_indices = [index for index, value in enumerate(accepted) if value]
-    return (
-        f"llamea:proposal:{accepted_indices[-1] + 1}"
-        if accepted_indices
-        else "llamea:initial"
-    )
+def _incumbent_id(accepted: tuple[bool, ...] | Trace[bool]) -> str:
+    for i in range(len(accepted) - 1, -1, -1):
+        if accepted[i]:
+            return f"llamea:proposal:{i + 1}"
+    return "llamea:initial"

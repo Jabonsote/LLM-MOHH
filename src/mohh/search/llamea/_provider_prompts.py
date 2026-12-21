@@ -100,6 +100,8 @@ def strategy_prompt(
             "central inheritance mechanism and change one meaningful decision. "
             "Keep unrelated choices stable and state the change."
         )
+    if strategy == "REFINE" and feedback.accepted is False:
+        instruction += " Revise or replace the rejected design change."
     prefix = f"{instruction}\n"
     if context.targeting_family:
         prefix += (

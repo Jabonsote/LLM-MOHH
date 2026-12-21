@@ -1704,3 +1704,67 @@ def test_provider_validates_generated_source_before_parsing():
     )
     with pytest.raises(ValueError, match="proposal validation failed"):
         generator("candidate", 0)
+
+
+def test_transition_checkpoints_match_full_real_moead_state(tmp_path, monkeypatch):
+    from mohh.infrastructure.checkpoints import llamea_delta
+    from mohh.infrastructure.checkpoints.llamea import checkpoint_document
+
+    monkeypatch.setattr(llamea_delta, "_INTERVAL", 2)
+    states = []
+    run_llamea(
+        "cx",
+        LLaMEAConfig(iterations=2),
+        generate=_replay_generator(_replay_llamea_setup()),
+        evaluate_cohort=_real_llamea_evaluator(),
+        candidate_fingerprint=repr,
+        checkpoint_observer=states.append,
+    )
+    identity = CheckpointIdentity("llamea-real-moead", "llamea-protocol-1")
+    series = llamea_delta.CheckpointSeries()
+    assert len(states) == 3
+    for i, state in enumerate(states):
+        path = tmp_path / f"checkpoint-{i:06d}.json"
+        expected = checkpoint_document(identity, state, str)
+        path.write_bytes(series.boundary(expected["identity"], state, str, final=False))
+        assert llamea_delta.read_series(path) == expected
+        _, restored = load_llamea_checkpoint(
+            path, expected_identity=identity, decode_candidate=str
+        )
+        assert restored.completed_iterations == i
+    assert b"llamea-delta-2" in (tmp_path / "checkpoint-000001.json").read_bytes()
+    assert b"llamea-checkpoint-1" in path.read_bytes()
+
+
+def test_incremental_retry_and_rejection_reconstruct_full_state(tmp_path):
+    from mohh.infrastructure.checkpoints.llamea import checkpoint_document
+    from mohh.infrastructure.checkpoints.llamea_delta import (
+        CheckpointSeries,
+        read_series,
+    )
+
+    states = []
+    attempts = iter([None, 1.0, 3.0])
+
+    def generate(*_args):
+        value = next(attempts)
+        if value is None:
+            raise InvalidProposalError("parsing", "SyntaxError")
+        return value
+
+    result = run_llamea(
+        2.0,
+        LLaMEAConfig(iterations=2, generation_retries=1),
+        generate=generate,
+        evaluate_cohort=_candidate_scores,
+        candidate_fingerprint=repr,
+        checkpoint_observer=states.append,
+    )
+    assert result.accepted == (True, False)
+    assert len(states) == 4
+    series = CheckpointSeries()
+    for i, state in enumerate(states):
+        full = checkpoint_document(CheckpointIdentity("retry", "v1"), state, float)
+        path = tmp_path / f"checkpoint-{i:06d}.json"
+        path.write_bytes(series.boundary(full["identity"], state, float, final=False))
+        assert read_series(path) == full

@@ -31,7 +31,7 @@ def behavior_profile(
     rng = np.random.default_rng(0)
     digest = sha256(b"llamea-behavior-v1")
     novel_offspring = False
-    parent_copy_count = 0
+    insensitive = {"A", "B"}
     reversed_copy_count = 0
     identical_pair_count = 0
     pair_count = 0
@@ -57,14 +57,14 @@ def behavior_profile(
                     child_count += 1
                     child_tuple = tuple(child.tolist())
                     child_tuples.append(child_tuple)
-                    parent_copy_count += child_tuple in parent_values
                     reversed_copy_count += child_tuple in (
                         tuple(first[::-1].tolist()),
                         tuple(second[::-1].tolist()),
                     )
                     novel_offspring |= child_tuple not in parent_values
                 identical_pair_count += child_tuples[0] == child_tuples[1]
-        insensitive = _insensitive_parents(operator, pairs)
+            if size >= 7 and insensitive:
+                insensitive.intersection_update(_insensitive_parents(operator, pairs))
     except SandboxedOperatorError as error:
         raise ValueError("sandbox execution failed") from error
     finally:
@@ -78,7 +78,7 @@ def behavior_profile(
         observation = "Synthetic probes produced identical sibling children."
     if insensitive:
         observation += (
-            f" Changing parent {'/'.join(insensitive)} had no effect on probes."
+            f" Changing parent {'/'.join(sorted(insensitive))} had no effect on probes."
         )
     return digest.hexdigest(), observation.strip()
 

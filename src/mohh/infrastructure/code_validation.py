@@ -28,7 +28,7 @@ _RANGE_SUM = re.compile(
 _ARRAY_METHOD = re.compile(r"(?<!list\()\b([xy])\.(index|pop)\(")
 _OPENERS = {"(": ")", "[": "]", "{": "}"}
 _CLOSERS = frozenset(")]}")
-_FORBIDDEN_CALLS = frozenset(
+FORBIDDEN_CALLS = frozenset(
     {
         "__import__",
         "compile",
@@ -174,7 +174,7 @@ def validate_source(response: str) -> CodeValidation:
     if imports:
         raise ValueError("generated source cannot import modules")
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and _call_name(node) in _FORBIDDEN_CALLS:
+        if isinstance(node, ast.Call) and _call_name(node) in FORBIDDEN_CALLS:
             raise ValueError("generated source contains a forbidden call")
         if isinstance(node, ast.Attribute) and (
             node.attr in _FORBIDDEN_ATTRIBUTES or node.attr.startswith("__")

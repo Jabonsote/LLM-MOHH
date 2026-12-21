@@ -30,8 +30,13 @@ def _counter(path: str) -> Callable[[str], int]:
     return lambda text: ceil(len(text.encode()) / 3)
 
 
+@lru_cache(maxsize=1)
+def _count(path: str, text: str) -> int:
+    return _counter(path)(text)
+
+
 def token_count(text: str) -> int:
-    return _counter(os.getenv("MOHH_TOKENIZER_JSON", ""))(text)
+    return _count(os.getenv("MOHH_TOKENIZER_JSON", ""), text)
 
 
 def bounded_prompt(
@@ -49,16 +54,22 @@ def bounded_prompt(
     full = render(feedback)
     if token_count(full) <= budget:
         return full
-    current = replace(feedback, history=(), mechanisms=())
-    prompt = render(current)
-    for field in ("history", "mechanisms"):
-        values = getattr(feedback, field)
-        for count in range(1, len(values) + 1):
-            trial = replace(current, **{field: values[-count:]})
-            candidate = render(trial)
-            if token_count(candidate) > budget:
-                return prompt
-            current, prompt = trial, candidate
+    # Search a prefix of the priority order (newest history, then older designs).
+    low, high = 0, len(feedback.history) + len(feedback.mechanisms)
+    prompt = render(replace(feedback, history=(), mechanisms=()))
+    while low + 1 < high:
+        count = (low + high) // 2
+        older = max(0, count - len(feedback.history))
+        trial = replace(
+            feedback,
+            history=feedback.history[-count:],
+            mechanisms=feedback.mechanisms[-older:] if older else (),
+        )
+        candidate = render(trial)
+        if token_count(candidate) <= budget:
+            low, prompt = count, candidate
+        else:
+            high = count
     return prompt
 
 

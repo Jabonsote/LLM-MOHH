@@ -11,6 +11,7 @@ from mohh.search.llamea.contracts import (
 )
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generation import snapshot_generator
+from mohh.search.llamea.history_trace import append_trace
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.resume import evaluator_snapshot
 from mohh.search.llamea.state import (
@@ -77,11 +78,13 @@ def advance_state(
         incumbent,
         incumbent_id,
         score,
-        (*state.candidate_fingerprints, candidate_fingerprint(fingerprint, proposal)),
-        (*state.scores, score),
-        (*state.accepted, accepted),
-        (*state.proposals, proposal),
-        (*state.feedback, artifact),
+        append_trace(
+            state.candidate_fingerprints, candidate_fingerprint(fingerprint, proposal)
+        ),
+        append_trace(state.scores, score),
+        append_trace(state.accepted, accepted),
+        append_trace(state.proposals, proposal),
+        append_trace(state.feedback, artifact),
         evaluator_snapshot(evaluate),
         snapshot_generator(generate),
         state.generation_retries,
@@ -108,10 +111,7 @@ def record_generation_failure(
     retryable: bool | None = None,
 ) -> LLaMEASearchState[Candidate]:
     """Persist a failed proposal attempt without changing scientific scores."""
-    retry = sum(
-        item.iteration == state.completed_iterations
-        for item in state.generation_failures
-    )
+    retry = len(state.current_failures(state.completed_iterations))
     failure = ProposalGenerationFailure(
         state.completed_iterations,
         retry,

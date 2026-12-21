@@ -79,6 +79,9 @@ def test_run_cell_uses_the_injected_registry(tmp_path):
     assert result.status == "completed"
     assert len(result.observations) == 16
     assert len(built) == 4
+    (progress,) = (tmp_path / "sentinel-results").rglob("progress.txt")
+    assert "100.00%" in progress.read_text()
+    assert "Remaining   0" in progress.read_text()
 
 
 def test_tiny_final_config_published_observations_are_unchanged(tmp_path):

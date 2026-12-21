@@ -105,3 +105,40 @@ def test_attempts_are_consumed_once_even_with_retries(tmp_path):
     attempts, offset = _recent_llm_attempts(run, offset)
     assert len(attempts) == 1
     assert _recent_llm_attempts(run, offset) == ([], offset)
+
+
+def test_memory_tracks_repeated_rejections_and_removes_on_success():
+    from mohh.search.llamea.mechanism_memory import DesignMemory
+
+    notes = [{"modification": "Alternate cycles"}] * 3
+    memory = DesignMemory(12)
+    memory.advance(notes, [False, False, True], 2)
+    memory.advance(notes, [False, False, True], 2)
+    assert memory.entries() == ("Repeatedly rejected: alternate cycles",)
+    memory.advance(notes, [False, False, True], 3)
+    assert memory.entries() == ("modification=Alternate cycles",)
+
+
+def test_immutable_history_shares_completed_blocks():
+    from mohh.search.llamea.history_trace import append_trace
+
+    first = append_trace(tuple(range(63)), 63)
+    second = append_trace(first, 64)
+    assert first.blocks[0] is second.blocks[0]
+    assert first[-1] == 63 and second[-2:] == (63, 64)
+
+
+def test_final_progress_throttles_and_counts_reused(tmp_path, monkeypatch):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setattr(module, "monotonic", lambda: 0)
+    progress = module.FinalProgress(tmp_path, 3, 1, 2)
+    progress.record()
+    assert "25.00%" in progress.path.read_text()
+    monkeypatch.setattr(module, "monotonic", lambda: 11)
+    progress.record()
+    assert "75.00%" in progress.path.read_text()
+    progress.record()
+    progress.publish("COMPLETE")
+    assert "100.00%" in progress.path.read_text()
+    assert "Remaining   0" in progress.path.read_text()

@@ -12,6 +12,8 @@ from mohh.infrastructure.llm_replay import LlmProviderError
 from mohh.infrastructure.llm_usage import LlmError
 from mohh.infrastructure.reasoning_registry import resolve as resolve_reasoning
 
+_TRUNCATED = "LLM completion truncated at token limit"
+
 
 class OpenAICompatibleProvider(RecordingProvider):
     """Call `/v1/chat/completions` without coupling search to the server."""
@@ -38,6 +40,7 @@ class OpenAICompatibleProvider(RecordingProvider):
         protocol_parameters = {"model", "messages", "stream"}.intersection(
             dict(request.parameters)
         )
+        payload: dict[str, object] | None = None
         try:
             payload = self._complete_request(request)
             response = self._parse_response(request, payload, started)
@@ -51,12 +54,16 @@ class OpenAICompatibleProvider(RecordingProvider):
         ) as error:
             detail = getattr(error, "reason", str(error))
             response = self._failure(
-                request, str(detail), started, retryable=not protocol_parameters
+                request,
+                str(detail),
+                started,
+                retryable=not protocol_parameters,
+                payload=payload,
             )
             self.record_attempt(request, response, "error")
             raise LlmProviderError(
                 response.error or LlmError("LLM_ENDPOINT", str(detail)),
-                response_received=isinstance(error, HTTPError),
+                response_received=payload is not None or isinstance(error, HTTPError),
             ) from error
         self.record_attempt(request, response, "completed")
         return response
@@ -107,14 +114,21 @@ class OpenAICompatibleProvider(RecordingProvider):
             or not isinstance(choices[0], dict)
         ):
             raise ValueError("LLM endpoint returned no completion choice")
+        finish = choices[0].get(
+            "finish_reason", None if "gpt-oss" in request.model.lower() else "stop"
+        )
+        if finish == "length":
+            raise ValueError(_TRUNCATED)
+        if finish != "stop":
+            raise ValueError("LLM completion did not finish normally")
         message = choices[0].get("message")
         if not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise ValueError("LLM endpoint completion content is invalid")
         reasoning = message.get("reasoning_content")
         reasoning = reasoning if isinstance(reasoning, str) and reasoning else None
         content = message["content"]
-        if not content and reasoning:
-            content = reasoning
+        if not content.strip():
+            raise ValueError("LLM endpoint returned no final answer")
         usage = payload.get("usage")
         usage = usage if isinstance(usage, dict) else {}
         reported_model = payload.get("model")
@@ -142,7 +156,11 @@ class OpenAICompatibleProvider(RecordingProvider):
         started: float,
         *,
         retryable: bool = True,
+        payload: dict[str, object] | None = None,
     ) -> LlmResponse:
+        usage = (payload or {}).get("usage")
+        usage = usage if isinstance(usage, dict) else {}
+        code = "LLM_TRUNCATED" if message == _TRUNCATED else "LLM_ENDPOINT"
         return LlmResponse(
             text="",
             model=request.model,
@@ -151,7 +169,9 @@ class OpenAICompatibleProvider(RecordingProvider):
             effective_sha256=request.effective_sha256,
             parameters=request.parameters,
             latency_ms=(time.monotonic() - started) * 1000,
-            error=LlmError("LLM_ENDPOINT", message, retryable=retryable),
+            input_tokens=_token_count(usage.get("prompt_tokens")),
+            output_tokens=_token_count(usage.get("completion_tokens")),
+            error=LlmError(code, message, retryable=retryable),
         )
 
 

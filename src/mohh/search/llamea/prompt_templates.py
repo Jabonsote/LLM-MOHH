@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping
 
+from mohh.infrastructure.code_validation import FORBIDDEN_CALLS
+
 PromptRenderer = Callable[[object | None, str | None], str]
 
 DEFAULT_TEMPLATE = "cluster"
@@ -33,6 +35,7 @@ _CONTRACT = (
     "IMPLEMENTATION REQUIREMENTS\n"
     "Define exactly one synchronous Python function:\n"
     "def crossover(parent_a, parent_b, random_seed):\n"
+    "Inputs are equal-length permutation lists and an integer seed.\n"
     "Return a tuple of two independent permutation lists.\n"
     "- Each child is a permutation of range(n) for ANY n >= 2: every value\n"
     "  0..n-1 appears exactly once, length n, no None, -1, duplicate or\n"
@@ -44,6 +47,7 @@ _CONTRACT = (
     "- Use ONLY Python built-ins and the arguments you receive: no imports\n"
     "  (numpy is not available inside the operator), no file, network or\n"
     "  console access, and keep no global mutable state.\n"
+    f"- Forbidden calls: {', '.join(sorted(FORBIDDEN_CALLS))}.\n"
     "- If you need randomness, derive it deterministically from random_seed\n"
     "  with a small built-in generator or an index formula; never import a\n"
     "  random module.\n"

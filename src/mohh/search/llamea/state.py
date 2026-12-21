@@ -9,6 +9,7 @@ from mohh.search.llamea.failure import (
     ProposalGenerationFailure as ProposalGenerationFailure,
 )
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.state_validation import (
     validate_counts,
     validate_failures,
@@ -32,11 +33,11 @@ class LLaMEASearchState(Generic[Candidate]):
     incumbent: Candidate
     incumbent_id: str
     incumbent_score: float
-    candidate_fingerprints: tuple[str, ...]
-    scores: tuple[float, ...]
-    accepted: tuple[bool, ...]
-    proposals: tuple[Candidate, ...]
-    feedback: tuple[FeedbackArtifact, ...]
+    candidate_fingerprints: tuple[str, ...] | Trace[str]
+    scores: tuple[float, ...] | Trace[float]
+    accepted: tuple[bool, ...] | Trace[bool]
+    proposals: tuple[Candidate, ...] | Trace[Candidate]
+    feedback: tuple[FeedbackArtifact, ...] | Trace[FeedbackArtifact]
     evaluator_state: Mapping[str, object] | None = None
     generation_state: Mapping[str, object] | None = None
     generation_retries: int = 0
@@ -45,6 +46,13 @@ class LLaMEASearchState(Generic[Candidate]):
     operator_families: tuple[str, ...] = ()
     best_score: float = float("inf")
     best_iteration: int = 0
+
+    def current_failures(self, iteration: int) -> tuple[ProposalGenerationFailure, ...]:
+        """Validated traces use contiguous zero-based retry ordinals."""
+        failures = self.generation_failures
+        if not failures or failures[-1].iteration != iteration:
+            return ()
+        return failures[-(failures[-1].retry + 1) :]
 
     def __post_init__(self) -> None:
         validate_counts(self)

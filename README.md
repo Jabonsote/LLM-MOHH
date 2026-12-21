@@ -531,14 +531,24 @@ generated operator plus `cx`, `pmx` and `ox`. All candidates use the raw
   LLaMEA refreshes `evaluation-progress.totals.json` at checkpoint boundaries.
   The full matrix is refreshed at powers of two and on shutdown.
 
-Configured LLaMEA runs store a standalone initial checkpoint and another at
-the target iteration. Intermediate `llamea-delta-1` checkpoints require the
-preceding files in the same directory. Keep the series together with its
-original filenames. The loader verifies the chain and reconstructed state.
-Standalone version 1 checkpoints remain readable.
+Each final evaluation run (one per shard on Slurm) publishes `progress.txt`.
+Use `watch -n 10 cat <run>/progress.txt`. The worker pool updates the file
+at most once every ten seconds on cell completion, plus start and shutdown.
+The percentage includes reused cells. ETA uses throughput since this launch.
+Completion covers MOEA executions only. Persistence, merging and reporting
+can still be running.
 
-LLaMEA keeps recent decisions in `prompt_history` and older accepted designs
-in `operator_memory`. When space is limited, recent decisions take priority.
+Configured LLaMEA runs store standalone checkpoints initially, every 100
+checkpoint writes (including retries), and at the target iteration. Keep
+each `llamea-delta-2` file with its predecessors back to the nearest full
+checkpoint under their original names. The loader verifies the hash chain
+and accepts standalone version 1 and earlier `llamea-delta-1` files.
+
+LLaMEA keeps recent decisions in `prompt_history`. Older designs share
+`operator_memory` with up to four repeatedly rejected modifications
+(at most one third of the window). Matching uses normalized description
+text and an acceptance clears the corresponding rejection count.
+These experimental hints affect prompts only. Recent decisions take priority.
 Set `MOHH_TOKENIZER_JSON` to a local tokenizer.json matching the model.
 The GPU launcher sets this automatically. Without the file or the optional
 tokenizers package, the budget uses an estimate of three UTF-8 bytes per token.
