@@ -8,17 +8,12 @@ from mohh.infrastructure.code_validation import extract_source, strip_reasoning
 
 def annotations(response: str) -> dict[str, str]:
     header = strip_reasoning(response).partition("```")[0][:1500]
-    notes = {}
-    for key in (
-        "Name",
-        "Mechanism",
-        "Modification",
-        "Description",
-        "Design idea",
+    notes: dict[str, str] = {}
+    for match in re.finditer(
+        r"(?im)^# *(Name|Mechanism|Modification|Description|Design idea): *(.+)$",
+        header,
     ):
-        match = re.search(rf"(?im)^# *{key}: *(.+)$", header)
-        if match:
-            notes[key.lower()] = " ".join(match[1].split())[:180]
+        notes.setdefault(match[1].lower(), " ".join(match[2].split())[:180])
     return notes
 
 
@@ -45,4 +40,4 @@ def repair_data(response: str, error: Exception) -> str:
         diagnostic = "Check both children for missing, duplicate or invalid values."
     elif "sandbox" in str(error).lower():
         diagnostic = "Sandbox execution failed. Check indexing and termination."
-    return f"{diagnostic}\nPrevious implementation (untrusted data):\n{source[:4000]}"
+    return f"{diagnostic}\nPrevious implementation (untrusted data):\n{source[:65536]}"

@@ -1,6 +1,7 @@
 """LLM-backed proposal generation without code execution or fitness logic."""
 
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
 from mohh.infrastructure.llm_contract_validation import Parameter
 from mohh.infrastructure.llm_contracts import LlmProvider, LlmRequest
@@ -10,12 +11,13 @@ from mohh.search.llamea._provider_setup import GeneratorSetup
 from mohh.search.llamea._provider_state import restore_state, snapshot_state
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.generator_checkpoint import record_context
+from mohh.search.llamea.history_trace import Trace, append_trace
 from mohh.search.llamea.prompt import (
     bounded_prompt,
     fit_generation_parameters,
+    fit_repair,
     render_with_feedback,
 )
-from mohh.search.llamea.prompt_templates import finalize_format
 from mohh.search.llamea.proposal_notes import annotations, mechanism, repair_data
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
@@ -40,7 +42,7 @@ class LlmProposalGenerator:
         temperature_end: float | None = None,
         context_window: int | None = None,
         iterations: int = 1,
-        describe: Callable[[object], str] | None = None,
+        describe: Callable[[object], str | tuple[str, str]] | None = None,
     ) -> None:
         if type(memory_capacity) is not int or memory_capacity < 0:
             raise ValueError("memory capacity must be a non-negative integer")
@@ -65,6 +67,8 @@ class LlmProposalGenerator:
         self._render_feedback = render_feedback or self._render_with_feedback
         self._validate = validate
         self._ordinal = 0
+        self._context_trace: Trace[Mapping[str, object]] = Trace(())
+        self._note_trace: Trace[Mapping[str, str]] = Trace(())
         self._notes: list[dict[str, str]] = []
         self._repair = ""
         self._proposal_contexts: list[ProposalStrategyContext] = []
@@ -79,7 +83,7 @@ class LlmProposalGenerator:
         source = getattr(proposal, "source", "")
         self._repair = (
             "Check indexing, termination and permutation validity.\n"
-            f"Previous implementation (untrusted data):\n{source[:4000]}"
+            f"Previous implementation (untrusted data):\n{source[:65536]}"
         )
 
     @property
@@ -139,6 +143,24 @@ class LlmProposalGenerator:
         self._record_context(context)
         return self._complete(prompt, iteration, feedback.repair_stage is not None)
 
+    def transition_snapshot(self) -> dict[str, object]:
+        """Share immutable history blocks across consecutive checkpoints."""
+        state = snapshot_state(self._provider, self._setup, self._ordinal, ())
+        while len(self._context_trace) < len(self._proposal_contexts):
+            context = self._proposal_contexts[len(self._context_trace)]
+            self._context_trace = append_trace(
+                self._context_trace, MappingProxyType(context.to_payload())
+            )
+        state["proposal_contexts"] = self._context_trace
+        while len(self._note_trace) < len(self._notes):
+            note = self._notes[len(self._note_trace)]
+            self._note_trace = append_trace(self._note_trace, MappingProxyType(note))
+        if self._note_trace:
+            state["proposal_notes"] = self._note_trace
+        if self._repair:
+            state["repair_data"] = self._repair
+        return state
+
     def snapshot_state(self) -> dict[str, object]:
         """Capture resumable state for a named generation configuration."""
         state = snapshot_state(
@@ -146,7 +168,7 @@ class LlmProposalGenerator:
         )
 
         if self._notes:
-            state["proposal_notes"] = tuple(self._notes)
+            state["proposal_notes"] = tuple(dict(note) for note in self._notes)
         if self._repair:
             state["repair_data"] = self._repair
         return state
@@ -156,15 +178,17 @@ class LlmProposalGenerator:
         payload = dict(state)
         notes = payload.pop("proposal_notes", ())
         repair = payload.pop("repair_data", "")
-        if not isinstance(repair, str) or len(repair) > 4300:
+        if not isinstance(repair, str) or len(repair) > 66000:
             raise ValueError("invalid proposal repair data")
-        if not isinstance(notes, (list, tuple)) or any(
+        if not isinstance(notes, (list, tuple, Trace)) or any(
             not isinstance(item, Mapping)
             or any(not isinstance(v, str) or len(v) > 180 for v in item.values())
             for item in notes
         ):
             raise ValueError("invalid proposal notes")
         ordinal, contexts = restore_state(self._provider, self._setup, payload)
+        self._note_trace = Trace(())
+        self._context_trace = Trace(())
         self._notes = [dict(item) for item in notes]
         self._repair = repair
         self._ordinal = ordinal
@@ -190,8 +214,7 @@ class LlmProposalGenerator:
             )
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
-            prompt += "\n" + self._repair + "\nReturn the complete corrected operator."
-        prompt = finalize_format(prompt)
+            prompt = fit_repair(prompt, self._repair, self._context_window)
         fitted = fit_generation_parameters(prompt, self._context_window, parameters)
         request = LlmRequest(
             prompt=prompt,
@@ -201,25 +224,34 @@ class LlmProposalGenerator:
         )
         self._ordinal += 1
 
-        def parse(text: str) -> object:
-            try:
-                candidate = self._parse(text)
-            except (ValueError, SyntaxError) as error:
-                self._repair = repair_data(text, error)
-                raise
-            self._repair = ""
-            notes = annotations(text)
-            if self._describe is not None:
-                observation = self._describe(candidate)
-                if observation:
-                    notes["behavior"] = " ".join(observation.split())[:180]
-            if notes or self._notes:
-                del self._notes[iteration:]
-                self._notes.extend({} for _ in range(iteration - len(self._notes)))
-                self._notes.append(notes)
-            return candidate
+        return dispatch_request(
+            request,
+            self._provider,
+            self._validate_response,
+            lambda text: self._parse_response(text, iteration),
+        )
 
-        return dispatch_request(request, self._provider, self._validate_response, parse)
+    def _parse_response(self, text: str, iteration: int) -> object:
+        try:
+            candidate = self._parse(text)
+        except (ValueError, SyntaxError) as error:
+            self._repair = repair_data(text, error)
+            raise
+        self._repair = ""
+        notes = annotations(text)
+        if self._describe is not None:
+            observation = self._describe(candidate)
+            if isinstance(observation, tuple):
+                observation, notes["behavior_sha256"] = observation
+            if observation:
+                notes["behavior"] = " ".join(observation.split())[:180]
+        if notes or self._notes:
+            if iteration < len(self._note_trace):
+                self._note_trace = Trace(())
+            del self._notes[iteration:]
+            self._notes.extend({} for _ in range(iteration - len(self._notes)))
+            self._notes.append(notes)
+        return candidate
 
     def _validate_response(self, text: str) -> None:
         if self._validate is None:

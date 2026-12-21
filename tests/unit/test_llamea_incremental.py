@@ -19,6 +19,38 @@ from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.loop_helpers import _with_prompt_history
 
 
+def test_lazy_front_snapshot_skips_historical_rows():
+    from mohh.search.llamea.evaluation_state import FrontView
+    from mohh.search.llamea.state import _freeze
+
+    fronts = FrontView({"old": object(), "new": np.array([[1.0, 2.0]])})
+    assert _freeze(fronts) is fronts
+    assert fronts["new"] == ((1.0, 2.0),)
+
+
+def test_repair_reserves_completion_and_preserves_format():
+    from mohh.search.llamea.prompt import fit_repair, token_count
+    from mohh.search.llamea.prompt_templates import render_repair_template
+
+    contract = render_repair_template()
+    prompt = fit_repair(contract, "diagnostic\n" + "x " * 50000, 2048)
+    assert token_count(prompt) <= 2048 - 768
+    assert (
+        prompt.index("diagnostic")
+        < prompt.index("[truncated]")
+        < prompt.index("# Code:")
+    )
+    assert prompt.endswith("```")
+
+
+def test_annotation_parser_ignores_code_and_preserves_first_header():
+    from mohh.search.llamea.proposal_notes import annotations
+
+    assert annotations("# Name: First\n# NAME: second\n```python\n# Name: fake") == {
+        "name": "First"
+    }
+
+
 def test_delta_chain_replays_and_rejects_tampering(tmp_path):
     series = CheckpointSeries()
     for i in range(5):
@@ -87,7 +119,16 @@ def test_probe_holds_seed_fixed_when_changing_one_parent():
             return [(np.roll(a, rng.integers(7)), a[::-1]) for a, _ in pairs]
 
     pairs = ((np.arange(7), np.arange(7)[::-1]),)
-    assert _insensitive_parents(IgnoresB(), pairs) == ["B"]
+    assert _insensitive_parents(IgnoresB(), pairs) == [(0, "B"), (1, "B")]
+
+
+def test_independent_transformations_are_detected_per_child():
+    class Independent:
+        def cross_batch(self, pairs, rng):
+            return [(np.roll(a, 1), np.roll(b, 1)) for a, b in pairs]
+
+    pairs = ((np.arange(7), np.arange(7)[::-1]),)
+    assert _insensitive_parents(Independent(), pairs) == [(1, "A"), (0, "B")]
 
 
 def test_attempts_are_consumed_once_even_with_retries(tmp_path):
@@ -126,6 +167,20 @@ def test_immutable_history_shares_completed_blocks():
     second = append_trace(first, 64)
     assert first.blocks[0] is second.blocks[0]
     assert first[-1] == 63 and second[-2:] == (63, 64)
+
+
+def test_behavioral_rejections_are_grouped_by_digest_and_cleared_on_acceptance():
+    from mohh.search.llamea.mechanism_memory import DesignMemory
+
+    memory = DesignMemory(6)
+    notes = [{"behavior_sha256": value} for value in ("a", "b", "a", "a")]
+    decisions = (False, False, False, True)
+    memory.advance(notes, decisions, 2)
+    assert not memory.entries()
+    memory.advance(notes, decisions, 3)
+    assert "synthetic outputs" in memory.entries()[0]
+    memory.advance(notes, decisions, 4)
+    assert not memory.entries()
 
 
 def test_final_progress_throttles_and_counts_reused(tmp_path, monkeypatch):

@@ -35,26 +35,14 @@ _CONTRACT = (
     "IMPLEMENTATION REQUIREMENTS\n"
     "Define exactly one synchronous Python function:\n"
     "def crossover(parent_a, parent_b, random_seed):\n"
-    "Inputs are equal-length permutation lists and an integer seed.\n"
-    "Return a tuple of two independent permutation lists.\n"
-    "- Each child is a permutation of range(n) for ANY n >= 2: every value\n"
-    "  0..n-1 appears exactly once, length n, no None, -1, duplicate or\n"
-    "  missing value.\n"
-    "- NEVER modify parent_a or parent_b in place; build the result in a new list\n"
-    "  for each child.\n"
-    "- Use both parents. Avoid systematic copying or simply reversing a parent.\n"
-    "  Identical parents and small permutations may yield unchanged children.\n"
-    "- Use ONLY Python built-ins and the arguments you receive: no imports\n"
-    "  (numpy is not available inside the operator), no file, network or\n"
-    "  console access, and keep no global mutable state.\n"
-    f"- Forbidden calls: {', '.join(sorted(FORBIDDEN_CALLS))}.\n"
-    "- If you need randomness, derive it deterministically from random_seed\n"
-    "  with a small built-in generator or an index formula; never import a\n"
-    "  random module.\n"
-    "- Must be safe and efficient for any n >= 2, ideally O(n) or O(n log n).\n"
-    "- Prefer O(n) auxiliary space. Use position maps, masks or sets instead\n"
-    "  of repeated list.index(), list.remove() or linear scans inside loops.\n"
-    "- Ensure termination, including disjoint cycles and complete disagreement."
+    "Parents are permutations of range(n), n >= 2. Use both without mutation.\n"
+    "Return a tuple of two independent permutation lists of range(n).\n"
+    "Avoid systematic copying or reversal. Handle identical parents, small n "
+    "and complete disagreement. Guarantee termination.\n"
+    "Python built-ins only, no imports, external access, I/O or global state.\n"
+    f"Forbidden calls: {', '.join(sorted(FORBIDDEN_CALLS))}.\n"
+    "Derive randomness deterministically from integer random_seed.\n"
+    "Prefer O(n) or O(n log n) time and O(n) space. Avoid repeated linear searches."
 )
 
 _DOMAIN = (
@@ -71,9 +59,7 @@ _FORMAT = (
     "from recent attempts>\n"
     "# Code:\n"
     "```python\n"
-    "<complete code defining a single module-level function\n"
-    " def crossover(parent_a, parent_b, random_seed) that returns a tuple>\n"
-    "```"
+    "<complete implementation>\n```"
 )
 
 _ROLE = (
@@ -114,12 +100,12 @@ _SKELETON = (
 _PREFIX = "Target mechanism family: {family}. Use ideas from this family."
 
 
-def finalize_format(prompt: str) -> str:
-    """Keep the cluster output contract after optional feedback and repair data."""
-    body, marker, suffix = prompt.rpartition(_FORMAT)
-    if not marker:
-        return prompt
-    return (body.rstrip() + suffix).rstrip() + "\n\n" + marker
+def append_blocks(prompt: str, *blocks: str) -> str:
+    """Insert optional blocks before the fixed output contract."""
+    suffix = "\n\n" + _FORMAT
+    body = prompt.removesuffix(suffix)
+    result = "\n\n".join((body, *(block.strip() for block in blocks if block.strip())))
+    return result + suffix if body != prompt else result
 
 
 def _cluster(candidate: object | None, family: str | None) -> str:

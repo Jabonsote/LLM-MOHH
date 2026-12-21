@@ -31,7 +31,8 @@ def behavior_profile(
     rng = np.random.default_rng(0)
     digest = sha256(b"llamea-behavior-v1")
     novel_offspring = False
-    insensitive = {"A", "B"}
+    insensitive = {(i, label) for i in range(2) for label in ("A", "B")}
+    inherited = set()
     reversed_copy_count = 0
     identical_pair_count = 0
     pair_count = 0
@@ -53,7 +54,10 @@ def behavior_profile(
                 parent_values = (tuple(first.tolist()), tuple(second.tolist()))
                 pair_count += 1
                 child_tuples = []
-                for child in (child_a, child_b):
+                for i, child in enumerate((child_a, child_b)):
+                    for label, parent in (("A", first), ("B", second)):
+                        if np.any((first != second) & (child == parent)):
+                            inherited.add((i, label))
                     child_count += 1
                     child_tuple = tuple(child.tolist())
                     child_tuples.append(child_tuple)
@@ -69,24 +73,46 @@ def behavior_profile(
         raise ValueError("sandbox execution failed") from error
     finally:
         operator.close()
+    return digest.hexdigest(), _observation(
+        novel_offspring,
+        reversed_copy_count == child_count,
+        identical_pair_count == pair_count,
+        insensitive,
+        inherited,
+    )
+
+
+def _observation(
+    novel: bool,
+    reversed_only: bool,
+    identical: bool,
+    insensitive: set[tuple[int, str]],
+    inherited: set[tuple[int, str]],
+) -> str:
     observation = ""
-    if not novel_offspring:
-        observation = "Synthetic probes produced only parent copies."
-    elif child_count and reversed_copy_count == child_count:
+    if not novel:
+        return "Synthetic probes produced only parent copies."
+    if reversed_only:
         observation = "Synthetic probes produced only reversed parent copies."
-    elif pair_count and identical_pair_count == pair_count:
+    elif identical:
         observation = "Synthetic probes produced identical sibling children."
-    if insensitive:
-        observation += (
-            f" Changing parent {'/'.join(sorted(insensitive))} had no effect on probes."
-        )
-    return digest.hexdigest(), observation.strip()
+    for i in range(2):
+        for label in ("A", "B"):
+            if (i, label) in insensitive:
+                observation += (
+                    f" Changing parent {label} had no effect on child {i + 1}."
+                )
+            elif (i, label) not in inherited:
+                observation += (
+                    f" Child {i + 1} inherited no distinct {label} assignments."
+                )
+    return observation.strip()
 
 
 def _insensitive_parents(
     operator: SandboxedPermutationCrossover,
     pairs: tuple[tuple[Permutation, Permutation], ...],
-) -> list[str]:
+) -> list[tuple[int, str]]:
     # Replay the same seeds while varying each parent independently.
     baseline = operator.cross_batch(pairs, np.random.default_rng(42))
     insensitive = []
@@ -95,6 +121,10 @@ def _insensitive_parents(
             (np.roll(a, 3), b) if index == 0 else (a, np.roll(b, 3)) for a, b in pairs
         )
         changed = operator.cross_batch(variants, np.random.default_rng(42))
-        if np.array_equal(baseline, changed):
-            insensitive.append(label)
+        for child in range(2):
+            if all(
+                np.array_equal(a[child], b[child])
+                for a, b in zip(baseline, changed, strict=True)
+            ):
+                insensitive.append((child, label))
     return insensitive

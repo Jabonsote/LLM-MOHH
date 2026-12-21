@@ -17,6 +17,9 @@ class Trace(Sequence[T]):
             (len(self.blocks) - 1) * _BLOCK + len(self.blocks[-1]) if self.blocks else 0
         )
 
+    def tolist(self) -> list[T]:
+        return list(self)
+
     def __iter__(self) -> Iterator[T]:
         for block in self.blocks:
             yield from block

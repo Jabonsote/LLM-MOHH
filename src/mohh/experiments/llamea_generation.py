@@ -16,7 +16,7 @@ from mohh.search.llamea.evaluation import PermutationCohortEvaluator
 from mohh.search.llamea.feedback import FeedbackArtifact, build_feedback
 from mohh.search.llamea.generation_config import LlmGenerationConfig
 from mohh.search.llamea.prompt import render_with_feedback
-from mohh.search.llamea.prompt_templates import render_template
+from mohh.search.llamea.prompt_templates import render_template, resolve_template
 from mohh.search.llamea.provider import LlmProposalGenerator
 
 ProviderFactories = Mapping[str, ProviderFactory]
@@ -55,19 +55,20 @@ def build_configured_generator(
     parse: Callable[[str], PermutationSourceArtifact] = (
         PermutationSourceArtifact.create
     ),
-    describe: Callable[[object], str] | None = None,
+    describe: Callable[[object], str | tuple[str, str]] | None = None,
 ) -> LlmProposalGenerator:
     """Compose configured provider, prompt renderers, and source parser."""
+    template = resolve_template(config.search.prompt_template)
+
+    def render(candidate: object | None) -> str:
+        return template.render(candidate, None)
+
     return build_proposal_generator(
         generation_config or config.generation,
         providers,
-        lambda candidate: render_permutation_prompt(
-            candidate, config.search.prompt_template
-        ),
+        render,
         parse,
-        lambda candidate, feedback: render_ranking_feedback(
-            candidate, feedback, config.search.prompt_template
-        ),
+        lambda candidate, feedback: render_with_feedback(render, candidate, feedback),
         config.search.operator_memory,
         prior_sources=prior_sources,
         iterations=config.search.iterations,

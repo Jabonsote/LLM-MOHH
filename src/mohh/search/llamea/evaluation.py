@@ -613,6 +613,15 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         """Return immutable snapshots known for each evaluation instance."""
         return self._caches.initial_views()
 
+    def transition_snapshot(self) -> Mapping[str, object]:
+        return snapshot_cohort_state(
+            self._context,
+            self._ledger,
+            self._caches,
+            getattr(self._run_moea, "population_plan_id", None),
+            incremental=True,
+        )
+
     def snapshot_state(self) -> Mapping[str, object]:
         """Return archive fronts for checkpoint/replay without executable objects."""
         return snapshot_cohort_state(

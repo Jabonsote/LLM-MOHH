@@ -1,7 +1,8 @@
 """Versioned checkpoint codec for the LLaMEA cohort evaluator."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from mohh.evaluation import (
     EvaluationContext,
@@ -38,6 +39,25 @@ class RestoredEvaluationState:
     population_plan_id: str | None
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class FrontView(Mapping[str, tuple[tuple[float, ...], ...]]):
+    """Share the immutable ledger and materialize only requested front rows."""
+
+    fronts: Mapping[str, Any]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.fronts)
+
+    def __len__(self) -> int:
+        return len(self.fronts)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self.fronts
+
+    def __getitem__(self, key: str) -> tuple[tuple[float, ...], ...]:
+        return tuple(map(tuple, self.fronts[key].tolist()))
+
+
 def snapshot_evaluator_state(
     context: EvaluationContext,
     ledger: HistoricalRankingLedger,
@@ -47,12 +67,23 @@ def snapshot_evaluator_state(
     initial_populations: Mapping[str, InitialPopulationSnapshot],
     legacy_initial_population_evidence_unavailable: bool,
     population_plan_id: str | None,
+    *,
+    incremental: bool = False,
 ) -> dict[str, object]:
     return {
         "schema": _SCHEMA,
         "context": _context_payload(context),
         "archives": {
-            instance: archive.to_payload()
+            instance: (
+                {
+                    "context_id": archive.context_id,
+                    "fronts": FrontView(archive.fronts),
+                    "consolidated": archive.consolidated.tolist(),
+                    "nadir": archive.nadir.tolist(),
+                }
+                if incremental
+                else archive.to_payload()
+            )
             for instance, archive in ledger.archives.items()
         },
         "candidate_fingerprints": dict(fingerprints),

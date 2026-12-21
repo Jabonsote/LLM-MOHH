@@ -49,8 +49,21 @@ def _evaluator_patch(
     fields = {
         key: {"set": json_value(value)}
         for key, value in snapshot.items()
-        if key not in ("archives", "initial_populations")
+        if key
+        not in (
+            "archives",
+            "initial_populations",
+            "candidate_fingerprints",
+            "evaluations_by_candidate",
+        )
     }
+    for key in ("candidate_fingerprints", "evaluations_by_candidate"):
+        values: Any = snapshot[key]
+        fields[key] = (
+            {"update": {candidate: {"set": values[candidate]}}}
+            if candidate in values
+            else {"update": {}}
+        )
     fields["archives"] = {"update": updates}
     return {"update": fields}
 

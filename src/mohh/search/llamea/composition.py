@@ -23,7 +23,7 @@ def build_proposal_generator(
     memory_capacity: int = 0,
     prior_sources: tuple[object, ...] = (),
     iterations: int = 1,
-    describe: Callable[[object], str] | None = None,
+    describe: Callable[[object], str | tuple[str, str]] | None = None,
 ) -> LlmProposalGenerator:
     """Resolve one injected provider factory and build its configured adapter."""
     factory = providers.get(config.provider)

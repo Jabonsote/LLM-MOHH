@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 _CONTEXT_KEYS = frozenset(
@@ -37,7 +38,7 @@ def record_context(
 
 def read_contexts(value: object) -> tuple[ProposalStrategyContext, ...]:
     """Decode persisted proposal contexts and require a contiguous sequence."""
-    if not isinstance(value, (tuple, list)):
+    if not isinstance(value, (tuple, list, Trace)):
         raise ValueError("LLM generator proposal contexts must be a sequence")
     contexts = [_decode_context(item) for item in value]
     if any(item.iteration != index for index, item in enumerate(contexts)):

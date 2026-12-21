@@ -135,7 +135,9 @@ def create_proposal(
 
 def snapshot_generator(callback: Callable[..., object]) -> dict[str, object] | None:
     owner = _callback_owner(callback)
-    snapshot = getattr(owner, "snapshot_state", None)
+    snapshot = getattr(owner, "transition_snapshot", None) or getattr(
+        owner, "snapshot_state", None
+    )
     if not callable(snapshot):
         return None
     state = snapshot()

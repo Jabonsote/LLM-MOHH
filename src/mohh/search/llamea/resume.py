@@ -98,7 +98,9 @@ def evaluator_snapshot(
     evaluate: EvaluateCohort[Candidate],
 ) -> Mapping[str, object] | None:
     """Capture optional evaluator state for a generation boundary."""
-    snapshot = getattr(evaluate, "snapshot_state", None)
+    snapshot = getattr(evaluate, "transition_snapshot", None) or getattr(
+        evaluate, "snapshot_state", None
+    )
     if not callable(snapshot):
         return None
     value = snapshot()

@@ -10,6 +10,7 @@ from mohh.search.llamea.contracts import (
     validated_score,
 )
 from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.proposal_notes import mechanism
 from mohh.search.llamea.state import LLaMEASearchState
@@ -39,7 +40,7 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
         proposal_id = f"llamea:proposal:{index + 1}"
         outcome = "accepted" if accepted else "rejected"
         strategy = "unknown"
-        if isinstance(contexts, (tuple, list)) and index < len(contexts):
+        if isinstance(contexts, (tuple, list, Trace)) and index < len(contexts):
             context = contexts[index]
             if isinstance(context, Mapping):
                 strategy = str(context.get("strategy", "unknown"))
@@ -48,19 +49,19 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
         if index < end - 1 and len(values) == 2 and proposal_id in values:
             incumbent = next(v for k, v in values.items() if k != proposal_id)
             entry += f"; delta={values[proposal_id] - incumbent:+.6g}"
-        if isinstance(notes, (tuple, list)) and index < len(notes):
+        if isinstance(notes, (tuple, list, Trace)) and index < len(notes):
             note = notes[index]
             if isinstance(note, Mapping):
                 description = mechanism(note)
                 modification = str(note.get("modification", ""))
                 behavior = str(note.get("behavior", ""))
                 if description:
-                    entry += f"; mechanism={description}"
+                    entry += f"; mechanism={description[:120]}"
                 if modification:
-                    entry += f"; modification={modification}"
+                    entry += f"; modification={modification[:160]}"
                 if behavior:
-                    entry += f"; behavior={behavior}"
-        entries.append(entry[:512])
+                    entry += f"; behavior={behavior[:120]}"
+        entries.append(entry)
     history = tuple(entries)
     last_error = None
     if (

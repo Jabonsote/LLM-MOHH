@@ -9,6 +9,10 @@ from pathlib import Path
 
 from mohh.infrastructure.llm_contract_validation import ParameterValue
 from mohh.search.llamea.feedback import FeedbackArtifact
+from mohh.search.llamea.prompt_templates import append_blocks
+
+_OVERHEAD = 256
+_MIN_COMPLETION = 512
 
 
 @lru_cache(maxsize=1)
@@ -50,27 +54,35 @@ def bounded_prompt(
         return render(feedback)
     requested = dict(parameters).get("max_tokens", 1024)
     reserve = min(requested if isinstance(requested, int) else 1024, window // 2)
-    budget = window - reserve - 256
+    budget = window - reserve - _OVERHEAD
     full = render(feedback)
     if token_count(full) <= budget:
         return full
-    # Search a prefix of the priority order (newest history, then older designs).
-    low, high = 0, len(feedback.history) + len(feedback.mechanisms)
-    prompt = render(replace(feedback, history=(), mechanisms=()))
-    while low + 1 < high:
-        count = (low + high) // 2
-        older = max(0, count - len(feedback.history))
+    required = render(replace(feedback, history=(), mechanisms=()))
+    remaining = budget - token_count(required)
+    history: list[str] = []
+    designs: list[str] = []
+    # Reserve separators and headings, then verify the composed token count.
+    for entries, selected in (
+        (feedback.history, history),
+        (feedback.mechanisms, designs),
+    ):
+        for entry in reversed(entries):
+            cost = token_count(entry) + (32 if not selected else 3)
+            if cost <= remaining:
+                remaining -= cost
+                selected.append(entry)
+    while history or designs:
         trial = replace(
             feedback,
-            history=feedback.history[-count:],
-            mechanisms=feedback.mechanisms[-older:] if older else (),
+            history=tuple(reversed(history)),
+            mechanisms=tuple(reversed(designs)),
         )
         candidate = render(trial)
         if token_count(candidate) <= budget:
-            low, prompt = count, candidate
-        else:
-            high = count
-    return prompt
+            return candidate
+        (designs or history).pop()
+    return required
 
 
 def fit_generation_parameters(
@@ -82,8 +94,8 @@ def fit_generation_parameters(
     settings = dict(parameters)
     if context_window is None:
         return tuple(sorted(settings.items()))
-    available = context_window - token_count(prompt) - 256
-    if available < 512:
+    available = context_window - token_count(prompt) - _OVERHEAD
+    if available < _MIN_COMPLETION:
         raise ValueError("prompt exceeds the configured LLM context window")
     output_tokens = settings.get("max_tokens")
     if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
@@ -104,7 +116,7 @@ def render_with_feedback(
     if feedback.last_error:
         sections.append(f"Last error: {feedback.last_error}")
     if feedback.policy == "disabled":
-        return "\n\n".join(sections)
+        return append_blocks(*sections)
     if (
         len(feedback.values) == 2
         and feedback.incumbent_id is not None
@@ -138,15 +150,33 @@ def render_with_feedback(
             + decision
         )
 
-    return "\n\n".join(sections)
+    return append_blocks(*sections)
 
 
 def append_repair_context(prompt: str, feedback: FeedbackArtifact) -> str:
     if feedback.repair_stage is None:
         return prompt
     cause = feedback.repair_cause_type
-    return (
-        f"{prompt}\n\nThe previous proposal failed {feedback.repair_stage} "
+    return append_blocks(
+        prompt,
+        f"The previous proposal failed {feedback.repair_stage} "
         f"({cause}). Repair it using the same output format. "
-        "Use the diagnostic only to repair the code; do not include it in the output."
+        "Use the diagnostic only to repair the code; do not include it in the output.",
     )
+
+
+def fit_repair(prompt: str, data: str, window: int | None) -> str:
+    """Budget the actual formatted request, reserving room for generation."""
+    full = append_blocks(prompt, data)
+    if window is None or token_count(full) <= window - _OVERHEAD - _MIN_COMPLETION:
+        return full
+    low, high = 0, len(data)
+    best = prompt
+    while low + 1 < high:
+        mid = (low + high) // 2
+        trial = append_blocks(prompt, data[:mid] + "\n[truncated]")
+        if token_count(trial) <= window - _OVERHEAD - _MIN_COMPLETION:
+            low, best = mid, trial
+        else:
+            high = mid
+    return best

@@ -70,6 +70,8 @@ def snapshot_cohort_state(
     ledger: HistoricalRankingLedger,
     caches: CohortCaches,
     population_plan_id: str | None,
+    *,
+    incremental: bool = False,
 ) -> Mapping[str, object]:
     """Serialize archive fronts for checkpoint/replay without executable objects."""
     return snapshot_evaluator_state(
@@ -81,4 +83,5 @@ def snapshot_cohort_state(
         caches.initial_populations,
         caches.legacy_evidence_unavailable,
         population_plan_id,
+        incremental=incremental,
     )

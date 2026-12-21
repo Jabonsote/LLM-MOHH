@@ -26,6 +26,7 @@ from mohh.search.llamea.generation import (
     create_feedback,
     validate_feedback_snapshot,
 )
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.loop_helpers import (
     _accept_or_reject,
     _restore_repair_context,
@@ -104,7 +105,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         artifact = _with_prompt_history(artifact, state, config)
         if config.operator_memory:
             notes = (state.generation_state or {}).get("proposal_notes", ())
-            if isinstance(notes, (list, tuple)):
+            if isinstance(notes, (list, tuple, Trace)):
                 memory.advance(
                     notes, state.accepted, max(0, iteration - config.prompt_history)
                 )
@@ -123,7 +124,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 fingerprint,
                 tuple(targeted_families) if config.family_targeting else (),
                 config.exploration_decay,
-                stop_at,
+                config.iterations,
                 config.prior_every,
                 prior_candidates,
                 config.operator_policy,

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Generic, TypeVar
 
+from mohh.search.llamea.evaluation_state import FrontView
 from mohh.search.llamea.failure import (
     ProposalGenerationFailure as ProposalGenerationFailure,
 )
@@ -91,6 +92,8 @@ class LLaMEASearchState(Generic[Candidate]):
 
 
 def _freeze(value: object) -> object:
+    if isinstance(value, FrontView):
+        return value
     if isinstance(value, Mapping):
         return MappingProxyType({key: _freeze(item) for key, item in value.items()})
     if isinstance(value, (list, tuple)):

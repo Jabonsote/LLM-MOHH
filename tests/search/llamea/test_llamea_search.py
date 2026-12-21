@@ -713,6 +713,21 @@ def test_llamea_checkpoint_resume_matches_continuous_cohort_search(tmp_path):
     assert resumed.budget_complete
     assert partial_evaluator.objective_evaluations == 2
     assert resumed_evaluator.objective_evaluations == 3
+
+    from mohh.infrastructure.checkpoints.llamea_codec_encode import encode_state_payload
+    from mohh.infrastructure.checkpoints.llamea_delta import (
+        CheckpointSeries,
+        read_series,
+    )
+
+    series = CheckpointSeries()
+    for index, state in enumerate((partial.checkpoint_state, resumed.checkpoint_state)):
+        path = tmp_path / f"checkpoint-{index:06d}.json"
+        path.write_bytes(series.boundary({}, state, str, final=False))
+        assert read_series(path)["state"] == encode_state_payload(state, str)
+    assert read_series(path)["state"]["evaluator_state"] == json.loads(
+        json.dumps(resumed_evaluator.snapshot_state())
+    )
     assert continuous_evaluator.objective_evaluations == 3
 
     with pytest.raises(ValueError, match="identity does not match"):
@@ -783,7 +798,7 @@ def test_llamea_resume_restores_callable_object_state():
 
 
 def test_llamea_strategy_seed_and_trace_resume_deterministically(tmp_path):
-    config = LLaMEAConfig(iterations=3)
+    config = LLaMEAConfig(iterations=50, exploration_decay=1.0)
 
     def run(seed, *, limit=None, resume_state=None):
         contexts = []
@@ -806,7 +821,8 @@ def test_llamea_strategy_seed_and_trace_resume_deterministically(tmp_path):
         return result, contexts
 
     continuous, expected_contexts = run(31)
-    partial, _ = run(31, limit=1)
+    partial, initial_contexts = run(31, limit=25)
+    assert initial_contexts == expected_contexts[:25]
     assert partial.checkpoint_state is not None
     assert partial.checkpoint_state.proposal_strategy_seed == 31
     identity = CheckpointIdentity("strategy-resume", "llamea-protocol-1")
@@ -825,11 +841,11 @@ def test_llamea_strategy_seed_and_trace_resume_deterministically(tmp_path):
 
     resumed, resumed_contexts = run(
         31,
-        limit=2,
+        limit=25,
         resume_state=restored_state,
     )
     assert resumed == continuous
-    assert resumed_contexts == expected_contexts[1:]
+    assert resumed_contexts == expected_contexts[25:]
     with pytest.raises(ValueError, match="strategy seed does not match"):
         run(32, resume_state=restored_state, limit=2)
 

@@ -7,6 +7,7 @@ from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.individuals import individual_records, records_payload
 from mohh.search.llamea.models import LLaMEAResult
 
@@ -19,7 +20,7 @@ def persist_result(
     state = result.checkpoint_state
     generation = state.generation_state if state else None
     notes = (generation or {}).get("proposal_notes", ())
-    if not isinstance(notes, (tuple, list)):
+    if not isinstance(notes, (tuple, list, Trace)):
         raise ValueError("invalid proposal notes")
     _persist_individuals(run, result)
     selection = _historical_selection_payload(result)
@@ -201,7 +202,7 @@ def _proposal_contexts(
     if state is None:
         return []
     contexts = state.get("proposal_contexts", ())
-    if not isinstance(contexts, (tuple, list)):
+    if not isinstance(contexts, (tuple, list, Trace)):
         raise ValueError("LLaMEA proposal context trace must be a sequence")
     expected = {
         "iteration",

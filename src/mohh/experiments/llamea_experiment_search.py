@@ -128,10 +128,10 @@ def run_search(
             )
         return candidate
 
-    def describe(candidate: object) -> str:
+    def describe(candidate: object) -> str | tuple[str, str]:
         if not isinstance(candidate, PermutationSourceArtifact):
             return ""
-        return latest_behavior_note
+        return latest_behavior_note, fingerprints[candidate.artifact_sha256]
 
     generation = replace(config.generation, ledger_path=str(ledger_path))
     generator = build_configured_generator(
