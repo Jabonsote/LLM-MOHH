@@ -15,7 +15,7 @@ _OVERHEAD = 256
 _MIN_COMPLETION = 512
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=4)
 def _counter(path: str) -> Callable[[str], int]:
     if path and Path(path).is_file():
         try:
@@ -34,7 +34,7 @@ def _counter(path: str) -> Callable[[str], int]:
     return lambda text: ceil(len(text.encode()) / 3)
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=4096)
 def _count(path: str, text: str) -> int:
     return _counter(path)(text)
 
@@ -137,12 +137,20 @@ def render_with_feedback(
         accepted = (
             "unknown" if feedback.accepted is None else str(feedback.accepted).lower()
         )
+        decision = (
+            "The previous proposal is now the incumbent."
+            if feedback.accepted is True
+            else "The incumbent remains unchanged."
+            if feedback.accepted is False
+            else "The acceptance decision is unavailable."
+        )
         sections.append(
             "Ranking feedback (lower is better): scope=previous_evaluated_cohort_only "
             f"incumbent_mean_rank={float(incumbent_mean):.6g} "
             f"proposal_mean_rank={float(proposal_mean):.6g} "
             f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
             "Delta = proposal minus incumbent. Ranks are local to each comparison. "
+            f"Decision: {decision}"
         )
 
     return append_blocks(*sections)
