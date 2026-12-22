@@ -197,8 +197,9 @@ def position_based_pair(
     n = len(first)
     targets_first = np.empty(n, dtype=np.int64)
     targets_second = np.empty(n, dtype=np.int64)
-    targets_first[first] = np.arange(n)
-    targets_second[second] = np.arange(n)
+    positions = np.arange(n)
+    targets_first[first] = positions
+    targets_second[second] = positions
     order = rng.permutation(n)  # type: ignore[attr-defined]
     for element in rng.choice(n, size=int(rng.integers(0, n + 1)), replace=False):  # type: ignore[attr-defined]
         element = int(element)
