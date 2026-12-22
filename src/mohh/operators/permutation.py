@@ -1,5 +1,6 @@
 """Pure permutation crossover functions and their explicit registry."""
 
+from functools import lru_cache
 from typing import Callable
 
 import numpy as np
@@ -325,10 +326,14 @@ def _validate_parents(first: Permutation, second: Permutation) -> None:
         or not len(first)
     ):
         raise ValueError("parents must be nonempty one-dimensional permutations")
-    expected = np.arange(len(first), dtype=np.int64)
+    expected = _expected_domain(len(first))
     if not np.array_equal(np.sort(first), expected) or not np.array_equal(
         np.sort(second), expected
     ):
         raise ValueError("parents must be permutations of consecutive integers")
 
 
+@lru_cache(maxsize=32)
+def _expected_domain(size: int) -> NDArray[np.int64]:
+    """Reuse dense permutation domains across repeated operator calls."""
+    return np.arange(size, dtype=np.int64)
