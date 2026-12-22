@@ -13,7 +13,7 @@ from mohh.search.llamea.errors import InvalidProposalError
 from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
 from mohh.search.llamea.generation import create_proposal
 from mohh.search.llamea.models import LLaMEAConfig
-from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
 from mohh.search.llamea.strategy import ProposalStrategyContext
 from mohh.search.llamea.transitions import record_generation_failure
 
@@ -24,11 +24,22 @@ def ensure_retry_budget(
     state: LLaMEASearchState[Candidate], iteration: int, config: LLaMEAConfig
 ) -> None:
     """Stop before an iteration whose failures cannot be retried."""
-    failures = state.current_failures(iteration)
+    failures = _proposal_generation_failures(state, iteration)
     if any(failure.retryable is False for failure in failures):
         raise RuntimeError("proposal generation failure is not retryable")
     if len(failures) > config.generation_retries:
         raise RuntimeError("proposal generation retry budget is exhausted")
+
+
+def _proposal_generation_failures(
+    state: LLaMEASearchState[Candidate], iteration: int
+) -> tuple[ProposalGenerationFailure, ...]:
+    """Keep operator execution repairs separate from malformed LLM responses."""
+    return tuple(
+        failure
+        for failure in state.current_failures(iteration)
+        if failure.cause_type not in {"SandboxedOperatorError", "SandboxUnavailable"}
+    )
 
 
 def generate_proposal_with_retries(
@@ -44,7 +55,7 @@ def generate_proposal_with_retries(
     observer: CheckpointObserver[Candidate] | None,
 ) -> tuple[LLaMEASearchState[Candidate], Candidate, FeedbackArtifact]:
     """Generate one proposal, repairing feedback after each invalid attempt."""
-    failures = len(state.current_failures(iteration))
+    failures = len(_proposal_generation_failures(state, iteration))
     while True:
         try:
             proposal = create_proposal(

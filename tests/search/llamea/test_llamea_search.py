@@ -17,7 +17,7 @@ from mohh.evaluation import (
     InitialPopulationPlan,
 )
 from mohh.experiments import build_configured_moea_runner
-from mohh.infrastructure import validate_source
+from mohh.infrastructure import SandboxUnavailable, validate_source
 from mohh.infrastructure.checkpoints import (
     CheckpointIdentity,
     load_llamea_checkpoint,
@@ -1437,6 +1437,34 @@ def test_unbounded_evaluation_retry_keeps_one_proposal_until_infrastructure_reco
     assert generated == [3.0]
     assert evaluator.calls == 3
     assert [retry[1] for retry in evaluator.retries] == [1, 2]
+
+
+def test_operator_repairs_do_not_consume_invalid_response_retry_budget():
+    class RecoveringOperator:
+        def __init__(self):
+            self.calls = 0
+
+        def __call__(self, cohort):
+            if len(cohort) == 1:
+                return (4.0,)
+            self.calls += 1
+            if self.calls < 4:
+                raise SandboxUnavailable("operator runtime failure", retryable=False)
+            return (4.0, 3.0)
+
+    evaluator = RecoveringOperator()
+    generated = []
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=lambda *_: generated.append(3.0) or 3.0,
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert generated == [3.0, 3.0, 3.0, 3.0]
+    assert evaluator.calls == 4
 
 
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):
