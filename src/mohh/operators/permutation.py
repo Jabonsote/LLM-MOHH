@@ -183,15 +183,15 @@ def uniform_order_based_pair(
     mask = rng.random(n) < probability  # type: ignore[attr-defined]
     first_child, second_child = first.copy(), second.copy()
     if not mask.all():
-        kept_first = set(int(value) for value in first[mask])
-        kept_second = set(int(value) for value in second[mask])
-        order_first = [int(v) for v in first if int(v) not in kept_second]
-        order_second = [int(v) for v in second if int(v) not in kept_first]
+        kept_first = np.zeros(n, dtype=bool)
+        kept_second = np.zeros(n, dtype=bool)
+        kept_first[first[mask]] = True
+        kept_second[second[mask]] = True
+        order_first = first[~kept_second[first]]
+        order_second = second[~kept_first[second]]
         first_slots = np.flatnonzero(~mask)
-        for slot, value in zip(first_slots, order_second, strict=True):
-            first_child[slot] = value
-        for slot, value in zip(first_slots, order_first, strict=True):
-            second_child[slot] = value
+        first_child[first_slots] = order_second
+        second_child[first_slots] = order_first
     return first_child, second_child
 
 
