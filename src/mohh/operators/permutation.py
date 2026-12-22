@@ -41,6 +41,12 @@ def pmx_child(
     first: Permutation, second: Permutation, left: int, right: int
 ) -> Permutation:
     _validate_parents(first, second)
+    return _pmx_child_unchecked(first, second, left, right)
+
+
+def _pmx_child_unchecked(
+    first: Permutation, second: Permutation, left: int, right: int
+) -> Permutation:
     if not 0 <= left <= right <= len(first):
         raise ValueError("PMX cut points must define a valid interval")
     child = np.full(len(first), -1, dtype=np.int64)
@@ -313,7 +319,9 @@ def pmx_pair(
     _validate_parents(first, second)
     points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
     left, right = int(points[0]), int(points[1])
-    return pmx_child(second, first, left, right), pmx_child(first, second, left, right)
+    return _pmx_child_unchecked(second, first, left, right), _pmx_child_unchecked(
+        first, second, left, right
+    )
 
 
 def _validate_parents(first: Permutation, second: Permutation) -> None:
