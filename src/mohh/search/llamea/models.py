@@ -28,6 +28,8 @@ class LLaMEAConfig:
     operator_ucb: bool = False
     reference_in_ranking: bool = False
     prompt_template: str = "cluster"
+    variation_prompts: str = "baseline"
+    prompt_rank_spread: bool = False
     operator_policy: str = "cluster"
     prompt_history: int = 0
     summary_every: int = 0
@@ -54,6 +56,8 @@ class LLaMEAConfig:
             raise ValueError("diversity must be a boolean")
         if type(self.family_targeting) is not bool:
             raise ValueError("family targeting must be a boolean")
+        if type(self.prompt_rank_spread) is not bool:
+            raise ValueError("prompt rank spread must be a boolean")
         _validate_options(self)
 
 
@@ -91,6 +95,8 @@ def _validate_options(config: LLaMEAConfig) -> None:
         or not config.operator_policy.strip()
     ):
         raise ValueError("operator_policy must be a nonempty string")
+    if config.variation_prompts not in ("baseline", "simplify_perturb"):
+        raise ValueError("variation_prompts must be baseline or simplify_perturb")
 
 
 @dataclass(frozen=True)

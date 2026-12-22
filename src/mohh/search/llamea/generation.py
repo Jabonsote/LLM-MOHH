@@ -68,6 +68,39 @@ def attach_comparison_context(
     )
 
 
+def anonymous_rank_spread(
+    feedback: FeedbackArtifact, snapshot: RankingSnapshot | None
+) -> FeedbackArtifact:
+    """Add only fixed quantiles of paired rank deltas, without instance keys."""
+    if (
+        feedback.policy != "ranking"
+        or snapshot is None
+        or feedback.incumbent_id is None
+        or feedback.proposal_id is None
+    ):
+        return feedback
+    deltas = sorted(
+        values[feedback.proposal_id] - values[feedback.incumbent_id]
+        for values in snapshot.instance_ranks.values()
+        if feedback.incumbent_id in values and feedback.proposal_id in values
+    )
+    if len(deltas) < 2:
+        return feedback
+
+    def quantile(fraction: float) -> float:
+        position = fraction * (len(deltas) - 1)
+        lower = int(position)
+        upper = min(lower + 1, len(deltas) - 1)
+        return deltas[lower] + (position - lower) * (deltas[upper] - deltas[lower])
+
+    summary = (
+        "Anonymous paired rank-delta spread (proposal minus incumbent; lower is "
+        f"better): q25={quantile(0.25):+.3g}, median={quantile(0.5):+.3g}, "
+        f"q75={quantile(0.75):+.3g}."
+    )
+    return replace(feedback, history=(*feedback.history, summary))
+
+
 def validate_feedback_snapshot(  # noqa: C901 - validates one complete snapshot
     feedback: FeedbackArtifact,
     snapshot: RankingSnapshot | None,

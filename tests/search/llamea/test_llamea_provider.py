@@ -255,6 +255,28 @@ def test_contextual_generator_hides_parent_for_create_and_checkpoints_strategy_t
     )
 
 
+def test_optional_simplify_perturb_prompt_only_changes_create_and_refine_tasks():
+    provider = MockProvider(LlmResponse("proposal", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        render=lambda candidate: f"SOURCE: {candidate}" if candidate else "CONTRACT",
+        parse=str,
+        variation_prompts="simplify_perturb",
+    )
+    create = ProposalStrategyContext(0, "create", None, None, "inc", "inc-sha")
+    refine = ProposalStrategyContext(1, "refine", "inc", "inc-sha", "inc", "inc-sha")
+    feedback = FeedbackArtifact("disabled", None, {})
+
+    generator.generate_with_context("incumbent-code", 0, feedback, create)
+    generator.generate_with_context("incumbent-code", 1, feedback, refine)
+
+    assert "RANDOM STRUCTURAL PERTURBATION" in provider.request_records[0].prompt
+    assert "SIMPLIFY INCUMBENT" in provider.request_records[1].prompt
+    assert "incumbent-code" not in provider.request_records[0].prompt
+    assert "incumbent-code" in provider.request_records[1].prompt
+
+
 def test_parser_failure_retains_safe_request_identity_without_candidate_score():
     provider = MockProvider(LlmResponse("not-an-integer", "mock"))
     generator = LlmProposalGenerator(

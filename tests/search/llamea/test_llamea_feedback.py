@@ -6,6 +6,7 @@ from mohh.ranking import rank_cohort
 from mohh.search.llamea import build_feedback
 from mohh.search.llamea.feedback import FeedbackArtifact, add_repair_context
 from mohh.search.llamea.generation import (
+    anonymous_rank_spread,
     attach_comparison_context,
     validate_feedback_snapshot,
 )
@@ -76,6 +77,31 @@ def test_feedback_roles_remain_evaluated_roles_after_acceptance():
             snapshot,
             "a",
         )
+
+
+def test_anonymous_rank_spread_exposes_quantiles_without_instance_identity():
+    from dataclasses import replace
+
+    snapshot = replace(
+        rank_cohort({"inc": [[1.0, 3.0]], "prop": [[2.0, 2.0]]}),
+        instance_ranks={
+            "private-a": {"inc": 1.0, "prop": 2.0},
+            "private-b": {"inc": 2.0, "prop": 1.0},
+            "private-c": {"inc": 1.0, "prop": 1.0},
+            "private-d": {"inc": 2.0, "prop": 2.0},
+        },
+    )
+    feedback = attach_comparison_context(
+        build_feedback("ranking", snapshot), "inc", snapshot, False
+    )
+
+    result = anonymous_rank_spread(feedback, snapshot)
+
+    assert len(result.history) == 1
+    assert "q25=-0.25, median=+0, q75=+0.25" in result.history[0]
+    assert all(key not in result.history[0] for key in snapshot.instance_ranks)
+    assert "instance" not in result.history[0].lower()
+    assert "count" not in result.history[0].lower()
 
 
 def test_feedback_artifact_freezes_direct_inputs_and_validates_context():

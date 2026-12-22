@@ -328,10 +328,18 @@ published operators.
 Prompts come from a named catalog (`search/llamea/prompt_templates.py`). The
 default is `cluster`, with mQAP mathematics, the
 `crossover(parent_a, parent_b, random_seed)` contract, structural cues and
-the `# Name / # Mechanism / # Complexity / # Code` output format. The
+the `# Name / # Mechanism / # Modification / # Complexity / # Code` output format. The
 previous short CX prompt remains available as `compact`, and `skeleton` fixes
 only the interface. Select one with `search.prompt_template`; extra templates
 register through `MOHH_PROMPT_MODULES`, the same way MOEAs extend their registry.
+
+Two prompt-only ablations are available and default off: set
+`search.variation_prompts` to `simplify_perturb` to use an exploratory structural
+perturbation prompt for CREATE and a simplification prompt for REFINE; set
+`search.prompt_rank_spread` to `true` to append the anonymous Q25/median/Q75 of
+paired per-instance rank deltas. The latter includes no instance identities or
+observation counts. These settings change model context and should be recorded
+as separate prompt conditions; ranking and acceptance remain unchanged.
 
 Optional mechanisms are grouped into named profiles
 (`search/llamea/mechanisms.py`): `cluster` (mechanism memory of 12, periodic

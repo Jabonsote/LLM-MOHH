@@ -47,6 +47,7 @@ def strategy_prompt(
     context: ProposalStrategyContext,
     memory_capacity: int = 0,
     second_source: str | None = None,
+    variation_prompts: str = "baseline",
 ) -> str:
     """Render a strategy-labelled prompt while validating context iteration."""
     from mohh.search.llamea.mechanism_memory import memory_note
@@ -68,45 +69,9 @@ def strategy_prompt(
         if feedback.policy == "disabled"
         else render_feedback(source, feedback)
     )
-    strategy = context.strategy.upper()
-    if strategy == "COMBINE":
-        if not second_source:
-            raise ValueError("combination requires incumbent code")
-        instruction = (
-            "DESIGN TASK — COMBINE\n"
-            "SOURCE A is the incumbent. SOURCE B is an unranked classical reference. "
-            "Integrate complementary decisions into one construction. Explain in "
-            "Modification what each contributes and where they interact. Avoid "
-            "random switching or executing both independently.\n\n"
-            f"SOURCE A — INCUMBENT:\n{second_source}\n\n"
-            f"SOURCE B — CLASSICAL REFERENCE:\n{getattr(incumbent, 'source', '')}"
-        )
-    elif strategy == "CREATE":
-        instruction = (
-            "DESIGN TASK — CREATE\n"
-            "Explore a structural principle different from recent attempts. "
-            "Introduce a new representation, assignment selection, completion rule "
-            "or other substantive innovation. Explain how both parents contribute. "
-            "Name the innovation in Modification."
-        )
-    elif context.prior_source is not None:
-        strategy = "REFINE_PRIOR"
-        instruction = (
-            "DESIGN TASK — REFINE A REFERENCE OPERATOR\n"
-            "The supplied source is a classical reference "
-            "operator. It has no "
-            "ranking result in the current comparison. Develop a "
-            "meaningful variant "
-            "of its inheritance or completion rule and state which "
-            "decision replaces the original."
-        )
-    else:
-        instruction = (
-            "DESIGN TASK — REFINE\n"
-            "Improve the incumbent by replacing one decision that may limit "
-            "recombination. Preserve its central mechanism and unrelated choices. "
-            "In Modification, specify the original decision and its replacement."
-        )
+    strategy, instruction = _strategy_instruction(
+        context, feedback, variation_prompts, second_source, incumbent
+    )
     if strategy == "REFINE" and feedback.accepted is False:
         instruction += " The last rejection concerns a separate proposal."
     prefix = f"{instruction}\n"
@@ -128,3 +93,69 @@ def strategy_prompt(
         ),
         feedback,
     )
+
+
+def _strategy_instruction(
+    context: ProposalStrategyContext,
+    feedback: FeedbackArtifact,
+    variation_prompts: str,
+    second_source: str | None,
+    incumbent: object,
+) -> tuple[str, str]:
+    strategy = context.strategy.upper()
+    if strategy == "COMBINE":
+        if not second_source:
+            raise ValueError("combination requires incumbent code")
+        instruction = (
+            "DESIGN TASK — COMBINE\n"
+            "SOURCE A is the incumbent. SOURCE B is an unranked classical reference. "
+            "Integrate complementary decisions into one construction. Explain in "
+            "Modification what each contributes and where they interact. Avoid "
+            "random switching or executing both independently.\n\n"
+            f"SOURCE A — INCUMBENT:\n{second_source}\n\n"
+            f"SOURCE B — CLASSICAL REFERENCE:\n{getattr(incumbent, 'source', '')}"
+        )
+    elif strategy == "CREATE":
+        instruction = (
+            "DESIGN TASK — CREATE\n"
+            "Explore a structural principle different from recent attempts. "
+            "Introduce a new representation, assignment selection, completion rule "
+            "or other substantive innovation. Explain how both parents contribute. "
+            "Name the innovation in Modification."
+        )
+        if variation_prompts == "simplify_perturb":
+            instruction = (
+                "DESIGN TASK — RANDOM STRUCTURAL PERTURBATION\n"
+                "Explore a substantially different inheritance or completion "
+                "decision. Treat this as a conceptual perturbation of crossover "
+                "design, not a cosmetic code edit. Preserve valid permutation "
+                "offspring and explain the changed structural rule in Modification."
+            )
+    elif context.prior_source is not None:
+        strategy = "REFINE_PRIOR"
+        instruction = (
+            "DESIGN TASK — REFINE A REFERENCE OPERATOR\n"
+            "The supplied source is a classical reference "
+            "operator. It has no "
+            "ranking result in the current comparison. Develop a "
+            "meaningful variant "
+            "of its inheritance or completion rule and state which "
+            "decision replaces the original."
+        )
+    else:
+        instruction = (
+            "DESIGN TASK — REFINE\n"
+            "Improve the incumbent by replacing one decision that may limit "
+            "recombination. Preserve its central mechanism and unrelated choices. "
+            "In Modification, specify the original decision and its replacement."
+        )
+        if variation_prompts == "simplify_perturb":
+            instruction = (
+                "DESIGN TASK — SIMPLIFY INCUMBENT\n"
+                "Simplify the incumbent's recombination procedure while preserving "
+                "its central inheritance mechanism. Remove unnecessary passes, "
+                "state or branching when possible, and make one meaningful design "
+                "improvement. Do not make a cosmetic rewrite. State the change "
+                "briefly in Modification."
+            )
+    return strategy, instruction

@@ -73,6 +73,7 @@ def build_configured_generator(
         prior_sources=prior_sources,
         iterations=config.search.iterations,
         describe=describe,
+        variation_prompts=config.search.variation_prompts,
     )
 
 

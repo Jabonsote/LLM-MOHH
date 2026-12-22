@@ -51,6 +51,22 @@ def test_llamea_configuration_round_trips_effective_settings():
     assert LLaMEAExperimentConfig.from_mapping(config.to_mapping()) == config
 
 
+def test_prompt_ablation_options_round_trip_without_changing_defaults():
+    baseline = LLaMEAExperimentConfig.from_mapping(_config())
+    assert baseline.search.variation_prompts == "baseline"
+    assert baseline.search.prompt_rank_spread is False
+
+    values = _config()
+    values["search"].update(
+        variation_prompts="simplify_perturb", prompt_rank_spread=True
+    )
+    configured = LLaMEAExperimentConfig.from_mapping(values)
+
+    assert configured.search.variation_prompts == "simplify_perturb"
+    assert configured.search.prompt_rank_spread is True
+    assert LLaMEAExperimentConfig.from_mapping(configured.to_mapping()) == configured
+
+
 def test_llamea_configuration_reads_initial_source_inside_config_root(tmp_path):
     config = LLaMEAExperimentConfig.from_mapping(_config())
     source = tmp_path / "initial" / "cx.py"

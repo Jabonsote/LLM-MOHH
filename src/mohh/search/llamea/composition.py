@@ -24,6 +24,7 @@ def build_proposal_generator(
     prior_sources: tuple[object, ...] = (),
     iterations: int = 1,
     describe: Callable[[object], str | tuple[str, str]] | None = None,
+    variation_prompts: str = "baseline",
 ) -> LlmProposalGenerator:
     """Resolve one injected provider factory and build its configured adapter."""
     factory = providers.get(config.provider)
@@ -52,4 +53,5 @@ def build_proposal_generator(
         context_window=config.context_window,
         iterations=iterations,
         describe=describe,
+        variation_prompts=variation_prompts,
     )

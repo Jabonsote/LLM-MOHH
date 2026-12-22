@@ -24,6 +24,7 @@ from mohh.search.llamea.contracts import (
 from mohh.search.llamea.diversity import record_operator_family
 from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.generation import (
+    anonymous_rank_spread,
     attach_comparison_context,
     create_feedback,
     validate_feedback_snapshot,
@@ -104,6 +105,10 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         )
         artifact = _restore_repair_context(artifact, state, iteration)
         artifact = _with_prompt_history(artifact, state, config)
+        if config.prompt_rank_spread:
+            artifact = anonymous_rank_spread(
+                artifact, getattr(evaluate, "ranking_snapshot", None)
+            )
         if config.operator_memory:
             notes = (state.generation_state or {}).get("proposal_notes", ())
             if isinstance(notes, (list, tuple, Trace)):

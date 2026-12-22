@@ -30,6 +30,8 @@ OPTIONAL_SEARCH_KEYS = {
     "operator_ucb",
     "reference_in_ranking",
     "prompt_template",
+    "variation_prompts",
+    "prompt_rank_spread",
     "operator_policy",
     "prompt_history",
     "summary_every",

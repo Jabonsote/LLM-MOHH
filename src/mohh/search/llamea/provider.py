@@ -44,6 +44,7 @@ class LlmProposalGenerator:
         context_window: int | None = None,
         iterations: int = 1,
         describe: Callable[[object], str | tuple[str, str]] | None = None,
+        variation_prompts: str = "baseline",
     ) -> None:
         if type(memory_capacity) is not int or memory_capacity < 0:
             raise ValueError("memory capacity must be a non-negative integer")
@@ -65,6 +66,9 @@ class LlmProposalGenerator:
         self._render = render
         self._parse = parse
         self._describe = describe
+        if variation_prompts not in ("baseline", "simplify_perturb"):
+            raise ValueError("variation_prompts must be baseline or simplify_perturb")
+        self._variation_prompts = variation_prompts
         self._render_feedback = render_feedback or self._render_with_feedback
         self._validate = validate
         self._ordinal = 0
@@ -142,6 +146,7 @@ class LlmProposalGenerator:
                 context,
                 self._memory_capacity,
                 getattr(incumbent, "source", None),
+                self._variation_prompts,
             ),
             feedback,
             self._context_window,
