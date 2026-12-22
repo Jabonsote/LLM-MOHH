@@ -128,11 +128,13 @@ def _cycle_child_at(first: Permutation, second: Permutation, start: int) -> Perm
     # the selected cycle (Chips-n-Salsa convention: c1 keeps p1 outside the
     # cycle and takes p2 inside it).
     child = first.copy()
-    position = {int(value): index for index, value in enumerate(first)}
+    position = [0] * len(first)
+    for index, value in enumerate(first):
+        position[int(value)] = index
     index = start
-    seen: set[int] = set()
-    while index not in seen:
-        seen.add(index)
+    seen = bytearray(len(first))
+    while not seen[index]:
+        seen[index] = 1
         child[index] = second[index]
         index = position[int(second[index])]
     return child
