@@ -35,7 +35,7 @@ class MQAP:
             raise ValueError("solution must be a permutation")
         permutation = raw.astype(np.int64, copy=False)
         assigned = self.distance[np.ix_(permutation, permutation)]
-        return cast(NDArray[np.int64], np.sum(self.flows * assigned, axis=(1, 2)))
+        return cast(NDArray[np.int64], np.einsum("kij,ij->k", self.flows, assigned))
 
     @property
     def content_sha256(self) -> str:
