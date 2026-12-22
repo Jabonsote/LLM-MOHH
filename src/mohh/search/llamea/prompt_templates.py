@@ -116,7 +116,7 @@ def _cluster(candidate: object | None, family: str | None) -> str:
     if isinstance(source, str) and source.strip():
         parts.append(f"Operator source:\n{source}")
     else:
-        parts.append("Generate a new implementation from scratch.")
+        parts.append("No candidate source is included in this prompt block.")
     parts.append(_FORMAT)
     return "\n\n".join(parts)
 
@@ -126,8 +126,7 @@ def _compact(candidate: object | None, family: str | None) -> str:
     source = getattr(candidate, "source", None)
     if not isinstance(source, str) or not source.strip():
         return prefix + (
-            f"{_COMPACT_INSTRUCTION} Generate a new implementation from scratch; "
-            "no incumbent source is provided."
+            f"{_COMPACT_INSTRUCTION} No incumbent source is provided."
         )
     return prefix + f"{_COMPACT_INSTRUCTION} Current operator source:\n{source}"
 

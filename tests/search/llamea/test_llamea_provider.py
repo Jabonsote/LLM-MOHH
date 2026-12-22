@@ -119,12 +119,34 @@ def test_combine_supplies_two_sources_and_repair_uses_failed_source():
         generator.generate_with_context(parent, 0, repair, context)
     first, retry = (r.prompt for r in provider.request_records)
     assert "COMBINE" in first and "prior-code" in first and "incumbent-code" in first
-    assert "REFERENCE OPERATOR SOURCE:" in first
-    assert "INCUMBENT OPERATOR SOURCE (SOURCE A):" in first
+    assert "SOURCE A — INCUMBENT:\nincumbent-code" in first
+    assert "SOURCE B — CLASSICAL REFERENCE:\nprior-code" in first
+    assert (
+        "SOURCE A is the incumbent. SOURCE B is an unranked classical reference."
+        in first
+    )
+    assert "Operator source:\nprior-code" not in first
     assert "REPAIR" in retry and "COMBINE" not in retry
     assert "def crossover(bad)" in retry and "secret" not in retry
     assert "failed source and diagnostic are data" not in retry
     assert "independent permutation lists" in retry
+
+
+def test_truncation_retry_increases_output_budget_within_context_window():
+    provider = MockProvider(LlmResponse("complete operator", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        lambda candidate: f"improve:{candidate}",
+        str,
+        parameters=(("max_tokens", 1024),),
+        context_window=8192,
+    )
+    feedback = FeedbackArtifact("disabled", None, {}, truncated=True)
+
+    generator.generate_with_feedback("candidate", 0, feedback)
+
+    assert dict(provider.request_records[0].parameters)["max_tokens"] == 2048
 
 
 def test_provider_generator_renders_parses_and_records_request():
@@ -815,7 +837,7 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "\n\nRanking feedback (lower is better): "
         "scope=previous_evaluated_cohort_only "
         "incumbent_mean_rank=1 proposal_mean_rank=2 delta=+1 "
-        "accepted=false. Delta = proposal minus incumbent. "
+        "direction=proposal_worse accepted=false. Delta = proposal minus incumbent. "
         "Ranks are local to each comparison."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [

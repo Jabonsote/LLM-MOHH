@@ -47,6 +47,35 @@ def _candidate_scores(cohort):
     return tuple(float(item.candidate) for item in cohort)
 
 
+@pytest.mark.parametrize(
+    ("previous", "proposal", "threshold", "expected"),
+    (
+        ("def crossover(a, b): return a", "def crossover(a, b): return a", 1.0, True),
+        (
+            "def crossover(a, b): return a + b",
+            "def crossover(a, b): return a + c",
+            0.8,
+            True,
+        ),
+        (
+            "def crossover(a, b): return a + b",
+            "def crossover(x, y): return sorted(y)",
+            0.8,
+            False,
+        ),
+    ),
+)
+def test_novelty_threshold_checks_source_similarity(
+    previous, proposal, threshold, expected
+):
+    from mohh.search.llamea.loop import _repeated_source
+
+    state = SimpleNamespace(proposals=(SimpleNamespace(source=previous),))
+    candidate = SimpleNamespace(source=proposal)
+
+    assert _repeated_source(state, candidate, threshold) is expected
+
+
 class _SnapshotScorer:
     def __init__(self):
         self.ranking_snapshot = None

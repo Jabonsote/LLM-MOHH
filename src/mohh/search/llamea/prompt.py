@@ -131,6 +131,13 @@ def render_with_feedback(
         incumbent_mean = feedback.values[feedback.incumbent_id]
         proposal_mean = feedback.values[feedback.proposal_id]
         delta = float(proposal_mean) - float(incumbent_mean)
+        direction = (
+            "proposal_better"
+            if delta < 0
+            else "proposal_worse"
+            if delta > 0
+            else "tie"
+        )
         accepted = (
             "unknown" if feedback.accepted is None else str(feedback.accepted).lower()
         )
@@ -138,7 +145,7 @@ def render_with_feedback(
             "Ranking feedback (lower is better): scope=previous_evaluated_cohort_only "
             f"incumbent_mean_rank={float(incumbent_mean):.6g} "
             f"proposal_mean_rank={float(proposal_mean):.6g} "
-            f"delta={delta:+.6g} accepted={accepted}. "
+            f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
             "Delta = proposal minus incumbent. Ranks are local to each comparison. "
         )
 

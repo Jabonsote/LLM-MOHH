@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import replace
+from difflib import SequenceMatcher
 
 from mohh.search.llamea._proposal_attempts import (
     CheckpointObserver,
@@ -157,7 +158,9 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             context,
             observer,
         )
-        if config.novelty_threshold and _repeated_source(state, proposal):
+        if config.novelty_threshold and _repeated_source(
+            state, proposal, config.novelty_threshold
+        ):
             from mohh.search.llamea.errors import InvalidProposalError
 
             raise InvalidProposalError(
@@ -219,12 +222,21 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     return state
 
 
-def _repeated_source(state: LLaMEASearchState[Candidate], proposal: Candidate) -> bool:
-    """Whether the proposal repeats an already generated operator source."""
+def _repeated_source(
+    state: LLaMEASearchState[Candidate], proposal: Candidate, threshold: float
+) -> bool:
+    """Whether source similarity reaches the configured SequenceMatcher ratio."""
     source = getattr(proposal, "source", None)
     if not isinstance(source, str):
         return False
-    return any(getattr(item, "source", None) == source for item in state.proposals)
+    for item in state.proposals:
+        previous = getattr(item, "source", None)
+        if isinstance(previous, str) and (
+            previous == source
+            or SequenceMatcher(None, previous, source).ratio() >= threshold
+        ):
+            return True
+    return False
 
 
 def _score_with_retries(

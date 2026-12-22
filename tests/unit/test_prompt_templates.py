@@ -38,7 +38,7 @@ def test_cluster_template_contains_the_cluster_contract() -> None:
     assert "# Mechanism:" in prompt and "# Modification:" in prompt
     assert "# Complexity:" not in prompt and "# Inheritance:" not in prompt
     assert "# Code:" in prompt
-    assert "Generate a new implementation from scratch" in prompt
+    assert "No candidate source is included in this prompt block" in prompt
 
 
 def test_cluster_template_includes_incumbent_source_when_refining() -> None:

@@ -107,7 +107,12 @@ class LlmProposalGenerator:
             self._context_window,
             self._setup.parameters,
         )
-        return self._complete(prompt, iteration, feedback.repair_stage is not None)
+        return self._complete(
+            prompt,
+            iteration,
+            feedback.repair_stage is not None,
+            feedback.truncated,
+        )
 
     def generate_with_context(
         self,
@@ -144,7 +149,12 @@ class LlmProposalGenerator:
         )
         self._record_context(context)
         self.active_context = context
-        return self._complete(prompt, iteration, feedback.repair_stage is not None)
+        return self._complete(
+            prompt,
+            iteration,
+            feedback.repair_stage is not None,
+            feedback.truncated,
+        )
 
     def transition_snapshot(self) -> dict[str, object]:
         """Share immutable history blocks across consecutive checkpoints."""
@@ -192,7 +202,13 @@ class LlmProposalGenerator:
     def _record_context(self, context: ProposalStrategyContext) -> None:
         self._context_trace = record_context(self._context_trace, context)
 
-    def _complete(self, prompt: str, iteration: int, repair: bool = False) -> object:
+    def _complete(
+        self,
+        prompt: str,
+        iteration: int,
+        repair: bool = False,
+        truncated: bool = False,
+    ) -> object:
         setup = self._setup
         if setup.max_requests is not None and self._ordinal >= setup.max_requests:
             raise RuntimeError("LLM request budget exhausted")
@@ -207,6 +223,12 @@ class LlmProposalGenerator:
             settings["temperature"] = round(
                 min(temperature, 0.1) if repair else temperature, 6
             )
+            parameters = tuple(sorted(settings.items()))
+        if truncated:
+            settings = dict(parameters)
+            output_tokens = settings.get("max_tokens", 1024)
+            if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
+                settings["max_tokens"] = output_tokens * 2
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
             prompt = fit_repair(prompt, self._repair, self._context_window)

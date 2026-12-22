@@ -62,7 +62,7 @@ def strategy_prompt(
             + render_repair_template(),
             feedback,
         )
-    source = None if context.strategy == "create" else incumbent
+    source = None if context.strategy in ("create", "combine") else incumbent
     prompt = (
         render(source)
         if feedback.policy == "disabled"
@@ -77,8 +77,9 @@ def strategy_prompt(
             "SOURCE A is the incumbent. SOURCE B is an unranked classical reference. "
             "Integrate complementary decisions into one construction. Explain in "
             "Modification what each contributes and where they interact. Avoid "
-            "random switching or executing both independently.\n"
-            f"INCUMBENT OPERATOR SOURCE (SOURCE A):\n{second_source}"
+            "random switching or executing both independently.\n\n"
+            f"SOURCE A — INCUMBENT:\n{second_source}\n\n"
+            f"SOURCE B — CLASSICAL REFERENCE:\n{getattr(incumbent, 'source', '')}"
         )
     elif strategy == "CREATE":
         instruction = (

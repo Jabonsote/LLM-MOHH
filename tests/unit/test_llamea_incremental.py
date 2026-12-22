@@ -163,6 +163,36 @@ def test_independent_transformations_are_detected_per_child():
     assert _insensitive_parents(Independent(), pairs) == [(1, "A"), (0, "B")]
 
 
+def test_behavior_profile_batches_baseline_and_parent_sensitivity(monkeypatch):
+    import mohh.experiments.llamea_behavior as behavior
+    from mohh.infrastructure.permutation_source_artifact import (
+        PermutationSourceArtifact,
+    )
+
+    calls = []
+
+    class EchoOperator:
+        def __init__(self, *_args):
+            pass
+
+        def cross_batch(self, pairs, _rng):
+            calls.append(len(pairs))
+            return tuple((first.copy(), second.copy()) for first, second in pairs)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(behavior, "SandboxedPermutationCrossover", EchoOperator)
+    candidate = PermutationSourceArtifact.create(
+        "def crossover(parent_a, parent_b, random_seed):\n"
+        "    return parent_a, parent_b\n"
+    )
+
+    behavior.behavior_profile(candidate, object(), object())
+
+    assert calls == [4, 12, 12]
+
+
 def test_attempts_are_consumed_once_even_with_retries(tmp_path):
     from mohh.experiments.llamea_experiment_search import _recent_llm_attempts
 

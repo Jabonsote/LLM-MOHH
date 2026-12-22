@@ -29,7 +29,7 @@ def behavior_profile(
     """Return a stable probe fingerprint and a short qualitative observation."""
     operator = SandboxedPermutationCrossover(candidate.source, sandbox, policy)
     rng = np.random.default_rng(0)
-    digest = sha256(b"llamea-behavior-v1")
+    digest = sha256(b"llamea-behavior-v2")
     novel_offspring = False
     insensitive = {(i, label) for i in range(2) for label in ("A", "B")}
     inherited = set()
@@ -46,7 +46,9 @@ def behavior_profile(
                 (base, base[::-1]),
                 (rng.permutation(base), rng.permutation(base)),
             )
-            children = operator.cross_batch(pairs, rng)
+            children, sensitivity = _probe_pairs(
+                operator, pairs, size >= 7
+            )
             digest.update(np.asarray(children, dtype="<i8").tobytes())
             for (first, second), (child_a, child_b) in zip(
                 pairs, children, strict=True
@@ -68,7 +70,7 @@ def behavior_profile(
                     novel_offspring |= child_tuple not in parent_values
                 identical_pair_count += child_tuples[0] == child_tuples[1]
             if size >= 7 and insensitive:
-                insensitive.intersection_update(_insensitive_parents(operator, pairs))
+                insensitive.intersection_update(sensitivity)
     except SandboxedOperatorError as error:
         raise ValueError("sandbox execution failed") from error
     finally:
@@ -113,18 +115,46 @@ def _insensitive_parents(
     operator: SandboxedPermutationCrossover,
     pairs: tuple[tuple[Permutation, Permutation], ...],
 ) -> list[tuple[int, str]]:
-    # Replay the same seeds while varying each parent independently.
-    baseline = operator.cross_batch(pairs, np.random.default_rng(42))
+    return _probe_pairs(operator, pairs, True)[1]
+
+
+def _probe_pairs(
+    operator: SandboxedPermutationCrossover,
+    pairs: tuple[tuple[Permutation, Permutation], ...],
+    check_sensitivity: bool,
+) -> tuple[
+    tuple[tuple[Permutation, Permutation], ...], list[tuple[int, str]]
+]:
+    """Batch baseline and one-parent variants under the same operator seed."""
+    count = len(pairs)
+    probes = list(pairs)
+    if check_sensitivity:
+        for parent_index in range(2):
+            probes.extend(
+                (np.roll(first, 3), second)
+                if parent_index == 0
+                else (first, np.roll(second, 3))
+                for first, second in pairs
+            )
+    children = operator.cross_batch(probes, _ProbeSeed())
+    baseline = children[:count]
     insensitive = []
-    for index, label in enumerate(("A", "B")):
-        variants = tuple(
-            (np.roll(a, 3), b) if index == 0 else (a, np.roll(b, 3)) for a, b in pairs
-        )
-        changed = operator.cross_batch(variants, np.random.default_rng(42))
+    labels = ("A", "B") if check_sensitivity else ()
+    for index, label in enumerate(labels):
+        changed = children[count * (index + 1) : count * (index + 2)]
         for child in range(2):
             if all(
                 np.array_equal(a[child], b[child])
                 for a, b in zip(baseline, changed, strict=True)
             ):
                 insensitive.append((child, label))
-    return insensitive
+    return baseline, insensitive
+
+
+class _ProbeSeed:
+    """Use one fixed operator seed so parent changes are the only variable."""
+
+    def integers(
+        self, low: int, high: int | None = None, dtype: object = None
+    ) -> int:
+        return min(3, low - 1) if high is None else 42
