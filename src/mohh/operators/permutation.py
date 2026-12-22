@@ -51,11 +51,14 @@ def _pmx_child_unchecked(
         raise ValueError("PMX cut points must define a valid interval")
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
-    position = {int(value): index for index, value in enumerate(second)}
-    segment = set(int(value) for value in first[left:right])
+    position = [0] * len(second)
+    for index, value in enumerate(second):
+        position[int(value)] = index
+    segment = np.zeros(len(first), dtype=bool)
+    segment[first[left:right]] = True
     for index in range(left, right):
         value = int(second[index])
-        if value in segment:
+        if segment[value]:
             continue
         target = index
         while left <= target < right:
