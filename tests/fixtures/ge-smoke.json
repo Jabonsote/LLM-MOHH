@@ -1,5 +1,5 @@
 {
-  "grammar": "grammars/ge-smoke.bnf",
+  "grammar": "ge-smoke.bnf",
   "search": {
     "population_size": 4,
     "genome_length": 8,

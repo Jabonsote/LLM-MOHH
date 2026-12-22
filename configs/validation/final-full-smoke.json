@@ -59,7 +59,7 @@
   "paired_initial_population": true,
   "provenance": {
     "campaign": "final-full-smoke-2026-12-08",
-    "ge_generator": "moead partitions=7 neighbors=2 generations=2 grammar=grammars/ge-smoke.bnf",
+    "ge_generator": "moead partitions=7 neighbors=2 generations=2 grammar=tests/fixtures/ge-smoke.bnf",
     "llamea_generator": "qwen2.5-coder:7b-instruct via ollama with docker sandbox backend",
     "operator_artifacts": [
       "eff1ec31cd64d95d09eeb472066bf05b91d38749c4e470e8728963fc62861639",

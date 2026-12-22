@@ -187,7 +187,7 @@ experiment parser.
 
 ### 4.1 GE
 
-Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
+Configuration (`configs/train-50-ge.json`):
 
 | Field | Canonical default | Source |
 |---|---|---|
@@ -205,7 +205,7 @@ Configuration (`configs/fast-medium-ge.json`, `configs/ge-smoke.json`):
 | `reject_duplicate_phenotypes` | true | `search/ge/configuration.py` |
 | `variation_profile` | `modern` | `search/ge/configuration.py` |
 
-The grammar is a BNF file (for example `configs/grammars/ge-smoke.bnf`). Each
+The grammar is a BNF file (for example `configs/grammars/morales-naturals.bnf`). Each
 mapped phenotype is a tuple of primitive names interpreted by
 `interpret_permutation`, which produces the Python implementation used by the
 shared evaluator. GE persists its population, ranking, representatives
@@ -278,7 +278,7 @@ resume.
 
 ### 4.2 LLaMEA
 
-Configuration (`configs/fast-medium-llamea.json`,
+Configuration (`configs/llamea/cluster-50-experiment.json`,
 `configs/validation/llamea-local-experiment.json`):
 
 | Field | Canonical default | Notes |
@@ -427,10 +427,11 @@ content-addressed identities or resume behavior.
 Configurations are JSON files validated by strict parsers. Examples are under
 `configs/`:
 
-- `ge-smoke.json`, `fast-medium-ge.json`: GE search configuration (grammar,
-  search block, instances, MOEA, seed).
-- `llamea-local-experiment.json`, `fast-medium-llamea.json`: LLaMEA experiment
+- `train-50-ge.json`: canonical GE search configuration (grammar, search block,
+  instances, MOEA, seed).
+- `llamea/cluster-50-experiment.json`: canonical 50-instance LLaMEA search
   configuration (schema `llamea-experiment-1`).
+- `validation/llamea-local-experiment.json`: local validation configuration.
 - `validation/final-full-smoke.json`: final evaluation configuration.
 - `moead-profile.json`: the canonical MOEA/D profile.
 - `grammars/*.bnf`: grammars for GE.
@@ -573,12 +574,12 @@ their phenotype, LLaMEA artifacts are executed in the sandbox.
 uv sync --locked --group dev
 
 # 1. Generate candidate operators
-uv run mohh search ge validate configs/fast-medium-ge.json
-uv run mohh search ge run configs/fast-medium-ge.json --output-dir fast/ge/run1
+uv run mohh search ge validate configs/train-50-ge.json
+uv run mohh search ge run configs/train-50-ge.json --output-dir results/ge/run1
 
-uv run mohh search llamea validate configs/fast-medium-llamea.json
+uv run mohh search llamea validate configs/llamea/cluster-50-experiment.json
 MOHH_SANDBOX_BACKEND=docker uv run mohh search llamea run \
-  configs/fast-medium-llamea.json --output-dir fast/llm/run1
+  configs/llamea/cluster-50-experiment.json --output-dir results/llm/run1
 
 # 2. Final evaluation over all candidates
 MOHH_SANDBOX_BACKEND=docker uv run mohh evaluate final validate fast/final.json
@@ -888,43 +889,8 @@ searches use the 50-instance training split (`configs/train-50-ge.json` and
 `configs/llamea/cluster-50-experiment.json`), and both final-evaluation
 builders default to all 48 instances in `data/mqap/test-manifest.json`. They
 also share the canonical 31 repetitions (seeds `0..30`) and MOEA profile.
-Smoke configurations are intentionally separate and use only their explicit
-small subsets.
-
-#### 4. Smoke end-to-end: search, final evaluation and reports
-
-Smoke configurations are separate from the global experiments and do not
-alter them. They use the first two training instances, two test
-instances, two final repetitions, and the real MOEA/D parameters
-(population 105, 300 generations, energy directions, 10 neighbors, no
-mutation). GE additionally uses a small search population of 10 and five
-offspring per generation. LLaMEA has no population or μ+λ survivor step; its
-smoke budget is 30 LLaMEA iterations while preserving its real MOEA/D
-evaluator.
-
-Each command submits one search run, never replicas, followed by a dependent
-two-node CPU final evaluation. For LLaMEA, the search uses two CPU nodes for
-MOEA evaluations plus one GPU node for the single vLLM coordinator. The smoke
-coordinator uses `GPU_MEM_UTIL=0.9` and `MAX_MODEL_LEN=16384` so the gpt-oss-20b
-KV cache fits on the allocated GPU; these are smoke-only runtime limits and do
-not change the global LLaMEA configuration.
-
-```bash
-# GE: 2 CPU nodes for search, then 2 CPU nodes for final evaluation
-bash deploy/slurm-cluster/submit-smoke.sh ge
-
-# LLaMEA: 2 CPU nodes for evaluations + 1 GPU coordinator,
-# then 2 CPU nodes for final evaluation
-bash deploy/slurm-cluster/submit-smoke.sh llm
-```
-
-Use `DRY_RUN=1` to inspect the exact `sbatch` commands without submitting.
-Smoke outputs are isolated under `results/smoke/ge` or
-`results/smoke/llm`; the final job builds its config only after the search
-finishes, validates it, runs the tables, and writes the raw and normalized
-analysis reports. If that output already exists, the launcher automatically
-uses the next available suffix (`ge-1`, `ge-2`, or `llm-1`, `llm-2`) instead of
-overwriting a previous experiment.
+Smoke configurations are intentionally kept only as test fixtures and are not
+part of the execution surface documented here.
 
 ## 15. References
 

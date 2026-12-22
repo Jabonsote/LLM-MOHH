@@ -1,7 +1,0 @@
-{
-  "operator": "pmx",
-  "seed": 42,
-  "generations": 5,
-  "partitions": 4,
-  "neighbors": 3
-}

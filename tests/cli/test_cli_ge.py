@@ -125,7 +125,7 @@ def test_versioned_ge_smoke_generates_composed_operators(tmp_path, capsys):
                 "search",
                 "ge",
                 "run",
-                str(root / "configs/ge-smoke.json"),
+                str(root / "tests/fixtures/ge-smoke.json"),
                 "--output-dir",
                 str(output),
             ]

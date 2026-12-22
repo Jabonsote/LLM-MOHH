@@ -1,7 +1,0 @@
-{
-  "operator": "cx",
-  "seed": 42,
-  "generations": 3,
-  "partitions": 3,
-  "neighbors": 2
-}

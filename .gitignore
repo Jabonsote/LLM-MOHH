@@ -72,6 +72,11 @@ credentials/
 
 # Experimentos rápidos locales (no versionar)
 /fast/
+/configs/demo.json
+/configs/fast-medium-ge.json
+/configs/fast-medium-llamea.json
+/configs/smoke-ge-3x10.json
+/data/mqap/cfg/
 
 # Cobertura y artefactos de herramientas
 /.artifacts/
