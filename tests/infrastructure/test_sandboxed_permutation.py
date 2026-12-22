@@ -14,6 +14,10 @@ from mohh.infrastructure import (
     probe_sandbox,
     sandboxed_permutation_crossover,
 )
+from mohh.infrastructure.sandboxed_permutation_protocol import (
+    _expected_numpy,
+    _expected_python,
+)
 
 
 class StubSandbox:
@@ -191,6 +195,11 @@ def test_sandboxed_crossover_rejects_invalid_parent_pairs_before_execution():
     with pytest.raises(ValueError, match="compatible permutations"):
         crossover(np.asarray([0, 0]), np.asarray([1, 0]), np.random.default_rng(7))
     assert sandbox.source == ""
+
+
+def test_sandbox_permutation_domains_are_reused():
+    assert _expected_numpy(4) is _expected_numpy(4)
+    assert _expected_python(4) is _expected_python(4)
 
 
 def test_sandboxed_crossover_executes_a_batch_with_one_process_launch():

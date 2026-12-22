@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Sequence
+from functools import lru_cache
 
 import numpy as np
 from numpy.typing import NDArray
@@ -93,8 +94,8 @@ def validate_parent_pair(first: Permutation, second: Permutation) -> None:
         or len(first) != len(second)
         or first.dtype.kind not in "iu"
         or second.dtype.kind not in "iu"
-        or not np.array_equal(np.sort(first), np.arange(len(first)))
-        or not np.array_equal(np.sort(second), np.arange(len(second)))
+        or not np.array_equal(np.sort(first), _expected_numpy(len(first)))
+        or not np.array_equal(np.sort(second), _expected_numpy(len(second)))
     ):
         raise ValueError("parents must be nonempty compatible permutations")
 
@@ -129,8 +130,20 @@ def _is_valid_permutation(value: object, size: int) -> bool:
         isinstance(value, (tuple, list))
         and len(value) == size
         and all(type(item) is int for item in value)
-        and sorted(value) == list(range(size))
+        and sorted(value) == _expected_python(size)
     )
+
+
+@lru_cache(maxsize=32)
+def _expected_numpy(size: int) -> NDArray[np.int64]:
+    """Reuse dense permutation domains across repeated sandbox calls."""
+    return np.arange(size, dtype=np.int64)
+
+
+@lru_cache(maxsize=32)
+def _expected_python(size: int) -> list[int]:
+    """Reuse Python permutation domains while keeping validation unchanged."""
+    return list(range(size))
 
 
 def _is_declaration(node: ast.stmt) -> bool:
