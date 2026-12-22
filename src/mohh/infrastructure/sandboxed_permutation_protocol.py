@@ -123,6 +123,8 @@ def _parse_children(value: object, size: int) -> tuple[list[int], list[int]]:
 
 
 def _is_valid_permutation(value: object, size: int) -> bool:
+    # Keep sorted() here. For the small Python lists returned by the sandbox,
+    # its C implementation is faster than a Python-level bytearray loop.
     return (
         isinstance(value, (tuple, list))
         and len(value) == size

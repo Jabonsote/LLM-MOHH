@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from mohh.core.storage import json_bytes, replace_text
+from mohh.core.storage import json_bytes, replace_bytes
 
 try:
     import fcntl
@@ -186,22 +186,20 @@ class ProgressProjection:
                     self.update((event,))
         self.publications += 1
         target = path.with_suffix(".json")
-        replace_text(
+        replace_bytes(
             path.with_suffix(".totals.json"),
             json_bytes(
                 {"totals": self.totals, "updated_at": time.time()},
                 ensure_ascii=True,
                 sort_keys=False,
                 compact=False,
-            )[:-1].decode("utf-8"),
+            ),
         )
         # Geometric snapshots bound cumulative matrix writes.
         if final or self.publications & (self.publications - 1) == 0:
-            replace_text(
+            replace_bytes(
                 target,
-                json_bytes(self.snapshot(), ensure_ascii=True, compact=False).decode(
-                    "utf-8"
-                ),
+                json_bytes(self.snapshot(), ensure_ascii=True, compact=False),
             )
         return target
 
@@ -304,9 +302,9 @@ def write_progress_snapshot(
     target = Path(snapshot_path) if snapshot_path else source.with_suffix(".json")
     target.parent.mkdir(parents=True, exist_ok=True)
     snapshot = progress_snapshot(read_progress_events(source))
-    replace_text(
+    replace_bytes(
         target,
-        json_bytes(snapshot, indent=2, ensure_ascii=True).decode("utf-8"),
+        json_bytes(snapshot, indent=2, ensure_ascii=True),
     )
     return target
 

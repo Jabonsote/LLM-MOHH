@@ -31,6 +31,13 @@ class Trace(Sequence[T]):
     def tolist(self) -> list[T]:
         return list(self)
 
+    def replace_last(self, item: T) -> "Trace[T]":
+        """Replace the final entry while sharing all preceding blocks."""
+        if not self.blocks:
+            raise IndexError("cannot replace an item in an empty trace")
+        last = self.blocks[-1]
+        return Trace((*self.blocks[:-1], (*last[:-1], item)))
+
     def __iter__(self) -> Iterator[T]:
         for block in self.blocks:
             yield from block

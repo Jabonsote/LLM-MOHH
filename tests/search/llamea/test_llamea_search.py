@@ -76,6 +76,32 @@ def test_novelty_threshold_checks_source_similarity(
     assert _repeated_source(state, candidate, threshold) is expected
 
 
+def test_novelty_failure_uses_generation_retry_budget():
+    calls = 0
+    initial = SimpleNamespace(source="initial", score=2.0)
+    duplicate = SimpleNamespace(source="initial", score=1.0)
+    replacement = SimpleNamespace(source="new", score=1.0)
+
+    def generate(_candidate, _iteration):
+        nonlocal calls
+        calls += 1
+        return duplicate if calls == 1 else replacement
+
+    def evaluate(cohort):
+        return tuple(item.candidate.score for item in cohort)
+
+    result = run_llamea(
+        initial,
+        LLaMEAConfig(iterations=1, generation_retries=1, novelty_threshold=1.0),
+        generate=generate,
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=lambda candidate: candidate.source,
+    )
+
+    assert calls == 2
+    assert result.incumbent is replacement
+
+
 def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
     from mohh.infrastructure.sandbox import SandboxUnavailable
 

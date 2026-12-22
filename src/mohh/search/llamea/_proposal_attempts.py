@@ -53,6 +53,7 @@ def generate_proposal_with_retries(
     generate_with_context: GenerateWithContext[Candidate] | None,
     context: ProposalStrategyContext | None,
     observer: CheckpointObserver[Candidate] | None,
+    is_duplicate: Callable[[Candidate], bool] | None = None,
 ) -> tuple[LLaMEASearchState[Candidate], Candidate, FeedbackArtifact]:
     """Generate one proposal, repairing feedback after each invalid attempt."""
     failures = len(_proposal_generation_failures(state, iteration))
@@ -67,6 +68,10 @@ def generate_proposal_with_retries(
                 artifact,
                 context,
             )
+            if is_duplicate is not None and is_duplicate(proposal):
+                raise InvalidProposalError(
+                    "validation", "DuplicateProposal", retryable=True
+                )
             return state, proposal, artifact
         except InvalidProposalError as error:
             state = record_generation_failure(

@@ -279,9 +279,13 @@ class LlmProposalGenerator:
                 notes["behavior"] = " ".join(observation.split())[:180]
         if notes or self._note_trace:
             if iteration < len(self._note_trace):
-                self._note_trace = append_trace(
-                    self._note_trace[:iteration], MappingProxyType(notes)
-                )
+                replacement = MappingProxyType(notes)
+                if iteration == len(self._note_trace) - 1:
+                    self._note_trace = self._note_trace.replace_last(replacement)
+                else:
+                    self._note_trace = append_trace(
+                        self._note_trace[:iteration], replacement
+                    )
             else:
                 while len(self._note_trace) < iteration:
                     self._note_trace = append_trace(

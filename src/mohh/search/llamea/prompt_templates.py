@@ -37,18 +37,26 @@ _CONTRACT = (
     "def crossover(parent_a, parent_b, random_seed):\n"
     "Parents are permutations of range(n), n >= 2. Use both without mutation.\n"
     "Return a tuple of two independent permutation lists of range(n).\n"
-    "Avoid systematic copying or reversal. Handle identical parents, small n "
-    "and complete disagreement. Guarantee termination.\n"
+    "When parental disagreement permits it, make both offspring meaningful "
+    "recombinations. Avoid systematic unchanged-parent, reversal-only or "
+    "identical offspring. Handle identical parents, small n and complete "
+    "disagreement. Guarantee termination.\n"
     "Python built-ins only, no imports, external access, I/O or global state.\n"
     f"Forbidden calls: {', '.join(sorted(FORBIDDEN_CALLS))}.\n"
     "Derive randomness deterministically from integer random_seed.\n"
-    "Prefer O(n) or O(n log n) time and O(n) space. Avoid repeated linear searches."
+    "Prefer O(n) or O(n log n) time and O(n) space. Use position maps, "
+    "membership masks or monotonic cursors when appropriate. Avoid repeated "
+    "list.index(), list.remove(), linear membership searches inside loops, "
+    "repeated sorting of unchanged data and unbounded rejection sampling. "
+    "Every iterative construction must make progress."
 )
 
 _DOMAIN = (
     "Flow matrices, distance matrices and objective values are unavailable. "
     "Numerical labels and consecutive indices carry no quality or proximity "
-    "meaning."
+    "meaning. A shared assignment may be useful or harmful, so preserving it "
+    "is a hypothesis to test. An assignment is a facility-location pair and "
+    "changing it affects interactions with other assignments."
 )
 
 _FORMAT = (

@@ -163,15 +163,14 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             generate_with_context,
             context,
             observer,
+            is_duplicate=(
+                lambda candidate: (
+                    _repeated_source(state, candidate, config.novelty_threshold)
+                    if config.novelty_threshold
+                    else False
+                )
+            ),
         )
-        if config.novelty_threshold and _repeated_source(
-            state, proposal, config.novelty_threshold
-        ):
-            from mohh.search.llamea.errors import InvalidProposalError
-
-            raise InvalidProposalError(
-                "validation", "DuplicateProposal", retryable=True
-            )
         try:
             scores = _score_with_retries(
                 state, proposal, fingerprint, evaluate, config.evaluation_retries
@@ -235,7 +234,11 @@ def _repeated_source(
     source = getattr(proposal, "source", None)
     if not isinstance(source, str):
         return False
-    for item in state.proposals:
+    incumbent = getattr(state, "incumbent", None)
+    previous_candidates = (
+        (incumbent,) if incumbent is not None else ()
+    ) + tuple(state.proposals)
+    for item in previous_candidates:
         previous = getattr(item, "source", None)
         if isinstance(previous, str) and (
             previous == source

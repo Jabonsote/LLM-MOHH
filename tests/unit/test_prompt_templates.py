@@ -81,3 +81,6 @@ def test_cluster_template_matches_the_no_import_contract() -> None:
     assert "child[::-1]" not in prompt
     assert "scores 0" not in prompt
     assert "Numerical labels and consecutive indices carry no quality" in prompt
+    assert "both offspring meaningful recombinations" in prompt
+    assert "position maps" in prompt
+    assert "shared assignment may be useful or harmful" in prompt
