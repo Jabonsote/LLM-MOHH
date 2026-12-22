@@ -104,6 +104,8 @@ class SourceProvider:
             effective_sha256=request.effective_sha256,
             parameters=request.parameters,
             response_id=f"mock-{len(self.prompts)}",
+            input_tokens=13,
+            output_tokens=5,
         )
 
 
@@ -190,6 +192,8 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     run_directory = _run_directory(tmp_path / "experiments")
     usage = json.loads((run_directory / "results/strategy-usage.json").read_text())
     assert sum(group["requests"] for group in usage.values()) == 1
+    assert sum(group.get("input_tokens", 0) for group in usage.values()) == 13
+    assert sum(group.get("output_tokens", 0) for group in usage.values()) == 5
     assert all(group["estimated_prompt_tokens"] > 0 for group in usage.values())
     statuses = sorted(run_directory.glob("status-*.json"))
     assert json.loads(statuses[-1].read_text())["status"] == "completed"

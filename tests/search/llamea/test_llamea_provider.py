@@ -815,7 +815,7 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "\n\nRanking feedback (lower is better): "
         "scope=previous_evaluated_cohort_only "
         "incumbent_mean_rank=1 proposal_mean_rank=2 delta=+1 "
-        "direction=proposal_worse accepted=false. Delta = proposal minus incumbent. "
+        "accepted=false. Delta = proposal minus incumbent. "
         "Ranks are local to each comparison."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [

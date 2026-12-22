@@ -134,17 +134,11 @@ def render_with_feedback(
         accepted = (
             "unknown" if feedback.accepted is None else str(feedback.accepted).lower()
         )
-        if delta > 0:
-            direction = "proposal_worse"
-        elif delta < 0:
-            direction = "proposal_better"
-        else:
-            direction = "proposal_tied"
         sections.append(
             "Ranking feedback (lower is better): scope=previous_evaluated_cohort_only "
             f"incumbent_mean_rank={float(incumbent_mean):.6g} "
             f"proposal_mean_rank={float(proposal_mean):.6g} "
-            f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
+            f"delta={delta:+.6g} accepted={accepted}. "
             "Delta = proposal minus incumbent. Ranks are local to each comparison. "
         )
 
