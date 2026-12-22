@@ -120,9 +120,12 @@ def evaluate_final_budget_series(
     observed_budgets = {item.budget_id for item in observations}
     if plan is not None and observed_budgets != set(plan.budget_ids):
         raise ValueError("observed budgets do not match the declared evaluation plan")
+    observations_by_budget: dict[str, list[FinalObservation]] = {}
+    for observation in observations:
+        observations_by_budget.setdefault(observation.budget_id, []).append(observation)
     results = {}
     for budget_id in sorted(observed_budgets):
-        cohort = tuple(item for item in observations if item.budget_id == budget_id)
+        cohort = tuple(observations_by_budget[budget_id])
         if only_buildable:
             frames = evaluate_buildable_final_frames(cohort, plan=plan)
         else:
