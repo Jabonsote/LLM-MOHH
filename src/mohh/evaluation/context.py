@@ -1,6 +1,7 @@
 """Identity of evaluation subjects and the conditions under which they run."""
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Generic, TypeVar
 
 from mohh.core.identity import config_id
@@ -58,9 +59,10 @@ class EvaluationContext:
 
     def seed_for_instance(self, instance_id: str) -> int:
         """Return the deterministic seed assigned by the declared instance order."""
+        offsets = _instance_offsets(self.instance_ids)
         try:
-            offset = self.instance_ids.index(instance_id)
-        except ValueError as error:
+            offset = offsets[instance_id]
+        except KeyError as error:
             raise ValueError(
                 "instance_id must belong to the evaluation context"
             ) from error
@@ -68,7 +70,7 @@ class EvaluationContext:
 
     def archive_id(self, instance_id: str) -> str:
         """Identify an archive by every evaluation condition and its instance."""
-        if instance_id not in self.instance_ids:
+        if instance_id not in _instance_offsets(self.instance_ids):
             raise ValueError("archive instance must belong to the evaluation context")
         identity = {
             "context": self.context_id,
@@ -79,3 +81,9 @@ class EvaluationContext:
             "budget": self.budget_id,
         }
         return "evaluation-archive-v2:" + config_id(identity)
+
+
+@lru_cache(maxsize=128)
+def _instance_offsets(instance_ids: tuple[str, ...]) -> dict[str, int]:
+    """Cache the stable instance-order index used by repeated seed lookups."""
+    return {instance_id: offset for offset, instance_id in enumerate(instance_ids)}
