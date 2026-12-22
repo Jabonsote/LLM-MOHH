@@ -138,9 +138,7 @@ class CostTracker:
             system_memory_used_bytes=_system_memory_used(),
             disk_used_bytes=self._directory_bytes_sample(now_wall),
             disk_free_bytes=_disk_free(self.run_directory),
-            gpu_memory_used_bytes=(
-                int(gpu_memory) if gpu_memory is not None else None
-            ),
+            gpu_memory_used_bytes=(int(gpu_memory) if gpu_memory is not None else None),
             gpu_utilization_percent=_gpu_number(gpu, "utilization.gpu", float),
             gpu_power_watts=_gpu_number(gpu, "power.draw", float),
             gpu_voltage_volts=_gpu_number(gpu, "voltage.gpu", float),
@@ -192,10 +190,12 @@ class CostTracker:
         (unknown) rather than guessed.
         """
         calls = len(attempts)
-        input_tokens = sum(int(item.get("input_tokens") or 0) for item in attempts)
-        output_tokens = sum(int(item.get("output_tokens") or 0) for item in attempts)
+        input_tokens = 0
+        output_tokens = 0
         thinking_total: int | None = None
         for item in attempts:
+            input_tokens += int(item.get("input_tokens") or 0)
+            output_tokens += int(item.get("output_tokens") or 0)
             value = item.get("thinking_tokens")
             if isinstance(value, int) and not isinstance(value, bool):
                 thinking_total = (thinking_total or 0) + value
@@ -360,12 +360,20 @@ def _rss_bytes() -> int | None:
 
 def _system_memory_used() -> int | None:
     try:
-        fields = {}
+        total = None
+        available = None
         for line in Path("/proc/meminfo").read_text().splitlines():
             key, _, rest = line.partition(":")
-            fields[key.strip()] = int(rest.split()[0]) * 1024
-        total = fields.get("MemTotal")
-        available = fields.get("MemAvailable")
+            name = key.strip()
+            if name not in {"MemTotal", "MemAvailable"}:
+                continue
+            value = int(rest.split()[0]) * 1024
+            if name == "MemTotal":
+                total = value
+            else:
+                available = value
+            if total is not None and available is not None:
+                break
         return (
             total - available if total is not None and available is not None else None
         )
@@ -439,7 +447,10 @@ def _gpu_snapshot() -> dict[str, str]:
                 f"--query-gpu={','.join(fields)}",
                 "--format=csv,noheader,nounits",
             ],
-            capture_output=True, text=True, timeout=5, check=False,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         return {}
