@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 from mohh.data.datasets import verify_manifest
-from mohh.data.datasets_registry import load_verified_instance
 from mohh.experiments.final_run_config import FinalRunConfig
 from mohh.problems.contracts import Problem
 from mohh.problems.kc import load_kc
@@ -32,6 +31,11 @@ def load_final_instances(
         record = records[instance_id]
         if record["split"] != config.dataset_split:
             raise ValueError("instance split differs from final evaluation config")
-        problem = load_verified_instance(root, manifest, instance_id, load_kc)
+        # verify_manifest already hashed this declared file; avoid hashing it
+        # again during resolution, while retaining the root-containment check.
+        path = (root / record["path"]).resolve(strict=True)
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError("manifest instance is outside dataset root")
+        problem = load_kc(path)
         instances[instance_id] = (problem, record["sha256"])
     return manifest, instances

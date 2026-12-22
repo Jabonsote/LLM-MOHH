@@ -115,6 +115,12 @@ class PersistentEvaluationCache:
         }
         payload = json_bytes(document)
         destination = self.directory / f"{key}.json"
+        if destination.exists():
+            try:
+                if destination.read_bytes() == payload:
+                    return
+            except OSError:
+                pass
         replace_bytes(destination, payload)
 
     def _key(self, candidate_fingerprint: str) -> str:

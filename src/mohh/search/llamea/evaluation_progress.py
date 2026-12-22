@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from mohh.core.storage import replace_text
+from mohh.core.storage import json_bytes, replace_text
 
 try:
     import fcntl
@@ -38,37 +38,73 @@ def record_progress_event(
     retry_stage: str = "evaluation",
 ) -> None:
     """Append one atomic progress event without affecting evaluation state."""
+    record_progress_events(
+        path,
+        (
+            {
+                "candidate_id": candidate_id,
+                "instance_id": instance_id,
+                "status": status,
+                "objective_evaluations": objective_evaluations,
+                "elapsed_seconds": elapsed_seconds,
+                "error": error,
+                "cache_hit": cache_hit,
+                "evaluator_id": evaluator_id,
+                "repetition": repetition,
+                "budget_id": budget_id,
+                "retry_number": retry_number,
+                "candidate_ids": candidate_ids,
+                "retry_stage": retry_stage,
+            },
+        ),
+    )
+
+
+def record_progress_events(
+    path: str | Path | None, events: Iterable[Mapping[str, object]]
+) -> None:
+    """Append ordered progress events under one open, lock and write."""
     if path is None:
         return
-    if status not in {"started", "completed", "failed", "cache_hit", "retry"}:
-        raise ValueError(f"unsupported evaluation progress status: {status}")
+    lines = []
+    for fields in events:
+        status = fields.get("status")
+        if status not in {"started", "completed", "failed", "cache_hit", "retry"}:
+            raise ValueError(f"unsupported evaluation progress status: {status}")
+        event = {
+            "schema": "llamea-evaluation-progress-1",
+            "event_id": uuid.uuid4().hex,
+            "timestamp": time.time(),
+            "pid": os.getpid(),
+            "candidate_id": fields["candidate_id"],
+            "instance_id": fields["instance_id"],
+            "status": status,
+            "objective_evaluations": fields.get("objective_evaluations"),
+            "elapsed_seconds": fields.get("elapsed_seconds"),
+            "error": fields.get("error"),
+            "cache_hit": fields.get("cache_hit", False),
+            "evaluator_id": fields.get("evaluator_id"),
+            "repetition": fields.get("repetition"),
+            "budget_id": fields.get("budget_id"),
+            "retry_number": fields.get("retry_number"),
+            "candidate_ids": fields.get("candidate_ids", ()),
+            "retry_stage": fields.get("retry_stage", "evaluation"),
+        }
+        lines.append(json_bytes(event, ensure_ascii=True, sort_keys=False))
+    if not lines:
+        return
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    event = {
-        "schema": "llamea-evaluation-progress-1",
-        "event_id": uuid.uuid4().hex,
-        "timestamp": time.time(),
-        "pid": os.getpid(),
-        "candidate_id": candidate_id,
-        "instance_id": instance_id,
-        "status": status,
-        "objective_evaluations": objective_evaluations,
-        "elapsed_seconds": elapsed_seconds,
-        "error": error,
-        "cache_hit": cache_hit,
-        "evaluator_id": evaluator_id,
-        "repetition": repetition,
-        "budget_id": budget_id,
-        "retry_number": retry_number,
-        "candidate_ids": candidate_ids,
-        "retry_stage": retry_stage,
-    }
-    line = (json.dumps(event, separators=(",", ":")) + "\n").encode("utf-8")
     descriptor = os.open(target, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o644)
     try:
         if fcntl is not None:
             fcntl.flock(descriptor, fcntl.LOCK_EX)
-        os.write(descriptor, line)
+        remaining = memoryview(b"".join(lines))
+        while remaining:
+            written = os.write(descriptor, remaining)
+            if written <= 0:
+                raise OSError("could not append evaluation progress events")
+            remaining = remaining[written:]
     finally:
         if fcntl is not None:
             fcntl.flock(descriptor, fcntl.LOCK_UN)
@@ -152,11 +188,21 @@ class ProgressProjection:
         target = path.with_suffix(".json")
         replace_text(
             path.with_suffix(".totals.json"),
-            json.dumps({"totals": self.totals, "updated_at": time.time()}),
+            json_bytes(
+                {"totals": self.totals, "updated_at": time.time()},
+                ensure_ascii=True,
+                sort_keys=False,
+                compact=False,
+            )[:-1].decode("utf-8"),
         )
         # Geometric snapshots bound cumulative matrix writes.
         if final or self.publications & (self.publications - 1) == 0:
-            replace_text(target, json.dumps(self.snapshot(), sort_keys=True) + "\n")
+            replace_text(
+                target,
+                json_bytes(self.snapshot(), ensure_ascii=True, compact=False).decode(
+                    "utf-8"
+                ),
+            )
         return target
 
     def update(self, events: Iterable[Mapping[str, Any]]) -> None:
@@ -258,7 +304,10 @@ def write_progress_snapshot(
     target = Path(snapshot_path) if snapshot_path else source.with_suffix(".json")
     target.parent.mkdir(parents=True, exist_ok=True)
     snapshot = progress_snapshot(read_progress_events(source))
-    replace_text(target, json.dumps(snapshot, indent=2, sort_keys=True) + "\n")
+    replace_text(
+        target,
+        json_bytes(snapshot, indent=2, ensure_ascii=True).decode("utf-8"),
+    )
     return target
 
 

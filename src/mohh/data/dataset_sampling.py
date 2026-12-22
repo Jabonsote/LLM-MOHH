@@ -149,13 +149,14 @@ def select_instances(
     instances: Sequence[T], selection: DatasetSelection
 ) -> tuple[T, ...]:
     """Return the deterministic subset declared by ``selection``."""
-    values = tuple(instances)
-    if not values:
+    if selection.mode not in BUILTIN_STRATEGIES or selection.mode in _registered:
+        instances = tuple(instances)
+    if len(instances) == 0:
         raise ValueError("cannot select from an empty instance list")
-    if selection.mode == "all":
-        return values
     return tuple(
-        selection_strategy(selection.mode)(values, selection.fraction, selection.seed)
+        selection_strategy(selection.mode)(
+            instances, selection.fraction, selection.seed
+        )
     )
 
 

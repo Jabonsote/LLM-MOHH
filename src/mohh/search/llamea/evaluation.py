@@ -43,7 +43,10 @@ from mohh.search.llamea.evaluation_cache import (
     EvaluationCacheConfig,
     PersistentEvaluationCache,
 )
-from mohh.search.llamea.evaluation_progress import record_progress_event
+from mohh.search.llamea.evaluation_progress import (
+    record_progress_event,
+    record_progress_events,
+)
 
 __all__ = ["PermutationCohortEvaluator", "permutation_cohort_evaluator"]
 
@@ -312,14 +315,18 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 uncached.append(subject)
             else:
                 cached[subject.candidate_id] = result
-                for instance_id in self._context.instance_ids:
-                    record_progress_event(
-                        self._progress_path,
-                        candidate_id=subject.candidate_id,
-                        instance_id=instance_id,
-                        status="cache_hit",
-                        cache_hit=True,
-                    )
+                record_progress_events(
+                    self._progress_path,
+                    (
+                        {
+                            "candidate_id": subject.candidate_id,
+                            "instance_id": instance_id,
+                            "status": "cache_hit",
+                            "cache_hit": True,
+                        }
+                        for instance_id in self._context.instance_ids
+                    ),
+                )
 
         pending_uncached = tuple(uncached)
         evaluated: tuple[EvaluationResult, ...] = ()
@@ -327,6 +334,10 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             distributed = self._distributed_map(pending_uncached)
             if distributed is not None:
                 evaluated = distributed
+        if not evaluated and pending_uncached:
+            instance_sharded = self._local_instance_map(pending_uncached)
+            if instance_sharded is not None:
+                evaluated = instance_sharded
         if (
             not evaluated
             and pending_uncached
@@ -340,10 +351,6 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 if payloads is not None:
                     evaluated = tuple(payload.restore() for payload in payloads)
         if not evaluated and pending_uncached:
-            instance_sharded = self._local_instance_map(pending_uncached)
-            if instance_sharded is not None:
-                evaluated = instance_sharded
-        if not evaluated and pending_uncached:
             evaluated = tuple(
                 parallel_map(
                     self._evaluate,
@@ -352,13 +359,12 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     threads=True,
                 )
             )
+        fingerprints = {
+            subject.candidate_id: subject.candidate_fingerprint
+            for subject in pending_uncached
+        }
         for result in evaluated:
-            fingerprint = next(
-                subject.candidate_fingerprint
-                for subject in pending_uncached
-                if subject.candidate_id == result.candidate_id
-            )
-            self._persistent_cache.put(fingerprint, result)
+            self._persistent_cache.put(fingerprints[result.candidate_id], result)
         by_id = {**cached, **{result.candidate_id: result for result in evaluated}}
         return tuple(by_id[subject.candidate_id] for subject in pending)
 
@@ -386,14 +392,18 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             for subject in pending
             for instance_id in self._context.instance_ids
         )
-        for subject in pending:
-            for instance_id in self._context.instance_ids:
-                record_progress_event(
-                    self._progress_path,
-                    candidate_id=subject.candidate_id,
-                    instance_id=instance_id,
-                    status="started",
-                )
+        record_progress_events(
+            self._progress_path,
+            (
+                {
+                    "candidate_id": subject.candidate_id,
+                    "instance_id": instance_id,
+                    "status": "started",
+                }
+                for subject in pending
+                for instance_id in self._context.instance_ids
+            ),
+        )
         try:
             if _workers_inherit_state():
                 _initialize_worker(spec)
@@ -416,27 +426,36 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     threads=False,
                 )
         except Exception as error:
-            for subject in pending:
-                for instance_id in self._context.instance_ids:
-                    record_progress_event(
-                        self._progress_path,
-                        candidate_id=subject.candidate_id,
-                        instance_id=instance_id,
-                        status="failed",
-                        error=type(error).__name__,
-                    )
+            record_progress_events(
+                self._progress_path,
+                (
+                    {
+                        "candidate_id": subject.candidate_id,
+                        "instance_id": instance_id,
+                        "status": "failed",
+                        "error": type(error).__name__,
+                    }
+                    for subject in pending
+                    for instance_id in self._context.instance_ids
+                ),
+            )
             raise
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             subject.candidate_id: [] for subject in pending
         }
+        record_progress_events(
+            self._progress_path,
+            (
+                {
+                    "candidate_id": candidate_id,
+                    "instance_id": instance_id,
+                    "status": "completed",
+                    "objective_evaluations": result.evaluations,
+                }
+                for candidate_id, instance_id, result in outcomes
+            ),
+        )
         for candidate_id, instance_id, result in outcomes:
-            record_progress_event(
-                self._progress_path,
-                candidate_id=candidate_id,
-                instance_id=instance_id,
-                status="completed",
-                objective_evaluations=result.evaluations,
-            )
             grouped[candidate_id].append((instance_id, result))
         return tuple(
             _assemble_instance_results(

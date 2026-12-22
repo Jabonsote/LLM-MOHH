@@ -5,10 +5,13 @@ from types import SimpleNamespace
 import numpy as np
 
 from mohh.configuration.models import ComponentConfig
-from mohh.evaluation import EvaluationContext, EvaluationSubject
+from mohh.evaluation import EvaluationContext, EvaluationResult, EvaluationSubject
 from mohh.moea.contracts import MoeaResult
 from mohh.search.llamea.evaluation import permutation_cohort_evaluator
-from mohh.search.llamea.evaluation_cache import EvaluationCacheConfig
+from mohh.search.llamea.evaluation_cache import (
+    EvaluationCacheConfig,
+    PersistentEvaluationCache,
+)
 
 
 def _result(front: list[list[float]], seed: int) -> MoeaResult:
@@ -83,3 +86,30 @@ def test_cache_reuses_results_but_reranks_the_current_cohort(tmp_path):
     final = second.rank_candidates(("a", "b"))
     assert final.candidate_ids == ("a", "b")
     assert final.instance_nadirs["instance"].tolist() == [4.0, 4.0]
+
+
+def test_cache_does_not_replace_an_identical_content_addressed_entry(
+    tmp_path, monkeypatch
+):
+    context = EvaluationContext("cache-test", ("instance",), "moead", 42, "budget")
+    problem = SimpleNamespace(
+        n_var=2,
+        n_obj=2,
+        content_sha256="a" * 64,
+    )
+    cache = PersistentEvaluationCache(
+        EvaluationCacheConfig(directory=str(tmp_path)),
+        context,
+        {"instance": problem},
+        _ConfiguredRunner([]),
+    )
+    result = EvaluationResult("candidate", context, {"instance": [[1.0, 2.0]]}, 1)
+    cache.put("b" * 64, result)
+
+    def unexpected_replace(*_args):
+        raise AssertionError("identical cache entry should not be rewritten")
+
+    monkeypatch.setattr(
+        "mohh.search.llamea.evaluation_cache.replace_bytes", unexpected_replace
+    )
+    cache.put("b" * 64, result)

@@ -156,6 +156,11 @@ def build_proposal_context(
     if not isinstance(incumbent_id, str) or not incumbent_id.strip():
         raise ValueError("incumbent identity must be a nonempty string")
     strategy = choose_proposal_strategy(seed, iteration, decay, horizon)
+    policy = None
+    if operator_policy is not None:
+        from mohh.search.llamea.operator_policy import resolve_policy
+
+        policy = resolve_policy(operator_policy)
     if family_targeting and family_history and repeated_incumbent(family_history):
         strategy = "create"
     source_id = incumbent_id if strategy == "refine" else None
@@ -171,10 +176,8 @@ def build_proposal_context(
         prior_source = (iteration // prior_every - 1) % len(prior_candidates)
         source_id, source_fingerprint = prior_candidates[prior_source]
         strategy = "refine_prior"
-    elif operator_policy == "cluster" and len(prior_candidates) >= 2:
-        from mohh.search.llamea.operator_policy import resolve_policy
-
-        if resolve_policy(operator_policy).choose(seed, iteration, True) == "combine":
+    elif policy is not None and len(prior_candidates) >= 2:
+        if policy.choose(seed, iteration, True) == "combine":
             eligible = [
                 i
                 for i, (_, digest) in enumerate(prior_candidates)

@@ -7,17 +7,11 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from mohh.core.storage import write_new_text
+from mohh.core.storage import json_bytes, write_new_text
 
 
 def encode(value: Mapping[str, Any]) -> str:
-    return json.dumps(
-        value,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=True,
-        allow_nan=False,
-    )
+    return json_bytes(value, ensure_ascii=True).removesuffix(b"\n").decode("utf-8")
 
 
 def digest(value: str) -> str:

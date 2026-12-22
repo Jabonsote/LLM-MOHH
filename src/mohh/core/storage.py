@@ -14,16 +14,7 @@ def write_new_text(path: Path, content: str) -> None:
     A hard link publishes the fully written temporary file atomically on file
     systems supporting this operation. This is not a distributed storage API.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".mohh-", dir=path.parent)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(content)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.link(temporary, path)
-    finally:
-        os.unlink(temporary)
+    write_new_bytes(path, content.encode("utf-8"))
 
 
 def write_new_bytes(path: Path, content: bytes) -> None:
@@ -74,6 +65,8 @@ def json_bytes(
     *,
     indent: int | None = None,
     ensure_ascii: bool = False,
+    sort_keys: bool = True,
+    compact: bool = True,
 ) -> bytes:
     """Encode finite deterministic JSON for persisted artifacts.
 
@@ -83,10 +76,10 @@ def json_bytes(
     """
     text = json.dumps(
         value,
-        sort_keys=True,
+        sort_keys=sort_keys,
         ensure_ascii=ensure_ascii,
         allow_nan=False,
         indent=indent,
-        separators=None if indent is not None else (",", ":"),
+        separators=(",", ":") if compact and indent is None else None,
     )
     return (text + "\n").encode("utf-8")

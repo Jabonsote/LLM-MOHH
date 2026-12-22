@@ -7,7 +7,11 @@ import numpy as np
 
 from mohh.grammar import Grammar
 from mohh.grammar.observability import MappingEvent
-from mohh.search.ge.configuration import VARIATION_PROFILES, map_genome_for_profile
+from mohh.search.ge.configuration import (
+    VARIATION_PROFILES,
+    is_morales_profile,
+    map_genome_for_profile,
+)
 from mohh.search.ge.core import Individual
 from mohh.search.ge.morales_variation import k_point_crossover, uniform_mutation
 from mohh.search.ge.operators import mutate_genome, one_point_crossover
@@ -44,7 +48,7 @@ def make_children(
         or variation_profile not in VARIATION_PROFILES
     ):
         raise ValueError("GE variation profile is unsupported")
-    if variation_profile == "morales-operator-distributions-v1":
+    if is_morales_profile(variation_profile):
         genomes = _morales_operator_children(
             parents,
             crossover_probability,

@@ -59,8 +59,6 @@ def pending_results(
     generation of 50 x 100 pairs gives 5 000 tasks. Results are reassembled
     in declared order, so parallelism never changes the science.
     """
-    from mohh.search.llamea.evaluation_progress import record_progress_event
-
     pending = _pending_items(population, genomes)
     identities = {item.candidate_id: item.genome for item, _ in pending}
     if not pending:
@@ -151,15 +149,9 @@ def pending_results(
             threads=True,
         )
     except Exception as error:
-        for item, _ in pending:
-            for instance_id in context.instance_ids:
-                record_progress_event(
-                    progress_path,
-                    candidate_id=item.candidate_id,
-                    instance_id=instance_id,
-                    status="failed",
-                    error=type(error).__name__,
-                )
+        _record_cell_events(
+            identities, context, progress_path, "failed", error=type(error).__name__
+        )
         raise
     _record_result_events(sequential_results, progress_path)
     return list(sequential_results), identities
@@ -173,36 +165,44 @@ def _record_cell_events(
     *,
     error: str | None = None,
 ) -> None:
-    from mohh.search.llamea.evaluation_progress import record_progress_event
+    from mohh.search.llamea.evaluation_progress import record_progress_events
 
     if progress_path is None:
         return
-    for candidate_id in pending:
-        for instance_id in context.instance_ids:
-            record_progress_event(
-                progress_path,
-                candidate_id=candidate_id,
-                instance_id=instance_id,
-                status=status,
-                error=error,
-            )
+    record_progress_events(
+        progress_path,
+        (
+            {
+                "candidate_id": candidate_id,
+                "instance_id": instance_id,
+                "status": status,
+                "error": error,
+            }
+            for candidate_id in pending
+            for instance_id in context.instance_ids
+        ),
+    )
 
 
 def _record_result_events(
     results: Sequence[EvaluationResult], progress_path: str | None
 ) -> None:
-    from mohh.search.llamea.evaluation_progress import record_progress_event
+    from mohh.search.llamea.evaluation_progress import record_progress_events
 
     if progress_path is None:
         return
-    for result in results:
-        for instance_id in result.fronts:
-            record_progress_event(
-                progress_path,
-                candidate_id=result.candidate_id,
-                instance_id=instance_id,
-                status="completed",
-            )
+    record_progress_events(
+        progress_path,
+        (
+            {
+                "candidate_id": result.candidate_id,
+                "instance_id": instance_id,
+                "status": "completed",
+            }
+            for result in results
+            for instance_id in result.fronts
+        ),
+    )
 
 
 def _runner_spec(run_moea: MoeaRunner) -> tuple[str, dict[str, object]] | None:

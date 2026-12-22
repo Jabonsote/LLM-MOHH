@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from mohh.core.storage import replace_bytes, write_new_bytes, write_new_text
+from mohh.core.storage import json_bytes, replace_bytes, write_new_bytes
 
 ARTIFACT_CATEGORIES = frozenset(
     {
@@ -154,13 +154,13 @@ def _artifact_paths(directory: Path) -> set[str]:
 
 
 def _canonical_json(record: dict[str, Any]) -> bytes:
-    return json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
+    return json_bytes(record, ensure_ascii=True).removesuffix(b"\n")
 
 
 def _write_index_once(index: Path, record: dict[str, Any]) -> None:
-    encoded = json.dumps(record, sort_keys=True, indent=2) + "\n"
+    encoded = json_bytes(record, indent=2, ensure_ascii=True)
     try:
-        write_new_text(index, encoded)
+        write_new_bytes(index, encoded)
     except FileExistsError:
-        if index.read_text(encoding="utf-8") != encoded:
+        if index.read_bytes() != encoded:
             raise ValueError(f"artifact index collision: {index.name}")

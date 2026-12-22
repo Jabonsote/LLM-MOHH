@@ -10,7 +10,7 @@ import rfc8785
 
 from mohh.core.identity import experiment_id
 from mohh.core.manifest_validation import valid_payload
-from mohh.core.storage import write_new_text
+from mohh.core.storage import json_bytes, write_new_bytes
 
 
 def save_run(directory: Path, observation: dict[str, Any]) -> Path:
@@ -21,9 +21,9 @@ def save_run(directory: Path, observation: dict[str, Any]) -> Path:
         raise ValueError("repository lockfile is required to save a verifiable run")
     payload = {"run_id": str(uuid.uuid4()), **observation}
     payload["content_sha256"] = manifest_hash(payload)
-    serialized = json.dumps(payload, indent=2, allow_nan=False) + "\n"
+    serialized = json_bytes(payload, indent=2, ensure_ascii=True, sort_keys=False)
     path = directory / f"{payload['run_id']}.json"
-    write_new_text(path, serialized)
+    write_new_bytes(path, serialized)
     return path
 
 
@@ -37,13 +37,7 @@ def manifest_hash(payload: dict[str, Any]) -> str:
     payload contains non-finite numbers or values JSON cannot encode.
     """
     content = {key: value for key, value in payload.items() if key != "content_sha256"}
-    encoded = json.dumps(
-        content,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    ).encode("utf-8")
+    encoded = json_bytes(content, ensure_ascii=False).removesuffix(b"\n")
     return hashlib.sha256(encoded).hexdigest()
 
 

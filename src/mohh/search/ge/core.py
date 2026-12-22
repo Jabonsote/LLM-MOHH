@@ -152,10 +152,10 @@ def replace(
         raise ValueError("lambda_only requires at least mu children")
     if len(children) > len(parents) and selected_strategy != "lambda_only":
         raise ValueError("children cannot exceed the parent population")
-    ranked_parents = sorted(parents, key=_fitness_key)
     if selected_strategy == "protected_elitism":
         if elite_size == 0:
             raise ValueError("protected elitism requires a positive elite size")
+        ranked_parents = sorted(parents, key=_fitness_key)
         candidate_pool = (*ranked_parents[:elite_size], *children)
     elif selected_strategy == "lambda_only":
         candidate_pool = children

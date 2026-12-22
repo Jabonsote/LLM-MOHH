@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from mohh.core.identity import config_id
-from mohh.core.storage import write_new_text
+from mohh.core.storage import json_bytes, write_new_bytes
 from mohh.experiments.artifacts import ArtifactStore
 
 
@@ -111,18 +111,13 @@ class ExperimentStore:
 
 
 def _publish_json_once(path: Path, payload: dict[str, Any]) -> None:
-    encoded = (
-        json.dumps(
-            payload, sort_keys=True, ensure_ascii=False, allow_nan=False, indent=2
-        )
-        + "\n"
-    )
+    encoded = json_bytes(payload, sort_keys=True, ensure_ascii=False, indent=2)
     if path.exists():
-        if path.read_text(encoding="utf-8") != encoded:
+        if path.read_bytes() != encoded:
             raise ValueError(f"immutable experiment metadata differs: {path.name}")
         return
     try:
-        write_new_text(path, encoded)
+        write_new_bytes(path, encoded)
     except FileExistsError:
-        if path.read_text(encoding="utf-8") != encoded:
+        if path.read_bytes() != encoded:
             raise ValueError(f"immutable experiment metadata differs: {path.name}")

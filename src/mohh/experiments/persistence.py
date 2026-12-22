@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from mohh.core.storage import write_new_text
+from mohh.core.storage import json_bytes, write_new_bytes
 from mohh.evaluation.contracts import (
     EvaluationContext,
     EvaluationResult,
@@ -39,7 +39,9 @@ def save_result(
     payload["artifact_id"] = str(uuid.uuid4())
     payload["content_sha256"] = artifact_hash(payload)
     path = directory / f"{payload['artifact_id']}.result.json"
-    write_new_text(path, json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    write_new_bytes(
+        path, json_bytes(payload, indent=2, ensure_ascii=True, sort_keys=False)
+    )
     return path
 
 
