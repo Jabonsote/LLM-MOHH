@@ -26,7 +26,7 @@ they can be read by getQAP.cc. One deliberate difference: for 'rl'
 files the second header line ("correlation... A = ... B = ...") is
 omitted, because getQAP.cc cannot skip it and its values would leak
 into the distance matrix (a bug in the original C++ code). The
-correlation and fixed rl parameters are recorded in metadata.csv
+correlation and fixed rl parameters are recorded in a split-level metadata CSV
 instead. A metadata CSV with the LHS parameters of every instance is
 also written.
 
@@ -182,7 +182,7 @@ def write_instance(path, itype, n, m, rho, seed, d, flows):
             # Only the first header line is written: getQAP.cc cannot skip the
             # second rl header line ("correlation... A = ... B = ...") and its
             # values would leak into the distance matrix. The correlation and
-            # the fixed A/B/M/K/m parameters are recorded in metadata.csv.
+            # the fixed A/B/M/K/m parameters are recorded in the split metadata.
             f.write(
                 "facilities = %d objectives = %d max_distances = %d max flows = %d "
                 "overlap =  %.2f seed = %d\n"
@@ -281,7 +281,9 @@ def main():
             )
             print("wrote %-38s n=%3d m=%d rho=%+.4f seed=%d" % (fname, n, m, rho, seed))
 
-    csv_path = os.path.join(args.outdir, "metadata.csv")
+    output_root = os.path.dirname(os.path.normpath(args.outdir))
+    split_name = os.path.basename(os.path.normpath(args.outdir))
+    csv_path = os.path.join(output_root, f"{split_name}-metadata.csv")
     with open(csv_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=["type", "n", "m", "rho", "seed", "file"])
         writer.writeheader()

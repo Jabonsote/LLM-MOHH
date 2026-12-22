@@ -76,7 +76,7 @@ The final test split combines both sources: `kc/original` and
 `generated/test`, for **48 instances** in total (22 original KC, 22
 LHS-generated and 4 scaled hard instances). Per-instance parameters (`class`,
 `n`, `K`, family, `rho`, seed) are recorded in
-`data/mqap/generated/test/metadata.csv`, and `data/mqap/test-manifest.json`
+`data/mqap/generated/test-metadata.csv`, and `data/mqap/test-manifest.json`
 hashes all 48 files (verify with `uv run mohh dataset-verify
 data/mqap/test-manifest.json --root .`). The previous 50-instance layout
 (22 generated + 6 `hard/`) is retired and must not be mixed with this

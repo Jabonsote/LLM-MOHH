@@ -109,7 +109,8 @@ def main() -> None:
     for path in GENERATED.glob("*.txt"):
         path.unlink()
     records = _generated_records() + _scaled_records()
-    with (GENERATED / "metadata.csv").open("w", newline="", encoding="utf-8") as stream:
+    metadata_path = GENERATED.parent / "test-metadata.csv"
+    with metadata_path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(
             stream,
             fieldnames=["class", "file", "family", "n", "K", "rho", "seed"],
