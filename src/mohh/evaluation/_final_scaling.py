@@ -17,11 +17,11 @@ def instance_scales(
     bounds: Bounds = {}
     fronts: Fronts = {}
     diagnostics: dict[str, str] = {}
-    instance_ids = sorted({item.instance_id for item in observations})
-    for instance_id in instance_ids:
-        points = np.vstack(
-            [item.front for item in observations if item.instance_id == instance_id]
-        )
+    points_by_instance: dict[str, list[NDArray[np.float64]]] = {}
+    for item in observations:
+        points_by_instance.setdefault(item.instance_id, []).append(item.front)
+    for instance_id in sorted(points_by_instance):
+        points = np.vstack(points_by_instance[instance_id])
         frame = reference_hv_frame(points)
         low, high = frame.min(axis=0), frame.max(axis=0)
         zero_width = np.flatnonzero(high == low).tolist()
