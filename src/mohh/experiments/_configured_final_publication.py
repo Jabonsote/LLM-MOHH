@@ -1,5 +1,6 @@
 """Status details and publication of configured final-evaluation results."""
 
+from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -109,28 +110,21 @@ def _publish_benchmark_report(
 ) -> tuple[dict[str, Any], ...]:
     """Publish the benchmark comparison while retaining legacy snapshots."""
     published: list[dict[str, Any]] = []
-    budgets = sorted({str(observation.budget_id) for observation in observations})
     comparison_sets = {
         "ge": frozenset({"ge", "cx", "pmx", "ox"}),
         "llamea": frozenset({"llamea", "cx", "pmx", "ox"}),
     }
-    for budget in budgets:
-        all_budget_observations = tuple(
-            observation
-            for observation in observations
-            if str(observation.budget_id) == budget
-        )
+    by_budget = _group_benchmark_observations(observations)
+    for budget in sorted(by_budget):
+        candidates_by_id = by_budget[budget]
         for comparison, candidates in comparison_sets.items():
+            if comparison not in candidates_by_id:
+                continue
             budget_observations = tuple(
                 observation
-                for observation in all_budget_observations
-                if str(observation.candidate_id) in candidates
+                for candidate_id in candidates
+                for observation in candidates_by_id.get(candidate_id, ())
             )
-            if not any(
-                str(observation.candidate_id) == comparison
-                for observation in budget_observations
-            ):
-                continue
             pofs = pofs_from_final_observations(budget_observations)
             records, references = evaluate_raw(
                 pofs, expected_repetitions=expected_repetitions
@@ -153,3 +147,17 @@ def _publish_benchmark_report(
                             )
                         )
     return tuple(published)
+
+
+def _group_benchmark_observations(
+    observations: tuple[FinalObservation, ...],
+) -> dict[str, dict[str, list[FinalObservation]]]:
+    """Index observations once for all budget/candidate benchmark reports."""
+    grouped: dict[str, dict[str, list[FinalObservation]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for observation in observations:
+        grouped[str(observation.budget_id)][str(observation.candidate_id)].append(
+            observation
+        )
+    return grouped

@@ -3,7 +3,7 @@
 import json
 from hashlib import sha256
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 
 import numpy as np
 import pytest
@@ -17,7 +17,10 @@ from mohh.evaluation.final import (
 )
 from mohh.evaluation.final_plan import FinalEvaluationCell, FinalEvaluationPlan
 from mohh.evaluation.final_plan_contracts import PlannedEvaluator
-from mohh.experiments._configured_final_publication import _complete_frames
+from mohh.experiments._configured_final_publication import (
+    _complete_frames,
+    _group_benchmark_observations,
+)
 from mohh.experiments.final_evaluation import publish_final_evaluation_series
 from mohh.experiments.final_operator_resolver import build_final_operator_resolver
 from mohh.experiments.final_run_config import parse_final_run_config
@@ -107,6 +110,18 @@ def test_canonical_constants_match_contract():
     assert FINAL_MUTATION_ID == "none"
     assert FINAL_MUTATION_PROBABILITY == 0.0
     assert FINAL_CROSSOVER_PROBABILITY == 1.0
+
+
+def test_benchmark_observations_are_indexed_once_by_budget_and_candidate():
+    first = SimpleNamespace(budget_id="b2", candidate_id="cx", marker=1)
+    second = SimpleNamespace(budget_id="b1", candidate_id="ge", marker=2)
+    third = SimpleNamespace(budget_id="b2", candidate_id="cx", marker=3)
+
+    grouped = _group_benchmark_observations((first, second, third))
+
+    assert tuple(grouped) == ("b2", "b1")
+    assert [item.marker for item in grouped["b2"]["cx"]] == [1, 3]
+    assert [item.marker for item in grouped["b1"]["ge"]] == [2]
 
 
 def test_canonical_profile_is_immutable():
