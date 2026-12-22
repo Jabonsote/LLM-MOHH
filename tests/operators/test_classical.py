@@ -114,3 +114,27 @@ def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
     assert rng.calls == 1
     # Chips convention: one shared segment; child 1 keeps second's segment.
     assert result[:, 0, :].tolist() == [[0, 3, 2, 1, 4], [4, 1, 2, 3, 0]]
+
+
+def test_permutation_crossover_vectorizes_batched_children():
+    first = np.array([0, 1, 2, 3])
+    second = np.array([3, 2, 1, 0])
+
+    class BatchOperator:
+        def __call__(self, *_args):
+            raise AssertionError("the scalar crossover path must not be used")
+
+        def cross_batch(self, parents, _rng):
+            return tuple((left.copy(), right.copy()) for left, right in parents)
+
+    result = PermutationCrossover(BatchOperator())._do(
+        None,
+        np.array([[first, second], [second, first]]),
+        random_state=None,
+    )
+
+    assert result.shape == (2, 2, 4)
+    assert result.tolist() == [
+        [[0, 1, 2, 3], [3, 2, 1, 0]],
+        [[3, 2, 1, 0], [0, 1, 2, 3]],
+    ]

@@ -28,12 +28,13 @@ class PermutationCrossover(Crossover):  # type: ignore[misc]
             children = batch(parent_pairs, random_state)
             if len(children) != X.shape[1]:
                 raise ValueError("batched crossover returned an invalid child count")
-            result = np.empty_like(X)
-            for index, pair in enumerate(children):
-                if len(pair) != 2:
-                    raise ValueError("batched crossover must return child pairs")
-                result[0, index], result[1, index] = pair
-            return result
+            if any(len(pair) != 2 for pair in children):
+                raise ValueError("batched crossover must return child pairs")
+            result = np.asarray(children, dtype=X.dtype)
+            expected_shape = (X.shape[1], 2, X.shape[2])
+            if result.shape != expected_shape:
+                raise ValueError("batched crossover returned invalid child shapes")
+            return np.swapaxes(result, 0, 1)
         result = np.empty_like(X)
         for index in range(X.shape[1]):
             first, second = X[:, index, :]

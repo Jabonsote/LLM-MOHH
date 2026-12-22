@@ -48,6 +48,8 @@ class ConfiguredMoeaRunner:
         self._sampling = sampling
         self._population_plan = population_plan
         self._search_split = search_split
+        self._validated_instance_signature: tuple[tuple[str, int], ...] | None = None
+        self._bound_runners: dict[tuple[str, int], BoundMoeaRunner] = {}
 
     @property
     def population_plan_id(self) -> str | None:
@@ -68,10 +70,14 @@ class ConfiguredMoeaRunner:
         """Bind the correct fixed sampler when called from shared evaluation."""
         if self._population_plan is None:
             return self
+        key = (instance_id, id(problem))
+        cached = self._bound_runners.get(key)
+        if cached is not None:
+            return cached
         cohort = self._population_plan.cohorts.get(instance_id)
         if cohort is None:
             raise ValueError(f"population plan lacks instance {instance_id!r}")
-        return BoundMoeaRunner(
+        bound = BoundMoeaRunner(
             self._config,
             self._registry,
             sampling_for_instance(
@@ -83,16 +89,27 @@ class ConfiguredMoeaRunner:
             ),
             cohort.decisions,
         )
+        self._bound_runners[key] = bound
+        return bound
 
     def validate_instances(self, instances: Mapping[str, Problem]) -> None:
         """Preflight every planned problem before the first MOEA execution."""
         if self._population_plan is not None:
+            signature = tuple(
+                sorted(
+                    (str(instance_id), id(problem))
+                    for instance_id, problem in instances.items()
+                )
+            )
+            if signature == self._validated_instance_signature:
+                return
             validate_plan_instances(
                 self._population_plan,
                 instances,
                 self._config,
                 self._registry,
             )
+            self._validated_instance_signature = signature
 
     def __call__(
         self, operator: PairOperator, problem: Problem, seed: int

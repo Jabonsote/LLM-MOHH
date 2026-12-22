@@ -195,6 +195,59 @@ def test_shared_llamea_evaluator_runner_uses_the_same_planned_population():
     )
 
 
+def test_configured_runner_reuses_successful_instance_preflight(monkeypatch):
+    _, instances, _ = _inputs()
+    plan = _population_plan()
+    runner = build_configured_moea_runner(
+        ComponentConfig("moead", {"partitions": 1, "neighbors": 2, "generations": 1}),
+        population_plan=plan,
+        search_split="train",
+        experiment_seed=42,
+        repetition=0,
+    )
+    calls = 0
+
+    def validate(*_args, **_kwargs):
+        nonlocal calls
+        calls += 1
+
+    monkeypatch.setattr(
+        "mohh.experiments.moea_runner.validate_plan_instances", validate
+    )
+    runner.validate_instances(instances)
+    runner.validate_instances(instances)
+
+    assert calls == 1
+
+
+def test_configured_runner_reuses_bound_instance_runner(monkeypatch):
+    _, instances, _ = _inputs()
+    plan = _population_plan()
+    runner = build_configured_moea_runner(
+        ComponentConfig("moead", {"partitions": 1, "neighbors": 2, "generations": 1}),
+        population_plan=plan,
+        search_split="train",
+        experiment_seed=42,
+        repetition=0,
+    )
+    original = __import__(
+        "mohh.experiments.moea_runner", fromlist=["sampling_for_instance"]
+    ).sampling_for_instance
+    calls = 0
+
+    def sampling(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr("mohh.experiments.moea_runner.sampling_for_instance", sampling)
+    first = runner.for_instance("train-1", instances["train-1"])
+    second = runner.for_instance("train-1", instances["train-1"])
+
+    assert first is second
+    assert calls == 1
+
+
 @pytest.mark.parametrize(
     ("split", "search_split", "seed", "repetition", "error"),
     [
