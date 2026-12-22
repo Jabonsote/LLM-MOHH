@@ -32,7 +32,11 @@ from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.infrastructure.sandbox import SandboxExecutor
+from mohh.infrastructure.sandbox import (
+    SandboxExecutor,
+    SandboxPolicy,
+    SandboxUnavailable,
+)
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.contracts import Problem
 from mohh.search.llamea.contracts import (
@@ -138,7 +142,12 @@ def run_search(
         candidate = PermutationSourceArtifact.create(text)
         key = candidate.artifact_sha256
         if key not in fingerprints:
-            digest, observation = behavior_profile(candidate, sandbox, config.sandbox)
+            digest, observation = _profile_candidate(
+                candidate,
+                sandbox,
+                config.sandbox,
+                config.search.generation_retries,
+            )
             fingerprints[key] = digest
             if digest in first_behavior:
                 observation = (
@@ -166,7 +175,7 @@ def run_search(
                 reference_digests[key] = behavior_profile(
                     references[key], sandbox, config.sandbox
                 )[0]
-            except ValueError:
+            except (SandboxUnavailable, ValueError):
                 # A failed optional probe does not invalidate the proposal.
                 return None
         return fingerprints.get(key, reference_digests.get(key))
@@ -254,6 +263,22 @@ def run_search(
         historical_selection_ranking=ranking,
         historical_selection_candidates=candidate_pairs,
     )
+
+
+def _profile_candidate(
+    candidate: PermutationSourceArtifact,
+    sandbox: SandboxExecutor,
+    policy: SandboxPolicy,
+    retries: int,
+) -> tuple[str, str]:
+    """Retry sandbox infrastructure failures for the same source, without LLM."""
+    for attempt in range(retries + 1):
+        try:
+            return behavior_profile(candidate, sandbox, policy)
+        except SandboxUnavailable:
+            if attempt == retries:
+                raise
+    raise AssertionError("sandbox retry loop must return or raise")
 
 
 def _accepted_candidates(

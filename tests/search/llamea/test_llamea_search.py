@@ -76,6 +76,35 @@ def test_novelty_threshold_checks_source_similarity(
     assert _repeated_source(state, candidate, threshold) is expected
 
 
+def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
+    from mohh.infrastructure.sandbox import SandboxUnavailable
+
+    calls = 0
+    checkpoints = []
+
+    def evaluate(cohort):
+        nonlocal calls
+        if len(cohort) == 1:
+            return (4.0,)
+        calls += 1
+        raise SandboxUnavailable("isolation worker unavailable")
+
+    with pytest.raises(LLaMEAEvaluationError) as captured:
+        run_llamea(
+            4.0,
+            LLaMEAConfig(iterations=3, generation_retries=1),
+            generate=lambda *_: 3.0,
+            evaluate_cohort=evaluate,
+            candidate_fingerprint=repr,
+            checkpoint_observer=checkpoints.append,
+        )
+
+    assert captured.value.cause_type == "SandboxUnavailable"
+    assert calls == 2  # initial attempt plus one configured retry
+    assert checkpoints[-1].completed_iterations == 0
+    assert checkpoints[-1].proposals == ()
+
+
 class _SnapshotScorer:
     def __init__(self):
         self.ranking_snapshot = None

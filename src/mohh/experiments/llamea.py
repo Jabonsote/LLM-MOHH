@@ -42,7 +42,12 @@ from mohh.infrastructure.docker_sandbox import DockerSandbox
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
-from mohh.infrastructure.sandbox import BubblewrapSandbox, SandboxExecutor
+from mohh.infrastructure.sandbox import (
+    BubblewrapSandbox,
+    SandboxExecutor,
+    SandboxUnavailable,
+    probe_sandbox,
+)
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.registry import ProblemRegistry
 from mohh.search.llamea.models import LLaMEAResult
@@ -92,6 +97,13 @@ def run_llamea_experiment(
         if sandbox is not None and not isinstance(sandbox, _APPROVED_SANDBOXES):
             raise TypeError("generated source requires an approved isolation sandbox")
         active_sandbox = sandbox if sandbox is not None else BubblewrapSandbox()
+        experiment_stage = "sandbox-preflight"
+        capability = probe_sandbox(active_sandbox, config.sandbox)
+        if not capability.available:
+            raise SandboxUnavailable(
+                capability.diagnostic or "sandbox preflight failed"
+            )
+        experiment_stage = "evaluation-setup"
         evaluator = build_search_evaluator(
             config,
             setup.problems,

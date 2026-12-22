@@ -271,6 +271,7 @@ def _score_with_retries(
                 "BrokenPipeError",
                 "ConnectionResetError",
                 "ConnectionRefusedError",
+                "SandboxUnavailable",
             }:
                 raise
             retries -= 1

@@ -26,6 +26,7 @@ from mohh.infrastructure.sandbox import (
     BubblewrapSandbox,
     SandboxPolicy,
     SandboxResult,
+    SandboxUnavailable,
 )
 from mohh.infrastructure.sandboxed_permutation_protocol import RESULT_MARKER
 from mohh.problems.registry import ProblemRegistry
@@ -64,6 +65,11 @@ def deterministic_bubblewrap(monkeypatch):
         lambda _self, _source, _policy, _function_name="crossover": (
             DeterministicSession()
         ),
+    )
+    monkeypatch.setattr(
+        BubblewrapSandbox,
+        "execute",
+        lambda *_args: SandboxResult(b"sandbox-ready-v1\n", b"", 0),
     )
 
 
@@ -226,6 +232,71 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
         "llm.attempt",
         "llm.response",
     ]
+
+
+def test_sandbox_preflight_fails_before_prior_screening_or_llm_call(
+    tmp_path, monkeypatch
+):
+    from mohh.experiments.llamea import run_llamea_experiment
+
+    provider = SourceProvider()
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "initial.py").write_text(INITIAL_SOURCE, encoding="utf-8")
+    config = replace(_config(), strong_priors=("priors/alternate.py",))
+    prior = config_dir / "priors/alternate.py"
+    prior.parent.mkdir()
+    prior.write_text(PROPOSAL_SOURCE, encoding="utf-8")
+
+    def unavailable(*_args):
+        raise SandboxUnavailable("bubblewrap cannot initialize isolation")
+
+    monkeypatch.setattr(BubblewrapSandbox, "execute", unavailable)
+    with pytest.raises(SandboxUnavailable, match="cannot initialize"):
+        run_llamea_experiment(
+            config,
+            configuration_directory=config_dir,
+            output_root=tmp_path / "experiments",
+            problem_registry=ProblemRegistry(
+                {"tiny": lambda: TinyPermutationProblem()}
+            ),
+            provider_factories={"mock": lambda _settings: provider},
+            sandbox=BubblewrapSandbox(),
+        )
+
+    run_directory = _run_directory(tmp_path / "experiments")
+    status = json.loads(sorted(run_directory.glob("status-*.json"))[-1].read_text())
+    assert status["status"] == "failed"
+    assert status["details"]["experiment_stage"] == "sandbox-preflight"
+    assert provider.prompts == []
+
+
+def test_transient_behavior_probe_infrastructure_failure_is_retried(
+    tmp_path, monkeypatch
+):
+    import mohh.experiments.llamea_experiment_search as search
+
+    provider = SourceProvider()
+    config = replace(
+        _config(),
+        search=LLaMEAConfig(iterations=1, generation_retries=1),
+    )
+    attempts = {}
+
+    def behavior_profile(candidate, *_args):
+        attempts[candidate.source] = attempts.get(candidate.source, 0) + 1
+        if (
+            candidate.source == PROPOSAL_SOURCE.strip()
+            and attempts[candidate.source] == 1
+        ):
+            raise SandboxUnavailable("transient isolation startup failure")
+        return "b" * 64, ""
+
+    monkeypatch.setattr(search, "behavior_profile", behavior_profile)
+    result = _run(tmp_path, config, provider)
+
+    assert result.iterations == 1
+    assert attempts[PROPOSAL_SOURCE.strip()] == 2
 
 
 def test_configured_experiment_screens_priors_together_before_search(tmp_path):
