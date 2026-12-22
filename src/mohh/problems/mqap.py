@@ -34,7 +34,7 @@ class MQAP:
         if not np.array_equal(np.sort(raw), np.arange(self.n_var)):
             raise ValueError("solution must be a permutation")
         permutation = raw.astype(np.int64, copy=False)
-        assigned = self.distance[np.ix_(permutation, permutation)]
+        assigned = self.distance[permutation[:, None], permutation[None, :]]
         return cast(NDArray[np.int64], np.einsum("kij,ij->k", self.flows, assigned))
 
     @property
