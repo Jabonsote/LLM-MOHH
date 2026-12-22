@@ -58,16 +58,23 @@ class FixedPopulationSampling(Sampling):  # type: ignore[misc]
             raise ValueError("fixed permutation population must contain integers")
         cohort.setflags(write=False)
         self._population = cohort
+        self._validated_n_var: int | None = None
 
     def _do(self, problem: Any, n_samples: int, *args: Any, **kwargs: Any) -> Any:
         if n_samples != len(self._population):
             raise ValueError("evaluator requested a different initial population size")
         if self._population.shape[1] != problem.n_var:
             raise ValueError("fixed initial population width does not match problem")
-        if np.any(self._population < 0) or np.any(self._population >= problem.n_var):
-            raise ValueError("fixed initial population contains invalid decisions")
-        if any(len(np.unique(row)) != problem.n_var for row in self._population):
-            raise ValueError("fixed initial population contains invalid permutations")
+        if self._validated_n_var != problem.n_var:
+            if np.any(self._population < 0) or np.any(
+                self._population >= problem.n_var
+            ):
+                raise ValueError("fixed initial population contains invalid decisions")
+            if any(len(np.unique(row)) != problem.n_var for row in self._population):
+                raise ValueError(
+                    "fixed initial population contains invalid permutations"
+                )
+            self._validated_n_var = int(problem.n_var)
         return np.array(self._population, copy=True)
 
 
