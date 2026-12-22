@@ -16,6 +16,7 @@ def encode_state_payload(
     state: LLaMEASearchState[Candidate],
     encode_candidate: CandidateEncoder[Candidate],
     *,
+    omit_generation: bool = False,
     offsets: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     """Serialize the complete resumable search state."""
@@ -52,7 +53,9 @@ def encode_state_payload(
             for item in state.feedback[offsets.get("feedback", 0) :]
         ],
         "evaluator_state": json_value(state.evaluator_state) if not offsets else None,
-        "generation_state": json_value(state.generation_state),
+        "generation_state": None
+        if omit_generation
+        else json_value(state.generation_state),
         "generation_retries": state.generation_retries,
         "generation_failures": [
             {

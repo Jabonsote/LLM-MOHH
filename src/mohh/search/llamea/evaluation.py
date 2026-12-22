@@ -452,7 +452,11 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     ) -> tuple[EvaluationResult, ...] | None:
         """Shard one LLaMEA cohort by instance, keeping one search owner."""
         from mohh.cluster.experimental.distributed.llm_tasks import problem_payload
-        from mohh.cluster.experimental.distributed.pickle_queue import create, wait
+        from mohh.cluster.experimental.distributed.pickle_queue import (
+            WorkerFailure,
+            create,
+            wait,
+        )
         from mohh.infrastructure.permutation_source_artifact import (
             PermutationSourceArtifact,
         )
@@ -503,7 +507,9 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             raise LLaMEAEvaluationError(
                 tuple(item.candidate_id for item in pending),
-                type(error).__name__,
+                error.cause_type
+                if isinstance(error, WorkerFailure)
+                else type(error).__name__,
             ) from error
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending

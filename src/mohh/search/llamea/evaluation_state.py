@@ -86,9 +86,11 @@ def snapshot_evaluator_state(
             )
             for instance, archive in ledger.archives.items()
         },
-        "candidate_fingerprints": dict(fingerprints),
+        "candidate_fingerprints": fingerprints if incremental else dict(fingerprints),
         "active_cohort": list(active_cohort),
-        "evaluations_by_candidate": dict(evaluations_by_candidate),
+        "evaluations_by_candidate": evaluations_by_candidate
+        if incremental
+        else dict(evaluations_by_candidate),
         "initial_populations": encode_initial_populations(initial_populations),
         "population_plan_id": population_plan_id,
         "legacy_initial_population_evidence_unavailable": (

@@ -74,25 +74,19 @@ def strategy_prompt(
             raise ValueError("combination requires incumbent code")
         instruction = (
             "DESIGN TASK — COMBINE\n"
-            "SOURCE A is the current accepted incumbent. SOURCE B "
-            "is a classical "
-            "reference operator without ranking information. "
-            "Integrate complementary "
-            "decisions into one coherent procedure. Do not choose "
-            "randomly between "
-            "the sources or execute both independently. In "
-            "Modification, state each source's contribution.\n"
+            "SOURCE A is the incumbent. SOURCE B is an unranked classical reference. "
+            "Integrate complementary decisions into one construction. Explain in "
+            "Modification what each contributes and where they interact. Avoid "
+            "random switching or executing both independently.\n"
             f"INCUMBENT OPERATOR SOURCE (SOURCE A):\n{second_source}"
         )
     elif strategy == "CREATE":
         instruction = (
             "DESIGN TASK — CREATE\n"
-            "Develop a recombination rule that explores a "
-            "structural principle "
-            "different from recent attempts. Explain how both parents "
-            "contribute. In Modification, name the new structural "
-            "principle. Avoid cosmetic changes and known "
-            "operator copies without a meaningful algorithmic change."
+            "Explore a structural principle different from recent attempts. "
+            "Introduce a new representation, assignment selection, completion rule "
+            "or other substantive innovation. Explain how both parents contribute. "
+            "Name the innovation in Modification."
         )
     elif context.prior_source is not None:
         strategy = "REFINE_PRIOR"
@@ -108,12 +102,9 @@ def strategy_prompt(
     else:
         instruction = (
             "DESIGN TASK — REFINE\n"
-            "The supplied source is the current accepted "
-            "incumbent. Preserve its "
-            "central inheritance mechanism and change one "
-            "meaningful decision. "
-            "Keep unrelated choices stable and specify the old decision "
-            "and its replacement."
+            "Improve the incumbent by replacing one decision that may limit "
+            "recombination. Preserve its central mechanism and unrelated choices. "
+            "In Modification, specify the original decision and its replacement."
         )
     if strategy == "REFINE" and feedback.accepted is False:
         instruction += " The last rejection concerns a separate proposal."
@@ -129,17 +120,10 @@ def strategy_prompt(
         else "INCUMBENT OPERATOR SOURCE"
     )
     if source is not None:
-        prompt = _label_source(prompt, source_role)
+        prompt = f"{source_role}:\n{prompt}"
     return append_repair_context(
         append_blocks(
             prefix + prompt, memory_note(memory_capacity, feedback.mechanisms)
         ),
         feedback,
     )
-
-
-def _label_source(prompt: str, role: str) -> str:
-    body, marker, source = prompt.partition("Operator source:\n")
-    if marker:
-        return f"{body}{role}:\n{source}"
-    return f"{role}:\n{prompt}"

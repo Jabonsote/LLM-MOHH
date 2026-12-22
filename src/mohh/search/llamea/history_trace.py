@@ -17,6 +17,17 @@ class Trace(Sequence[T]):
             (len(self.blocks) - 1) * _BLOCK + len(self.blocks[-1]) if self.blocks else 0
         )
 
+    def extends(self, prior: "Trace[T]") -> bool:
+        """Verify shared blocks and the last partial block before emitting a delta."""
+        if len(self) < len(prior):
+            return False
+        if not prior.blocks:
+            return True
+        last = len(prior.blocks) - 1
+        return all(self.blocks[i] is prior.blocks[i] for i in range(last)) and all(
+            self.blocks[last][i] is value for i, value in enumerate(prior.blocks[last])
+        )
+
     def tolist(self) -> list[T]:
         return list(self)
 

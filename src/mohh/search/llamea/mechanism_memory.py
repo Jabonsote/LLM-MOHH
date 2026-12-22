@@ -2,7 +2,22 @@
 
 from collections import deque
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from itertools import islice
+
+
+@dataclass(frozen=True, slots=True)
+class DesignObservation:
+    sources: tuple[str, ...]
+    modification: str
+    accepted: bool
+    source_mechanism: str
+
+    def describe(self) -> str:
+        outcome = "accepted" if self.accepted else "rejected"
+        return (
+            f"Source: {self.source_mechanism}; change: {self.modification}; {outcome}"
+        )
 
 
 class DesignMemory:
@@ -12,6 +27,7 @@ class DesignMemory:
         self.capacity = capacity
         self.accepted: deque[str] = deque(maxlen=capacity)
         self.rejected: dict[str, int] = {}
+        self.lineage: deque[DesignObservation] = deque(maxlen=capacity)
         self.cursor = 0
         self.rejected_outputs: dict[str, int] = {}
 
@@ -27,6 +43,15 @@ class DesignMemory:
                 :180
             ]
             digest = str(note.get("behavior_sha256", ""))
+            if change and note.get("source_id"):
+                self.lineage.append(
+                    DesignObservation(
+                        (note["source_id"], note.get("second_id", "")),
+                        str(note["modification"])[:140],
+                        accepted[index],
+                        str(note.get("source_mechanism", "reference"))[:100],
+                    )
+                )
             if not accepted[index]:
                 self._record_rejection(self.rejected, change)
                 self._record_rejection(self.rejected_outputs, digest)
@@ -51,6 +76,14 @@ class DesignMemory:
             counts[key] = counts.pop(key, 0) + 1
             if len(counts) > self.capacity:
                 del counts[next(iter(counts))]
+
+    def related(self, sources: tuple[str, ...]) -> tuple[str, ...]:
+        matches = (
+            item.describe()
+            for item in reversed(self.lineage)
+            if any(key and key in sources for key in item.sources)
+        )
+        return tuple(reversed(tuple(islice(matches, 2))))
 
     def entries(self) -> tuple[str, ...]:
         repeated = tuple(
@@ -87,12 +120,17 @@ def memory_note(capacity: int, mechanisms: tuple[str, ...]) -> str:
     """Render distinct, bounded proposal observations without counting labels."""
     if not capacity or not mechanisms:
         return ""
-    entries = "\n".join(f"- {item}" for item in mechanisms[-capacity:])
+    items = mechanisms[-capacity:]
+    entries = "\n".join(f"- {item}" for item in items if not item.startswith("Source:"))
+    related = [item for item in items if item.startswith("Source:")]
     heading = (
         "DESIGN MEMORY (accepted unless marked rejected)"
         if any(item.startswith("Repeatedly rejected:") for item in mechanisms)
         else "ACCEPTED DESIGN MEMORY"
     )
+    if related:
+        heading = "DESIGN MEMORY (decisions are local to each comparison)"
+        entries += "\nRelated transitions:\n" + "\n".join(related)
     return (
         f"\n\n{heading}\n"
         f"{entries}\n"

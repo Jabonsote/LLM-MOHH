@@ -19,6 +19,38 @@ from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.loop_helpers import _with_prompt_history
 
 
+def test_truncation_keeps_task_without_optional_memory():
+    from mohh.search.llamea.feedback import add_repair_context
+    from mohh.search.llamea.prompt import bounded_prompt
+
+    feedback = FeedbackArtifact(
+        "disabled", None, {}, history=("old",), mechanisms=("old",)
+    )
+    retry = add_repair_context(
+        feedback, "provider", "LLM_TRUNCATED", response_received=True
+    )
+    prompt = bounded_prompt(
+        lambda f: f"COMBINE {f.history} {f.mechanisms}", retry, 4096, ()
+    )
+    assert "token limit" in prompt and "COMBINE" in prompt and "old" not in prompt
+
+
+def test_lineage_keeps_rejected_transition_and_filters_unrelated_sources():
+    from mohh.search.llamea.mechanism_memory import DesignMemory
+
+    memory = DesignMemory(4)
+    memory.advance(
+        [
+            {"source_id": "a", "modification": "change A"},
+            {"source_id": "b", "modification": "change B"},
+        ],
+        [False, True],
+        2,
+    )
+    assert memory.related(("a",)) == ("Source: reference; change: change A; rejected",)
+    assert not memory.related(("c",))
+
+
 def test_lazy_front_snapshot_skips_historical_rows():
     from mohh.search.llamea.evaluation_state import FrontView
     from mohh.search.llamea.state import _freeze

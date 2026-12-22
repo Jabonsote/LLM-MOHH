@@ -9,7 +9,7 @@ from numpy.typing import NDArray
 from mohh.core.fronts import nadir
 from mohh.ranking._archive_arrays import consolidate
 from mohh.ranking._archive_arrays import front as _front
-from mohh.ranking._archive_state import ArchiveState
+from mohh.ranking._archive_state import ArchiveState, _encode_front, immutable_front
 from mohh.ranking.models import readonly as _readonly
 
 
@@ -51,7 +51,7 @@ def add_fronts(
             raise ValueError("candidate_id must not be empty")
         if candidate_id in fronts:
             replaced = True
-        validated = _readonly(_front(candidate_front))
+        validated = immutable_front(_front(candidate_front))
         fronts[candidate_id] = validated
         incoming.append(validated)
     # A new candidate cannot remove points from the existing consolidated
@@ -64,12 +64,18 @@ def add_fronts(
     # ArchiveState(...) would recompute consolidate() and nadir() from the same
     # fronts, doubling this O(n^2) work on every insertion.
     reference = _readonly(nadir(consolidated))
-    return ArchiveState._trusted(
+    updated = ArchiveState._trusted(
         archive.context_id,
         MappingProxyType(fronts),
         consolidated,
         reference,
     )
+    if "encoded_fronts" in archive.__dict__:
+        encoded = dict(archive.encoded_fronts)
+        for key in candidate_fronts:
+            encoded[key] = _encode_front(key, fronts[key])
+        object.__setattr__(updated, "encoded_fronts", MappingProxyType(encoded))
+    return updated
 
 
 __all__ = ["ArchiveState", "add_front", "add_fronts", "empty_archive"]

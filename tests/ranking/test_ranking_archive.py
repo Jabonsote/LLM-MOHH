@@ -14,6 +14,24 @@ from mohh.ranking import (
 )
 
 
+def test_cached_identity_preserves_jcs_and_immutable_front_sharing():
+    from mohh.core.identity import config_id
+    from mohh.ranking.historical import _archive_id
+
+    archive = empty_archive("test")
+    for index, key in enumerate(("😀", "\ue000", 'x"y', "😀")):
+        before = archive
+        archive = add_front(before, key, np.array([[index + 1.0, 5.0]]))
+        assert _archive_id(archive) == "historical-archive-v1:" + config_id(
+            archive.to_payload()
+        )
+        for prior in before.fronts.keys() - {key}:
+            assert archive.fronts[prior] is before.fronts[prior]
+            assert archive.encoded_fronts[prior] is before.encoded_fronts[prior]
+        with pytest.raises(ValueError):
+            archive.fronts[key].setflags(write=True)
+
+
 def test_archive_consolidates_nondominated_fronts_without_mutating_previous_state():
     first = add_front(
         empty_archive("train-1/moead"), "a", np.array([[1.0, 4.0], [4.0, 1.0]])

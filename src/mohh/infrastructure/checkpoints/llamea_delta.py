@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.state import LLaMEASearchState
 
 from .codec import digest, encode, json_value, read_object
@@ -117,6 +118,31 @@ def _apply(old: Any, patch: dict[str, Any]) -> Any:
     return old
 
 
+def _generator_patch(old: Any, new: Any) -> dict[str, Any]:
+    if (
+        not isinstance(old, Mapping)
+        or not isinstance(new, Mapping)
+        or not old.keys() <= new.keys()
+    ):
+        return {"set": json_value(new)}
+    changes = {}
+    for key, value in new.items():
+        previous = old.get(key)
+        if value is previous and key in old:
+            continue
+        if (
+            isinstance(previous, Trace)
+            and isinstance(value, Trace)
+            and value.extends(previous)
+        ):
+            changes[key] = {"append": json_value(value[len(previous) :])}
+        elif key not in old:
+            changes[key] = {"set": json_value(value)}
+        else:
+            changes[key] = _changes(json_value(previous), json_value(value))
+    return {"update": changes}
+
+
 class CheckpointSeries:
     """Bind intermediate changes to their predecessor."""
 
@@ -138,7 +164,10 @@ class CheckpointSeries:
     ) -> bytes:
         full = final or self.sequence % _INTERVAL == 0
         payload = encode_state_payload(
-            state, encoder, offsets=None if full else self.offsets
+            state,
+            encoder,
+            offsets=None if full else self.offsets,
+            omit_generation=not full,
         )
         populations = (state.evaluator_state or {}).get("initial_populations")
         document: dict[str, Any]
@@ -161,8 +190,8 @@ class CheckpointSeries:
                 evaluator_patch["update"]["initial_populations"] = {
                     "set": json_value(populations)
                 }
-            patch["generation_state"] = _changes(
-                self.generator, payload["generation_state"]
+            patch["generation_state"] = _generator_patch(
+                self.generator, state.generation_state
             )
             document = {
                 "schema": _TRANSITION,
@@ -171,7 +200,7 @@ class CheckpointSeries:
                 "changes": {"update": patch},
             }
         self.populations = populations
-        self.generator = payload["generation_state"]
+        self.generator = state.generation_state
         self.offsets = {key: len(getattr(state, key)) for key in _TRACES}
         self.sequence += 1
         self.parent = digest(encode(document))

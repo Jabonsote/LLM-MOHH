@@ -60,8 +60,8 @@ def _validate(value: Any) -> None:
     raise ValueError("configuration contains an unsupported or non-finite value")
 
 
-def config_id(config: dict[str, Any]) -> str:
-    """Hash a caller-resolved scientific configuration using RFC 8785 JCS."""
+def canonical_config(config: dict[str, Any]) -> bytes:
+    """Encode a caller-resolved scientific configuration using RFC 8785 JCS."""
     if not isinstance(config, dict):
         raise ValueError("configuration must be an object")
     _validate(config)
@@ -70,7 +70,12 @@ def config_id(config: dict[str, Any]) -> str:
         "identity_version": "jcs-1",
         "payload": config,
     }
-    encoded = rfc8785.dumps(envelope)
+    return rfc8785.dumps(envelope)
+
+
+def config_id(config: dict[str, Any]) -> str:
+    """Hash a resolved configuration using its canonical envelope."""
+    encoded = canonical_config(config)
     return hashlib.sha256(encoded).hexdigest()
 
 

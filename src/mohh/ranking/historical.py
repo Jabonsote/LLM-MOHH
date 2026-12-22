@@ -1,5 +1,6 @@
 """Generational ranking with archived fronts retained for audit."""
 
+from hashlib import sha256
 from types import MappingProxyType
 from typing import Mapping
 
@@ -7,7 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from mohh.core.fronts import nadir, nondominated
-from mohh.core.identity import config_id
+from mohh.core.identity import canonical_config
 from mohh.evaluation.contracts import (
     EvaluationContext,
     EvaluationResult,
@@ -82,7 +83,26 @@ def rank_archives(
 
 
 def _archive_id(archive: ArchiveState) -> str:
-    return "historical-archive-v1:" + config_id(archive.to_payload())
+    # Preserve the exact v1 JCS envelope, including UTF-16 property ordering.
+    shell = canonical_config(
+        {
+            "context_id": archive.context_id,
+            "fronts": {},
+            "consolidated": archive.consolidated.tolist(),
+            "nadir": archive.nadir.tolist(),
+        }
+    )
+    prefix, marker, suffix = shell.partition(b'"fronts":{}')
+    if not marker:
+        raise ValueError("missing archive identity field")
+    digest = sha256(prefix + b'"fronts":{')
+    entries = archive.encoded_fronts
+    for i, key in enumerate(sorted(entries, key=lambda k: k.encode("utf-16-be"))):
+        if i:
+            digest.update(b",")
+        digest.update(entries[key])
+    digest.update(b"}" + suffix)
+    return "historical-archive-v1:" + digest.hexdigest()
 
 
 def _validate_archives(
@@ -92,15 +112,15 @@ def _validate_archives(
 ) -> None:
     if not archives or set(archives) != set(context.instance_ids):
         raise ValueError("archives must match the evaluation instances")
-    archived_cohorts = {frozenset(archive.fronts) for archive in archives.values()}
-    if len(archived_cohorts) != 1:
+    first = next(iter(archives.values())).fronts.keys()
+    if any(archive.fronts.keys() != first for archive in archives.values()):
         raise ValueError("archives must contain the same candidate cohort")
     if not cohort_ids or len(set(cohort_ids)) != len(cohort_ids):
         raise ValueError("active cohort IDs must be nonempty and unique")
     for instance, archive in archives.items():
         if archive.context_id != context.archive_id(instance):
             raise ValueError("archive context does not match evaluation context")
-        if not set(cohort_ids).issubset(archive.fronts):
+        if any(candidate not in archive.fronts for candidate in cohort_ids):
             raise ValueError("active cohort candidates must exist in every archive")
 
 

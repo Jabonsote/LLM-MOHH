@@ -188,6 +188,9 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     assert provider.prompts and "Ranking feedback" not in provider.prompts[0]
 
     run_directory = _run_directory(tmp_path / "experiments")
+    usage = json.loads((run_directory / "results/strategy-usage.json").read_text())
+    assert sum(group["requests"] for group in usage.values()) == 1
+    assert all(group["estimated_prompt_tokens"] > 0 for group in usage.values())
     statuses = sorted(run_directory.glob("status-*.json"))
     assert json.loads(statuses[-1].read_text())["status"] == "completed"
     resolved = json.loads((run_directory / "raw/resolved-run.json").read_text())
@@ -503,7 +506,8 @@ def test_mechanism_history_and_synthetic_matches_are_diagnostic(tmp_path):
             return replace(
                 response,
                 text="# Mechanism: Alternate cycles by length.\n```python\n"
-                + PROPOSAL_SOURCE + "```",
+                + PROPOSAL_SOURCE
+                + "```",
             )
 
     provider = Described()
@@ -511,7 +515,8 @@ def test_mechanism_history_and_synthetic_matches_are_diagnostic(tmp_path):
     config = replace(
         base,
         search=replace(base.search, iterations=2, prompt_history=2, diversity=True),
-        feedback_policy="ranking", generation=replace(base.generation, max_requests=2),
+        feedback_policy="ranking",
+        generation=replace(base.generation, max_requests=2),
     )
     result = _run(tmp_path, config, provider)
     directory = _run_directory(tmp_path / "experiments") / "results"
@@ -547,6 +552,7 @@ def test_configured_ledger_is_stored_inside_the_run(tmp_path):
     run_directory = _run_directory(tmp_path / "experiments")
     assert (run_directory / "llm" / "local-events.jsonl").is_file()
     assert not (run_directory / "llm" / "events.jsonl").exists()
+    assert (run_directory / "results/strategy-usage.json").is_file()
 
 
 def test_nested_json_component_parameters_have_stable_instance_identity():

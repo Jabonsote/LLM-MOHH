@@ -24,6 +24,7 @@ class FeedbackArtifact:
     proposal_id: str | None = None
     accepted: bool | None = None
     mechanisms: tuple[str, ...] = ()
+    truncated: bool = False
 
     def __post_init__(self) -> None:  # noqa: C901 - validates one immutable artifact
         if self.policy not in ("disabled", "ranking"):
@@ -137,6 +138,8 @@ def add_repair_context(
     response_received: bool,
 ) -> FeedbackArtifact:
     """Add only response-backed parsing or validation failures to a retry."""
+    if cause_type == "LLM_TRUNCATED" and stage == "provider":
+        return replace(feedback, truncated=True, history=(), mechanisms=())
     if not response_received or stage not in ("validation", "parsing"):
         return feedback
     return replace(

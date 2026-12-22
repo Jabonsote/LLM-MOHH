@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -43,8 +43,10 @@ from mohh.search.llamea.contracts import (
 from mohh.search.llamea.evaluation import PermutationCohortEvaluator
 from mohh.search.llamea.models import LLaMEAResult
 from mohh.search.llamea.priors import PriorCandidate, screen_prior_candidates
+from mohh.search.llamea.provider import LlmProposalGenerator
 from mohh.search.llamea.search import run_llamea
 from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
 def build_search_evaluator(
@@ -88,6 +90,28 @@ def screen_prior_sources(
     return screening.selected_candidate
 
 
+def _describe_matches(
+    context: ProposalStrategyContext | None,
+    digest: str,
+    note: str,
+    lookup: Callable[[str], str | None],
+) -> str:
+    if not context or context.strategy == "create":
+        return note
+    sources = {}
+    if context.strategy != "refine_prior":
+        sources["incumbent"] = context.compared_incumbent_fingerprint
+    if context.prior_source is not None and context.prompt_source_fingerprint:
+        sources["reference"] = context.prompt_source_fingerprint
+    matches = [role for role, key in sources.items() if lookup(key) == digest]
+    if matches:
+        return (
+            f"Synthetic outputs match {' and '.join(matches)}. "
+            f"Equivalence uncertain. {note}"
+        )
+    return note
+
+
 def run_search(
     run: ExperimentRun,
     config: LLaMEAExperimentConfig,
@@ -104,6 +128,10 @@ def run_search(
     behavior_notes: dict[str, str] = {}
     first_behavior: dict[str, str] = {}
     latest_behavior_note = ""
+    references = {
+        item.artifact_sha256: item for item in (search_initial, *prior_sources)
+    }
+    reference_digests: dict[str, str] = {}
 
     def parse_proposal(text: str) -> PermutationSourceArtifact:
         nonlocal latest_behavior_note
@@ -128,10 +156,29 @@ def run_search(
             )
         return candidate
 
+    def reference_digest(key: str) -> str | None:
+        if (
+            key in references
+            and key not in reference_digests
+            and key not in fingerprints
+        ):
+            try:
+                reference_digests[key] = behavior_profile(
+                    references[key], sandbox, config.sandbox
+                )[0]
+            except ValueError:
+                # A failed optional probe does not invalidate the proposal.
+                return None
+        return fingerprints.get(key, reference_digests.get(key))
+
     def describe(candidate: object) -> str | tuple[str, str]:
         if not isinstance(candidate, PermutationSourceArtifact):
             return ""
-        return latest_behavior_note, fingerprints[candidate.artifact_sha256]
+        digest = fingerprints[candidate.artifact_sha256]
+        context = generator.active_context
+        return _describe_matches(
+            context, digest, latest_behavior_note, reference_digest
+        ), digest
 
     generation = replace(config.generation, ledger_path=str(ledger_path))
     generator = build_configured_generator(
@@ -147,6 +194,8 @@ def run_search(
         config.search.iterations,
         config.search.summary_every,
         evaluator=evaluator,
+        generator=generator,
+        ledger_path=ledger_path,
     )
     feedback_factory = build_feedback_factory(config, evaluator)
     try:
@@ -234,14 +283,16 @@ def _accepted_candidates(
 
 
 def _recent_llm_attempts(
-    run: ExperimentRun, offset: int
+    run: ExperimentRun, offset: int, ledger_path: Path | None = None
 ) -> tuple[list[dict[str, object]], int]:
     """Consume complete ledger lines once, including retries since the last boundary."""
     import json
 
     attempts = []
     try:
-        with (run.directory / "llm" / "events.jsonl").open("rb") as stream:
+        with (ledger_path or run.directory / "llm" / "events.jsonl").open(
+            "rb"
+        ) as stream:
             stream.seek(offset)
             while line := stream.readline():
                 if not line.endswith(b"\n"):
@@ -272,6 +323,8 @@ class LLaMEACheckpointWriter:
         summary_every: int = 0,
         *,
         evaluator: object | None = None,
+        generator: LlmProposalGenerator,
+        ledger_path: Path,
     ) -> None:
         from mohh.core.costs import CostTracker
 
@@ -285,9 +338,13 @@ class LLaMEACheckpointWriter:
         self._summarized: set[int] = set()
         self._costs = CostTracker(run.directory)
         self._ledger_offset = 0
+        self._ledger_path = ledger_path
         self._last_completed = -1
         self._last_incumbent_id: str | None = None
         self._evaluator = evaluator
+        self._generator = generator
+        self._usage: dict[str, dict[str, float]] = {}
+        self._pending_attempts: list[dict[str, object]] = []
 
     def finalize(self) -> None:
         """Write the full cost summary once, after the search ends."""
@@ -295,6 +352,35 @@ class LLaMEACheckpointWriter:
         if callable(refresh):
             refresh(final=True)
         self._costs.write_summary()
+        if self._usage:
+            self._run.write_artifact(
+                "results", "strategy-usage.json", json_bytes(self._usage)
+            )
+
+    def _collect_usage(self) -> None:
+        attempts, self._ledger_offset = _recent_llm_attempts(
+            self._run, self._ledger_offset, self._ledger_path
+        )
+        self._pending_attempts.extend(attempts)
+        if not attempts:
+            return
+        totals = self._usage.setdefault(self._generator.last_strategy, {})
+        for attempt in attempts:
+            totals["requests"] = totals.get("requests", 0) + 1
+            for key in (
+                "input_tokens",
+                "output_tokens",
+                "latency_ms",
+                "estimated_prompt_tokens",
+            ):
+                value = (
+                    self._generator.last_prompt_tokens
+                    if key == "estimated_prompt_tokens"
+                    else attempt.get(key)
+                )
+                if isinstance(value, (int, float)):
+                    totals[key] = totals.get(key, 0) + value
+                    totals[key + "_samples"] = totals.get(key + "_samples", 0) + 1
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
         persist_state_sources(self._run, state, start=self._last_completed + 1)
@@ -326,11 +412,10 @@ class LLaMEACheckpointWriter:
             persist_search_summary(
                 self._run, state, target_iterations=self._target_iterations
             )
+        self._collect_usage()
         if completed != self._last_completed:
             self._last_completed = completed
-            attempts, self._ledger_offset = _recent_llm_attempts(
-                self._run, self._ledger_offset
-            )
+            attempts, self._pending_attempts = self._pending_attempts, []
             evaluations = getattr(state, "evaluator_state", None) or {}
             objective_evaluations = 0
             if isinstance(evaluations, Mapping):

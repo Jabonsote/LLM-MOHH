@@ -63,9 +63,8 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
     same generators, evaluator, ``strategy_seed`` and ``config``.
 
     ``observer`` receives every durable boundary, including ones produced by
-    failed attempts. Evaluation failures are converted into recorded
-    generation failures and retried only while ``generation_retries`` allows
-    it; otherwise ``LLaMEAEvaluationError`` propagates. A repeated operator
+    failed attempts. Transient worker failures replay the same proposal.
+    Only operator errors trigger repair. A repeated operator
     source raises ``InvalidProposalError`` when ``novelty_threshold`` is set,
     and patience can stop the loop before ``stop_at``.
     """
@@ -134,6 +133,18 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             if strategy_seed is not None
             else None
         )
+        if context and context.prompt_source_candidate_id and config.operator_memory:
+            sources: tuple[str, ...] = (context.prompt_source_candidate_id,)
+            if context.strategy == "combine":
+                sources += (context.compared_incumbent_id,)
+            related = memory.related(sources)
+            if related:
+                artifact = replace(
+                    artifact,
+                    mechanisms=(*artifact.mechanisms, *related)[
+                        -config.operator_memory :
+                    ],
+                )
         state, proposal, artifact = generate_proposal_with_retries(
             state,
             evaluate,
@@ -152,28 +163,15 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             raise InvalidProposalError(
                 "validation", "DuplicateProposal", retryable=True
             )
-        evaluator_before = state.evaluator_state
         try:
-            scores = score_incumbent_and_proposal(
-                state.incumbent,
-                state.incumbent_id,
-                proposal,
-                f"llamea:proposal:{iteration + 1}",
-                fingerprint,
-                evaluate,
+            scores = _score_with_retries(
+                state, proposal, fingerprint, evaluate, config.generation_retries
             )
         except LLaMEAEvaluationError as error:
-            restore = getattr(evaluate, "restore_state", None)
-            if evaluator_before is not None and callable(restore):
-                try:
-                    restore(evaluator_before)
-                except Exception as rollback_error:
-                    error.add_note(
-                        "LLaMEA evaluator rollback failed: "
-                        f"{type(rollback_error).__name__}: {rollback_error}"
-                    )
-                    raise
-            if config.generation_retries < 1:
+            if (
+                config.generation_retries < 1
+                or error.cause_type != "SandboxedOperatorError"
+            ):
                 raise
             generator = generate_with_context or generate_with_feedback or generate
             owner = getattr(generator, "__self__", generator)
@@ -227,3 +225,40 @@ def _repeated_source(state: LLaMEASearchState[Candidate], proposal: Candidate) -
     if not isinstance(source, str):
         return False
     return any(getattr(item, "source", None) == source for item in state.proposals)
+
+
+def _score_with_retries(
+    state: LLaMEASearchState[Candidate],
+    proposal: Candidate,
+    fingerprint: CandidateFingerprint[Candidate],
+    evaluate: EvaluateCohort[Candidate],
+    retries: int,
+) -> tuple[float, float]:
+    """Keep the candidate and iteration fixed across infrastructure retries."""
+    restore = getattr(evaluate, "restore_state", None)
+    while True:
+        try:
+            return score_incumbent_and_proposal(
+                state.incumbent,
+                state.incumbent_id,
+                proposal,
+                f"llamea:proposal:{state.completed_iterations + 1}",
+                fingerprint,
+                evaluate,
+            )
+        except LLaMEAEvaluationError as error:
+            if state.evaluator_state is not None and callable(restore):
+                try:
+                    restore(state.evaluator_state)
+                except Exception as rollback_error:
+                    raise RuntimeError("Evaluator rollback failed") from rollback_error
+            if not retries or error.cause_type not in {
+                "OSError",
+                "TimeoutError",
+                "ConnectionError",
+                "BrokenPipeError",
+                "ConnectionResetError",
+                "ConnectionRefusedError",
+            }:
+                raise
+            retries -= 1

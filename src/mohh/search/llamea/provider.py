@@ -17,6 +17,7 @@ from mohh.search.llamea.prompt import (
     fit_generation_parameters,
     fit_repair,
     render_with_feedback,
+    token_count,
 )
 from mohh.search.llamea.proposal_notes import annotations, mechanism, repair_data
 from mohh.search.llamea.strategy import ProposalStrategyContext
@@ -67,11 +68,12 @@ class LlmProposalGenerator:
         self._render_feedback = render_feedback or self._render_with_feedback
         self._validate = validate
         self._ordinal = 0
+        self.active_context: ProposalStrategyContext | None = None
+        self.last_strategy = "plain"
+        self.last_prompt_tokens: int | None = None
         self._context_trace: Trace[Mapping[str, object]] = Trace(())
         self._note_trace: Trace[Mapping[str, str]] = Trace(())
-        self._notes: list[dict[str, str]] = []
         self._repair = ""
-        self._proposal_contexts: list[ProposalStrategyContext] = []
 
     @property
     def requests_used(self) -> int:
@@ -88,7 +90,7 @@ class LlmProposalGenerator:
 
     @property
     def latest_mechanism(self) -> str:
-        return mechanism(self._notes[-1]) if self._notes else ""
+        return mechanism(self._note_trace[-1]) if self._note_trace else ""
 
     def __call__(self, incumbent: object, iteration: int) -> object:
         return self._complete(self._render(incumbent), iteration)
@@ -141,20 +143,13 @@ class LlmProposalGenerator:
             self._setup.parameters,
         )
         self._record_context(context)
+        self.active_context = context
         return self._complete(prompt, iteration, feedback.repair_stage is not None)
 
     def transition_snapshot(self) -> dict[str, object]:
         """Share immutable history blocks across consecutive checkpoints."""
         state = snapshot_state(self._provider, self._setup, self._ordinal, ())
-        while len(self._context_trace) < len(self._proposal_contexts):
-            context = self._proposal_contexts[len(self._context_trace)]
-            self._context_trace = append_trace(
-                self._context_trace, MappingProxyType(context.to_payload())
-            )
         state["proposal_contexts"] = self._context_trace
-        while len(self._note_trace) < len(self._notes):
-            note = self._notes[len(self._note_trace)]
-            self._note_trace = append_trace(self._note_trace, MappingProxyType(note))
         if self._note_trace:
             state["proposal_notes"] = self._note_trace
         if self._repair:
@@ -163,14 +158,10 @@ class LlmProposalGenerator:
 
     def snapshot_state(self) -> dict[str, object]:
         """Capture resumable state for a named generation configuration."""
-        state = snapshot_state(
-            self._provider, self._setup, self._ordinal, tuple(self._proposal_contexts)
-        )
-
-        if self._notes:
-            state["proposal_notes"] = tuple(dict(note) for note in self._notes)
-        if self._repair:
-            state["repair_data"] = self._repair
+        state = self.transition_snapshot()
+        state["proposal_contexts"] = tuple(map(dict, self._context_trace))
+        if self._note_trace:
+            state["proposal_notes"] = tuple(map(dict, self._note_trace))
         return state
 
     def restore_state(self, state: Mapping[str, object]) -> None:
@@ -189,13 +180,17 @@ class LlmProposalGenerator:
         ordinal, contexts = restore_state(self._provider, self._setup, payload)
         self._note_trace = Trace(())
         self._context_trace = Trace(())
-        self._notes = [dict(item) for item in notes]
+        for item in notes:
+            self._note_trace = append_trace(
+                self._note_trace, MappingProxyType(dict(item))
+            )
         self._repair = repair
         self._ordinal = ordinal
-        self._proposal_contexts = list(contexts)
+        for context in contexts:
+            self._record_context(context)
 
     def _record_context(self, context: ProposalStrategyContext) -> None:
-        record_context(self._proposal_contexts, context)
+        self._context_trace = record_context(self._context_trace, context)
 
     def _complete(self, prompt: str, iteration: int, repair: bool = False) -> object:
         setup = self._setup
@@ -215,6 +210,12 @@ class LlmProposalGenerator:
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
             prompt = fit_repair(prompt, self._repair, self._context_window)
+        self.last_strategy = (
+            "repair"
+            if repair
+            else (self.active_context.strategy if self.active_context else "plain")
+        )
+        self.last_prompt_tokens = token_count(prompt)
         fitted = fit_generation_parameters(prompt, self._context_window, parameters)
         request = LlmRequest(
             prompt=prompt,
@@ -239,19 +240,49 @@ class LlmProposalGenerator:
             raise
         self._repair = ""
         notes = annotations(text)
+        if iteration < len(self._context_trace):
+            self._annotate_source(notes, self._context_trace[iteration])
         if self._describe is not None:
             observation = self._describe(candidate)
             if isinstance(observation, tuple):
                 observation, notes["behavior_sha256"] = observation
             if observation:
                 notes["behavior"] = " ".join(observation.split())[:180]
-        if notes or self._notes:
+        if notes or self._note_trace:
             if iteration < len(self._note_trace):
-                self._note_trace = Trace(())
-            del self._notes[iteration:]
-            self._notes.extend({} for _ in range(iteration - len(self._notes)))
-            self._notes.append(notes)
+                self._note_trace = append_trace(
+                    self._note_trace[:iteration], MappingProxyType(notes)
+                )
+            else:
+                while len(self._note_trace) < iteration:
+                    self._note_trace = append_trace(
+                        self._note_trace, MappingProxyType({})
+                    )
+                self._note_trace = append_trace(
+                    self._note_trace, MappingProxyType(notes)
+                )
         return candidate
+
+    def _annotate_source(
+        self, notes: dict[str, str], context: Mapping[str, object]
+    ) -> None:
+        source = context.get("prompt_source_candidate_id")
+        if not isinstance(source, str):
+            return
+        notes["source_id"] = source
+        notes["source_mechanism"] = (
+            "classical reference"
+            if context.get("prior_source") is not None
+            else "initial incumbent"
+        )
+        if context["strategy"] == "combine":
+            notes["second_id"] = str(context["compared_incumbent_id"])
+            notes["source_mechanism"] = "classical reference and incumbent"
+        number = source.removeprefix("llamea:proposal:")
+        if number.isdecimal() and 0 < int(number) <= len(self._note_trace):
+            notes["source_mechanism"] = (
+                mechanism(self._note_trace[int(number) - 1]) or "previous incumbent"
+            )
 
     def _validate_response(self, text: str) -> None:
         if self._validate is None:

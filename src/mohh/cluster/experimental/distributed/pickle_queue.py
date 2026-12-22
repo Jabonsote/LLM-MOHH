@@ -14,6 +14,14 @@ from uuid import uuid4
 T = TypeVar("T")
 
 
+class WorkerFailure(RuntimeError):
+    """Preserve the type reported by the remote handler."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.cause_type = message.partition(":")[0]
+
+
 def _write(path: Path, value: object) -> None:
     temporary = path.with_name(f".{path.name}.{os.getpid()}.{uuid4().hex}.tmp")
     temporary.write_bytes(pickle.dumps(value, protocol=pickle.HIGHEST_PROTOCOL))
@@ -79,7 +87,7 @@ def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[T]:
     while True:
         failed = list((root / "failed").glob("*.pkl"))
         if failed:
-            raise RuntimeError(pickle.loads(failed[0].read_bytes()))
+            raise WorkerFailure(pickle.loads(failed[0].read_bytes()))
         done = sorted((root / "done").glob("*.pkl"))
         if len(done) == expected:
             return [pickle.loads(path.read_bytes()) for path in done]

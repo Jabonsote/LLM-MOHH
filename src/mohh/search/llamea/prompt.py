@@ -50,6 +50,12 @@ def bounded_prompt(
     parameters: tuple[tuple[str, ParameterValue], ...],
 ) -> str:
     """Keep required sections intact and add newest observations first."""
+    if feedback.truncated:
+        return (
+            "The previous answer reached the token limit. Generate concise, "
+            "complete code with brief headers and no extra commentary.\n"
+            + render(replace(feedback, history=(), mechanisms=()))
+        )
     if window is None or feedback.repair_stage:
         return render(feedback)
     requested = dict(parameters).get("max_tokens", 1024)
@@ -134,20 +140,12 @@ def render_with_feedback(
             direction = "proposal_better"
         else:
             direction = "proposal_tied"
-        decision = (
-            "The previous proposal was accepted and is now the incumbent."
-            if feedback.accepted
-            else "The incumbent was retained."
-            if feedback.accepted is False
-            else "The acceptance decision is unavailable."
-        )
         sections.append(
             "Ranking feedback (lower is better): scope=previous_evaluated_cohort_only "
             f"incumbent_mean_rank={float(incumbent_mean):.6g} "
             f"proposal_mean_rank={float(proposal_mean):.6g} "
             f"delta={delta:+.6g} direction={direction} accepted={accepted}. "
             "Delta = proposal minus incumbent. Ranks are local to each comparison. "
-            + decision
         )
 
     return append_blocks(*sections)

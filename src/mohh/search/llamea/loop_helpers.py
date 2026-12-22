@@ -55,10 +55,12 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                 description = mechanism(note)
                 modification = str(note.get("modification", ""))
                 behavior = str(note.get("behavior", ""))
+                if note.get("source_mechanism"):
+                    entry += f"; source={str(note['source_mechanism'])[:65]}"
                 if description:
-                    entry += f"; mechanism={description[:120]}"
+                    entry += f"; mechanism={description[:85]}"
                 if modification:
-                    entry += f"; modification={modification[:160]}"
+                    entry += f"; modification={modification[:125]}"
                 if behavior:
                     entry += f"; behavior={behavior[:120]}"
         entries.append(entry)
@@ -80,7 +82,10 @@ def _restore_repair_context(
     state: LLaMEASearchState[Candidate],
     iteration: int,
 ) -> FeedbackArtifact:
-    for failure in reversed(state.current_failures(iteration)):
+    failures = state.current_failures(iteration)
+    if any(f.cause_type == "LLM_TRUNCATED" for f in failures):
+        artifact = _replace(artifact, truncated=True)
+    for failure in reversed(failures):
         if (
             failure.iteration == iteration
             and failure.response_received

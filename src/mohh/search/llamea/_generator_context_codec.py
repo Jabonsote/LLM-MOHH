@@ -1,8 +1,9 @@
 """Persistence codec for proposal strategy contexts."""
 
 from collections.abc import Mapping
+from types import MappingProxyType
 
-from mohh.search.llamea.history_trace import Trace
+from mohh.search.llamea.history_trace import Trace, append_trace
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 _CONTEXT_KEYS = frozenset(
@@ -19,21 +20,21 @@ _STRATEGIES = frozenset({"create", "refine", "refine_prior", "combine"})
 
 
 def record_context(
-    contexts: list[ProposalStrategyContext],
+    contexts: Trace[Mapping[str, object]],
     context: ProposalStrategyContext,
-) -> None:
+) -> Trace[Mapping[str, object]]:
     """Append one contiguous strategy context, tolerating an identical retry."""
     if contexts:
-        previous = contexts[-1]
+        previous = _decode_context(contexts[-1])
         if context.iteration == previous.iteration:
             if context != previous:
                 raise ValueError("proposal retry changed its strategy context")
-            return
+            return contexts
         if context.iteration != previous.iteration + 1:
             raise ValueError("proposal strategy history is not contiguous")
     elif context.iteration != 0:
         raise ValueError("proposal strategy history must start at iteration zero")
-    contexts.append(context)
+    return append_trace(contexts, MappingProxyType(context.to_payload()))
 
 
 def read_contexts(value: object) -> tuple[ProposalStrategyContext, ...]:
