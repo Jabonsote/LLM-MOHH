@@ -60,6 +60,14 @@ def _matrix(values: NDArray[np.int64], name: str) -> NDArray[np.int64]:
 
 
 def _integer_array(values: NDArray[np.int64], name: str) -> NDArray[np.int64]:
+    if isinstance(values, np.ndarray) and values.dtype.kind in "iu":
+        if (
+            values.dtype.kind == "u"
+            and values.size
+            and int(values.max()) > np.iinfo(np.int64).max
+        ):
+            raise ValueError(f"{name} must contain integers")
+        return values
     raw = np.asarray(values, dtype=object)
     if any(not _is_int64_value(value) for value in raw.flat):
         raise ValueError(f"{name} must contain integers")

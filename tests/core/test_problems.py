@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from mohh.adapters.pymoo_problem import PymooMQAP, PymooProblem
-from mohh.problems.mqap import MQAP
+from mohh.problems.mqap import MQAP, _integer_array
 
 
 def test_three_facility_objective_is_defined_for_all_permutations():
@@ -37,6 +37,12 @@ def test_mqap_content_identity_tracks_effective_instance_arrays():
 
     assert first.content_sha256 == equivalent.content_sha256
     assert first.content_sha256 != changed.content_sha256
+
+
+def test_integer_ndarray_validation_does_not_materialize_an_object_copy():
+    values = np.arange(16, dtype=np.int64)
+
+    assert _integer_array(values, "distance") is values
 
 
 def test_pymoo_adapter_delegates_to_domain_problem():

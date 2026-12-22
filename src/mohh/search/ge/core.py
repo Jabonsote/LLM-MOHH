@@ -14,6 +14,7 @@ from mohh.search.ge._individual_fields import (
     validate_mapping,
 )
 from mohh.search.ge._population_sampling import sample_initial_mappings
+from mohh.search.ge.configuration import SURVIVAL_STRATEGIES
 
 
 @dataclass(frozen=True)
@@ -142,11 +143,7 @@ def replace(
     selected_strategy = survival_strategy or (
         "protected_elitism" if elite_size else "mu_plus_lambda"
     )
-    if selected_strategy not in {
-        "mu_plus_lambda",
-        "lambda_only",
-        "protected_elitism",
-    }:
+    if selected_strategy not in SURVIVAL_STRATEGIES:
         raise ValueError("unsupported GE survival strategy")
     if selected_strategy == "lambda_only" and len(children) < len(parents):
         raise ValueError("lambda_only requires at least mu children")
