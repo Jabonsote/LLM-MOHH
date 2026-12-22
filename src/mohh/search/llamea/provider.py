@@ -111,7 +111,7 @@ class LlmProposalGenerator:
             prompt,
             iteration,
             feedback.repair_stage is not None,
-            feedback.truncated,
+            max(1, feedback.truncation_retries) if feedback.truncated else 0,
         )
 
     def generate_with_context(
@@ -153,7 +153,7 @@ class LlmProposalGenerator:
             prompt,
             iteration,
             feedback.repair_stage is not None,
-            feedback.truncated,
+            max(1, feedback.truncation_retries) if feedback.truncated else 0,
         )
 
     def transition_snapshot(self) -> dict[str, object]:
@@ -207,7 +207,7 @@ class LlmProposalGenerator:
         prompt: str,
         iteration: int,
         repair: bool = False,
-        truncated: bool = False,
+        truncation_retries: int = 0,
     ) -> object:
         setup = self._setup
         if setup.max_requests is not None and self._ordinal >= setup.max_requests:
@@ -224,11 +224,13 @@ class LlmProposalGenerator:
                 min(temperature, 0.1) if repair else temperature, 6
             )
             parameters = tuple(sorted(settings.items()))
-        if truncated:
+        if truncation_retries:
             settings = dict(parameters)
             output_tokens = settings.get("max_tokens", 1024)
             if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
-                settings["max_tokens"] = output_tokens * 2
+                settings["max_tokens"] = output_tokens * 2 ** min(
+                    truncation_retries, 16
+                )
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
             prompt = fit_repair(prompt, self._repair, self._context_window)

@@ -31,6 +31,7 @@ class LLaMEAConfig:
     operator_policy: str = "cluster"
     prompt_history: int = 0
     summary_every: int = 0
+    evaluation_retries: int | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.iterations, bool) or not isinstance(self.iterations, int):
@@ -41,6 +42,12 @@ class LLaMEAConfig:
             raise ValueError("accept_equal must be a boolean")
         if type(self.generation_retries) is not int or self.generation_retries < 0:
             raise ValueError("generation retries must be a non-negative integer")
+        if self.evaluation_retries is not None and (
+            type(self.evaluation_retries) is not int or self.evaluation_retries < 0
+        ):
+            raise ValueError(
+                "evaluation retries must be a non-negative integer or null"
+            )
         if type(self.workers) is not int or self.workers < 0:
             raise ValueError("workers must be a non-negative integer")
         if type(self.diversity) is not bool:

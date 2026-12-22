@@ -29,7 +29,12 @@ class InvalidProposalError(ValueError):
 class LLaMEAEvaluationError(RuntimeError):
     """A cohort could not be scored; callers must not invent candidate fitness."""
 
-    def __init__(self, candidate_ids: tuple[str, ...], cause_type: str) -> None:
+    def __init__(
+        self,
+        candidate_ids: tuple[str, ...],
+        cause_type: str,
+        retryable: bool | None = None,
+    ) -> None:
         if (
             not isinstance(candidate_ids, tuple)
             or not candidate_ids
@@ -43,4 +48,7 @@ class LLaMEAEvaluationError(RuntimeError):
             raise ValueError("evaluation failure cause type is required")
         self.candidate_ids = candidate_ids
         self.cause_type = cause_type
+        if retryable is not None and type(retryable) is not bool:
+            raise ValueError("evaluation retryable status must be boolean or unknown")
+        self.retryable = retryable
         super().__init__(f"candidate cohort evaluation failed ({cause_type})")

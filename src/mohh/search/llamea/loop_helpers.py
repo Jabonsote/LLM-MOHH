@@ -83,8 +83,9 @@ def _restore_repair_context(
     iteration: int,
 ) -> FeedbackArtifact:
     failures = state.current_failures(iteration)
-    if any(f.cause_type == "LLM_TRUNCATED" for f in failures):
-        artifact = _replace(artifact, truncated=True)
+    truncations = sum(f.cause_type == "LLM_TRUNCATED" for f in failures)
+    if truncations:
+        artifact = _replace(artifact, truncated=True, truncation_retries=truncations)
     for failure in reversed(failures):
         if (
             failure.iteration == iteration

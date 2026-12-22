@@ -33,6 +33,7 @@ OPTIONAL_SEARCH_KEYS = {
     "operator_policy",
     "prompt_history",
     "summary_every",
+    "evaluation_retries",
 }
 
 

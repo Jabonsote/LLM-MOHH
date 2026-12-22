@@ -19,9 +19,9 @@ from mohh.infrastructure.sandbox import (
     SandboxPolicy,
     SandboxResult,
     SandboxUnavailable,
-    probe_sandbox,
 )
 from mohh.infrastructure.sandbox_backends import sandbox_from_environment
+from mohh.infrastructure.sandbox_preflight import probe_sandbox
 from mohh.infrastructure.sandboxed_permutation import (
     SandboxedOperatorError,
     SandboxedPermutationCrossover,

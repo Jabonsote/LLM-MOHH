@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -49,7 +50,7 @@ from mohh.search.llamea.models import LLaMEAResult
 from mohh.search.llamea.priors import PriorCandidate, screen_prior_candidates
 from mohh.search.llamea.provider import LlmProposalGenerator
 from mohh.search.llamea.search import run_llamea
-from mohh.search.llamea.state import LLaMEASearchState
+from mohh.search.llamea.state import LLaMEASearchState, ProposalGenerationFailure
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
@@ -126,6 +127,7 @@ def run_search(
     prior_sources: tuple[PermutationSourceArtifact, ...] = (),
     *,
     sandbox: SandboxExecutor,
+    resume_state: LLaMEASearchState[PermutationSourceArtifact] | None = None,
 ) -> LLaMEAResult[PermutationSourceArtifact]:
     """Generate proposals and run the LLaMEA acceptance loop."""
     fingerprints: dict[str, str] = {}
@@ -136,6 +138,9 @@ def run_search(
         item.artifact_sha256: item for item in (search_initial, *prior_sources)
     }
     reference_digests: dict[str, str] = {}
+    resume_state = _prepare_resume_state(
+        resume_state, ledger_path, fingerprints, first_behavior, behavior_notes
+    )
 
     def parse_proposal(text: str) -> PermutationSourceArtifact:
         nonlocal latest_behavior_note
@@ -146,7 +151,8 @@ def run_search(
                 candidate,
                 sandbox,
                 config.sandbox,
-                config.search.generation_retries,
+                config.search.evaluation_retries,
+                run.directory / "evaluation-progress.jsonl",
             )
             fingerprints[key] = digest
             if digest in first_behavior:
@@ -225,6 +231,7 @@ def run_search(
             evaluate_cohort=evaluator,
             candidate_fingerprint=lambda item: item.artifact_sha256,
             checkpoint_observer=checkpoint_writer,
+            resume_state=resume_state,
             prior_candidates=tuple(
                 (f"llamea:prior:{i:04}", source.artifact_sha256)
                 for i, source in enumerate(prior_sources, start=1)
@@ -235,7 +242,10 @@ def run_search(
     first_seen: dict[str, int] = {}
     diagnostics = []
     for index, proposal in enumerate(result.proposals, start=1):
-        digest = fingerprints[proposal.artifact_sha256]
+        digest = fingerprints.get(
+            proposal.artifact_sha256,
+            f"unknown-{proposal.artifact_sha256}",
+        )
         match = first_seen.get(digest)
         diagnostics.append(
             {
@@ -265,20 +275,115 @@ def run_search(
     )
 
 
+def _restore_profile_observations(
+    state: LLaMEASearchState[PermutationSourceArtifact],
+    fingerprints: dict[str, str],
+    first_behavior: dict[str, str],
+    behavior_notes: dict[str, str],
+) -> None:
+    notes = (state.generation_state or {}).get("proposal_notes", ())
+    if not isinstance(notes, (list, tuple)):
+        return
+    for candidate, note in zip(state.proposals, notes):
+        if not isinstance(note, Mapping):
+            continue
+        key = candidate.artifact_sha256
+        digest = note.get("behavior_sha256")
+        if isinstance(digest, str):
+            fingerprints[key] = digest
+            first_behavior.setdefault(digest, key)
+        behavior = note.get("behavior")
+        if isinstance(behavior, str):
+            behavior_notes[key] = behavior
+
+
+def _prepare_resume_state(
+    state: LLaMEASearchState[PermutationSourceArtifact] | None,
+    ledger_path: Path,
+    fingerprints: dict[str, str],
+    first_behavior: dict[str, str],
+    behavior_notes: dict[str, str],
+) -> LLaMEASearchState[PermutationSourceArtifact] | None:
+    if state is None:
+        return None
+    restored = _advance_request_ordinal_from_ledger(state, ledger_path)
+    _restore_profile_observations(
+        restored, fingerprints, first_behavior, behavior_notes
+    )
+    return restored
+
+
+def _advance_request_ordinal_from_ledger(
+    state: LLaMEASearchState[PermutationSourceArtifact], ledger_path: Path
+) -> LLaMEASearchState[PermutationSourceArtifact]:
+    """Do not reuse a request ID whose durable call outlived its checkpoint."""
+    import json
+
+    generation = state.generation_state
+    if not isinstance(generation, Mapping) or not ledger_path.is_file():
+        return state
+    prefix = generation.get("request_id_prefix")
+    if not isinstance(prefix, str):
+        return state
+    ordinal_value = generation.get("ordinal", 0)
+    ordinal = ordinal_value if type(ordinal_value) is int else 0
+    with ledger_path.open(encoding="utf-8") as stream:
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            payload = event.get("payload", {})
+            request_id = (
+                payload.get("request_id") if isinstance(payload, dict) else None
+            )
+            if (
+                event.get("event_type") == "llm.request"
+                and isinstance(request_id, str)
+                and request_id.startswith(prefix + "-")
+            ):
+                suffix = request_id[len(prefix) + 1 :]
+                if suffix.isdecimal():
+                    ordinal = max(ordinal, int(suffix) + 1)
+    if ordinal == generation.get("ordinal"):
+        return state
+    return replace(state, generation_state={**generation, "ordinal": ordinal})
+
+
 def _profile_candidate(
     candidate: PermutationSourceArtifact,
     sandbox: SandboxExecutor,
     policy: SandboxPolicy,
-    retries: int,
+    retries: int | None,
+    progress_path: Path | None = None,
 ) -> tuple[str, str]:
-    """Retry sandbox infrastructure failures for the same source, without LLM."""
-    for attempt in range(retries + 1):
+    """Retry transient probe transport failures without another LLM request."""
+    import time
+
+    from mohh.search.llamea.evaluation_progress import record_progress_event
+
+    attempt = 0
+    while True:
         try:
             return behavior_profile(candidate, sandbox, policy)
-        except SandboxUnavailable:
-            if attempt == retries:
+        except SandboxUnavailable as error:
+            if not error.retryable:
+                raise ValueError("synthetic operator probe failed") from error
+            attempt += 1
+            if retries is not None and attempt > retries:
                 raise
-    raise AssertionError("sandbox retry loop must return or raise")
+            record_progress_event(
+                progress_path,
+                candidate_id=candidate.artifact_sha256,
+                instance_id="",
+                status="retry",
+                error=type(error).__name__,
+                retry_number=attempt,
+                candidate_ids=(candidate.artifact_sha256,),
+                retry_stage="behavior-profile",
+            )
+            if retries is None:
+                time.sleep(min(60.0, float(2 ** min(attempt - 1, 6))))
 
 
 def _accepted_candidates(
@@ -308,12 +413,16 @@ def _accepted_candidates(
 
 
 def _recent_llm_attempts(
-    run: ExperimentRun, offset: int, ledger_path: Path | None = None
+    run: ExperimentRun,
+    offset: int,
+    ledger_path: Path | None = None,
+    request_tokens: dict[str, int] | None = None,
 ) -> tuple[list[dict[str, object]], int]:
     """Consume complete ledger lines once, including retries since the last boundary."""
     import json
 
     attempts = []
+    prompt_tokens = request_tokens if request_tokens is not None else {}
     try:
         with (ledger_path or run.directory / "llm" / "events.jsonl").open(
             "rb"
@@ -327,12 +436,25 @@ def _recent_llm_attempts(
                     event = json.loads(line)
                 except ValueError:
                     continue
-                if (
-                    isinstance(event, dict)
-                    and event.get("event_type") == "llm.attempt"
-                    and isinstance(event.get("payload"), dict)
-                ):
-                    attempts.append(event["payload"])
+                if isinstance(event, dict) and isinstance(event.get("payload"), dict):
+                    payload = event["payload"]
+                    if event.get("event_type") == "llm.request":
+                        prompt = payload.get("prompt")
+                        if isinstance(prompt, str):
+                            from mohh.search.llamea.prompt import token_count
+
+                            prompt_tokens[str(payload.get("request_id"))] = token_count(
+                                prompt
+                            )
+                    elif event.get("event_type") == "llm.attempt":
+                        attempts.append(
+                            {
+                                **payload,
+                                "estimated_prompt_tokens": prompt_tokens.get(
+                                    str(payload.get("request_id"))
+                                ),
+                            }
+                        )
     except OSError:
         pass
     return attempts, offset
@@ -363,6 +485,7 @@ class LLaMEACheckpointWriter:
         self._summarized: set[int] = set()
         self._costs = CostTracker(run.directory)
         self._ledger_offset = 0
+        self._request_tokens: dict[str, int] = {}
         self._ledger_path = ledger_path
         self._last_completed = -1
         self._last_incumbent_id: str | None = None
@@ -370,13 +493,38 @@ class LLaMEACheckpointWriter:
         self._generator = generator
         self._usage: dict[str, dict[str, float]] = {}
         self._pending_attempts: list[dict[str, object]] = []
+        self._last_state: LLaMEASearchState[PermutationSourceArtifact] | None = None
 
     def finalize(self) -> None:
-        """Write the full cost summary once, after the search ends."""
+        """Persist final cost and retry accounting, including failed attempts."""
         refresh = getattr(self._evaluator, "refresh_progress_snapshot", None)
         if callable(refresh):
             refresh(final=True)
+        self._collect_usage()
+        if self._pending_attempts:
+            self._costs.record_llm_tokens(
+                max(0, self._last_completed), self._pending_attempts
+            )
+            self._pending_attempts.clear()
         self._costs.write_summary()
+        if self._last_state is not None:
+            persist_search_summary(
+                self._run,
+                self._last_state,
+                target_iterations=self._target_iterations,
+            )
+        self._run.write_artifact(
+            "results",
+            "retry-and-token-summary.json",
+            json_bytes(
+                _retry_and_token_summary(
+                    self._ledger_path,
+                    self._run,
+                    self._last_state,
+                    self._target_iterations,
+                )
+            ),
+        )
         if self._usage:
             self._run.write_artifact(
                 "results", "strategy-usage.json", json_bytes(self._usage)
@@ -384,7 +532,10 @@ class LLaMEACheckpointWriter:
 
     def _collect_usage(self) -> None:
         attempts, self._ledger_offset = _recent_llm_attempts(
-            self._run, self._ledger_offset, self._ledger_path
+            self._run,
+            self._ledger_offset,
+            self._ledger_path,
+            self._request_tokens,
         )
         self._pending_attempts.extend(attempts)
         if not attempts:
@@ -399,7 +550,7 @@ class LLaMEACheckpointWriter:
                 "estimated_prompt_tokens",
             ):
                 value = (
-                    self._generator.last_prompt_tokens
+                    attempt.get("estimated_prompt_tokens")
                     if key == "estimated_prompt_tokens"
                     else attempt.get(key)
                 )
@@ -408,6 +559,7 @@ class LLaMEACheckpointWriter:
                     totals[key + "_samples"] = totals.get(key + "_samples", 0) + 1
 
     def __call__(self, state: LLaMEASearchState[PermutationSourceArtifact]) -> None:
+        self._last_state = state
         persist_state_sources(self._run, state, start=self._last_completed + 1)
         extra_fields: dict[str, object] = {}
         previous_incumbent_id = self._last_incumbent_id
@@ -463,6 +615,16 @@ class LLaMEACheckpointWriter:
                     "incumbent": state.incumbent_id,
                 }
             )
+        progress_totals = getattr(self._evaluator, "progress_totals", {})
+        if isinstance(progress_totals, Mapping):
+            extra_fields.update(
+                {
+                    "evaluation_retries": progress_totals.get("evaluation_retries", 0),
+                    "behavior_profile_retries": progress_totals.get(
+                        "behavior_profile_retries", 0
+                    ),
+                }
+            )
         write_progress_status(
             self._run,
             state,
@@ -479,3 +641,165 @@ class LLaMEACheckpointWriter:
                 "target_iterations": self._target_iterations,
             },
         )
+
+
+def _retry_and_token_summary(
+    ledger_path: Path,
+    run: ExperimentRun,
+    state: LLaMEASearchState[PermutationSourceArtifact] | None,
+    target_iterations: int,
+) -> dict[str, object]:
+    """Aggregate existing append-only logs once, at the run boundary."""
+    requests, attempts, errors = _read_llm_usage(ledger_path)
+    progress_events = _read_progress_log(run.directory / "evaluation-progress.jsonl")
+    generation_failures = () if state is None else state.generation_failures
+    evaluation_retries = [
+        {
+            "stage": event.get("retry_stage", "evaluation"),
+            "retry_number": event.get("retry_number"),
+            "cause": event.get("error"),
+            "candidate_ids": event.get("candidate_ids", []),
+            "timestamp": event.get("timestamp"),
+        }
+        for event in progress_events
+        if event.get("status") == "retry"
+    ]
+    return {
+        "schema": "llamea-retry-token-summary-1",
+        "iterations_completed": 0 if state is None else state.completed_iterations,
+        "target_iterations": target_iterations,
+        "llm": _llm_usage_payload(requests, attempts, errors),
+        "generation_failures": _generation_failure_payload(generation_failures),
+        "evaluation": _evaluation_retry_payload(progress_events, evaluation_retries),
+    }
+
+
+def _read_llm_usage(
+    ledger_path: Path,
+) -> tuple[dict[str, dict[str, object]], list[dict[str, object]], Counter[str]]:
+    import json
+
+    requests: dict[str, dict[str, object]] = {}
+    attempts: list[dict[str, object]] = []
+    errors: Counter[str] = Counter()
+    if ledger_path.exists():
+        for line in ledger_path.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            payload = event.get("payload", {})
+            if not isinstance(payload, dict):
+                continue
+            if event.get("event_type") == "llm.request":
+                requests[str(payload.get("request_id"))] = payload
+            elif event.get("event_type") == "llm.attempt":
+                attempts.append(payload)
+                error = payload.get("error")
+                if isinstance(error, dict) and isinstance(error.get("code"), str):
+                    errors[error["code"]] += 1
+    return requests, attempts, errors
+
+
+def _read_progress_log(path: Path) -> list[dict[str, object]]:
+    import json
+
+    events: list[dict[str, object]] = []
+    if not path.exists():
+        return events
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if (
+            isinstance(event, dict)
+            and event.get("schema") == "llamea-evaluation-progress-1"
+        ):
+            events.append(event)
+    return events
+
+
+def _llm_usage_payload(
+    requests: dict[str, dict[str, object]],
+    attempts: list[dict[str, object]],
+    errors: Counter[str],
+) -> dict[str, object]:
+    from mohh.search.llamea.prompt import token_count
+
+    token_budgets: Counter[str] = Counter()
+    for request in requests.values():
+        parameters = request.get("parameters")
+        if isinstance(parameters, dict) and isinstance(
+            parameters.get("max_tokens"), int
+        ):
+            token_budgets[str(parameters["max_tokens"])] += 1
+    return {
+        "requests": len(requests),
+        "provider_attempts": len(attempts),
+        "input_tokens_estimated": sum(
+            token_count(prompt)
+            for request in requests.values()
+            if isinstance((prompt := request.get("prompt")), str)
+        ),
+        "estimated_prompt_requests": sum(
+            isinstance(request.get("prompt"), str) for request in requests.values()
+        ),
+        "provider_retries": sum(
+            max(0, value)
+            for item in attempts
+            if type(value := item.get("ordinal")) is int
+        ),
+        "input_tokens_reported": _numeric_total(attempts, "input_tokens"),
+        "output_tokens_reported": _numeric_total(attempts, "output_tokens"),
+        "input_token_reports": sum(
+            item.get("input_tokens") is not None for item in attempts
+        ),
+        "output_token_reports": sum(
+            item.get("output_tokens") is not None for item in attempts
+        ),
+        "latency_ms_reported": _numeric_total(attempts, "latency_ms"),
+        "errors_by_code": dict(sorted(errors.items())),
+        "max_tokens_by_request": dict(sorted(token_budgets.items())),
+    }
+
+
+def _numeric_total(attempts: list[dict[str, object]], field: str) -> float:
+    return sum(
+        value
+        for item in attempts
+        if isinstance((value := item.get(field)), (int, float))
+        and not isinstance(value, bool)
+    )
+
+
+def _generation_failure_payload(
+    failures: tuple[ProposalGenerationFailure, ...],
+) -> dict[str, object]:
+    from collections import Counter
+
+    by_failure = Counter(f"{item.stage}:{item.cause_type}" for item in failures)
+    return {
+        "total": len(failures),
+        "by_stage_and_cause": dict(sorted(by_failure.items())),
+        "truncations": sum(item.cause_type == "LLM_TRUNCATED" for item in failures),
+    }
+
+
+def _evaluation_retry_payload(
+    events: list[dict[str, object]], retries: list[dict[str, object]]
+) -> dict[str, object]:
+    from collections import Counter
+
+    return {
+        "cell_attempts": sum(event.get("status") == "started" for event in events),
+        "cell_failures": sum(event.get("status") == "failed" for event in events),
+        "retry_events": retries,
+        "retries_by_stage": dict(
+            sorted(
+                Counter(
+                    str(item.get("stage", "evaluation")) for item in retries
+                ).items()
+            )
+        ),
+    }

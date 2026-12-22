@@ -56,7 +56,11 @@ def score_cohort(
     except LLaMEAEvaluationError:
         raise
     except Exception as error:
-        raise LLaMEAEvaluationError(candidate_ids, type(error).__name__) from error
+        raise LLaMEAEvaluationError(
+            candidate_ids,
+            type(error).__name__,
+            getattr(error, "retryable", None),
+        ) from error
     if len(scores) != len(candidates):
         raise ValueError("cohort evaluator must return one score per candidate")
     return tuple(validated_score(score) for score in scores)

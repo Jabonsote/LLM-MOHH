@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import replace
 from difflib import SequenceMatcher
+from time import sleep
 
 from mohh.search.llamea._proposal_attempts import (
     CheckpointObserver,
@@ -168,13 +169,13 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             )
         try:
             scores = _score_with_retries(
-                state, proposal, fingerprint, evaluate, config.generation_retries
+                state, proposal, fingerprint, evaluate, config.evaluation_retries
             )
         except LLaMEAEvaluationError as error:
-            if (
-                config.generation_retries < 1
-                or error.cause_type != "SandboxedOperatorError"
-            ):
+            operator_failure = error.cause_type == "SandboxedOperatorError" or (
+                error.cause_type == "SandboxUnavailable" and error.retryable is False
+            )
+            if config.generation_retries < 1 or not operator_failure:
                 raise
             generator = generate_with_context or generate_with_feedback or generate
             owner = getattr(generator, "__self__", generator)
@@ -185,7 +186,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 state,
                 evaluate,
                 "validation",
-                "EvaluationError",
+                error.cause_type,
                 generator,
                 None,
                 callable(remember_failure),
@@ -244,10 +245,11 @@ def _score_with_retries(
     proposal: Candidate,
     fingerprint: CandidateFingerprint[Candidate],
     evaluate: EvaluateCohort[Candidate],
-    retries: int,
+    retries: int | None,
 ) -> tuple[float, float]:
     """Keep the candidate and iteration fixed across infrastructure retries."""
     restore = getattr(evaluate, "restore_state", None)
+    attempt = 0
     while True:
         try:
             return score_incumbent_and_proposal(
@@ -264,7 +266,7 @@ def _score_with_retries(
                     restore(state.evaluator_state)
                 except Exception as rollback_error:
                     raise RuntimeError("Evaluator rollback failed") from rollback_error
-            if not retries or error.cause_type not in {
+            if error.cause_type not in {
                 "OSError",
                 "TimeoutError",
                 "ConnectionError",
@@ -274,4 +276,13 @@ def _score_with_retries(
                 "SandboxUnavailable",
             }:
                 raise
-            retries -= 1
+            if error.retryable is False:
+                raise
+            attempt += 1
+            if retries is not None and attempt > retries:
+                raise
+            recorder = getattr(evaluate, "record_evaluation_retry", None)
+            if callable(recorder):
+                recorder(error.candidate_ids, attempt, error.cause_type)
+            if retries is None:
+                sleep(min(60.0, float(2 ** min(attempt - 1, 6))))

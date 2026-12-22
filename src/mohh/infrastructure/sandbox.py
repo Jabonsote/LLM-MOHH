@@ -33,6 +33,10 @@ class SandboxSession(Protocol):
 class SandboxUnavailable(RuntimeError):
     """Raised when no validated isolation backend has been configured."""
 
+    def __init__(self, message: str, *, retryable: bool = True) -> None:
+        self.retryable = retryable
+        super().__init__(message)
+
 
 class RejectingSandbox:
     """Safe default that never evaluates generated source in-process."""
@@ -52,15 +56,19 @@ class SandboxResult:
 
     def __post_init__(self) -> None:
         if type(self.stdout) is not bytes or type(self.stderr) is not bytes:
-            raise SandboxUnavailable("sandbox returned a malformed result")
+            raise SandboxUnavailable(
+                "sandbox returned a malformed result", retryable=False
+            )
         if type(self.returncode) is not int:
-            raise SandboxUnavailable("sandbox returned a malformed result")
+            raise SandboxUnavailable(
+                "sandbox returned a malformed result", retryable=False
+            )
 
 
 def require_sandbox_result(value: object) -> SandboxResult:
     """Validate an executor/session result at the trust boundary."""
     if not isinstance(value, SandboxResult):
-        raise SandboxUnavailable("sandbox returned a malformed result")
+        raise SandboxUnavailable("sandbox returned a malformed result", retryable=False)
     return value
 
 
@@ -81,25 +89,6 @@ class SandboxCapability:
     available: bool
     backend: str
     diagnostic: str | None = None
-
-
-_PROBE_SOURCE = "def probe():\n    return 'sandbox-ready-v1'\nprint(probe())\n"
-
-
-def probe_sandbox(
-    executor: SandboxExecutor, policy: SandboxPolicy
-) -> SandboxCapability:
-    """Check the configured executor with a fixed, non-operator payload."""
-    backend = type(executor).__name__
-    try:
-        result = require_sandbox_result(executor.execute(_PROBE_SOURCE, policy))
-    except SandboxUnavailable as error:
-        return SandboxCapability(False, backend, str(error))
-    stdout = result.stdout
-    returncode = result.returncode
-    if returncode != 0 or stdout != b"sandbox-ready-v1\n":
-        return SandboxCapability(False, backend, "sandbox probe did not complete")
-    return SandboxCapability(True, backend)
 
 
 class BubblewrapSandbox:
@@ -123,11 +112,13 @@ class BubblewrapSandbox:
         except (OSError, subprocess.TimeoutExpired) as error:
             raise SandboxUnavailable("isolated execution failed") from error
         except OutputLimitError as error:
-            raise SandboxUnavailable("sandbox output limit exceeded") from error
+            raise SandboxUnavailable(
+                "sandbox output limit exceeded", retryable=False
+            ) from error
         if completed.returncode != 0 and stderr.startswith(b"bwrap:"):
             raise SandboxUnavailable("bubblewrap cannot initialize isolation")
         if len(stdout) + len(stderr) > policy.max_output_bytes:
-            raise SandboxUnavailable("sandbox output limit exceeded")
+            raise SandboxUnavailable("sandbox output limit exceeded", retryable=False)
         return SandboxResult(stdout, stderr, completed.returncode)
 
     def open_session(
@@ -197,11 +188,15 @@ class BubblewrapSession:
                 events = self._selector.select(self._policy.max_seconds)
                 if not events:
                     self.close()
-                    raise SandboxUnavailable("isolated execution timed out")
+                    raise SandboxUnavailable(
+                        "isolated execution timed out", retryable=False
+                    )
                 line = process.stdout.readline(self._policy.max_output_bytes + 1)
                 if len(line) > self._policy.max_output_bytes:
                     self.close()
-                    raise SandboxUnavailable("sandbox output limit exceeded")
+                    raise SandboxUnavailable(
+                        "sandbox output limit exceeded", retryable=False
+                    )
             except (BrokenPipeError, OSError) as error:
                 self.close()
                 raise SandboxUnavailable("isolated execution failed") from error

@@ -96,7 +96,18 @@ def test_llm_generation_config_enables_optional_durable_ledger(tmp_path):
     assert "ledger_path" not in legacy.to_mapping()
     assert enabled.ledger_path == str(tmp_path / "llm.jsonl")
     assert LlmGenerationConfig.from_mapping(enabled.to_mapping()) == enabled
-    assert enabled.identity != legacy.identity
+    assert enabled.identity == legacy.identity
+
+
+def test_llm_generation_identity_does_not_depend_on_ledger_location(tmp_path):
+    first = LlmGenerationConfig(
+        "ollama", "small-a", ledger_path=str(tmp_path / "one.jsonl")
+    )
+    second = LlmGenerationConfig(
+        "ollama", "small-a", ledger_path=str(tmp_path / "two.jsonl")
+    )
+
+    assert first.identity == second.identity
 
 
 def test_llm_generation_config_rejects_empty_ledger_path():

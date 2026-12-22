@@ -92,7 +92,7 @@ def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
     with pytest.raises(LLaMEAEvaluationError) as captured:
         run_llamea(
             4.0,
-            LLaMEAConfig(iterations=3, generation_retries=1),
+            LLaMEAConfig(iterations=3, generation_retries=1, evaluation_retries=1),
             generate=lambda *_: 3.0,
             evaluate_cohort=evaluate,
             candidate_fingerprint=repr,
@@ -1315,7 +1315,7 @@ def test_evaluation_failure_preserves_last_valid_incumbent_without_fitness():
     with pytest.raises(LLaMEAEvaluationError) as captured:
         run_llamea(
             4.0,
-            LLaMEAConfig(iterations=2),
+            LLaMEAConfig(iterations=2, evaluation_retries=0),
             generate=lambda *_: next(proposals),
             evaluate_cohort=fail_proposal_evaluation,
             candidate_fingerprint=repr,
@@ -1351,7 +1351,7 @@ def test_first_evaluation_failure_retries_the_same_iteration_identity():
 
     result = run_llamea(
         4.0,
-        LLaMEAConfig(iterations=1, generation_retries=1),
+        LLaMEAConfig(iterations=1, generation_retries=1, evaluation_retries=1),
         generate=lambda _candidate, _iteration: next(proposals),
         evaluate_cohort=evaluate,
         candidate_fingerprint=repr,
@@ -1388,7 +1388,7 @@ def test_evaluation_retry_restores_stateful_evaluator_before_retry():
     evaluator = StatefulEvaluator()
     result = run_llamea(
         4.0,
-        LLaMEAConfig(iterations=1, generation_retries=1),
+        LLaMEAConfig(iterations=1, generation_retries=1, evaluation_retries=1),
         generate=lambda _candidate, _iteration: 3.0,
         evaluate_cohort=evaluator,
         candidate_fingerprint=repr,
@@ -1397,6 +1397,46 @@ def test_evaluation_retry_restores_stateful_evaluator_before_retry():
     assert result.iterations == 1
     assert evaluator.calls == 2
     assert evaluator.partial
+
+
+def test_unbounded_evaluation_retry_keeps_one_proposal_until_infrastructure_recovers(
+    monkeypatch,
+):
+    import mohh.search.llamea.loop as loop_module
+
+    monkeypatch.setattr(loop_module, "sleep", lambda _seconds: None)
+
+    class RecoveringEvaluator:
+        def __init__(self):
+            self.calls = 0
+            self.retries = []
+
+        def __call__(self, cohort):
+            if len(cohort) == 1:
+                return (4.0,)
+            self.calls += 1
+            if self.calls < 3:
+                raise OSError("temporary worker startup failure")
+            return (4.0, 3.0)
+
+        def record_evaluation_retry(self, candidate_ids, retry_number, cause):
+            self.retries.append((candidate_ids, retry_number, cause))
+
+    evaluator = RecoveringEvaluator()
+    generated = []
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1),
+        generate=lambda *_: generated.append(3.0) or 3.0,
+        evaluate_cohort=evaluator,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert result.proposals == (3.0,)
+    assert generated == [3.0]
+    assert evaluator.calls == 3
+    assert [retry[1] for retry in evaluator.retries] == [1, 2]
 
 
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):
@@ -1613,7 +1653,7 @@ def test_llamea_rejects_non_finite_scores():
     with pytest.raises(ValueError, match="finite"):
         run_llamea(
             1,
-            LLaMEAConfig(iterations=2),
+            LLaMEAConfig(iterations=2, evaluation_retries=0),
             generate=lambda *_: 2,
             evaluate_cohort=lambda _candidates: (float("nan"),),
             candidate_fingerprint=lambda candidate: repr(candidate),
@@ -1653,7 +1693,7 @@ def test_llamea_rejects_invalid_feedback_artifact():
     with pytest.raises(ValueError, match="FeedbackArtifact"):
         run_llamea(
             1,
-            LLaMEAConfig(iterations=2),
+            LLaMEAConfig(iterations=2, evaluation_retries=0),
             generate=lambda *_: 2,
             generate_with_feedback=lambda *_: 2,
             evaluate_cohort=_candidate_scores,

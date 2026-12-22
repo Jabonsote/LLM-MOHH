@@ -125,9 +125,7 @@ def _compact(candidate: object | None, family: str | None) -> str:
     prefix = f"{_PREFIX.format(family=family)}\n" if family else ""
     source = getattr(candidate, "source", None)
     if not isinstance(source, str) or not source.strip():
-        return prefix + (
-            f"{_COMPACT_INSTRUCTION} No incumbent source is provided."
-        )
+        return prefix + (f"{_COMPACT_INSTRUCTION} No incumbent source is provided.")
     return prefix + f"{_COMPACT_INSTRUCTION} Current operator source:\n{source}"
 
 

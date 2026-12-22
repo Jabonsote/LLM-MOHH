@@ -9,6 +9,10 @@ from typing import Any
 
 from mohh.core.storage import json_bytes
 from mohh.experiments.store import ExperimentRun
+from mohh.infrastructure.checkpoints.llamea import load_llamea_checkpoint
+from mohh.infrastructure.checkpoints.models import CheckpointIdentity
+from mohh.infrastructure.permutation_source_artifact import PermutationSourceArtifact
+from mohh.search.llamea.state import LLaMEASearchState
 
 
 def load_interrupted_prior_screening(
@@ -43,13 +47,88 @@ def persist_resume_lineage(run: ExperimentRun, source: ExperimentRun) -> None:
         json_bytes(
             {
                 "schema": "llamea-resume-lineage-1",
-                "resume_kind": "strong-prior-screening",
+                "resume_kind": "search"
+                if _has_search_checkpoint(source)
+                else "strong-prior-screening",
                 "source_experiment_id": source.experiment_id,
                 "source_run_id": source.run_id,
-                "policy": "restart-full-cohort",
+                "policy": (
+                    "restore-last-complete-checkpoint"
+                    if _has_search_checkpoint(source)
+                    else "restart-full-cohort"
+                ),
             }
         ),
     )
+
+
+def load_interrupted_llamea_run(
+    source: Path,
+    configuration: dict[str, Any],
+    provenance: dict[str, Any],
+) -> tuple[ExperimentRun, LLaMEASearchState[PermutationSourceArtifact] | None]:
+    """Load the latest complete search checkpoint or restart prior screening."""
+    if source.is_symlink() or not source.is_dir():
+        raise ValueError("LLaMEA resume source must be a run directory")
+    directory = source.resolve()
+    if directory.parent.name != "runs":
+        raise ValueError("LLaMEA resume source must be inside an experiment run store")
+    run = ExperimentRun(directory.parent.parent.name, directory.name, directory)
+    if run.experiment_id != _experiment_id(configuration, provenance):
+        raise ValueError("LLaMEA resume configuration does not match the source run")
+    records = run.verify()
+    if _read_json(directory.parent.parent / "configuration.json") != configuration:
+        raise ValueError("LLaMEA resume configuration does not match the source run")
+    if _read_json(directory.parent.parent / "provenance.json") != provenance:
+        raise ValueError("LLaMEA resume provenance does not match the source run")
+    latest = _latest_status(run)
+    if latest["status"] not in {"failed", "interrupted"}:
+        if (run.directory / "events" / "strong-prior-screening.json").is_file():
+            raise ValueError("completed LLaMEA prior screenings cannot be resumed")
+        raise ValueError("only interrupted LLaMEA runs can be resumed")
+    stage = latest["details"].get("experiment_stage")
+    if stage == "prior-screening":
+        return load_interrupted_prior_screening(source, configuration, provenance), None
+    if stage != "search":
+        raise ValueError("LLaMEA run did not stop during screening or search")
+    return run, _load_search_checkpoint(run, records)
+
+
+def _load_search_checkpoint(
+    run: ExperimentRun, records: tuple[dict[str, Any], ...]
+) -> LLaMEASearchState[PermutationSourceArtifact]:
+    checkpoints = sorted(
+        (
+            run.directory / record["path"]
+            for record in records
+            if record["path"].startswith("checkpoints/checkpoint-")
+            and record["path"].endswith(".json")
+        ),
+        key=lambda path: int(path.stem.removeprefix("checkpoint-")),
+    )
+    if not checkpoints:
+        raise ValueError("LLaMEA search run has no complete checkpoint")
+    _, state = load_llamea_checkpoint(
+        checkpoints[-1],
+        expected_identity=CheckpointIdentity(run.experiment_id, "llamea-source-1"),
+        decode_candidate=_decode_source,
+    )
+    return state
+
+
+def _decode_source(payload: object) -> PermutationSourceArtifact:
+    if not isinstance(payload, dict):
+        raise ValueError("LLaMEA checkpoint operator payload is invalid")
+    return PermutationSourceArtifact.from_payload(payload)
+
+
+def _has_search_checkpoint(run: ExperimentRun) -> bool:
+    return any(run.directory.glob("checkpoints/checkpoint-*.json"))
+
+
+def _latest_status(run: ExperimentRun) -> dict[str, Any]:
+    _validate_status_history(run)
+    return _read_json(sorted(run.directory.glob("status-*.json"))[-1])
 
 
 def _validate_screening_artifacts(
@@ -120,11 +199,17 @@ def _validate_status_history(run: ExperimentRun) -> None:
         statuses[0]["status"] != "created"
         or not statuses[1:-1]
         or any(item["status"] != "running" for item in statuses[1:-1])
-        or latest["status"] not in {"failed", "interrupted"}
     ):
-        raise ValueError("only failed LLaMEA prior screenings can be resumed")
-    if latest["details"].get("experiment_stage") != "prior-screening":
-        raise ValueError("LLaMEA run did not fail during prior screening")
+        raise ValueError("only failed LLaMEA screening or search runs can be resumed")
+    if (
+        latest["status"] == "completed"
+        and (run.directory / "events" / "strong-prior-screening.json").is_file()
+    ):
+        raise ValueError("completed LLaMEA prior screenings cannot be resumed")
+    if latest["status"] not in {"failed", "interrupted"}:
+        raise ValueError("only failed LLaMEA screening or search runs can be resumed")
+    if latest["details"].get("experiment_stage") not in {"prior-screening", "search"}:
+        raise ValueError("LLaMEA run did not stop during screening or search")
 
 
 def _experiment_id(configuration: dict[str, Any], provenance: dict[str, Any]) -> str:

@@ -579,12 +579,33 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         """Append-only operator/instance progress log used by this evaluator."""
         return None if self._progress_path is None else Path(self._progress_path)
 
+    @property
+    def progress_totals(self) -> Mapping[str, int]:
+        """Return the coordinator's current low-cost progress counters."""
+        return dict(self._projection.totals)
+
     def refresh_progress_snapshot(self, *, final: bool = False) -> Path | None:
         """Materialize the current matrix without changing ranking state."""
         if self._progress_path is None:
             return None
         path = Path(self._progress_path)
         return self._projection.refresh(path, final=final) if path.exists() else None
+
+    def record_evaluation_retry(
+        self, candidate_ids: tuple[str, ...], retry_number: int, cause_type: str
+    ) -> None:
+        """Persist one cohort-level infrastructure retry in the progress log."""
+        record_progress_event(
+            self._progress_path,
+            candidate_id="",
+            instance_id="",
+            status="retry",
+            error=cause_type,
+            retry_number=retry_number,
+            candidate_ids=candidate_ids,
+            retry_stage="evaluation",
+        )
+        self.refresh_progress_snapshot()
 
     @property
     def ranking_snapshot(self) -> RankingSnapshot | None:

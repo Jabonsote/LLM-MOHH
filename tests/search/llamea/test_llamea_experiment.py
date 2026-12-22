@@ -49,9 +49,15 @@ def deterministic_bubblewrap(monkeypatch):
     """Keep orchestration tests independent of host namespace permissions."""
 
     class DeterministicSession:
+        def __init__(self, source):
+            self.swap = "return parent_b[:], parent_a[:]" in source
+
         def execute(self, payload):
             inputs = json.loads(payload)["inputs"]
-            children = [[first, second] for first, second, _seed in inputs]
+            children = [
+                [second, first] if self.swap else [first, second]
+                for first, second, _seed in inputs
+            ]
             return SandboxResult(
                 (RESULT_MARKER + json.dumps(children) + "\n").encode(), b"", 0
             )
@@ -62,8 +68,8 @@ def deterministic_bubblewrap(monkeypatch):
     monkeypatch.setattr(
         BubblewrapSandbox,
         "open_session",
-        lambda _self, _source, _policy, _function_name="crossover": (
-            DeterministicSession()
+        lambda _self, source, _policy, _function_name="crossover": DeterministicSession(
+            source
         ),
     )
     monkeypatch.setattr(
@@ -201,6 +207,16 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     assert sum(group.get("input_tokens", 0) for group in usage.values()) == 13
     assert sum(group.get("output_tokens", 0) for group in usage.values()) == 5
     assert all(group["estimated_prompt_tokens"] > 0 for group in usage.values())
+    retry_tokens = json.loads(
+        (run_directory / "results/retry-and-token-summary.json").read_text()
+    )
+    assert retry_tokens["llm"]["requests"] == 1
+    assert retry_tokens["llm"]["provider_attempts"] == 1
+    assert retry_tokens["llm"]["input_tokens_reported"] == 13
+    assert retry_tokens["llm"]["output_tokens_reported"] == 5
+    assert retry_tokens["llm"]["input_tokens_estimated"] > 0
+    assert retry_tokens["llm"]["estimated_prompt_requests"] == 1
+    assert retry_tokens["generation_failures"]["total"] == 0
     statuses = sorted(run_directory.glob("status-*.json"))
     assert json.loads(statuses[-1].read_text())["status"] == "completed"
     resolved = json.loads((run_directory / "raw/resolved-run.json").read_text())
@@ -251,7 +267,7 @@ def test_sandbox_preflight_fails_before_prior_screening_or_llm_call(
     def unavailable(*_args):
         raise SandboxUnavailable("bubblewrap cannot initialize isolation")
 
-    monkeypatch.setattr(BubblewrapSandbox, "execute", unavailable)
+    monkeypatch.setattr(BubblewrapSandbox, "open_session", unavailable)
     with pytest.raises(SandboxUnavailable, match="cannot initialize"):
         run_llamea_experiment(
             config,
@@ -279,7 +295,7 @@ def test_transient_behavior_probe_infrastructure_failure_is_retried(
     provider = SourceProvider()
     config = replace(
         _config(),
-        search=LLaMEAConfig(iterations=1, generation_retries=1),
+        search=LLaMEAConfig(iterations=1, evaluation_retries=1),
     )
     attempts = {}
 
@@ -753,7 +769,7 @@ def test_moea_evaluation_failure_persists_stage_without_candidate_score(
     )
     with pytest.raises(LLaMEAEvaluationError):
         run_llamea_experiment(
-            _config(),
+            replace(_config(), search=LLaMEAConfig(iterations=1, evaluation_retries=0)),
             configuration_directory=config_dir,
             output_root=tmp_path / "experiments",
             problem_registry=ProblemRegistry(
@@ -789,3 +805,91 @@ def test_default_provider_factories_build_local_adapters_without_network_calls()
 
     assert isinstance(ollama, OllamaProvider)
     assert isinstance(compatible, OpenAICompatibleProvider)
+
+
+def test_interrupted_search_resumes_latest_checkpoint_and_preserves_attempts(
+    tmp_path, monkeypatch
+):
+    from mohh.infrastructure import SandboxResult
+    from mohh.search.llamea.evaluation import PermutationCohortEvaluator
+
+    class Session:
+        def __init__(self, source):
+            self.source = source
+
+        def execute(self, payload):
+            inputs = json.loads(payload)["inputs"]
+            swap = "return parent_b[:], parent_a[:]" in self.source
+            outputs = [
+                [second, first] if swap else [first, second]
+                for first, second, _seed in inputs
+            ]
+            return SandboxResult(
+                ("__MOHH_OPERATOR_RESULT__" + json.dumps(outputs) + "\n").encode(),
+                b"",
+                0,
+            )
+
+        def close(self):
+            pass
+
+    class SessionSandbox(BubblewrapSandbox):
+        def open_session(self, source, _policy, _function_name="crossover"):
+            return Session(source)
+
+        def execute(self, *_args):
+            raise AssertionError("operator evaluation must use the session route")
+
+    config = replace(
+        _config(), generation=replace(_config().generation, max_requests=4)
+    )
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    (config_dir / "initial.py").write_text(INITIAL_SOURCE, encoding="utf-8")
+    output = tmp_path / "experiments"
+    registry = ProblemRegistry({"tiny": lambda: TinyPermutationProblem()})
+    original = PermutationCohortEvaluator.__call__
+    interrupted = False
+
+    def stop_during_comparison(self, cohort):
+        nonlocal interrupted
+        if len(cohort) == 2 and not interrupted:
+            interrupted = True
+            raise KeyboardInterrupt
+        return original(self, cohort)
+
+    monkeypatch.setattr(PermutationCohortEvaluator, "__call__", stop_during_comparison)
+    with pytest.raises(KeyboardInterrupt):
+        run_llamea_experiment(
+            config,
+            configuration_directory=config_dir,
+            output_root=output,
+            problem_registry=registry,
+            provider_factories={"mock": lambda _settings: SourceProvider()},
+            sandbox=SessionSandbox(),
+        )
+    source_run = _run_directory(output)
+    monkeypatch.setattr(PermutationCohortEvaluator, "__call__", original)
+
+    result = run_llamea_experiment(
+        config,
+        configuration_directory=config_dir,
+        output_root=output,
+        problem_registry=registry,
+        provider_factories={"mock": lambda _settings: SourceProvider()},
+        sandbox=SessionSandbox(),
+        resume_from=source_run,
+    )
+
+    resumed_run = next(path for path in output.glob("*/runs/*") if path != source_run)
+    request_ids = [
+        event["payload"]["request_id"]
+        for line in (resumed_run / "llm/events.jsonl").read_text().splitlines()
+        if (event := json.loads(line))["event_type"] == "llm.request"
+    ]
+    lineage = json.loads((resumed_run / "events/resume-lineage.json").read_text())
+    assert result.iterations == 1
+    assert len(result.proposals) == 1
+    assert len(request_ids) == len(set(request_ids))
+    assert lineage["resume_kind"] == "search"
+    assert lineage["policy"] == "restore-last-complete-checkpoint"

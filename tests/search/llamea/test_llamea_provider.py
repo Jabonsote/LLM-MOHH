@@ -149,6 +149,34 @@ def test_truncation_retry_increases_output_budget_within_context_window():
     assert dict(provider.request_records[0].parameters)["max_tokens"] == 2048
 
 
+def test_repeated_truncations_progressively_increase_output_budget():
+    provider = MockProvider(LlmResponse("complete operator", "mock"))
+    generator = LlmProposalGenerator(
+        provider,
+        "mock",
+        lambda candidate: f"improve:{candidate}",
+        str,
+        parameters=(("max_tokens", 1024),),
+        context_window=8192,
+    )
+
+    generator.generate_with_feedback(
+        "candidate", 0, FeedbackArtifact("disabled", None, {}, truncated=True)
+    )
+    generator.generate_with_feedback(
+        "candidate",
+        0,
+        FeedbackArtifact("disabled", None, {}, truncated=True, truncation_retries=2),
+    )
+
+    assert [
+        dict(item.parameters)["max_tokens"] for item in provider.request_records
+    ] == [
+        2048,
+        4096,
+    ]
+
+
 def test_provider_generator_renders_parses_and_records_request():
     provider = MockProvider(LlmResponse("candidate-2", "mock"))
     generate = LlmProposalGenerator(

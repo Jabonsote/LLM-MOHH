@@ -83,7 +83,9 @@ class LlmGenerationConfig:
 
     @property
     def identity(self) -> str:
-        return config_id(self.to_mapping())
+        value = self.to_mapping()
+        value.pop("ledger_path", None)
+        return config_id(value)
 
     def to_mapping(self) -> dict[str, Any]:
         value = {

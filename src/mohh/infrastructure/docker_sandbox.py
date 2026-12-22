@@ -60,7 +60,7 @@ class DockerSandbox:
             self._fail("sandbox output limit exceeded", error)
         self._guard_backend_failure(stderr)
         if len(stdout) + len(stderr) > policy.max_output_bytes:
-            raise SandboxUnavailable("sandbox output limit exceeded")
+            raise SandboxUnavailable("sandbox output limit exceeded", retryable=False)
         return SandboxResult(stdout, stderr, completed.returncode)
 
     def open_session(
@@ -135,11 +135,15 @@ class DockerSession:
             events = self._selector.select(self._policy.max_seconds)
             if not events:
                 self.close()
-                raise SandboxUnavailable("isolated execution timed out")
+                raise SandboxUnavailable(
+                    "isolated execution timed out", retryable=False
+                )
             line = process.stdout.readline(self._policy.max_output_bytes + 1)
             if len(line) > self._policy.max_output_bytes:
                 self.close()
-                raise SandboxUnavailable("sandbox output limit exceeded")
+                raise SandboxUnavailable(
+                    "sandbox output limit exceeded", retryable=False
+                )
         except (BrokenPipeError, OSError) as error:
             self.close()
             raise SandboxUnavailable("docker session failed") from error

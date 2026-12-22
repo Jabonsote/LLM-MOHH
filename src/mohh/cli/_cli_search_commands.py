@@ -34,7 +34,7 @@ def add_llamea_method(methods: Any) -> None:
     run.add_argument("configuration", type=Path)
     run.add_argument("--output-dir", type=Path, required=True)
     resume = actions.add_parser(
-        "resume", help="restart an interrupted strong-prior screening"
+        "resume", help="resume an interrupted prior screening or LLaMEA search"
     )
     resume.add_argument("run_dir", type=Path)
     resume.add_argument("--configuration", type=Path, required=True)

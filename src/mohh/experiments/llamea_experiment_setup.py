@@ -16,13 +16,14 @@ from mohh.experiments.llamea_provenance import (
     _effective_provenance,
     _resolved_configuration,
 )
-from mohh.experiments.llamea_resume import load_interrupted_prior_screening
+from mohh.experiments.llamea_resume import load_interrupted_llamea_run
 from mohh.experiments.store import ExperimentRun, ExperimentStore
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
 from mohh.problems.contracts import Problem
 from mohh.problems.registry import ProblemRegistry
+from mohh.search.llamea.state import LLaMEASearchState
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class LLaMEARunSetup:
     effective_provenance: dict[str, Any]
     source_run: ExperimentRun | None
     run: ExperimentRun
+    resume_state: LLaMEASearchState[PermutationSourceArtifact] | None = None
 
 
 def prepare_llamea_run(
@@ -64,7 +66,7 @@ def prepare_llamea_run(
         resolved_configuration,
         provenance,
     )
-    source_run = _validated_resume_source(
+    source_run, resume_state = _validated_resume_source(
         resume_from,
         resolved_configuration,
         effective_provenance,
@@ -81,6 +83,7 @@ def prepare_llamea_run(
         effective_provenance,
         source_run,
         run,
+        resume_state,
     )
 
 
@@ -119,10 +122,13 @@ def _validated_resume_source(
     configuration: dict[str, Any],
     provenance: dict[str, Any],
     output_root: Path,
-) -> ExperimentRun | None:
+) -> tuple[
+    ExperimentRun | None,
+    LLaMEASearchState[PermutationSourceArtifact] | None,
+]:
     if resume_from is None:
-        return None
-    source = load_interrupted_prior_screening(resume_from, configuration, provenance)
+        return None, None
+    source, state = load_interrupted_llamea_run(resume_from, configuration, provenance)
     if output_root.resolve().is_relative_to(source.directory):
         raise ValueError("LLaMEA resume output cannot be inside the source run")
-    return source
+    return source, state

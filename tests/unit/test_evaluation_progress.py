@@ -43,6 +43,8 @@ def test_progress_snapshot_counts_attempts_failures_and_cache_hits(tmp_path):
         "cached": 1,
         "attempts": 1,
         "objective_evaluations": 12,
+        "evaluation_retries": 0,
+        "behavior_profile_retries": 0,
     }
     assert snapshot["operators"]["operator-a"] == {
         "instances": 2,
@@ -52,6 +54,26 @@ def test_progress_snapshot_counts_attempts_failures_and_cache_hits(tmp_path):
         "cached": 1,
     }
     assert write_progress_snapshot(events).is_file()
+
+
+def test_progress_counts_cohort_retries_without_creating_fake_cells(tmp_path):
+    events = tmp_path / "evaluation-progress.jsonl"
+    record_progress_event(
+        events,
+        candidate_id="",
+        instance_id="",
+        status="retry",
+        retry_number=2,
+        candidate_ids=("incumbent", "proposal"),
+        error="OSError",
+    )
+
+    snapshot = progress_snapshot(
+        __import__("json").loads(line) for line in events.read_text().splitlines()
+    )
+
+    assert snapshot["totals"]["cells"] == 0
+    assert snapshot["totals"]["evaluation_retries"] == 1
 
 
 def test_recording_events_does_not_rewrite_the_snapshot_per_event(tmp_path):

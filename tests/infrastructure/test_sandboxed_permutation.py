@@ -11,6 +11,7 @@ from mohh.infrastructure import (
     SandboxPolicy,
     SandboxResult,
     SandboxUnavailable,
+    probe_sandbox,
     sandboxed_permutation_crossover,
 )
 
@@ -49,6 +50,17 @@ class SessionSandbox:
 
     def execute(self, source, policy):
         raise AssertionError("persistent sandbox should not use one-shot execute")
+
+
+def test_sandbox_preflight_uses_and_closes_the_operator_session_route():
+    sandbox = SessionSandbox()
+
+    result = probe_sandbox(sandbox, SandboxPolicy())
+
+    assert result.available is True
+    assert sandbox.opened[0][2] == "crossover"
+    assert sandbox.session.closed is True
+    assert len(sandbox.session.requests) == 1
 
 
 def test_sandboxed_crossover_passes_copied_parents_and_parses_two_children():

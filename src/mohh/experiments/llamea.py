@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
+from shutil import copyfile
 from typing import Any
 
 from mohh.configuration.llamea import LLaMEAExperimentConfig
@@ -46,8 +47,8 @@ from mohh.infrastructure.sandbox import (
     BubblewrapSandbox,
     SandboxExecutor,
     SandboxUnavailable,
-    probe_sandbox,
 )
+from mohh.infrastructure.sandbox_preflight import probe_sandbox
 from mohh.moea.registry import MoeaRegistry
 from mohh.problems.registry import ProblemRegistry
 from mohh.search.llamea.models import LLaMEAResult
@@ -103,6 +104,7 @@ def run_llamea_experiment(
             raise SandboxUnavailable(
                 capability.diagnostic or "sandbox preflight failed"
             )
+        _copy_resume_progress(setup.source_run, run)
         experiment_stage = "evaluation-setup"
         evaluator = build_search_evaluator(
             config,
@@ -111,8 +113,12 @@ def run_llamea_experiment(
             active_sandbox,
             progress_path=run.directory / "evaluation-progress.jsonl",
         )
-        search_initial = setup.initial_source
-        if setup.prior_sources:
+        search_initial = (
+            setup.resume_state.initial_candidate
+            if setup.resume_state is not None
+            else setup.initial_source
+        )
+        if setup.prior_sources and setup.resume_state is None:
             experiment_stage = "prior-screening"
             search_initial = screen_prior_sources(
                 run, setup.initial_source, setup.prior_sources, evaluator
@@ -122,6 +128,7 @@ def run_llamea_experiment(
             config.generation.ledger_path,
             run.directory,
         )
+        _copy_resume_ledger(setup.source_run, run, ledger_path_value)
         result = run_search(
             run,
             config,
@@ -131,6 +138,7 @@ def run_llamea_experiment(
             ledger_path_value,
             setup.prior_sources,
             sandbox=active_sandbox,
+            resume_state=setup.resume_state,
         )
         persist_operator(run, result.incumbent, generation=result.iterations)
         persist_result(run, result)
@@ -155,3 +163,24 @@ def run_llamea_experiment(
 def _persist_resume_lineage(run: ExperimentRun, source: ExperimentRun | None) -> None:
     if source is not None:
         persist_resume_lineage(run, source)
+
+
+def _copy_resume_progress(
+    source: ExperimentRun | None, destination: ExperimentRun
+) -> None:
+    if source is None:
+        return
+    source_progress = source.directory / "evaluation-progress.jsonl"
+    if source_progress.is_file():
+        copyfile(source_progress, destination.directory / source_progress.name)
+
+
+def _copy_resume_ledger(
+    source: ExperimentRun | None, destination: ExperimentRun, ledger_path_value: Path
+) -> None:
+    if source is None:
+        return
+    source_ledger = source.directory / "llm" / ledger_path_value.name
+    if source_ledger.is_file():
+        ledger_path_value.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(source_ledger, ledger_path_value)

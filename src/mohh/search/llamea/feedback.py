@@ -25,6 +25,7 @@ class FeedbackArtifact:
     accepted: bool | None = None
     mechanisms: tuple[str, ...] = ()
     truncated: bool = False
+    truncation_retries: int = 0
 
     def __post_init__(self) -> None:  # noqa: C901 - validates one immutable artifact
         if self.policy not in ("disabled", "ranking"):
@@ -55,6 +56,8 @@ class FeedbackArtifact:
                 raise ValueError(f"feedback {name} must be nonempty when present")
         if self.accepted is not None and type(self.accepted) is not bool:
             raise ValueError("feedback accepted must be a boolean when present")
+        if type(self.truncation_retries) is not int or self.truncation_retries < 0:
+            raise ValueError("feedback truncation retries must be non-negative")
         if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
@@ -139,7 +142,13 @@ def add_repair_context(
 ) -> FeedbackArtifact:
     """Add only response-backed parsing or validation failures to a retry."""
     if cause_type == "LLM_TRUNCATED" and stage == "provider":
-        return replace(feedback, truncated=True, history=(), mechanisms=())
+        return replace(
+            feedback,
+            truncated=True,
+            truncation_retries=feedback.truncation_retries + 1,
+            history=(),
+            mechanisms=(),
+        )
     if not response_received or stage not in ("validation", "parsing"):
         return feedback
     return replace(

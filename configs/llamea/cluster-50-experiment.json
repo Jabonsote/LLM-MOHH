@@ -4,6 +4,7 @@
     "iterations": 1550,
     "accept_equal": false,
     "generation_retries": 2,
+    "evaluation_retries": null,
     "workers": 0,
     "diversity": true,
     "family_targeting": false,

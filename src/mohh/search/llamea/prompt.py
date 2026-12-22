@@ -132,11 +132,7 @@ def render_with_feedback(
         proposal_mean = feedback.values[feedback.proposal_id]
         delta = float(proposal_mean) - float(incumbent_mean)
         direction = (
-            "proposal_better"
-            if delta < 0
-            else "proposal_worse"
-            if delta > 0
-            else "tie"
+            "proposal_better" if delta < 0 else "proposal_worse" if delta > 0 else "tie"
         )
         accepted = (
             "unknown" if feedback.accepted is None else str(feedback.accepted).lower()

@@ -20,9 +20,9 @@ from mohh.experiments.labels import catalog as catalog_map
 from mohh.infrastructure.sandbox import (
     SandboxPolicy,
     SandboxUnavailable,
-    probe_sandbox,
 )
 from mohh.infrastructure.sandbox_backends import sandbox_from_environment
+from mohh.infrastructure.sandbox_preflight import probe_sandbox
 from mohh.operators.registry import available_operators, permutation_pair
 
 

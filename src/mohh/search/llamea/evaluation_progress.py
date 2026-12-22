@@ -33,11 +33,14 @@ def record_progress_event(
     evaluator_id: str | None = None,
     repetition: int | None = None,
     budget_id: str | None = None,
+    retry_number: int | None = None,
+    candidate_ids: tuple[str, ...] = (),
+    retry_stage: str = "evaluation",
 ) -> None:
     """Append one atomic progress event without affecting evaluation state."""
     if path is None:
         return
-    if status not in {"started", "completed", "failed", "cache_hit"}:
+    if status not in {"started", "completed", "failed", "cache_hit", "retry"}:
         raise ValueError(f"unsupported evaluation progress status: {status}")
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -56,6 +59,9 @@ def record_progress_event(
         "evaluator_id": evaluator_id,
         "repetition": repetition,
         "budget_id": budget_id,
+        "retry_number": retry_number,
+        "candidate_ids": candidate_ids,
+        "retry_stage": retry_stage,
     }
     line = (json.dumps(event, separators=(",", ":")) + "\n").encode("utf-8")
     descriptor = os.open(target, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o644)
@@ -109,6 +115,8 @@ class ProgressProjection:
                 "cached",
                 "attempts",
                 "objective_evaluations",
+                "evaluation_retries",
+                "behavior_profile_retries",
             ),
             0,
         )
@@ -154,15 +162,24 @@ class ProgressProjection:
     def update(self, events: Iterable[Mapping[str, Any]]) -> None:
         cells = self.cells
         for event in events:
+            if event.get("status") == "retry":
+                retry_total = (
+                    "behavior_profile_retries"
+                    if event.get("retry_stage") == "behavior-profile"
+                    else "evaluation_retries"
+                )
+                self.totals[retry_total] += 1
+                continue
             candidate_id = str(event.get("candidate_id", ""))
             instance_id = str(event.get("instance_id", ""))
             if not candidate_id or not instance_id:
                 continue
+            repetition = event.get("repetition")
             key = (
                 candidate_id,
                 instance_id,
                 str(event.get("evaluator_id") or ""),
-                event.get("repetition"),
+                repetition if type(repetition) is int else None,
                 str(event.get("budget_id") or ""),
             )
             cell = cells.setdefault(
