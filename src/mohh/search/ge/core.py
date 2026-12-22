@@ -14,7 +14,7 @@ from mohh.search.ge._individual_fields import (
     validate_mapping,
 )
 from mohh.search.ge._population_sampling import sample_initial_mappings
-from mohh.search.ge.configuration import SURVIVAL_STRATEGIES
+from mohh.search.ge.configuration import SURVIVAL_STRATEGIES, is_morales_profile
 
 
 @dataclass(frozen=True)
@@ -101,7 +101,7 @@ def tournament_pair(
     first = tournament(population, size=size, rng=rng)
     if len(population) < 2:
         raise ValueError("tournament_pair requires at least two individuals")
-    if variation_profile == "morales-operator-distributions-v1":
+    if is_morales_profile(variation_profile):
         # Scientific runs use size=3 with population=50, so this is the
         # original Morales redraw. The guard only covers degenerate smoke
         # configurations or a pathological tie/rejection stream.
