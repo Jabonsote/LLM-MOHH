@@ -166,8 +166,9 @@ def _ordered_child_at(
 ) -> Permutation:
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
-    placed = set(int(value) for value in child[left:right])
-    remaining = [int(value) for value in second if int(value) not in placed]
+    placed = np.zeros(len(first), dtype=bool)
+    placed[child[left:right]] = True
+    remaining = second[~placed[second]]
     positions = list(range(right, len(first))) + list(range(0, left))
     child[positions] = remaining
     return child
