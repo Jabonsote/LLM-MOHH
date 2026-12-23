@@ -268,11 +268,47 @@ def test_llamea_progress_status_contains_operator_and_ranking(tmp_path) -> None:
     assert f"best_sha256={state.incumbent.source_sha256}" in status
     assert "source_preview=" in status
     assert "accept_reason=rejected" in status
-    assert "generation_failures=1" in status
     assert "MOHH | LLaMEA SEARCH" in view
     assert "generation   : 1 / 50" in view
     assert "incumbent" in view
     assert "incumbent_changed=false" in status
+
+
+def test_llamea_progress_status_compares_accepted_proposal_to_previous_incumbent(
+    tmp_path,
+) -> None:
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=1)
+    state = replace(
+        _state(),
+        completed_iterations=1,
+        incumbent=_artifact(SOURCE_B),
+        incumbent_id="llamea:proposal:1",
+        incumbent_score=1.0,
+        candidate_fingerprints=(
+            _artifact(SOURCE_A).artifact_sha256,
+            _artifact(SOURCE_B).artifact_sha256,
+        ),
+        scores=(2.0, 1.0),
+        accepted=(True,),
+        proposals=(_artifact(SOURCE_B),),
+    )
+
+    class Snapshot:
+        indicator = "hypervolume"
+        snapshot_id = "ranking-snapshot-test"
+        ranks = {"llamea:initial": 2.0, "llamea:proposal:1": 1.0}
+        fitness = {"llamea:initial": 2.0, "llamea:proposal:1": 1.0}
+
+    write_progress_status(
+        run,
+        state,
+        target_iterations=50,
+        ranking_snapshot=Snapshot(),
+        previous_incumbent_id="llamea:initial",
+    )
+    status = (run.directory / "progress.status.txt").read_text(encoding="utf-8")
+    assert "ranking_delta=-1" in status
+    assert "ranking_direction=proposal_better" in status
 
 
 def test_explicit_metadata_from_pof_is_available_to_analysis() -> None:

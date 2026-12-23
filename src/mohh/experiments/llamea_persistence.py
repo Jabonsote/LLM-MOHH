@@ -62,6 +62,7 @@ def write_progress_status(
         operator_sha256 = state.incumbent.source_sha256
     else:
         operator_id = proposal_id
+    comparison_incumbent_id = previous_incumbent_id or state.incumbent_id
 
     ranks: Mapping[str, object] = {}
     fitness: Mapping[str, object] = {}
@@ -93,10 +94,10 @@ def write_progress_status(
         ),
         "proposal_rank": ranks.get(proposal_id, "-") if proposal is not None else "-",
         "ranking_delta": _ranking_delta(
-            fitness.get(state.incumbent_id), fitness.get(proposal_id)
+            fitness.get(comparison_incumbent_id), fitness.get(proposal_id)
         ),
         "ranking_direction": _ranking_direction(
-            fitness.get(state.incumbent_id), fitness.get(proposal_id)
+            fitness.get(comparison_incumbent_id), fitness.get(proposal_id)
         ),
         "ranking_scope": "current_cohort_only",
         "indicator": indicator,
