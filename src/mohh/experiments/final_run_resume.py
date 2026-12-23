@@ -65,15 +65,16 @@ def load_partial_final_run(
     _validate_reproduced_plan(design, plan.plan_id, status["details"].get("plan_id"))
 
     history = load_final_attempt_history(source_run, artifact_records, config, design)
-    missing_count = status["details"].get("missing_checkpoint_count")
-    observation_count = status["details"].get("observation_count")
-    if (
-        type(missing_count) is not int
-        or missing_count != history.missing_checkpoint_count
-        or type(observation_count) is not int
-        or observation_count != history.observation_count
-    ):
-        raise ValueError("partial run status counts do not match persisted evidence")
+    if status["status"] == "partial":
+        missing_count = status["details"].get("missing_checkpoint_count")
+        observation_count = status["details"].get("observation_count")
+        if (
+            type(missing_count) is not int
+            or missing_count != history.missing_checkpoint_count
+            or type(observation_count) is not int
+            or observation_count != history.observation_count
+        ):
+            raise ValueError("partial run status counts do not match persisted evidence")
     return FinalRunResumeState(source_run, config, design, history, status)
 
 

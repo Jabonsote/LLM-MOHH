@@ -40,7 +40,10 @@ def read_partial_status(run: ExperimentRun) -> dict[str, Any]:
         ):
             raise ValueError("partial run status record is invalid")
         statuses.append(payload)
-    if [item["status"] for item in statuses] != ["created", "running", "partial"]:
+    if [item["status"] for item in statuses] not in (
+        ["created", "running", "partial"],
+        ["created", "running", "failed"],
+    ):
         raise ValueError("only a partial final-evaluation run can be resumed")
     return statuses[-1]
 

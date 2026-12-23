@@ -6,7 +6,10 @@ from types import MappingProxyType
 from typing import Any
 
 from mohh.evaluation.final import FinalObservation
-from mohh.experiments.final_observation_reader import read_final_observations
+from mohh.experiments.final_observation_reader import (
+    observations_from_payload,
+    read_final_observations,
+)
 from mohh.experiments.final_run_config import FinalRunConfig
 from mohh.experiments.final_run_resume_contracts import (
     FinalAttemptHistory,
@@ -31,19 +34,14 @@ def load_final_attempt_history(
     design: ResolvedFinalDesign,
 ) -> FinalAttemptHistory:
     """Validate persisted attempts against the run plan and partial observations."""
-    observations = read_final_observations(
-        run.directory / "raw" / "final-observations.json"
-    )
+    observations = _read_persisted_observations(run, artifact_records)
     expected = expected_cells(config, design)
     budget_ids = {item.budget_id: item.evaluations for item in config.budgets}
     observed = observation_budgets(observations, expected, budget_ids, config, design)
-    missing = missing_budgets(run.directory, expected, budget_ids)
     attempts, execution_artifacts = read_attempts(
         run, artifact_records, expected, budget_ids, config, design
     )
-    if set(attempts) != set(expected):
-        raise ValueError("partial run does not contain every declared execution cell")
-
+    missing = _read_missing_budgets(run, attempts, expected, budget_ids)
     completed_cells = set()
     completed_observations: list[FinalObservation] = []
     next_attempt_numbers = {}
@@ -77,3 +75,45 @@ def load_final_attempt_history(
         len(missing),
         len(observations),
     )
+
+
+def _read_persisted_observations(
+    run: ExperimentRun, artifact_records: tuple[dict[str, Any], ...]
+) -> tuple[FinalObservation, ...]:
+    path = run.directory / "raw" / "final-observations.json"
+    if path.exists():
+        return read_final_observations(path)
+    rows: list[FinalObservation] = []
+    for record in artifact_records:
+        if record["category"] != "events":
+            continue
+        name = Path(record["path"]).name
+        if not name.startswith("final-observations-"):
+            continue
+        payload = read_object(run.directory / record["path"])
+        rows.extend(observations_from_payload(payload))
+    if not rows:
+        raise ValueError("partial run has no persisted final observations")
+    return tuple(rows)
+
+
+def _read_missing_budgets(
+    run: ExperimentRun,
+    attempts: CellAttempts,
+    expected: ExpectedCells,
+    budget_ids: dict[str, int],
+) -> set[tuple[FinalCellKey, str]]:
+    path = run.directory / "events" / "unreached-final-checkpoints.json"
+    if path.exists():
+        return missing_budgets(run.directory, expected, budget_ids)
+    missing: set[tuple[FinalCellKey, str]] = set()
+    for key in expected:
+        records = attempts.get(key)
+        if records is None:
+            missing.update((key, budget_id) for budget_id in budget_ids)
+            continue
+        latest = records[max(records)]
+        missing.update((key, budget_id) for budget_id, captured in latest.items() if not captured)
+    if not missing:
+        raise ValueError("partial run has no missing final checkpoints")
+    return missing

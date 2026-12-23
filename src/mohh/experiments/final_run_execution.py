@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 
 from mohh.core.parallel import limit_blas_threads, resolve_workers
 from mohh.evaluation.final import FinalObservation
+from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments._final_cell_evidence import (
     FinalCellKey,
     final_cell_key,
@@ -47,21 +49,20 @@ def _record_outcome(
     task: _CellTask,
     run: ExperimentRun,
     budget_ids: Mapping[int, str],
-    observations: list[FinalObservation],
     missing_checkpoints: list[dict[str, object]],
 ) -> None:
     """Persist one executed cell and collect its observations and misses."""
+    batch = checkpoint_batch_from_results(
+        outcome.template, budget_ids, outcome.result.checkpoints
+    )
     record_moea_execution(
         run,
         outcome.template,
         outcome.elapsed,
         outcome.result.checkpoints,
         attempt_number=task.attempt_number,
+        observations=batch.observations,
     )
-    batch = checkpoint_batch_from_results(
-        outcome.template, budget_ids, outcome.result.checkpoints
-    )
-    observations.extend(batch.observations)
     missing_checkpoints.extend(
         missing_checkpoint_record(
             task.candidate,
@@ -106,8 +107,12 @@ def _pending_groups(
 
 
 def _execute(
-    pending: list[_CellGroup], config: FinalRunConfig, run: ExperimentRun, reused: int
-) -> tuple[tuple[_CellOutcome, ...], ...]:
+    pending: list[_CellGroup],
+    config: FinalRunConfig,
+    run: ExperimentRun,
+    reused: int,
+    on_group,
+) -> None:
     workers = resolve_workers(config.workers)
     pending_cells = sum(len(group.repetitions) for group in pending)
     progress = FinalProgress(run.directory, pending_cells, reused, workers)
@@ -127,11 +132,11 @@ def _execute(
                 pool.submit(run_cell_group, group): index
                 for index, group in enumerate(pending)
             }
-            ordered: list[tuple[_CellOutcome, ...] | None] = [None] * len(pending)
             for future in as_completed(futures):
                 index = futures[future]
                 try:
-                    ordered[index] = future.result()
+                    group_outcomes = future.result()
+                    on_group(pending[index], group_outcomes)
                 except BaseException as error:
                     progress.record(
                         count=len(pending[index].repetitions),
@@ -142,12 +147,10 @@ def _execute(
                         other.cancel()
                     raise
                 progress.record(count=len(pending[index].repetitions))
-            results = tuple(item for item in ordered if item is not None)
     except BaseException:
         progress.publish("FAILED")
         raise
     progress.publish("COMPLETE")
-    return results
 
 
 def evaluate_final_cells(
@@ -175,7 +178,6 @@ def evaluate_final_cells(
         str(run.directory / "evaluation-progress.jsonl"),
     )
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
-    observations: list[FinalObservation] = list(completed_observations)
     missing_checkpoints: list[dict[str, object]] = []
     pending = _pending_groups(
         plan,
@@ -183,12 +185,28 @@ def evaluate_final_cells(
         candidates,
         specs if specs else (None,) * len(candidates),
     )
-    outcomes = _execute(pending, config, run, len(completed_cell_keys))
-    for group, group_outcomes in zip(pending, outcomes, strict=True):
+    def persist_group(
+        group: _CellGroup, group_outcomes: tuple[_CellOutcome, ...]
+    ) -> None:
         for task, outcome in zip(group.tasks(), group_outcomes, strict=True):
             _record_outcome(
-                outcome, task, run, budget_ids, observations, missing_checkpoints
+                outcome, task, run, budget_ids, missing_checkpoints
             )
+
+    _execute(
+        pending,
+        config,
+        run,
+        len(completed_cell_keys),
+        persist_group,
+    )
+    observations: list[FinalObservation] = []
+    for path in sorted((run.directory / "events").glob("final-observations-*.json")):
+        observations.extend(
+            observations_from_payload(json.loads(path.read_text(encoding="utf-8")))
+        )
+    if not observations:
+        observations.extend(completed_observations)
     from mohh.search.llamea.evaluation_progress import write_progress_snapshot
 
     write_progress_snapshot(run.directory / "evaluation-progress.jsonl")

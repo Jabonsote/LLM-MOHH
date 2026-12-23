@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 
 from mohh.evaluation.final import FinalObservation
-from mohh.experiments.final_artifact_payloads import json_bytes
+from mohh.experiments.final_artifact_payloads import json_bytes, raw_observations_payload
 from mohh.experiments.final_moea_execution_serializer import (
     serialize_moea_execution,
 )
@@ -18,6 +18,7 @@ def record_moea_execution(
     checkpoints: Sequence[MoeaCheckpoint],
     *,
     attempt_number: int = 1,
+    observations: Sequence[FinalObservation] = (),
 ) -> None:
     """Write checkpoint evidence before deriving final observations."""
     if type(attempt_number) is not int or attempt_number < 1:
@@ -33,6 +34,12 @@ def record_moea_execution(
         f"final-execution-{observation.run_id}-attempt-{attempt_number:04}.json",
         json_bytes(payload),
     )
+    if observations:
+        run.write_artifact(
+            "events",
+            f"final-observations-{observation.run_id}-attempt-{attempt_number:04}.json",
+            json_bytes(raw_observations_payload(tuple(observations))),
+        )
 
 
 def _execution_identity(
