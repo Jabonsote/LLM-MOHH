@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from mohh.evaluation.final import FinalEvaluationPlan
 from mohh.evaluation.final_plan_contracts import PlannedEvaluator
 from mohh.experiments.final_run_config import FinalRunEvaluator
+from mohh.experiments.final_run_config_json import thaw_json
 from mohh.moea.pymoo_contracts import PymooRunConfig
 from mohh.problems.contracts import Problem
 
@@ -18,6 +19,15 @@ class ResolvedFinalEvaluator:
     algorithm: PymooRunConfig
     configuration_id: str
     planned: PlannedEvaluator
+
+    def __post_init__(self) -> None:
+        """Keep worker transport picklable without changing declared settings."""
+        parameters = thaw_json(self.definition.parameters)
+        object.__setattr__(
+            self,
+            "definition",
+            replace(self.definition, parameters=parameters),
+        )
 
 
 @dataclass(frozen=True)
