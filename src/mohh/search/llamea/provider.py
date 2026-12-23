@@ -231,9 +231,12 @@ class LlmProposalGenerator:
             parameters = tuple(sorted(settings.items()))
         if truncation_retries:
             settings = dict(parameters)
-            output_tokens = settings.get("max_tokens", 1024)
+            output_key = (
+                "max_tokens" if "max_tokens" in settings else "num_predict"
+            )
+            output_tokens = settings.get(output_key, 1024)
             if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
-                settings["max_tokens"] = output_tokens * 2 ** min(
+                settings[output_key] = output_tokens * 2 ** min(
                     truncation_retries, 16
                 )
             parameters = tuple(sorted(settings.items()))

@@ -66,7 +66,8 @@ def bounded_prompt(
         )
     if window is None or feedback.repair_stage:
         return render(feedback)
-    requested = dict(parameters).get("max_tokens", 1024)
+    settings = dict(parameters)
+    requested = settings.get("max_tokens", settings.get("num_predict", 1024))
     reserve = min(requested if isinstance(requested, int) else 1024, window // 2)
     budget = window - reserve - _OVERHEAD
     full = render(feedback)
@@ -111,9 +112,14 @@ def fit_generation_parameters(
     available = context_window - token_count(prompt) - _OVERHEAD
     if available < _MIN_COMPLETION:
         raise ValueError("prompt exceeds the configured LLM context window")
-    output_tokens = settings.get("max_tokens")
+    output_key = (
+        "max_tokens" if "max_tokens" in settings else "num_predict"
+        if "num_predict" in settings
+        else None
+    )
+    output_tokens = settings.get(output_key) if output_key else None
     if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
-        settings["max_tokens"] = min(output_tokens, available)
+        settings[output_key] = min(output_tokens, available)
     return tuple(sorted(settings.items()))
 
 

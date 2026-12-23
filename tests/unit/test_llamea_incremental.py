@@ -47,6 +47,16 @@ def test_repeated_truncation_requests_compact_output():
     assert "no prose" in prompt
 
 
+def test_prompt_budget_supports_ollama_num_predict():
+    from mohh.search.llamea.prompt import fit_generation_parameters
+
+    parameters = fit_generation_parameters(
+        "short prompt", 2048, (("num_predict", 4096),)
+    )
+
+    assert dict(parameters)["num_predict"] < 4096
+
+
 def test_lineage_keeps_rejected_transition_and_filters_unrelated_sources():
     from mohh.search.llamea.mechanism_memory import DesignMemory
 
