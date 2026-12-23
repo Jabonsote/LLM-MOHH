@@ -132,8 +132,12 @@ def _execute(
                 index = futures[future]
                 try:
                     ordered[index] = future.result()
-                except BaseException:
-                    progress.record(count=len(pending[index].repetitions), failed=True)
+                except BaseException as error:
+                    progress.record(
+                        count=len(pending[index].repetitions),
+                        failed=True,
+                        error=f"{type(error).__name__}: {error}",
+                    )
                     for other in futures:
                         other.cancel()
                     raise

@@ -31,18 +31,23 @@ class FinalProgress:
         self.reused = reused
         self.workers = min(pending, workers)
         self.done = self.failed = 0
+        self.last_error: str | None = None
         self.lock = Lock()
         self.started = self.last = monotonic()
         if self.is_global:
             self._global_update(0, False, initialize=True)
         self.publish("RUNNING" if pending else "COMPLETE")
 
-    def record(self, *, count: int = 1, failed: bool = False) -> None:
+    def record(
+        self, *, count: int = 1, failed: bool = False, error: str | None = None
+    ) -> None:
         with self.lock:
             self.failed += count if failed else 0
             self.done += 0 if failed else count
             if self.is_global:
-                self._global_update(count, failed)
+                self._global_update(count, failed, error=error)
+            elif error:
+                self.last_error = error
             if monotonic() - self.last >= 10:
                 self.publish("RUNNING")
 
@@ -69,11 +74,17 @@ class FinalProgress:
                 f"  Reused {self.reused}\n"
                 f"Workers     {self.workers}   Elapsed {elapsed / 60:.1f} min "
                 f"  ETA {eta}\n"
+                + (f"Last error  {self.last_error}\n" if self.last_error else "")
             )
             replace_text(self.path, text)
 
     def _global_update(
-        self, count: int, failed: bool, *, initialize: bool = False
+        self,
+        count: int,
+        failed: bool,
+        *,
+        initialize: bool = False,
+        error: str | None = None,
     ) -> None:
         """Update one shared progress state under a filesystem lock."""
         if fcntl is None:
@@ -89,6 +100,7 @@ class FinalProgress:
                         "failed": 0,
                         "started": time(),
                         "workers": self.global_workers,
+                        "last_error": None,
                     }
                 elif self.global_state.exists():
                     state = json.loads(self.global_state.read_text(encoding="utf-8"))
@@ -99,10 +111,13 @@ class FinalProgress:
                         "failed": 0,
                         "started": time(),
                         "workers": self.global_workers,
+                        "last_error": None,
                     }
                 if not initialize:
                     state["done"] += 0 if failed else count
                     state["failed"] += count if failed else 0
+                if error:
+                    state["last_error"] = error
                 replace_text(self.global_state, json.dumps(state, sort_keys=True))
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
@@ -114,6 +129,7 @@ class FinalProgress:
         total = int(state["total"])
         done = int(state["done"])
         failed = int(state["failed"])
+        last_error = state.get("last_error")
         remaining = max(total - done, 0)
         elapsed = max(time() - float(state["started"]), 0.0)
         percent = 100 * done / total if total else 100
@@ -126,5 +142,6 @@ class FinalProgress:
                 f"Remaining   {remaining:,}   Failed {failed}\n"
                 f"Workers     {state['workers']}   Elapsed {elapsed / 60:.1f} min "
                 f" ETA {eta}\n"
+                + (f"Last error  {last_error}\n" if last_error else "")
             ),
         )
