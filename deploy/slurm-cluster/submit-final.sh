@@ -164,6 +164,7 @@ submit_final() {
     SHARD_COUNT="${SHARD_COUNT:-$((workers_total * 2))}"
     [ "$SHARD_COUNT" -ge "$workers_total" ] 2>/dev/null || mohh_die "SHARD_COUNT must cover all workers"
     [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
+    [ -z "$CONFIG" ] || [ -f "$CONFIG" ] || mohh_die "configuration not found before sbatch: $CONFIG"
     [ -f "$JOB_SCRIPT" ] || mohh_die "job script not found: $JOB_SCRIPT"
 
     local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT"
