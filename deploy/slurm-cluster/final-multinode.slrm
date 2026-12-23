@@ -40,7 +40,7 @@
 #SBATCH --ntasks-per-node=1
 #SBATCH --exclusive
 #SBATCH --mem=0
-#SBATCH --time=3-00:00:00
+#SBATCH --time=30-00:00:00
 #SBATCH -o logs/mohh-final-multinode-%j.out
 #SBATCH -e logs/mohh-final-multinode-%j.err
 

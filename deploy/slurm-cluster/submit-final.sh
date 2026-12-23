@@ -6,8 +6,6 @@
 # and never anchors to a fixed core count.
 #
 # Usage (login node):
-#   CONFIG=results/final-eval/final.json OUTPUT=results/final-eval \
-#   ARTIFACT_DIRS="results/ge-search results/llm-search" NODES=12 MERGE=1 \
 #   bash deploy/slurm-cluster/submit-final.sh
 #
 #   DRY_RUN=1 ...   print the sbatch command without submitting
@@ -15,20 +13,20 @@
 #
 # Options (environment):
 #   CONFIG          final-evaluation config; generated from ARTIFACT_DIRS when omitted
-#   OUTPUT          results root (required to submit; e.g. results/final-eval)
+#   OUTPUT          results root (default: results/ge-final-<timestamp>)
 #   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
 #   NODES           allocated nodes (default 2, capped by sinfo)
-#   TASKS_PER_NODE  concurrent shard workers per node (default 2)
+#   TASKS_PER_NODE  concurrent shard workers per node (default 1)
 #   SHARD_COUNT     total shards (default twice the worker count)
-#   MERGE           1 = merge the shards at the end of the job (default 0)
-#   BUILD_FINAL     1 = build GE config from ARTIFACT_DIRS and generate tables (default 0)
+#   MERGE           1 = merge the shards at the end of the job (default 1)
+#   BUILD_FINAL     1 = build GE config from the latest GE search (default 1)
 #   FINAL_INSTANCES final instance count when building automatically (default 48)
 #   FINAL_REPS     final repetition count when building automatically (default 31)
 #   SHARD_DIR       shard directory (default $OUTPUT/shards)
 #   MERGED_OUT      benchmark tree (default $OUTPUT/benchmark)
 #   NODE_CORES      cores per node; read from sinfo when unset
 #   PARTITION       SLURM partition (default ixachi)
-#   TIME_FINAL      time limit (default 3-00:00:00)
+#   TIME_FINAL      time limit (default 30-00:00:00 = ixachi maximum)
 #   DRY_RUN=1       print the sbatch command without submitting
 #
 # The job (final-multinode.slrm) splits CONFIG into NODES balanced instance
@@ -51,19 +49,20 @@ mkdir -p logs
 
 MODE="${1:-final}"
 NODES="${NODES:-2}"
-TASKS_PER_NODE="${TASKS_PER_NODE:-2}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
 SHARD_COUNT="${SHARD_COUNT:-}"
-OUTPUT="${OUTPUT:-}"
+OUTPUT="${OUTPUT:-results/ge-final-$(date '+%Y%m%d-%H%M%S')}"
 CONFIG="${CONFIG:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
-MERGE="${MERGE:-0}"
-BUILD_FINAL="${BUILD_FINAL:-0}"
+SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
+MERGE="${MERGE:-1}"
+BUILD_FINAL="${BUILD_FINAL:-1}"
 FINAL_INSTANCES="${FINAL_INSTANCES:-48}"
 FINAL_REPS="${FINAL_REPS:-31}"
 SHARD_DIR="${SHARD_DIR:-}"
 MERGED_OUT="${MERGED_OUT:-}"
 PARTITION="${PARTITION:-ixachi}"
-TIME_FINAL="${TIME_FINAL:-3-00:00:00}"
+TIME_FINAL="${TIME_FINAL:-30-00:00:00}"
 DRY_RUN="${DRY_RUN:-0}"
 JOB_SCRIPT="${JOB_SCRIPT:-$HERE/final-multinode.slrm}"
 
@@ -146,6 +145,11 @@ submit_final() {
         /*) ;;
         ?*) MERGED_OUT="$MOHH/${MERGED_OUT#./}" ;;
     esac
+    if [ -z "$ARTIFACT_DIRS" ]; then
+        SEARCH_OUTPUT="${SEARCH_OUTPUT:-$(ls -dt results/ge-search-*/seed-42 2>/dev/null | head -1 || true)}"
+        [ -n "$SEARCH_OUTPUT" ] || mohh_die "no GE search found; set SEARCH_OUTPUT=<ge-search>/seed-42"
+        ARTIFACT_DIRS="$SEARCH_OUTPUT"
+    fi
     if [ -n "$ARTIFACT_DIRS" ]; then
         local absolute_artifacts="" directory
         for directory in $ARTIFACT_DIRS; do
