@@ -14,14 +14,16 @@
 #   bash deploy/slurm-cluster/submit-final.sh status   # my jobs right now
 #
 # Options (environment):
-#   CONFIG          final-evaluation config; the job splits it into NODES shards
+#   CONFIG          final-evaluation config; generated from ARTIFACT_DIRS when omitted
 #   OUTPUT          results root (required to submit; e.g. results/final-eval)
 #   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
 #   NODES           allocated nodes (default 2, capped by sinfo)
 #   TASKS_PER_NODE  concurrent shard workers per node (default 2)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 0)
-#   BUILD_FINAL     1 = generate analysis tables after merging (default 0)
+#   BUILD_FINAL     1 = build GE config from ARTIFACT_DIRS and generate tables (default 0)
+#   FINAL_INSTANCES final instance count when building automatically (default 48)
+#   FINAL_REPS     final repetition count when building automatically (default 31)
 #   SHARD_DIR       shard directory (default $OUTPUT/shards)
 #   MERGED_OUT      merged tree (default $OUTPUT/merged)
 #   NODE_CORES      cores per node; read from sinfo when unset
@@ -56,6 +58,8 @@ CONFIG="${CONFIG:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
 BUILD_FINAL="${BUILD_FINAL:-0}"
+FINAL_INSTANCES="${FINAL_INSTANCES:-48}"
+FINAL_REPS="${FINAL_REPS:-31}"
 SHARD_DIR="${SHARD_DIR:-}"
 MERGED_OUT="${MERGED_OUT:-}"
 PARTITION="${PARTITION:-ixachi}"
@@ -152,6 +156,16 @@ submit_final() {
             fi
         done
         ARTIFACT_DIRS="${absolute_artifacts% }"
+    fi
+    if [ -z "$CONFIG" ] && [ "$BUILD_FINAL" = "1" ]; then
+        SEARCH_OUTPUT="${SEARCH_OUTPUT:-${ARTIFACT_DIRS%% *}}"
+        [ -n "$SEARCH_OUTPUT" ] || mohh_die "BUILD_FINAL=1 requires ARTIFACT_DIRS or SEARCH_OUTPUT"
+        mkdir -p "$OUTPUT"
+        CONFIG="$OUTPUT/final.json"
+        mohh_log "building final GE config from $SEARCH_OUTPUT"
+        .conda-env/bin/python scripts/analysis/final_ge_config.py \
+            "$SEARCH_OUTPUT" --output "$CONFIG" \
+            --instances "$FINAL_INSTANCES" --repetitions "$FINAL_REPS" --workers 0
     fi
     available="$(partition_nodes)"
     if [ -n "$available" ] && [ "$available" -ge 1 ] 2>/dev/null && [ "$NODES" -gt "$available" ]; then
