@@ -79,7 +79,6 @@ def test_validate_initial_cohort_accepts_none_pair():
         (np.array([[0, 1]]), None, 2, 1, "provided together"),
         (None, np.array([[1.0, 2.0]]), 2, 1, "provided together"),
         (np.array([[0, 1]]), np.array([[1.0, 2.0], [3.0, 4.0]]), 2, 1, "incompatible"),
-        (np.array([[0, 1]]), np.array([[1.0, 2.0]]), 2, 2, "incompatible"),
         (np.array([[0, 1]]), np.array([[1.0, 2.0]]), 3, 1, "incompatible"),
     ],
 )
@@ -92,6 +91,12 @@ def test_validate_initial_cohort_rejects_incompatible_cohort(
 ):
     with pytest.raises(ValueError, match=message):
         validate_initial_cohort(initial, objectives, objective_count, population_size)
+
+
+def test_validate_initial_cohort_allows_final_population_size_to_differ():
+    validate_initial_cohort(
+        np.array([[0, 1]]), np.array([[1.0, 2.0]]), 2, population_size=2
+    )
 
 
 def test_validate_elapsed_time_accepts_none_and_nonnegative():

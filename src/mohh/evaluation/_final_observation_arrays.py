@@ -39,13 +39,16 @@ def validate_initial_cohort(
     objective_count: int,
     population_size: int,
 ) -> None:
-    """Require matching initial solutions and objectives when either is present."""
+    """Require paired initial matrices with compatible objective width.
+
+    ``population_size`` describes the final MOEA population; it is not a
+    constraint on the independently captured initial cohort.
+    """
     if (initial is None) != (objectives is None):
         raise ValueError("initial solutions and objectives must be provided together")
     if initial is not None and (
         objectives is None
         or len(initial) != len(objectives)
-        or len(initial) != population_size
         or objectives.shape[1] != objective_count
     ):
         raise ValueError("initial solutions and objectives have incompatible shapes")
