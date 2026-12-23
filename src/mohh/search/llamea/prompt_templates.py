@@ -38,8 +38,10 @@ _CONTRACT = (
     "Parents are permutations of range(n), n >= 2. Use both without mutation.\n"
     "Return a tuple of two independent permutation lists of range(n).\n"
     "When parental disagreement permits it, make both offspring meaningful "
-    "recombinations. Avoid systematic unchanged-parent, reversal-only or "
-    "identical offspring. Handle identical parents, small n and complete "
+    "recombinations. Identical offspring or parental copies are acceptable "
+    "when they arise naturally from the mechanism. Do not add arbitrary "
+    "swaps solely to force distinctness. Handle identical parents, small n "
+    "and complete "
     "disagreement. Guarantee termination.\n"
     "Python built-ins only, no imports, external access, I/O or global state.\n"
     f"Forbidden calls: {', '.join(sorted(FORBIDDEN_CALLS))}.\n"
@@ -49,6 +51,24 @@ _CONTRACT = (
     "list.index(), list.remove(), linear membership searches inside loops, "
     "repeated sorting of unchanged data and unbounded rejection sampling. "
     "Every iterative construction must make progress."
+)
+
+_STOCHASTIC_DESIGN = (
+    "STOCHASTIC DESIGN\n"
+    "You may use deterministic or stochastic inheritance rules. Randomness "
+    "may control position selection, segment boundaries, inheritance "
+    "proportions, construction order, mapping decisions or structural "
+    "transformations. Use random_seed to make every stochastic decision "
+    "reproducible. Randomness should support a meaningful structural "
+    "mechanism. Avoid unnecessary random operations."
+)
+
+_COMPOSITION = (
+    "COMPOSITION\n"
+    "You may compose multiple lightweight transformations into a coherent "
+    "crossover. Intermediate permutations may be transformed, mapped, "
+    "partially preserved or recombined. Each construction stage should have "
+    "a distinct purpose. Prefer a bounded number of linear-time passes."
 )
 
 _DOMAIN = (
@@ -117,7 +137,7 @@ def append_blocks(prompt: str, *blocks: str) -> str:
 
 
 def _cluster(candidate: object | None, family: str | None) -> str:
-    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN]
+    parts = [_ROLE, _MQAP_MATH, _CONTRACT, _DOMAIN, _STOCHASTIC_DESIGN, _COMPOSITION]
     if family:
         parts.insert(0, _PREFIX.format(family=family))
     source = getattr(candidate, "source", None)
