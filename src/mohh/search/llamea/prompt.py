@@ -1,6 +1,7 @@
 """Prompt rendering helpers for LLM-backed LLaMEA proposal generation."""
 
 import os
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import lru_cache
@@ -135,6 +136,9 @@ def render_with_feedback(
         sections.append(f"Recent attempts (most recent last):\n{lines}")
     if feedback.last_error:
         sections.append(f"Last error: {feedback.last_error}")
+    behavior_constraint = _behavior_constraint(feedback.history)
+    if behavior_constraint:
+        sections.append(behavior_constraint)
     if feedback.policy == "disabled":
         return append_blocks(*sections)
     if (
@@ -168,6 +172,35 @@ def render_with_feedback(
         )
 
     return append_blocks(*sections)
+
+
+def _behavior_constraint(history: tuple[str, ...]) -> str:
+    """Turn the latest parent-sensitivity observation into an action."""
+    observations = [
+        entry.partition("; behavior=")[2]
+        for entry in reversed(history)
+        if "; behavior=" in entry
+    ]
+    if not observations:
+        return ""
+    observation = observations[0]
+    constraints = []
+    for parent, child in re.findall(
+        r"Changing parent ([AB]) had no effect on child ([12])", observation
+    ):
+        constraints.append(
+            f"make parent {parent} affect child {child} through inheritance, "
+            "completion, mapping or another explicit construction step"
+        )
+    if not constraints:
+        return ""
+    return (
+        "BEHAVIORAL CONSTRAINT FROM THE PREVIOUS PROPOSAL\n"
+        f"{observation}\n"
+        "Do not repeat the same mechanism with the same parent dominance. "
+        + "; ".join(constraints)
+        + ". Explain this correction in Modification."
+    )
 
 
 def append_repair_context(prompt: str, feedback: FeedbackArtifact) -> str:

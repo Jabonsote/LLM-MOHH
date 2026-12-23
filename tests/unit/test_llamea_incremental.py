@@ -57,6 +57,28 @@ def test_prompt_budget_supports_ollama_num_predict():
     assert dict(parameters)["num_predict"] < 4096
 
 
+def test_behavior_feedback_becomes_an_actionable_constraint():
+    from mohh.search.llamea.prompt import render_with_feedback
+    from mohh.search.llamea.prompt_templates import render_template
+
+    prompt = render_with_feedback(
+        render_template,
+        None,
+        FeedbackArtifact(
+            "disabled",
+            None,
+            {},
+            history=(
+                "create; behavior=Changing parent B had no effect on child 1.",
+            ),
+        ),
+    )
+
+    assert "BEHAVIORAL CONSTRAINT" in prompt
+    assert "make parent B affect child 1" in prompt
+    assert prompt.index("BEHAVIORAL CONSTRAINT") < prompt.index("STOCHASTIC DESIGN")
+
+
 def test_lineage_keeps_rejected_transition_and_filters_unrelated_sources():
     from mohh.search.llamea.mechanism_memory import DesignMemory
 

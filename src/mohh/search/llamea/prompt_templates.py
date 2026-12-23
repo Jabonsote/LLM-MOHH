@@ -129,10 +129,20 @@ _PREFIX = "Target mechanism family: {family}. Use ideas from this family."
 
 
 def append_blocks(prompt: str, *blocks: str) -> str:
-    """Insert optional blocks before the fixed output contract."""
+    """Insert optional blocks before design guidance and the output contract."""
     suffix = "\n\n" + _FORMAT
     body = prompt.removesuffix(suffix)
-    result = "\n\n".join((body, *(block.strip() for block in blocks if block.strip())))
+    additions = tuple(block.strip() for block in blocks if block.strip())
+    if not additions:
+        return prompt
+    inserted = "\n\n".join(additions)
+    marker = "\n\nSTOCHASTIC DESIGN\n"
+    if marker in body:
+        position = body.index(marker)
+        body = f"{body[:position]}\n\n{inserted}{body[position:]}"
+        result = body
+    else:
+        result = "\n\n".join((body, inserted))
     return result + suffix if body != prompt else result
 
 
