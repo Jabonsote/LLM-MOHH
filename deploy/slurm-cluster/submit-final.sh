@@ -108,6 +108,16 @@ partition_nodes() {
 submit_final() {
     local cores available
     cores="$(node_cores)"
+    if [ "${TIME_FINAL^^}" = "UNLIMITED" ]; then
+        local partition_limit=""
+        if command -v sinfo >/dev/null 2>&1; then
+            partition_limit="$(sinfo -h -p "$PARTITION" -o '%l' 2>/dev/null | head -1 || true)"
+        fi
+        if [ -n "$partition_limit" ] && [ "${partition_limit^^}" != "INFINITE" ]; then
+            TIME_FINAL="$partition_limit"
+            mohh_log "TIME_FINAL=UNLIMITED mapped to partition limit $TIME_FINAL"
+        fi
+    fi
     available="$(partition_nodes)"
     if [ -n "$available" ] && [ "$available" -ge 1 ] 2>/dev/null && [ "$NODES" -gt "$available" ]; then
         mohh_log "NODES=$NODES capped to $available (nodes in partition $PARTITION)"
