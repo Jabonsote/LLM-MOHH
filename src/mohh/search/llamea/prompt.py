@@ -51,9 +51,17 @@ def bounded_prompt(
 ) -> str:
     """Keep required sections intact and add newest observations first."""
     if feedback.truncated:
+        retry = max(1, feedback.truncation_retries)
+        compactness = (
+            "Use the shortest correct implementation you can. Return only the "
+            "required headers and complete Python code."
+            if retry == 1
+            else "Use a compact implementation with bounded loops and no prose "
+            "outside the required headers and complete Python code."
+        )
         return (
-            "The previous answer reached the token limit. Generate concise, "
-            "complete code with brief headers and no extra commentary.\n"
+            f"The previous answer reached the token limit on retry {retry}. "
+            f"{compactness}\n"
             + render(replace(feedback, history=(), mechanisms=()))
         )
     if window is None or feedback.repair_stage:

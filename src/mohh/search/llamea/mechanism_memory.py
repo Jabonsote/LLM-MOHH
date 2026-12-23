@@ -27,6 +27,7 @@ class DesignMemory:
         self.capacity = capacity
         self.accepted: deque[str] = deque(maxlen=capacity)
         self.rejected: dict[str, int] = {}
+        self.rejected_mechanisms: dict[str, int] = {}
         self.lineage: deque[DesignObservation] = deque(maxlen=capacity)
         self.cursor = 0
         self.rejected_outputs: dict[str, int] = {}
@@ -42,6 +43,9 @@ class DesignMemory:
             change = " ".join(str(note.get("modification", "")).split()).casefold()[
                 :180
             ]
+            mechanism = " ".join(str(note.get("mechanism", "")).split()).casefold()[
+                :180
+            ]
             digest = str(note.get("behavior_sha256", ""))
             if change and note.get("source_id"):
                 self.lineage.append(
@@ -54,9 +58,11 @@ class DesignMemory:
                 )
             if not accepted[index]:
                 self._record_rejection(self.rejected, change)
+                self._record_rejection(self.rejected_mechanisms, mechanism)
                 self._record_rejection(self.rejected_outputs, digest)
                 continue
             self.rejected.pop(change, None)
+            self.rejected_mechanisms.pop(mechanism, None)
             self.rejected_outputs.pop(digest, None)
             text = "; ".join(
                 f"{key}={note[key][:limit]}"
@@ -96,6 +102,17 @@ class DesignMemory:
                 min(4, self.capacity // 3),
             )
         )
+        repeated_mechanisms = tuple(
+            islice(
+                (
+                    f"Repeatedly rejected mechanism: {mechanism}"
+                    for mechanism in reversed(self.rejected_mechanisms)
+                    if self.rejected_mechanisms[mechanism] >= 2
+                ),
+                min(3, self.capacity // 3),
+            )
+        )
+        repeated = (*repeated, *repeated_mechanisms)
         if max(self.rejected_outputs.values(), default=0) >= 2 and self.capacity >= 3:
             repeated = (
                 *repeated[: self.capacity - 1],

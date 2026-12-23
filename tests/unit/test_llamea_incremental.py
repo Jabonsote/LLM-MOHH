@@ -35,6 +35,18 @@ def test_truncation_keeps_task_without_optional_memory():
     assert "token limit" in prompt and "COMBINE" in prompt and "old" not in prompt
 
 
+def test_repeated_truncation_requests_compact_output():
+    from mohh.search.llamea.prompt import bounded_prompt
+
+    feedback = FeedbackArtifact(
+        "disabled", None, {}, truncated=True, truncation_retries=2
+    )
+    prompt = bounded_prompt(lambda _: "CONTRACT", feedback, 4096, ())
+
+    assert "compact implementation" in prompt
+    assert "no prose" in prompt
+
+
 def test_lineage_keeps_rejected_transition_and_filters_unrelated_sources():
     from mohh.search.llamea.mechanism_memory import DesignMemory
 
@@ -220,6 +232,21 @@ def test_memory_tracks_repeated_rejections_and_removes_on_success():
     assert memory.entries() == ("Repeatedly rejected: alternate cycles",)
     memory.advance(notes, [False, False, True], 3)
     assert memory.entries() == ("modification=Alternate cycles",)
+
+
+def test_memory_surfaces_repeated_rejected_mechanisms():
+    from mohh.search.llamea.mechanism_memory import DesignMemory
+
+    memory = DesignMemory(12)
+    notes = [
+        {"mechanism": "Random segment completion", "modification": "change A"},
+        {"mechanism": "Random segment completion", "modification": "change B"},
+    ]
+    memory.advance(notes, [False, False], 2)
+
+    assert memory.entries() == (
+        "Repeatedly rejected mechanism: random segment completion",
+    )
 
 
 def test_immutable_history_shares_completed_blocks():
