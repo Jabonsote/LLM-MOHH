@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Launcher for the multi-node final evaluation (deploy/slurm-cluster/
-# final-multinode.slrm): ONE job, one instance shard per node. It sizes the
+# final-multinode.slrm): ONE job with dynamically claimed shards. It sizes the
 # job from the cluster it runs on, logs the exact sbatch command under logs/
 # and never anchors to a fixed core count.
 #
@@ -17,8 +17,11 @@
 #   CONFIG          final-evaluation config; the job splits it into NODES shards
 #   OUTPUT          results root (required to submit; e.g. results/final-eval)
 #   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
-#   NODES           nodes = shards of the job (default 2, capped by sinfo)
+#   NODES           allocated nodes (default 2, capped by sinfo)
+#   TASKS_PER_NODE  concurrent shard workers per node (default 4)
+#   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 0)
+#   BUILD_FINAL     1 = generate analysis tables after merging (default 0)
 #   SHARD_DIR       shard directory (default $OUTPUT/shards)
 #   MERGED_OUT      merged tree (default $OUTPUT/merged)
 #   NODE_CORES      cores per node; read from sinfo when unset
@@ -46,10 +49,13 @@ mkdir -p logs
 
 MODE="${1:-final}"
 NODES="${NODES:-2}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-4}"
+SHARD_COUNT="${SHARD_COUNT:-}"
 OUTPUT="${OUTPUT:-}"
 CONFIG="${CONFIG:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
+BUILD_FINAL="${BUILD_FINAL:-0}"
 SHARD_DIR="${SHARD_DIR:-}"
 MERGED_OUT="${MERGED_OUT:-}"
 PARTITION="${PARTITION:-ixachi}"
@@ -153,15 +159,21 @@ submit_final() {
         NODES="$available"
     fi
     [ "$NODES" -ge 1 ] 2>/dev/null || mohh_die "NODES must be a positive integer (got '$NODES')"
+    [ "$TASKS_PER_NODE" -ge 1 ] 2>/dev/null || mohh_die "TASKS_PER_NODE must be positive"
+    local workers_total=$((NODES * TASKS_PER_NODE))
+    SHARD_COUNT="${SHARD_COUNT:-$((workers_total * 2))}"
+    [ "$SHARD_COUNT" -ge "$workers_total" ] 2>/dev/null || mohh_die "SHARD_COUNT must cover all workers"
     [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
     [ -f "$JOB_SCRIPT" ] || mohh_die "job script not found: $JOB_SCRIPT"
 
-    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE"
+    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT"
     [ -n "$CONFIG" ] && export_vars+=",CONFIG=$CONFIG"
     [ -n "$SHARD_DIR" ] && export_vars+=",SHARD_DIR=$SHARD_DIR"
     [ -n "$MERGED_OUT" ] && export_vars+=",MERGED_OUT=$MERGED_OUT"
 
-    mohh_log "final evaluation: $NODES node(s) x $cores core(s), one shard per node"
+    local cores_per_task=$((cores / TASKS_PER_NODE))
+    [ "$cores_per_task" -ge 1 ] 2>/dev/null || mohh_die "TASKS_PER_NODE exceeds available cores"
+    mohh_log "final evaluation: $NODES node(s) x $TASKS_PER_NODE worker(s)/node x $cores_per_task core(s)/worker, $SHARD_COUNT dynamic shards"
     mohh_log "  config    : ${CONFIG:-<none: shards must already exist>}"
     mohh_log "  output    : $OUTPUT"
     mohh_log "  artifacts : ${ARTIFACT_DIRS:-<none>}"
@@ -172,8 +184,8 @@ submit_final() {
         --job-name=mohh-final-multinode
         --partition="$PARTITION"
         --nodes="$NODES"
-        --ntasks-per-node=1
-        --cpus-per-task="$cores"
+        --ntasks-per-node="$TASKS_PER_NODE"
+        --cpus-per-task="$cores_per_task"
         --exclusive
         --mem=0
         --time="$TIME_FINAL"

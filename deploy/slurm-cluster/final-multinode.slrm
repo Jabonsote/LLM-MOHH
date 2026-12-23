@@ -1,14 +1,12 @@
 #!/bin/bash
 #
-# Final evaluation across N nodes in ONE allocation: one instance shard per node.
+# Final evaluation across N nodes in ONE allocation: dynamically claimed shards.
 #
 # The final evaluation is 31 repetitions x 5 solvers x test instances x
 # candidates independent cells, sharded by instance (scripts/analysis/
-# final_shards.py). The final CLI runs a whole config per process, so a node is
-# not directly addressable: this job launches N concurrent processes with
-# `srun --ntasks=$N --ntasks-per-node=1`, and each process runs one shard with
-# every core of its node. Shards are prepared before the step (when CONFIG is
-# given) and merged after it (MERGE=1).
+# final_shards.py). Workers claim the next free shard after each completion,
+# so a faster worker keeps processing instead of leaving a node idle. Shards
+# are prepared before the step (when CONFIG is given) and merged after it.
 #
 # Usage (prefer the launcher, deploy/slurm-cluster/submit-final.sh):
 #   CONFIG=results/final-eval/final.json OUTPUT=results/final-eval \
@@ -82,6 +80,8 @@ ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
 MERGED_OUT="${MERGED_OUT:-}"
 BUILD_FINAL="${BUILD_FINAL:-}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
+SHARD_COUNT="${SHARD_COUNT:-}"
 SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
 FINAL_INSTANCES="${FINAL_INSTANCES:-}"
 FINAL_REPS="${FINAL_REPS:-}"
@@ -131,26 +131,23 @@ export PYTHONUNBUFFERED=1
 mohh_activate
 mohh_banner
 
-# --- One shard on one node --------------------------------------------------
+# --- Dynamic shard workers --------------------------------------------------
 
-run_node() {
-    local procid="${SLURM_PROCID:-0}"
+run_shard() {
+    local shard_index="$1"
     local cpus workers shard shard_output directory
     cpus="$(node_cpus)"
-    # The node is exclusive and one process owns it, so every core goes to the
-    # pool (docs/CLUSTER.md: "on an exclusive node, take everything"). The
-    # count itself is never written here: it comes from the allocation.
     workers="${MOHH_WORKERS:-$cpus}"
-    shard="$(shard_path "$procid")"
-    shard_output="$OUTPUT/shard-$(printf '%02d' "$procid")"
+    shard="$(shard_path "$shard_index")"
+    shard_output="$OUTPUT/shard-$(printf '%02d' "$shard_index")"
 
     [ -f "$shard" ] || mohh_die "shard not found: $shard
-One shard per node is required. Generate them with CONFIG=<final.json> (the job
-runs scripts/analysis/final_shards.py) or on the login node:
+Generate them with CONFIG=<final.json> (the job runs scripts/analysis/final_shards.py)
+or on the login node:
   python scripts/analysis/final_shards.py <final.json> --shards <nodes> --out-dir $SHARD_DIR"
 
     export MOHH_WORKERS="$workers"
-    mohh_log "node      : $procid (${SLURMD_NODENAME:-unknown}, $cpus core(s), $workers worker(s))"
+    mohh_log "shard     : $shard_index (${SLURMD_NODENAME:-unknown}, $cpus core(s), $workers worker(s))"
     mohh_log "shard     : $shard"
     mohh_log "output    : $shard_output"
     mohh_log "artifacts : ${ARTIFACT_DIRS:-<none>}"
@@ -171,8 +168,25 @@ runs scripts/analysis/final_shards.py) or on the login node:
     mohh_log "done: $shard_output"
 }
 
+run_worker() {
+    local claim_dir="$SHARD_DIR/.claims"
+    local index
+    mkdir -p "$claim_dir"
+    while :; do
+        index=""
+        for ((candidate = 0; candidate < SHARD_COUNT; candidate++)); do
+            if mkdir "$claim_dir/$candidate" 2>/dev/null; then
+                index="$candidate"
+                break
+            fi
+        done
+        [ -n "$index" ] || return 0
+        run_shard "$index"
+    done
+}
+
 if [ "$MODE" = "node" ]; then
-    run_node
+    run_worker
     exit 0
 fi
 
@@ -180,6 +194,9 @@ fi
 
 NODES="${SLURM_NNODES:-${NODES:-1}}"
 [ "$NODES" -ge 1 ] 2>/dev/null || mohh_die "NODES must be a positive integer (got '$NODES')"
+TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
+WORKERS_TOTAL=$((NODES * TASKS_PER_NODE))
+SHARD_COUNT="${SHARD_COUNT:-$((WORKERS_TOTAL * 2))}"
 
 if [ -z "$CONFIG" ] && [ -n "$BUILD_FINAL" ]; then
     [ -n "$SEARCH_OUTPUT" ] || mohh_die "BUILD_FINAL requires SEARCH_OUTPUT"
@@ -204,33 +221,33 @@ fi
 
 mohh_log "multinode : ${SLURM_JOB_ID:-local} on $NODES node(s)"
 mohh_log "config    : ${CONFIG:-<none: shards must exist>}"
-mohh_log "shards    : $SHARD_DIR ($NODES expected, one per node)"
+mohh_log "shards    : $SHARD_DIR ($SHARD_COUNT dynamic shards)"
 mohh_log "output    : $OUTPUT"
 mohh_log "merge     : $MERGE"
 
 if [ -n "$CONFIG" ]; then
     [ -f "$CONFIG" ] || mohh_die "configuration not found: $CONFIG"
-    mohh_log "splitting $CONFIG into $NODES balanced instance shards"
-    python scripts/analysis/final_shards.py "$CONFIG" --shards "$NODES" --out-dir "$SHARD_DIR"
+    rm -rf "$SHARD_DIR/.claims"
+    mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
+    python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"
 fi
 
 missing=()
-for ((index = 0; index < NODES; index++)); do
+for ((index = 0; index < SHARD_COUNT; index++)); do
     [ -f "$(shard_path "$index")" ] || missing+=("$(shard_path "$index")")
 done
 if [ ${#missing[@]} -gt 0 ]; then
-    mohh_die "missing ${#missing[@]} of $NODES shard file(s):
+    mohh_die "missing ${#missing[@]} of $SHARD_COUNT shard file(s):
   ${missing[*]}
 Generate them with CONFIG=<final.json> (the job runs scripts/analysis/final_shards.py)
 or on the login node:
   python scripts/analysis/final_shards.py <final.json> --shards $NODES --out-dir $SHARD_DIR"
 fi
 
-# One process per node, one node per process, each with its node's cores.
 cpus="$(node_cpus)"
-step=(--ntasks="$NODES" --ntasks-per-node=1 --cpus-per-task="$cpus" --label)
+step=(--ntasks="$WORKERS_TOTAL" --ntasks-per-node="$TASKS_PER_NODE" --cpus-per-task="$cpus" --label)
 
-mohh_log "launching $NODES shard process(es): srun ${step[*]} bash $SELF --node"
+mohh_log "launching $WORKERS_TOTAL dynamic shard worker(s): srun ${step[*]} bash $SELF --node"
 srun "${step[@]}" bash "$SELF" --node
 
 if [ "$MERGE" = "1" ]; then
@@ -240,8 +257,8 @@ if [ "$MERGE" = "1" ]; then
     mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
     python scripts/analysis/merge_final_shards.py "$OUTPUT" --out "$MERGED_OUT"
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
-    if [ -n "$BUILD_FINAL" ]; then
-        mohh_log "analyzing merged smoke POFs"
+    if [ "$BUILD_FINAL" = "1" ]; then
+        mohh_log "analyzing merged POFs"
         python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
             --out "$OUTPUT/analysis" --final-config "$CONFIG"
     fi
