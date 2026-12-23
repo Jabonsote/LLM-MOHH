@@ -228,6 +228,11 @@ mohh_log "merge     : $MERGE"
 if [ -n "$CONFIG" ]; then
     [ -f "$CONFIG" ] || mohh_die "configuration not found: $CONFIG"
     rm -rf "$SHARD_DIR/.claims"
+    GLOBAL_TOTAL="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["candidates"])*len(d["evaluators"])*len(d["instance_ids"])*len(d["repetitions"]))' "$CONFIG")"
+    export MOHH_FINAL_PROGRESS_PATH="$OUTPUT/progress.txt"
+    export MOHH_FINAL_PROGRESS_TOTAL="$GLOBAL_TOTAL"
+    export MOHH_FINAL_PROGRESS_WORKERS="$WORKERS_TOTAL"
+    rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
     mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
     python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"
 fi

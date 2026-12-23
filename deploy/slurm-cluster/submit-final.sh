@@ -18,7 +18,7 @@
 #   OUTPUT          results root (required to submit; e.g. results/final-eval)
 #   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
 #   NODES           allocated nodes (default 2, capped by sinfo)
-#   TASKS_PER_NODE  concurrent shard workers per node (default 4)
+#   TASKS_PER_NODE  concurrent shard workers per node (default 2)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 0)
 #   BUILD_FINAL     1 = generate analysis tables after merging (default 0)
@@ -49,7 +49,7 @@ mkdir -p logs
 
 MODE="${1:-final}"
 NODES="${NODES:-2}"
-TASKS_PER_NODE="${TASKS_PER_NODE:-4}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-2}"
 SHARD_COUNT="${SHARD_COUNT:-}"
 OUTPUT="${OUTPUT:-}"
 CONFIG="${CONFIG:-}"
