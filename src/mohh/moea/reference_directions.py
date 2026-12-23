@@ -1,10 +1,9 @@
-"""Riesz-energy reference directions and zero-safe ASF decomposition."""
+"""Riesz-energy reference directions."""
 
 from math import comb
 
 import numpy as np
 from numpy.typing import NDArray
-from pymoo.core.decomposition import Decomposition  # type: ignore[import-untyped]
 from pymoo.util.ref_dirs import (  # type: ignore[import-untyped]
     RieszEnergyReferenceDirectionFactory,
 )
@@ -12,22 +11,9 @@ from pymoo.util.ref_dirs import (  # type: ignore[import-untyped]
 from mohh.moea.profile import (
     MOEAD_ENERGY_SEED,
     MOEAD_POPULATION_SIZE,
-    MOEAD_WEIGHT_EPSILON,
 )
 
 DirectionCache: dict[tuple[int, int, int], NDArray[np.float64]] = {}
-
-
-class SafeASFDecomposition(Decomposition):  # type: ignore[misc]
-    """Decompose as max_i |f_i - ideal_i| / w_i with clipped zero weights."""
-
-    def _do(self, F, weights, **kwargs):  # type: ignore[no-untyped-def]
-        safe_weights = np.maximum(
-            np.asarray(weights, dtype=np.float64),
-            MOEAD_WEIGHT_EPSILON,
-        )
-        difference = np.abs(np.asarray(F, dtype=np.float64) - self.ideal_point)
-        return np.max(difference / safe_weights, axis=1)
 
 
 def das_dennis_directions(n_obj: int, partitions: int) -> NDArray[np.float64]:

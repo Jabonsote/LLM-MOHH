@@ -1,4 +1,4 @@
-"""Tests for the canonical MOEA/D profile and zero-safe ASF."""
+"""Tests for the canonical MOEA/D profile and pymoo ASF."""
 
 import json
 from pathlib import Path
@@ -6,7 +6,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mohh.moea import MoeadRunConfig, SafeASFDecomposition
+from pymoo.decomposition.asf import ASF
+
+from mohh.moea import MoeadRunConfig
 from mohh.moea.mutation import profile_mutation
 from mohh.moea.profile import FINAL_EXPERIMENT_SEEDS, moead_profile_payload
 from mohh.moea.reference_directions import (
@@ -50,15 +52,15 @@ def test_external_profile_json_matches_canonical_seeds():
     assert profile["search_defaults"] == moead_profile_payload()["search_defaults"]
 
 
-def test_safe_asf_clips_zero_weights():
-    decomposition = SafeASFDecomposition()
+def test_profile_uses_pymoo_asf_zero_weight_rule():
+    decomposition = ASF()
     values = decomposition.do(
         np.array([[1.0, 2.0]]),
         np.array([[0.0, 1.0]]),
         ideal_point=np.array([0.0, 0.0]),
     )
 
-    assert values[0] == pytest.approx(1_000_000.0)
+    assert values[0] == pytest.approx(10_000_000_000.0)
 
 
 def test_riesz_energy_cardinality_is_independent_of_objective_count():

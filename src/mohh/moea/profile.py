@@ -14,7 +14,6 @@ MOEAD_CROSSOVER_PROBABILITY = 1.0
 # MOEA interno: mutación de permutaciones desactivada en el perfil canónico.
 MOEAD_MUTATION_ENABLED = False
 MOEAD_MUTATION_PROBABILITY = 0.0
-MOEAD_WEIGHT_EPSILON = 1e-6
 MOEAD_ENERGY_SEED = 1
 GE_POPULATION_SIZE = 50
 GE_GENERATIONS = 30
@@ -38,11 +37,10 @@ def moead_profile_payload() -> dict[str, Any]:
             "cardinality": MOEAD_POPULATION_SIZE,
             "seed": MOEAD_ENERGY_SEED,
             "energy_dimension_rule": "s = 2 * n_obj",
-            "zero_weight_epsilon": MOEAD_WEIGHT_EPSILON,
         },
         "decomposition": {
             "method": "asf",
-            "zero_weight_epsilon": MOEAD_WEIGHT_EPSILON,
+            "implementation": "pymoo.decomposition.asf.ASF",
         },
         "neighbors": MOEAD_NEIGHBORS,
         "prob_neighbor_mating": MOEAD_PROB_NEIGHBOR_MATING,
@@ -243,7 +241,6 @@ def final_evaluation_payload() -> dict[str, Any]:
             "cardinality": FINAL_POPULATION_SIZE,
             "seed": MOEAD_ENERGY_SEED,
             "energy_dimension_rule": "s = 2 * n_obj",
-            "zero_weight_epsilon": MOEAD_WEIGHT_EPSILON,
             "applies_to": ["moead", "nsga3", "rvea"],
             "note": (
                 "MOEA/D pins direction_method=energy; NSGA-III/RVEA resolve "

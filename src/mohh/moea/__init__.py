@@ -40,7 +40,6 @@ from mohh.moea.pymoo_adapter import (
     PymooMoeaAdapter,
     PymooRunConfig,
 )
-from mohh.moea.reference_directions import SafeASFDecomposition
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
 from mohh.moea.rvea import RVEA_CAPABILITIES, RVEARunConfig, rvea_adapter, rvea_registry
 from mohh.moea.sms import SMSEMOAConfig, smsemoa_adapter, smsemoa_registry
@@ -61,7 +60,6 @@ __all__ = [
     "MoeaCapabilities",
     "MoeaRegistration",
     "MoeaRegistry",
-    "SafeASFDecomposition",
     "canonical_moea_parameters",
     "moead_profile_payload",
     "FINAL_EXPERIMENT_SEEDS",

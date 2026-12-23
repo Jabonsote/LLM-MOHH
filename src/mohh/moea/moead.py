@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
+from pymoo.decomposition.asf import ASF  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
@@ -16,7 +17,6 @@ from mohh.moea.contracts import MoeaResult, validate_seed
 from mohh.moea.initial_population import record_initial_evaluation
 from mohh.moea.moead_config import MoeadConfig
 from mohh.moea.reference_directions import (
-    SafeASFDecomposition,
     effective_reference_directions,
 )
 
@@ -59,7 +59,7 @@ class MoeadAdapter:
             ref_dirs=directions,
             n_neighbors=config.neighbors,
             prob_neighbor_mating=config.prob_neighbor_mating,
-            decomposition=SafeASFDecomposition(),
+            decomposition=ASF(),
             sampling=self.sampling,
             crossover=self.crossover,
             mutation=self.mutation,

@@ -9,12 +9,11 @@
     "method": "riesz_energy",
     "cardinality": 105,
     "seed": 1,
-    "energy_dimension_rule": "s = 2 * n_obj",
-    "zero_weight_epsilon": 1e-06
+    "energy_dimension_rule": "s = 2 * n_obj"
   },
   "decomposition": {
     "method": "asf",
-    "zero_weight_epsilon": 1e-06
+    "implementation": "pymoo.decomposition.asf.ASF"
   },
   "neighbors": 10,
   "prob_neighbor_mating": 0.9,
@@ -151,7 +150,6 @@
       "cardinality": 105,
       "seed": 1,
       "energy_dimension_rule": "s = 2 * n_obj",
-      "zero_weight_epsilon": 1e-06,
       "applies_to": [
         "moead",
         "nsga3",
