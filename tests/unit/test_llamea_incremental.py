@@ -259,3 +259,28 @@ def test_final_progress_throttles_and_counts_reused(tmp_path, monkeypatch):
     progress.publish("COMPLETE")
     assert "100.00%" in progress.path.read_text()
     assert "Remaining   0" in progress.path.read_text()
+
+
+def test_global_final_progress_waits_for_all_shards(tmp_path, monkeypatch):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_TOTAL", "10")
+    first = module.FinalProgress(tmp_path, 5, 0, 2)
+    second = module.FinalProgress(tmp_path, 5, 0, 2)
+
+    for _ in range(5):
+        first.record()
+    first.publish("COMPLETE")
+    text = first.path.read_text()
+    assert "RUNNING" in text
+    assert "50.00%" in text
+    assert "Remaining   5" in text
+
+    for _ in range(5):
+        second.record()
+    second.publish("COMPLETE")
+    text = second.path.read_text()
+    assert "COMPLETE" in text
+    assert "100.00%" in text
+    assert "Remaining   0" in text

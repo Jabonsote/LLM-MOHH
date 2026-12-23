@@ -125,23 +125,32 @@ class FinalProgress:
     def _publish_global(self, phase: str) -> None:
         if not self.global_state.exists():
             return
-        state = json.loads(self.global_state.read_text(encoding="utf-8"))
-        total = int(state["total"])
-        done = int(state["done"])
-        failed = int(state["failed"])
-        last_error = state.get("last_error")
-        remaining = max(total - done, 0)
-        elapsed = max(time() - float(state["started"]), 0.0)
-        percent = 100 * done / total if total else 100
-        eta = f"{elapsed * remaining / done / 60:.1f} min" if done else "-"
-        replace_text(
-            self.path,
-            (
-                f"MOHH | FINAL MOEA EVALUATION | {phase}\n"
-                f"Completed   {done:,} / {total:,} cells ({percent:.2f}%)\n"
-                f"Remaining   {remaining:,}   Failed {failed}\n"
-                f"Workers     {state['workers']}   Elapsed {elapsed / 60:.1f} min "
-                f" ETA {eta}\n"
-                + (f"Last error  {last_error}\n" if last_error else "")
-            ),
-        )
+        with self.global_lock.open("a+", encoding="utf-8") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                state = json.loads(self.global_state.read_text(encoding="utf-8"))
+                total = int(state["total"])
+                done = int(state["done"])
+                failed = int(state["failed"])
+                last_error = state.get("last_error")
+                terminal = min(done + failed, total)
+                remaining = max(total - terminal, 0)
+                elapsed = max(time() - float(state["started"]), 0.0)
+                percent = 100 * terminal / total if total else 100
+                eta = f"{elapsed * remaining / terminal / 60:.1f} min" if terminal else "-"
+                status = "FAILED" if phase == "FAILED" else (
+                    "COMPLETE" if terminal == total else "RUNNING"
+                )
+                replace_text(
+                    self.path,
+                    (
+                        f"MOHH | FINAL MOEA EVALUATION | {status}\n"
+                        f"Completed   {terminal:,} / {total:,} cells ({percent:.2f}%)\n"
+                        f"Remaining   {remaining:,}   Failed {failed}\n"
+                        f"Workers     {state['workers']}   Elapsed {elapsed / 60:.1f} min "
+                        f" ETA {eta}\n"
+                        + (f"Last error  {last_error}\n" if last_error else "")
+                    ),
+                )
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
