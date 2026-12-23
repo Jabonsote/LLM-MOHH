@@ -31,9 +31,13 @@ def read_attempts(
     artifacts = []
     for record in artifact_records:
         relative = record["path"]
-        if record["category"] != "events" or not Path(relative).name.startswith(
-            "final-execution-"
-        ):
+        if record["category"] != "events":
+            continue
+        name = Path(relative).name
+        if name.startswith("final-observations-"):
+            artifacts.append((name, (run.directory / relative).read_bytes()))
+            continue
+        if not name.startswith("final-execution-"):
             continue
         path = run.directory / relative
         payload = read_object(path)
