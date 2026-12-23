@@ -139,9 +139,7 @@ submit_final() {
     if [ -n "$ARTIFACT_DIRS" ]; then
         local absolute_artifacts="" directory
         for directory in $ARTIFACT_DIRS; do
-            if [ -d "$directory" ]; then
-                absolute_artifacts+="$directory "
-            elif [ -d "$MOHH/$directory" ]; then
+            if [ -d "$MOHH/$directory" ]; then
                 absolute_artifacts+="$MOHH/$directory "
             else
                 absolute_artifacts+="$directory "
