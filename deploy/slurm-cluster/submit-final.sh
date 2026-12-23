@@ -88,6 +88,9 @@ node_cores() {
     if command -v sinfo >/dev/null 2>&1; then
         cores="$(sinfo -h -p "$PARTITION" -o '%c' 2>/dev/null | sort -n | tail -1 || true)"
     fi
+    # Slurm may suffix the CPU count with '+' when the node has more CPUs
+    # than the displayed value; sbatch requires the numeric part only.
+    cores="${cores%%+*}"
     if [ -z "$cores" ] || [ "$cores" -lt 1 ] 2>/dev/null; then
         cores="$(nproc 2>/dev/null || echo 1)"
         mohh_log "sinfo unavailable: sizing from nproc ($cores cores)" >&2
