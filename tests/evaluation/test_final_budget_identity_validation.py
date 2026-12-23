@@ -238,6 +238,19 @@ def test_checkpoint_generation_must_follow_nominal_budget_and_population():
         )
 
 
+def test_checkpoint_schedule_uses_initial_population_when_final_size_differs():
+    observation = replace(
+        _observation(),
+        population_size=1,
+        requested_evaluations=3,
+        checkpoint_generation=1,
+        completed_generations=0,
+        objective_evaluations=2,
+    )
+
+    validate_final_budget_evidence((observation,))
+
+
 def test_checkpoint_schedule_floors_budget_and_preserves_actual_count():
     observation = replace(_later(_observation()), requested_evaluations=7)
 
