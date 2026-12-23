@@ -25,7 +25,7 @@
 #   FINAL_INSTANCES final instance count when building automatically (default 48)
 #   FINAL_REPS     final repetition count when building automatically (default 31)
 #   SHARD_DIR       shard directory (default $OUTPUT/shards)
-#   MERGED_OUT      merged tree (default $OUTPUT/merged)
+#   MERGED_OUT      benchmark tree (default $OUTPUT/benchmark)
 #   NODE_CORES      cores per node; read from sinfo when unset
 #   PARTITION       SLURM partition (default ixachi)
 #   TIME_FINAL      time limit (default 3-00:00:00)

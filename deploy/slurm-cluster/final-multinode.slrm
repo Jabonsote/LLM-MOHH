@@ -24,7 +24,7 @@
 #   SHARD_DIR     shard directory (default $OUTPUT/shards)
 #   ARTIFACT_DIRS space-separated GE/LLaMEA run dirs (or catalog labels)
 #   MERGE         1 = merge the shards after the step (default 0)
-#   MERGED_OUT    merged tree (default $OUTPUT/merged)
+#   MERGED_OUT    benchmark tree (default $OUTPUT/benchmark)
 #   MOHH_WORKERS  override the per-node worker count (default: node cores - reserve)
 #
 # Every node runs the same script again in "node mode" (`--node`), so the
@@ -88,7 +88,7 @@ FINAL_REPS="${FINAL_REPS:-}"
 
 [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
 SHARD_DIR="${SHARD_DIR:-$OUTPUT/shards}"
-MERGED_OUT="${MERGED_OUT:-$OUTPUT/merged}"
+MERGED_OUT="${MERGED_OUT:-$OUTPUT/benchmark}"
 
 # --- Sizing (never a hardcoded core count) ---------------------------------
 

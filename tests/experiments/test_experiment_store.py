@@ -21,6 +21,16 @@ def test_store_separates_hash_identity_runs_and_artifact_categories(tmp_path):
     assert first.directory.parent.parent.name == first.experiment_id
     assert first.experiment_id != other.experiment_id
     assert first.run_id != second.run_id
+    assert first.run_id == "seed-11"
+    assert second.run_id == "seed-12"
+    assert other.run_id == "seed-11"
+    metadata = json.loads((first.directory / "run.json").read_text())
+    assert metadata == {
+        "schema": "experiment-run-1",
+        "experiment_id": first.experiment_id,
+        "run_id": "seed-11",
+        "seed": 11,
+    }
     record = first.write_artifact("raw", "fronts.json", b"[[1,2]]\n")
     index_files = tuple((first.directory / "artifact-index").glob("*.json"))
     assert len(index_files) == 1

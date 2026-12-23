@@ -830,7 +830,7 @@ bash deploy/slurm-cluster/submit-final.sh
 
 The final job creates one balanced shard per node, launches them with `srun`,
 uses all assigned CPUs (`52` per ixachi node), and merges the result under
-`results/final-ge/merged`.
+`results/final-ge/benchmark`.
 
 #### 3. LLaMEA search + shared final evaluation
 
@@ -879,7 +879,7 @@ NODES=10 MERGE=1 \
 bash deploy/slurm-cluster/submit-final.sh
 ```
 
-The final LLaMEA results are merged under `results/final-llm/merged`.
+The final LLaMEA results are stored under `results/final-llm/benchmark`.
 `NODES` is capped automatically by the number of nodes reported by `sinfo`;
 if the requested nodes are busy, Slurm leaves the job pending until the
 allocation is available.

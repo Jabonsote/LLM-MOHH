@@ -1,7 +1,6 @@
 """Content-addressed experiment folders with append-only run artifacts."""
 
 import json
-import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -102,9 +101,28 @@ class ExperimentStore:
             experiment / "experiment.json",
             {"schema": "experiment-1", "experiment_id": experiment_id},
         )
-        run_id = f"seed-{seed:010d}-{uuid.uuid4().hex[:12]}"
-        directory = experiment / "runs" / run_id
-        directory.mkdir(parents=True, exist_ok=False)
+        runs = experiment / "runs"
+        runs.mkdir(parents=True, exist_ok=True)
+        base = f"seed-{seed}"
+        for attempt in range(1, 10000):
+            run_id = base if attempt == 1 else f"{base}-run-{attempt:02d}"
+            directory = runs / run_id
+            try:
+                directory.mkdir(exist_ok=False)
+                break
+            except FileExistsError:
+                continue
+        else:  # pragma: no cover - defensive bound for a corrupted run store
+            raise RuntimeError(f"too many runs for seed {seed}")
+        _publish_json_once(
+            directory / "run.json",
+            {
+                "schema": "experiment-run-1",
+                "experiment_id": experiment_id,
+                "run_id": run_id,
+                "seed": seed,
+            },
+        )
         run = ExperimentRun(experiment_id, run_id, directory)
         run.publish_status("created", {"seed": seed})
         return run

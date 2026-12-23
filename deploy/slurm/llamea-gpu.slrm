@@ -226,7 +226,7 @@ if [ "$FINAL_EVAL" = "1" ]; then
         done
         mohh_log "merging final shards"
         python scripts/analysis/merge_final_shards.py "$FINAL_RUN" \
-            --out "$FINAL_RUN/merged"
+            --out "$FINAL_RUN/benchmark"
     else
         mohh_log "running final evaluation"
         mohh evaluate final validate "$FINAL_CONFIG"

@@ -261,8 +261,8 @@ submit_final() {
         --time="$TIME_FINAL" \
         "$HERE/final-evaluation.slrm"
     mohh_log "after the array finishes:"
-    mohh_log "  python scripts/analysis/merge_final_shards.py $FINAL_OUTPUT --out $FINAL_OUTPUT/merged"
-    mohh_log "  python scripts/analysis/analyze_pofs.py $FINAL_OUTPUT/merged --out $FINAL_OUTPUT/analysis"
+    mohh_log "  python scripts/analysis/merge_final_shards.py $FINAL_OUTPUT --out $FINAL_OUTPUT/benchmark"
+    mohh_log "  python scripts/analysis/analyze_pofs.py $FINAL_OUTPUT/benchmark --out $FINAL_OUTPUT/analysis"
 }
 
 submit_dependent_final() {

@@ -200,13 +200,15 @@ def evaluate_final_cells(
         len(completed_cell_keys),
         persist_group,
     )
-    observations: list[FinalObservation] = []
+    persisted: dict[tuple[str, str], FinalObservation] = {}
     for path in sorted((run.directory / "events").glob("final-observations-*.json")):
-        observations.extend(
-            observations_from_payload(json.loads(path.read_text(encoding="utf-8")))
-        )
+        for observation in observations_from_payload(
+            json.loads(path.read_text(encoding="utf-8"))
+        ):
+            persisted[(observation.run_id, observation.budget_id)] = observation
+    observations = list(persisted.values())
     if not observations:
-        observations.extend(completed_observations)
+        observations = list(completed_observations)
     from mohh.search.llamea.evaluation_progress import write_progress_snapshot
 
     write_progress_snapshot(run.directory / "evaluation-progress.jsonl")
