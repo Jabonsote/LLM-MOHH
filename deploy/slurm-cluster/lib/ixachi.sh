@@ -61,7 +61,12 @@ mohh_activate() {
     [ -x "$prefix/bin/python" ] \
         || mohh_die "environment missing at $prefix; create it first (deploy/slurm/ixachi-setup-env.sh, docs/CLUSTER.md)"
     conda activate "$prefix" || mohh_die "could not activate $prefix"
+    local project_root="${SLURM_SUBMIT_DIR:-$PWD}"
+    if [ -d "$project_root/src" ]; then
+        export PYTHONPATH="$project_root/src${PYTHONPATH:+:$PYTHONPATH}"
+    fi
     mohh_log "python    : $(command -v python) ($(python --version 2>&1))"
+    mohh_log "mohh      : $(python -c 'import mohh; print(mohh.__file__)')"
 }
 
 # One BLAS thread per worker: each worker is a process, so numpy/BLAS must not
