@@ -495,6 +495,7 @@ class LLaMEACheckpointWriter:
         self._usage: dict[str, dict[str, float]] = {}
         self._pending_attempts: list[dict[str, object]] = []
         self._last_state: LLaMEASearchState[PermutationSourceArtifact] | None = None
+        self._last_objective_evaluations = 0
 
     def finalize(self) -> None:
         """Persist final cost and retry accounting, including failed attempts."""
@@ -567,6 +568,7 @@ class LLaMEACheckpointWriter:
         refresh = getattr(self._evaluator, "refresh_progress_snapshot", None)
         if callable(refresh):
             refresh()
+        progress_totals = getattr(self._evaluator, "progress_totals", {})
         content = checkpoint_bytes(
             self._run.experiment_id,
             state,
@@ -594,12 +596,15 @@ class LLaMEACheckpointWriter:
         if completed != self._last_completed:
             self._last_completed = completed
             attempts, self._pending_attempts = self._pending_attempts, []
-            evaluations = getattr(state, "evaluator_state", None) or {}
-            objective_evaluations = 0
-            if isinstance(evaluations, Mapping):
-                objective_evaluations = int(
-                    evaluations.get("objective_evaluations") or 0
+            objective_total = 0
+            if isinstance(progress_totals, Mapping):
+                objective_total = int(
+                    progress_totals.get("objective_evaluations") or 0
                 )
+            objective_evaluations = max(
+                0, objective_total - self._last_objective_evaluations
+            )
+            self._last_objective_evaluations = objective_total
             self._costs.record_llm_tokens(
                 completed,
                 attempts,
@@ -616,7 +621,6 @@ class LLaMEACheckpointWriter:
                     "incumbent": state.incumbent_id,
                 }
             )
-        progress_totals = getattr(self._evaluator, "progress_totals", {})
         if isinstance(progress_totals, Mapping):
             extra_fields.update(
                 {

@@ -210,6 +210,8 @@ def test_configured_experiment_runs_and_persists_hash_named_source_and_json_chec
     retry_tokens = json.loads(
         (run_directory / "results/retry-and-token-summary.json").read_text()
     )
+    costs = json.loads((run_directory / "costs.json").read_text())
+    assert costs["objective_evaluations"] > 0
     assert retry_tokens["llm"]["requests"] == 1
     assert retry_tokens["llm"]["provider_attempts"] == 1
     assert retry_tokens["llm"]["input_tokens_reported"] == 13
