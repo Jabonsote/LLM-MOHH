@@ -2,6 +2,7 @@
 
 import json
 import time
+from dataclasses import replace
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -10,6 +11,10 @@ from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
 from mohh.infrastructure.llm_recording import RecordingProvider
 from mohh.infrastructure.llm_replay import LlmProviderError
 from mohh.infrastructure.llm_usage import LlmError
+
+
+class _TruncatedGeneration(ValueError):
+    """Mark a provider response that can be recovered with a larger budget."""
 
 
 class OllamaProvider(RecordingProvider):
@@ -47,8 +52,21 @@ class OllamaProvider(RecordingProvider):
             response = self._response(request, payload, started)
         except (HTTPError, URLError, TimeoutError, ValueError, KeyError) as error:
             detail = getattr(error, "reason", str(error))
+            code = (
+                "LLM_TRUNCATED"
+                if isinstance(error, _TruncatedGeneration)
+                else "OLLAMA_LOCAL"
+            )
             failed = self._failure(
                 request, str(detail), started, retryable=not protocol_parameters
+            )
+            failed = replace(
+                failed,
+                error=LlmError(
+                    code,
+                    str(detail),
+                    failed.error.retryable if failed.error else True,
+                ),
             )
             self._responses.append(failed)
             self.record_attempt(request, failed, "error")
@@ -81,7 +99,7 @@ class OllamaProvider(RecordingProvider):
         if not isinstance(result, dict) or not isinstance(result.get("response"), str):
             raise ValueError("Ollama returned an invalid response")
         if result.get("done") is False or result.get("done_reason") == "length":
-            raise ValueError("Ollama returned an incomplete generation")
+            raise _TruncatedGeneration("Ollama returned an incomplete generation")
         if not result["response"].strip():
             raise ValueError("Ollama returned no final answer")
         return result

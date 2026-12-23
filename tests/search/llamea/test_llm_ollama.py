@@ -142,6 +142,26 @@ def test_ollama_adapter_records_server_failures(monkeypatch):
     assert provider.attempt_records[0].error is not None
 
 
+def test_ollama_adapter_classifies_truncation_for_adaptive_retry(monkeypatch):
+    payload = {
+        "model": "small-local",
+        "response": "partial",
+        "done_reason": "length",
+    }
+
+    monkeypatch.setattr(
+        "mohh.infrastructure.llm_ollama.urlopen",
+        lambda *_args, **_kwargs: _Response(payload),
+    )
+    provider = OllamaProvider("small-local")
+
+    with pytest.raises(LlmProviderError) as caught:
+        provider.complete(LlmRequest("prompt", "small-local", "truncated-1"))
+
+    assert caught.value.error.code == "LLM_TRUNCATED"
+    assert caught.value.error.retryable is True
+
+
 def test_ollama_adapter_captures_thinking_field(monkeypatch):
     payload = {
         "model": "small-local",
