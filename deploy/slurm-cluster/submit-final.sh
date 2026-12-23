@@ -19,7 +19,8 @@
 #   TASKS_PER_NODE  concurrent shard workers per node (default 1)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 1)
-#   BUILD_FINAL     1 = build GE config from the latest GE search (default 1)
+#   FINAL_METHOD    ge or llm (default ge)
+#   BUILD_FINAL     1 = build the final config automatically (default 1)
 #   FINAL_INSTANCES final instance count when building automatically (default 48)
 #   FINAL_REPS     final repetition count when building automatically (default 31)
 #   SHARD_DIR       shard directory (default $OUTPUT/shards)
@@ -51,7 +52,12 @@ MODE="${1:-final}"
 NODES="${NODES:-2}"
 TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
 SHARD_COUNT="${SHARD_COUNT:-}"
-OUTPUT="${OUTPUT:-results/ge-final-$(date '+%Y%m%d-%H%M%S')}"
+FINAL_METHOD="${FINAL_METHOD:-ge}"
+case "$FINAL_METHOD" in
+    ge|llm) ;;
+    *) mohh_die "FINAL_METHOD must be ge or llm" ;;
+esac
+OUTPUT="${OUTPUT:-results/${FINAL_METHOD}-final-$(date '+%Y%m%d-%H%M%S')}"
 CONFIG="${CONFIG:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
@@ -146,8 +152,13 @@ submit_final() {
         ?*) MERGED_OUT="$MOHH/${MERGED_OUT#./}" ;;
     esac
     if [ -z "$ARTIFACT_DIRS" ]; then
-        SEARCH_OUTPUT="${SEARCH_OUTPUT:-$(ls -dt results/ge-search-*/seed-42 2>/dev/null | head -1 || true)}"
-        [ -n "$SEARCH_OUTPUT" ] || mohh_die "no GE search found; set SEARCH_OUTPUT=<ge-search>/seed-42"
+        if [ "$FINAL_METHOD" = "ge" ]; then
+            SEARCH_OUTPUT="${SEARCH_OUTPUT:-$(ls -dt results/ge-search-*/seed-* results/ge-search 2>/dev/null | head -1 || true)}"
+            [ -n "$SEARCH_OUTPUT" ] || mohh_die "no GE search found; set SEARCH_OUTPUT=<ge-search>/seed-*"
+        else
+            SEARCH_OUTPUT="${SEARCH_OUTPUT:-$(ls -dt results/llm-search/seed-* results/llm-search 2>/dev/null | head -1 || true)}"
+            [ -n "$SEARCH_OUTPUT" ] || mohh_die "no LLaMEA search found; set SEARCH_OUTPUT=<llm-search>/seed-*"
+        fi
         ARTIFACT_DIRS="$SEARCH_OUTPUT"
     fi
     if [ -n "$ARTIFACT_DIRS" ]; then
@@ -166,10 +177,16 @@ submit_final() {
         [ -n "$SEARCH_OUTPUT" ] || mohh_die "BUILD_FINAL=1 requires ARTIFACT_DIRS or SEARCH_OUTPUT"
         mkdir -p "$OUTPUT"
         CONFIG="$OUTPUT/final.json"
-        mohh_log "building final GE config from $SEARCH_OUTPUT"
-        .conda-env/bin/python scripts/analysis/final_ge_config.py \
-            "$SEARCH_OUTPUT" --output "$CONFIG" \
-            --instances "$FINAL_INSTANCES" --repetitions "$FINAL_REPS" --workers 0
+        mohh_log "building final $FINAL_METHOD config from $SEARCH_OUTPUT"
+        if [ "$FINAL_METHOD" = "ge" ]; then
+            .conda-env/bin/python scripts/analysis/final_ge_config.py \
+                "$SEARCH_OUTPUT" --output "$CONFIG" \
+                --instances "$FINAL_INSTANCES" --repetitions "$FINAL_REPS" --workers 0
+        else
+            .conda-env/bin/python scripts/analysis/final_llm_vs_classics.py \
+                "$SEARCH_OUTPUT" --output "$CONFIG" \
+                --instances "$FINAL_INSTANCES" --repetitions "$FINAL_REPS" --workers 0
+        fi
     fi
     available="$(partition_nodes)"
     if [ -n "$available" ] && [ "$available" -ge 1 ] 2>/dev/null && [ "$NODES" -gt "$available" ]; then
