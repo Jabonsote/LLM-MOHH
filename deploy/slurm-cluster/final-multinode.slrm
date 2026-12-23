@@ -137,7 +137,8 @@ run_shard() {
     local shard_index="$1"
     local cpus workers shard shard_output directory
     cpus="$(node_cpus)"
-    workers="${MOHH_WORKERS:-$cpus}"
+    # Keep one CPU for the shard coordinator, matching GE's worker sizing.
+    workers="${MOHH_WORKERS:-$(( cpus > 1 ? cpus - 1 : 1 ))}"
     shard="$(shard_path "$shard_index")"
     shard_output="$OUTPUT/shard-$(printf '%02d' "$shard_index")"
 
