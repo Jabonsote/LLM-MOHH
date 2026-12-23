@@ -13,6 +13,7 @@ from mohh.experiments.configured_final_evaluation import (
 )
 from mohh.experiments.final_frame_reader import verify_final_frame_artifact
 from mohh.experiments.final_observation_reader import read_final_observations
+from mohh.experiments.final_operator_resolver import build_final_operator_resolver
 from mohh.experiments.final_plan_reader import read_final_evaluation_plan
 from mohh.experiments.final_run_config import parse_final_run_config
 from mohh.experiments.final_run_resume import load_partial_final_run
@@ -64,6 +65,21 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
     assert len(observations) == len(plan.expected_cells)
     frame = result.run.directory / str(result.frame_artifacts[0]["path"])
     assert verify_final_frame_artifact(frame, raw)
+
+
+def test_configured_final_run_uses_process_workers_for_artifact_resolver(tmp_path):
+    config, _ = _configured_final_setup(tmp_path)
+    config = replace(config, candidates=config.candidates[2:], workers=2)
+    resolver = build_final_operator_resolver(config.candidates)
+
+    result = run_configured_final_evaluation(
+        config,
+        tmp_path / "process-results",
+        operator_resolver=resolver,
+    )
+
+    assert result.status == "completed"
+    assert len(result.observations) == 8
 
 
 def test_partial_final_run_reuses_complete_cells_and_records_each_attempt(

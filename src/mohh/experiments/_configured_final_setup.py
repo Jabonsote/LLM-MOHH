@@ -38,6 +38,12 @@ def resolve_execution(
     return design, candidates
 
 
+def operator_spec(resolver: OperatorResolver, candidate: FinalRunCandidate) -> object:
+    """Return an optional inert worker spec exposed by production resolvers."""
+    value = getattr(resolver, "spec", None)
+    return value(candidate) if callable(value) else None
+
+
 def create_run(
     config: FinalRunConfig, design: ResolvedFinalDesign, output_root: Path
 ) -> ExperimentRun:

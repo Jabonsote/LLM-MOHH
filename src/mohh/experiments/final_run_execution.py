@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 
-from mohh.core.parallel import parallel_map, resolve_workers
+from mohh.core.parallel import limit_blas_threads, resolve_workers
 from mohh.evaluation.final import FinalObservation
 from mohh.experiments._final_cell_evidence import (
     FinalCellKey,
@@ -21,6 +22,7 @@ from mohh.experiments._final_cell_tasks import (
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
+from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
 from mohh.experiments.final_run_setup import ResolvedFinalDesign
@@ -76,9 +78,14 @@ def _pending_tasks(
     plan: _CellPlan,
     design: ResolvedFinalDesign,
     candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
+    operator_specs: tuple[FinalOperatorSpec | None, ...],
 ) -> list[_CellTask]:
     """Tasks of every declared cell that is not already completed."""
     pending: list[_CellTask] = []
+    specs = {
+        candidate.candidate_id: spec
+        for (candidate, _), spec in zip(candidates, operator_specs, strict=True)
+    }
     for candidate, operator in candidates:
         for evaluator in design.evaluators:
             for instance_id, (problem, digest) in design.instances.items():
@@ -86,12 +93,13 @@ def _pending_tasks(
                     task = build_task(
                         plan,
                         candidate,
-                        operator,
+                        None if specs[candidate.candidate_id] is not None else operator,
                         evaluator,
                         instance_id,
                         problem,
                         digest,
                         repetition,
+                        specs[candidate.candidate_id],
                     )
                     if task is not None:
                         pending.append(task)
@@ -103,18 +111,34 @@ def _execute(
 ) -> tuple[_CellOutcome, ...]:
     workers = resolve_workers(config.workers)
     progress = FinalProgress(run.directory, len(pending), reused, workers)
+    if not pending:
+        progress.publish("COMPLETE")
+        return ()
 
-    def execute(task: _CellTask) -> _CellOutcome:
-        try:
-            result = run_cell(task)
-        except Exception:
-            progress.record(failed=True)
-            raise
-        progress.record()
-        return result
-
+    use_processes = all(task.operator_spec is not None for task in pending)
+    if workers == 1:
+        use_processes = False
+    pool_type = ProcessPoolExecutor if use_processes else ThreadPoolExecutor
     try:
-        results = parallel_map(execute, pending, workers=workers, threads=True)
+        if use_processes:
+            limit_blas_threads()
+        with pool_type(max_workers=min(workers, len(pending))) as pool:
+            futures = {
+                pool.submit(run_cell, task): index
+                for index, task in enumerate(pending)
+            }
+            ordered: list[_CellOutcome | None] = [None] * len(pending)
+            for future in as_completed(futures):
+                index = futures[future]
+                try:
+                    ordered[index] = future.result()
+                except BaseException:
+                    progress.record(failed=True)
+                    for other in futures:
+                        other.cancel()
+                    raise
+                progress.record()
+            results = tuple(item for item in ordered if item is not None)
     except BaseException:
         progress.publish("FAILED")
         raise
@@ -132,18 +156,30 @@ def evaluate_final_cells(
     completed_cell_keys: frozenset[FinalCellKey] = frozenset(),
     completed_observations: tuple[FinalObservation, ...] = (),
     next_attempt_numbers: Mapping[FinalCellKey, int] | None = None,
+    operator_specs: tuple[object, ...] = (),
 ) -> FinalCellBatch:
     """Execute pending cells and preserve each requested checkpoint status."""
+    specs = tuple(
+        item if isinstance(item, FinalOperatorSpec) else None for item in operator_specs
+    )
     plan = _CellPlan(
         config,
         {},
-        registry,
+        None if specs and all(item is not None for item in specs) else registry,
         completed_cell_keys,
         next_attempt_numbers,
         str(run.directory / "evaluation-progress.jsonl"),
     )
     outcomes = _execute(
-        _pending_tasks(plan, design, candidates), config, run, len(completed_cell_keys)
+        _pending_tasks(
+            plan,
+            design,
+            candidates,
+            specs if specs else (None,) * len(candidates),
+        ),
+        config,
+        run,
+        len(completed_cell_keys),
     )
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
     observations: list[FinalObservation] = list(completed_observations)

@@ -2,28 +2,43 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from time import perf_counter_ns
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.experiments._final_cell_tasks import _CellOutcome, _CellTask
+from mohh.experiments.final_operator_resolver import resolve_final_operator_spec
 from mohh.experiments.final_run_observation import observation_template
 from mohh.experiments.final_run_sampling import (
     fixed_population_sampling,
     make_mutation,
 )
+from mohh.moea.composition import default_moea_registry
 from mohh.moea.contracts import Moea
 
 
 def _adapter(task: _CellTask) -> Moea:
     """MOEA adapter of the cell, built from its evaluator and registry."""
     definition = task.evaluator.definition
-    return task.registry.build(
+    registry = task.registry or _default_registry()
+    operator = task.operator
+    if operator is None and task.operator_spec is not None:
+        operator = resolve_final_operator_spec(task.operator_spec)
+    if operator is None:
+        raise ValueError("final cell has no resolved operator")
+    return registry.build(
         definition.evaluator_moea_id,
         task.evaluator.algorithm,
-        PermutationCrossover(task.operator, prob=definition.crossover_probability),
+        PermutationCrossover(operator, prob=definition.crossover_probability),
         make_mutation(definition),
         fixed_population_sampling(task.sample),
     )
+
+
+@lru_cache(maxsize=1)
+def _default_registry():
+    """Reuse the immutable default registry inside each worker process."""
+    return default_moea_registry()
 
 
 def run_cell(task: _CellTask) -> _CellOutcome:

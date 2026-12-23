@@ -16,6 +16,7 @@ from mohh.experiments._configured_final_resume import (
 from mohh.experiments._configured_final_setup import (
     OperatorResolver,
     create_run,
+    operator_spec,
     resolve_execution,
     write_inputs,
 )
@@ -50,10 +51,18 @@ def run_configured_final_evaluation(
     design, candidates = resolve_execution(
         config, operator_resolver, moea_registry, resume_state
     )
+    specs = (
+        tuple(
+            operator_spec(operator_resolver, candidate)
+            for candidate in config.candidates
+        )
+        if registry is None
+        else ()
+    )
     run = create_run(config, design, output_root)
     try:
         return _execute_final_cells(
-            run, config, design, candidates, moea_registry, resume_state
+            run, config, design, candidates, moea_registry, resume_state, specs
         )
     except Exception as error:
         try:
@@ -72,6 +81,7 @@ def _execute_final_cells(
     candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
     registry: MoeaRegistry,
     resume_state: FinalRunResumeState | None,
+    operator_specs: tuple[object, ...],
 ) -> FinalExecutionResult:
     run.publish_status("running", running_details(design, resume_state))
     write_inputs(run, design.manifest, design.configuration)
@@ -93,6 +103,7 @@ def _execute_final_cells(
         next_attempt_numbers=(
             history.next_attempt_numbers if history is not None else None
         ),
+        operator_specs=operator_specs,
     )
     return publish_execution_result(
         run, batch.observations, batch.missing_checkpoints, design

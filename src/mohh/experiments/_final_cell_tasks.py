@@ -14,6 +14,7 @@ from mohh.experiments._final_cell_evidence import (
     final_cell_key,
     resolve_attempt_number,
 )
+from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import (
     FinalRunCandidate,
     FinalRunConfig,
@@ -33,7 +34,7 @@ from mohh.problems.contracts import Problem
 @dataclass(frozen=True)
 class _CellTask:
     candidate: FinalRunCandidate
-    operator: PairOperator
+    operator: PairOperator | None
     evaluator: ResolvedFinalEvaluator
     instance_id: str
     problem: Problem
@@ -47,8 +48,9 @@ class _CellTask:
     budget_id: str
     sampling_configuration_id: str
     paired_initial_population: bool
-    registry: MoeaRegistry
+    registry: MoeaRegistry | None
     progress_path: str | None
+    operator_spec: FinalOperatorSpec | None = None
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,7 @@ class _CellPlan:
 
     config: FinalRunConfig
     cache: InitialPopulationCache
-    registry: MoeaRegistry
+    registry: MoeaRegistry | None
     completed_cell_keys: frozenset[FinalCellKey]
     next_attempt_numbers: Mapping[FinalCellKey, int] | None
     progress_path: str | None = None
@@ -101,6 +103,7 @@ def build_task(
     problem: Problem,
     digest: str,
     repetition: FinalRunRepetition,
+    operator_spec: FinalOperatorSpec | None = None,
 ) -> _CellTask | None:
     """Task of one pending cell, or None when the cell is already completed."""
     cell_key = final_cell_key(candidate, evaluator, instance_id, repetition)
@@ -127,4 +130,5 @@ def build_task(
         plan.config.paired_initial_population,
         plan.registry,
         plan.progress_path,
+        operator_spec,
     )
