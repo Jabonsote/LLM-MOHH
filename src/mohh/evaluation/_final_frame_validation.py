@@ -27,14 +27,12 @@ def validate_configuration_coverage(
 def has_paired_schedule(members: list[FinalObservation]) -> bool:
     """Check that each configuration shares one schedule per repetition."""
     schedules: dict[tuple[int, str, str], tuple[object, ...]] = {}
-    # Different MOEAs may use different population sizes; pair within each
-    # repetition, sampler, and size stratum.
+    # Pair the initial cohort, not the number of survivors at a checkpoint.
     paired_groups: dict[tuple[int, int], tuple[str, str | None, int]] = {}
     for item in members:
         schedule = (
             item.seed,
             item.requested_generations,
-            item.population_size,
             item.sampling_configuration_id,
         )
         key = (
@@ -54,10 +52,10 @@ def has_paired_schedule(members: list[FinalObservation]) -> bool:
                 item.sampling_configuration_id,
                 item.sampling_seed,
             )
-            stratum = (
-                item.repetition,
-                item.population_size,
+            initial_size = (
+                0 if item.initial_population is None else item.initial_population.shape[0]
             )
+            stratum = (item.repetition, initial_size)
             if paired_groups.setdefault(stratum, identity) != identity:
                 return False
     return True
@@ -95,7 +93,6 @@ def validate_initial_population_groups(
                 item.sampling_configuration_id,
                 item.initial_population_group_id,
                 item.sampling_seed,
-                item.population_size,
             )
         groups.setdefault(key, []).append(item)
     for group_key, group_members in groups.items():
