@@ -55,10 +55,63 @@ class _CellTask:
 
 @dataclass(frozen=True)
 class _CellOutcome:
-    task: _CellTask
     result: MoeaResult
     template: FinalObservation
     elapsed: int
+
+
+@dataclass(frozen=True)
+class _CellRepetition:
+    repetition: FinalRunRepetition
+    attempt_number: int
+    sample: NDArray[np.int64]
+    group_id: str
+    sampling_seed: int
+
+
+@dataclass(frozen=True)
+class _CellGroup:
+    """One candidate/evaluator/instance with all independent repetitions."""
+
+    candidate: FinalRunCandidate
+    operator: PairOperator | None
+    evaluator: ResolvedFinalEvaluator
+    instance_id: str
+    problem: Problem
+    digest: str
+    repetitions: tuple[_CellRepetition, ...]
+    dataset_split: str
+    budget_id: str
+    sampling_configuration_id: str
+    paired_initial_population: bool
+    registry: MoeaRegistry | None
+    progress_path: str | None
+    operator_spec: FinalOperatorSpec | None = None
+
+    def task(self, item: _CellRepetition) -> _CellTask:
+        return _CellTask(
+            self.candidate,
+            self.operator,
+            self.evaluator,
+            self.instance_id,
+            self.problem,
+            self.digest,
+            item.repetition,
+            item.attempt_number,
+            item.sample,
+            item.group_id,
+            item.sampling_seed,
+            self.dataset_split,
+            self.budget_id,
+            self.sampling_configuration_id,
+            self.paired_initial_population,
+            self.registry,
+            self.progress_path,
+            self.operator_spec,
+        )
+
+    def tasks(self) -> tuple[_CellTask, ...]:
+        return tuple(self.task(item) for item in self.repetitions)
 
 
 @dataclass(frozen=True)
@@ -124,6 +177,54 @@ def build_task(
         sample,
         group_id,
         sampling_seed,
+        plan.config.dataset_split,
+        plan.config.budgets[0].budget_id,
+        plan.config.sampling_configuration_id,
+        plan.config.paired_initial_population,
+        plan.registry,
+        plan.progress_path,
+        operator_spec,
+    )
+
+
+def build_group(
+    plan: _CellPlan,
+    candidate: FinalRunCandidate,
+    operator: PairOperator | None,
+    evaluator: ResolvedFinalEvaluator,
+    instance_id: str,
+    problem: Problem,
+    digest: str,
+    operator_spec: FinalOperatorSpec | None = None,
+) -> _CellGroup | None:
+    """Build one transport unit for all pending repetitions of a cell family."""
+    repetitions: list[_CellRepetition] = []
+    for repetition in plan.config.repetitions:
+        cell_key = final_cell_key(candidate, evaluator, instance_id, repetition)
+        if cell_key in plan.completed_cell_keys:
+            continue
+        sample, group_id, sampling_seed = _sampling(
+            plan, evaluator, instance_id, problem, repetition
+        )
+        repetitions.append(
+            _CellRepetition(
+                repetition,
+                resolve_attempt_number(cell_key, plan.next_attempt_numbers),
+                sample,
+                group_id,
+                sampling_seed,
+            )
+        )
+    if not repetitions:
+        return None
+    return _CellGroup(
+        candidate,
+        operator,
+        evaluator,
+        instance_id,
+        problem,
+        digest,
+        tuple(repetitions),
         plan.config.dataset_split,
         plan.config.budgets[0].budget_id,
         plan.config.sampling_configuration_id,

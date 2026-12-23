@@ -13,12 +13,13 @@ from mohh.experiments._final_cell_evidence import (
     final_cell_key,
     missing_checkpoint_record,
 )
-from mohh.experiments._final_cell_run import run_cell  # noqa: F401
+from mohh.experiments._final_cell_run import run_cell_group  # noqa: F401
 from mohh.experiments._final_cell_tasks import (
+    _CellGroup,
     _CellOutcome,
     _CellPlan,
     _CellTask,
-    build_task,
+    build_group,
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
@@ -43,13 +44,13 @@ class FinalCellBatch:
 
 def _record_outcome(
     outcome: _CellOutcome,
+    task: _CellTask,
     run: ExperimentRun,
     budget_ids: Mapping[int, str],
     observations: list[FinalObservation],
     missing_checkpoints: list[dict[str, object]],
 ) -> None:
     """Persist one executed cell and collect its observations and misses."""
-    task = outcome.task
     record_moea_execution(
         run,
         outcome.template,
@@ -74,14 +75,14 @@ def _record_outcome(
     )
 
 
-def _pending_tasks(
+def _pending_groups(
     plan: _CellPlan,
     design: ResolvedFinalDesign,
     candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
     operator_specs: tuple[FinalOperatorSpec | None, ...],
-) -> list[_CellTask]:
-    """Tasks of every declared cell that is not already completed."""
-    pending: list[_CellTask] = []
+) -> list[_CellGroup]:
+    """One transport group per candidate/evaluator/instance."""
+    pending: list[_CellGroup] = []
     specs = {
         candidate.candidate_id: spec
         for (candidate, _), spec in zip(candidates, operator_specs, strict=True)
@@ -89,33 +90,32 @@ def _pending_tasks(
     for candidate, operator in candidates:
         for evaluator in design.evaluators:
             for instance_id, (problem, digest) in design.instances.items():
-                for repetition in plan.config.repetitions:
-                    task = build_task(
-                        plan,
-                        candidate,
-                        None if specs[candidate.candidate_id] is not None else operator,
-                        evaluator,
-                        instance_id,
-                        problem,
-                        digest,
-                        repetition,
-                        specs[candidate.candidate_id],
-                    )
-                    if task is not None:
-                        pending.append(task)
+                group = build_group(
+                    plan,
+                    candidate,
+                    None if specs[candidate.candidate_id] is not None else operator,
+                    evaluator,
+                    instance_id,
+                    problem,
+                    digest,
+                    specs[candidate.candidate_id],
+                )
+                if group is not None:
+                    pending.append(group)
     return pending
 
 
 def _execute(
-    pending: list[_CellTask], config: FinalRunConfig, run: ExperimentRun, reused: int
-) -> tuple[_CellOutcome, ...]:
+    pending: list[_CellGroup], config: FinalRunConfig, run: ExperimentRun, reused: int
+) -> tuple[tuple[_CellOutcome, ...], ...]:
     workers = resolve_workers(config.workers)
-    progress = FinalProgress(run.directory, len(pending), reused, workers)
+    pending_cells = sum(len(group.repetitions) for group in pending)
+    progress = FinalProgress(run.directory, pending_cells, reused, workers)
     if not pending:
         progress.publish("COMPLETE")
         return ()
 
-    use_processes = all(task.operator_spec is not None for task in pending)
+    use_processes = all(group.operator_spec is not None for group in pending)
     if workers == 1:
         use_processes = False
     pool_type = ProcessPoolExecutor if use_processes else ThreadPoolExecutor
@@ -124,20 +124,20 @@ def _execute(
             limit_blas_threads()
         with pool_type(max_workers=min(workers, len(pending))) as pool:
             futures = {
-                pool.submit(run_cell, task): index
-                for index, task in enumerate(pending)
+                pool.submit(run_cell_group, group): index
+                for index, group in enumerate(pending)
             }
-            ordered: list[_CellOutcome | None] = [None] * len(pending)
+            ordered: list[tuple[_CellOutcome, ...] | None] = [None] * len(pending)
             for future in as_completed(futures):
                 index = futures[future]
                 try:
                     ordered[index] = future.result()
                 except BaseException:
-                    progress.record(failed=True)
+                    progress.record(count=len(pending[index].repetitions), failed=True)
                     for other in futures:
                         other.cancel()
                     raise
-                progress.record()
+                progress.record(count=len(pending[index].repetitions))
             results = tuple(item for item in ordered if item is not None)
     except BaseException:
         progress.publish("FAILED")
@@ -170,22 +170,21 @@ def evaluate_final_cells(
         next_attempt_numbers,
         str(run.directory / "evaluation-progress.jsonl"),
     )
-    outcomes = _execute(
-        _pending_tasks(
-            plan,
-            design,
-            candidates,
-            specs if specs else (None,) * len(candidates),
-        ),
-        config,
-        run,
-        len(completed_cell_keys),
-    )
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
     observations: list[FinalObservation] = list(completed_observations)
     missing_checkpoints: list[dict[str, object]] = []
-    for outcome in outcomes:
-        _record_outcome(outcome, run, budget_ids, observations, missing_checkpoints)
+    pending = _pending_groups(
+        plan,
+        design,
+        candidates,
+        specs if specs else (None,) * len(candidates),
+    )
+    outcomes = _execute(pending, config, run, len(completed_cell_keys))
+    for group, group_outcomes in zip(pending, outcomes, strict=True):
+        for task, outcome in zip(group.tasks(), group_outcomes, strict=True):
+            _record_outcome(
+                outcome, task, run, budget_ids, observations, missing_checkpoints
+            )
     from mohh.search.llamea.evaluation_progress import write_progress_snapshot
 
     write_progress_snapshot(run.directory / "evaluation-progress.jsonl")

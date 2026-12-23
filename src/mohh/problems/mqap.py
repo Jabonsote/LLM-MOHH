@@ -25,13 +25,14 @@ class MQAP:
         self.flows = flows.astype(np.int64, copy=True)
         self.n_var = distance.shape[0]
         self.n_obj = flows.shape[0]
+        self._expected_permutation = np.arange(self.n_var)
 
     def evaluate(self, solution: NDArray[np.int64]) -> NDArray[np.int64]:
         """Return objective values for one valid permutation."""
         raw = np.asarray(solution)
         if raw.ndim != 1 or not np.issubdtype(raw.dtype, np.integer):
             raise ValueError("solution must be an integer permutation")
-        if not np.array_equal(np.sort(raw), np.arange(self.n_var)):
+        if not _valid_permutation(raw, self.n_var, self._expected_permutation):
             raise ValueError("solution must be a permutation")
         permutation = raw.astype(np.int64, copy=False)
         assigned = self.distance[permutation[:, None], permutation[None, :]]
@@ -78,6 +79,22 @@ def _is_int64_value(value: object) -> bool:
     if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
         return False
     return -(2**63) <= int(value) < 2**63
+
+
+def _valid_permutation(
+    values: NDArray[np.integer],
+    size: int,
+    expected: NDArray[np.int64],
+) -> bool:
+    """Use a linear dense-domain check for larger instances."""
+    if len(values) != size:
+        return False
+    if size < 64:
+        return bool(np.array_equal(np.sort(values), expected))
+    if int(values.min()) < 0 or int(values.max()) >= size:
+        return False
+    counts = np.bincount(values.astype(np.int64, copy=False), minlength=size)
+    return bool(np.all(counts == 1))
 
 
 def _validate_objective_range(

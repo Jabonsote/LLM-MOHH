@@ -19,10 +19,10 @@ class FinalProgress:
         self.started = self.last = monotonic()
         self.publish("RUNNING" if pending else "COMPLETE")
 
-    def record(self, *, failed: bool = False) -> None:
+    def record(self, *, count: int = 1, failed: bool = False) -> None:
         with self.lock:
-            self.failed += int(failed)
-            self.done += int(not failed)
+            self.failed += count if failed else 0
+            self.done += 0 if failed else count
             if monotonic() - self.last >= 10:
                 self.publish("RUNNING")
 

@@ -239,6 +239,7 @@ def run_search(
         )
     finally:
         checkpoint_writer.finalize()
+        evaluator.close()
     first_seen: dict[str, int] = {}
     diagnostics = []
     for index, proposal in enumerate(result.proposals, start=1):
@@ -632,6 +633,7 @@ class LLaMEACheckpointWriter:
             ranking_snapshot=getattr(self._evaluator, "ranking_snapshot", None),
             previous_incumbent_id=previous_incumbent_id,
             extra_fields=extra_fields,
+            operator_progress=getattr(self._evaluator, "operator_progress", None),
         )
         self._last_incumbent_id = state.incumbent_id
         self._run.publish_status(

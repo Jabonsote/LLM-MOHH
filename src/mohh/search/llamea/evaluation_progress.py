@@ -140,6 +140,7 @@ class ProgressProjection:
 
     def __init__(self) -> None:
         self.cells: dict[tuple[str, str, str, int | None, str], dict[str, Any]] = {}
+        self._operator_counts: dict[str, list[int]] = {}
         self.offset = 0
         self.publications = 0
         self.totals = dict.fromkeys(
@@ -166,6 +167,7 @@ class ProgressProjection:
                 or stat.st_size < self.offset
             ):
                 self.cells.clear()
+                self._operator_counts.clear()
                 self.offset = self.publications = 0
                 self.totals = dict.fromkeys(self.totals, 0)
             self.identity = identity
@@ -203,7 +205,7 @@ class ProgressProjection:
             )
         return target
 
-    def update(self, events: Iterable[Mapping[str, Any]]) -> None:
+    def update(self, events: Iterable[Mapping[str, Any]]) -> None:  # noqa: C901
         cells = self.cells
         for event in events:
             if event.get("status") == "retry":
@@ -244,12 +246,21 @@ class ProgressProjection:
                     "updated_at": None,
                 },
             )
+            candidate_id = cell["candidate_id"]
+            counts = self._operator_counts.setdefault(candidate_id, [0, 0])
+            if cell["status"] == "pending":
+                counts[1] += 1
+            was_done = cell["status"] in ("completed", "cached")
+            if was_done:
+                counts[0] -= 1
             previous = cell["status"]
             if previous in self.totals:
                 self.totals[previous] -= 1
             for field in ("attempts", "objective_evaluations"):
                 self.totals[field] -= cell[field]
             _apply_event(cell, event)
+            if cell["status"] in ("completed", "cached"):
+                counts[0] += 1
             if cell["status"] in self.totals:
                 self.totals[cell["status"]] += 1
             for field in ("attempts", "objective_evaluations"):
@@ -292,6 +303,11 @@ class ProgressProjection:
             "operators": dict(sorted(operators.items())),
             "cells": ordered_cells,
         }
+
+    def operator_progress(self, candidate_id: str) -> tuple[int, int]:
+        """Return completed/total counts without reparsing the snapshot file."""
+        done, total = self._operator_counts.get(candidate_id, (0, 0))
+        return done, total
 
 
 def write_progress_snapshot(

@@ -5,6 +5,7 @@ import os
 import pickle
 import uuid
 from collections.abc import Mapping
+from concurrent.futures import Executor, ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Generic
@@ -274,6 +275,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._ranking_snapshot: RankingSnapshot | None = None
         self._worker_spec: _WorkerSpec | None = None
         self._worker_spec_checked = False
+        self._executor: Executor | None = None
+        self._executor_spec: _WorkerSpec | None = None
 
     def __call__(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
@@ -406,25 +409,15 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         )
         try:
             if _workers_inherit_state():
-                _initialize_worker(spec)
-                try:
-                    outcomes = parallel_map(
-                        _evaluate_instance_inherited,
-                        tasks,
-                        workers=self._workers,
-                        threads=False,
-                    )
-                finally:
-                    _initialize_worker(None)
+                function = _evaluate_instance_inherited
+                task_values: tuple[object, ...] = tasks
             else:
-                outcomes = parallel_map(
-                    _evaluate_instance_task,
-                    tuple(
-                        (subject, instance_id, spec) for subject, instance_id in tasks
-                    ),
-                    workers=self._workers,
-                    threads=False,
+                function = _evaluate_instance_task
+                task_values = tuple(
+                    (subject, instance_id, spec) for subject, instance_id in tasks
                 )
+            executor = self._process_executor(spec)
+            outcomes = parallel_map(function, task_values, executor=executor)
         except Exception as error:
             record_progress_events(
                 self._progress_path,
@@ -549,24 +542,40 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     ) -> tuple[_ResultPayload, ...] | None:
         """Run pending subjects in worker processes, or ``None`` if unavailable."""
         if _workers_inherit_state():
+            function = _evaluate_inherited
+            tasks: tuple[object, ...] = pending
+        else:
+            function = _evaluate_task
+            tasks = tuple((subject, spec) for subject in pending)
+        executor = self._process_executor(spec)
+        return (
+            None
+            if executor is None
+            else parallel_map(function, tasks, executor=executor)
+        )
+
+    def _process_executor(self, spec: _WorkerSpec) -> Executor | None:
+        """Reuse one process pool for all cohorts in this search."""
+        workers = resolve_workers(self._workers)
+        if workers <= 1 or not _is_picklable(spec):
+            return None
+        if self._executor is not None and self._executor_spec == spec:
+            return self._executor
+        self.close()
+        if _workers_inherit_state():
             _initialize_worker(spec)
-            try:
-                return parallel_map(
-                    _evaluate_inherited,
-                    pending,
-                    workers=self._workers,
-                    threads=False,
-                )
-            finally:
-                _initialize_worker(None)
-        if _is_picklable(spec):
-            return parallel_map(
-                _evaluate_task,
-                tuple((subject, spec) for subject in pending),
-                workers=self._workers,
-                threads=False,
-            )
-        return None
+        self._executor = ProcessPoolExecutor(max_workers=workers)
+        self._executor_spec = spec
+        return self._executor
+
+    def close(self) -> None:
+        """Close the search-owned worker pool without changing evaluator state."""
+        executor, self._executor = self._executor, None
+        self._executor_spec = None
+        if executor is not None:
+            executor.shutdown(wait=True, cancel_futures=False)
+        if _workers_inherit_state():
+            _initialize_worker(None)
 
     def _worker_spec_inputs(self) -> _WorkerSpec | None:
         """Worker inputs when the runner can be rebuilt from its configuration."""
@@ -602,6 +611,13 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     def progress_totals(self) -> Mapping[str, int]:
         """Return the coordinator's current low-cost progress counters."""
         return dict(self._projection.totals)
+
+    def operator_progress(self, candidate_id: str) -> str:
+        """Return current progress from the in-memory projection."""
+        done, total = self._projection.operator_progress(candidate_id)
+        remaining = max(total - done, 0)
+        percent = 100.0 * done / total if total else 0.0
+        return f"{done}/{total} ({percent:.1f}%) remaining={remaining}"
 
     def refresh_progress_snapshot(self, *, final: bool = False) -> Path | None:
         """Materialize the current matrix without changing ranking state."""

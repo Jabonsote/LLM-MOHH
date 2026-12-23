@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +70,7 @@ class PersistentEvaluationCache:
         self.directory = Path(config.directory)
         self._context = context
         self._identity = _evaluation_identity(context, instances, runner)
+        self._memory: dict[str, EvaluationResult] = {}
         self.hits = 0
         self.misses = 0
 
@@ -78,6 +79,14 @@ class PersistentEvaluationCache:
     ) -> EvaluationResult | None:
         if not self.enabled:
             return None
+        cached = self._memory.get(candidate_fingerprint)
+        if cached is not None:
+            self.hits += 1
+            return (
+                cached
+                if cached.candidate_id == candidate_id
+                else replace(cached, candidate_id=candidate_id)
+            )
         path = self._path(candidate_fingerprint)
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
@@ -99,11 +108,13 @@ class PersistentEvaluationCache:
             self.misses += 1
             return None
         self.hits += 1
+        self._memory[candidate_fingerprint] = result
         return result
 
     def put(self, candidate_fingerprint: str, result: EvaluationResult) -> None:
         if not self.enabled:
             return
+        self._memory[candidate_fingerprint] = result
         self.directory.mkdir(parents=True, exist_ok=True)
         key = self._key(candidate_fingerprint)
         document = {

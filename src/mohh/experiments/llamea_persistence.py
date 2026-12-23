@@ -35,6 +35,7 @@ def write_progress_status(
     ranking_snapshot: object | None = None,
     previous_incumbent_id: str | None = None,
     extra_fields: Mapping[str, object] | None = None,
+    operator_progress: object | None = None,
 ) -> None:
     """Publish a compact, atomically replaced LLaMEA progress line.
 
@@ -130,8 +131,10 @@ def write_progress_status(
         fields.update(
             {key: _status_value(value) for key, value in extra_fields.items()}
         )
-    fields["operator_progress"] = _operator_progress(
-        run.directory, operator_id, state.evaluator_state
+    fields["operator_progress"] = (
+        operator_progress(operator_id)
+        if callable(operator_progress)
+        else _operator_progress(run.directory, operator_id, state.evaluator_state)
     )
     line = " ".join(f"{key}={_status_value(value)}" for key, value in fields.items())
     path = run.directory / "progress.status.txt"
@@ -320,8 +323,6 @@ def persist_search_summary(
     """
     from collections import Counter
 
-    from mohh.analysis.code_diversity import diversity_report
-
     sources = [
         state.initial_candidate.source,
         *(proposal.source for proposal in state.proposals),
@@ -341,7 +342,14 @@ def persist_search_summary(
         "incumbent_id": state.incumbent_id,
         "failures_by_reason": dict(sorted(failures.items())),
         "operator_families": list(state.operator_families),
-        "code_diversity": diversity_report(sources, every=10),
+        # Diversity is analysis-only and is intentionally deferred until after
+        # the search; computing all pairwise prefixes here grows superlinearly.
+        "code_diversity": {
+            "schema": "code-diversity-1",
+            "deferred": True,
+            "codes": len(sources),
+            "unique_codes": len(set(sources)),
+        },
         "timeline": [
             {
                 "iteration": index + 1,

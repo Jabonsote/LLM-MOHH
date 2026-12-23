@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import replace
 from difflib import SequenceMatcher
+from hashlib import sha256
 from time import sleep
 
 from mohh.search.llamea._proposal_attempts import (
@@ -234,16 +235,18 @@ def _repeated_source(
     source = getattr(proposal, "source", None)
     if not isinstance(source, str):
         return False
+    source_hash = sha256(source.encode("utf-8")).hexdigest()
     incumbent = getattr(state, "incumbent", None)
     previous_candidates = (
         (incumbent,) if incumbent is not None else ()
     ) + tuple(state.proposals)
     for item in previous_candidates:
         previous = getattr(item, "source", None)
-        if isinstance(previous, str) and (
-            previous == source
-            or SequenceMatcher(None, previous, source).ratio() >= threshold
-        ):
+        if not isinstance(previous, str):
+            continue
+        if getattr(item, "source_sha256", None) == source_hash:
+            return True
+        if SequenceMatcher(None, previous, source).ratio() >= threshold:
             return True
     return False
 
