@@ -118,6 +118,37 @@ submit_final() {
             mohh_log "TIME_FINAL=UNLIMITED mapped to partition limit $TIME_FINAL"
         fi
     fi
+    case "$CONFIG" in
+        /*) ;;
+        ?*) CONFIG="$MOHH/${CONFIG#./}" ;;
+    esac
+    case "$OUTPUT" in
+        /*) ;;
+        ?*) OUTPUT="$MOHH/${OUTPUT#./}" ;;
+    esac
+    case "$SHARD_DIR" in
+        "") ;;
+        /*) ;;
+        ?*) SHARD_DIR="$MOHH/${SHARD_DIR#./}" ;;
+    esac
+    case "$MERGED_OUT" in
+        "") ;;
+        /*) ;;
+        ?*) MERGED_OUT="$MOHH/${MERGED_OUT#./}" ;;
+    esac
+    if [ -n "$ARTIFACT_DIRS" ]; then
+        local absolute_artifacts="" directory
+        for directory in $ARTIFACT_DIRS; do
+            if [ -d "$directory" ]; then
+                absolute_artifacts+="$directory "
+            elif [ -d "$MOHH/$directory" ]; then
+                absolute_artifacts+="$MOHH/$directory "
+            else
+                absolute_artifacts+="$directory "
+            fi
+        done
+        ARTIFACT_DIRS="${absolute_artifacts% }"
+    fi
     available="$(partition_nodes)"
     if [ -n "$available" ] && [ "$available" -ge 1 ] 2>/dev/null && [ "$NODES" -gt "$available" ]; then
         mohh_log "NODES=$NODES capped to $available (nodes in partition $PARTITION)"
