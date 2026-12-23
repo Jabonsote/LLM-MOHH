@@ -510,11 +510,14 @@ class LLaMEACheckpointWriter:
             self._pending_attempts.clear()
         self._costs.write_summary()
         if self._last_state is not None:
-            persist_search_summary(
-                self._run,
-                self._last_state,
-                target_iterations=self._target_iterations,
-            )
+            completed = self._last_state.completed_iterations
+            if completed not in self._summarized:
+                self._summarized.add(completed)
+                persist_search_summary(
+                    self._run,
+                    self._last_state,
+                    target_iterations=self._target_iterations,
+                )
         self._run.write_artifact(
             "results",
             "retry-and-token-summary.json",
