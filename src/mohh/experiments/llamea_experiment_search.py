@@ -238,8 +238,10 @@ def run_search(
             ),
         )
     finally:
-        checkpoint_writer.finalize()
-        evaluator.close()
+        try:
+            checkpoint_writer.finalize()
+        finally:
+            getattr(evaluator, "close", lambda: None)()
     first_seen: dict[str, int] = {}
     diagnostics = []
     for index, proposal in enumerate(result.proposals, start=1):
@@ -517,6 +519,7 @@ class LLaMEACheckpointWriter:
                     self._run,
                     self._last_state,
                     target_iterations=self._target_iterations,
+                    latest_ranks=self._latest_ranks(),
                 )
         self._run.write_artifact(
             "results",
@@ -534,6 +537,10 @@ class LLaMEACheckpointWriter:
             self._run.write_artifact(
                 "results", "strategy-usage.json", json_bytes(self._usage)
             )
+
+    def _latest_ranks(self) -> Mapping[str, float] | None:
+        snapshot = getattr(self._evaluator, "ranking_snapshot", None)
+        return snapshot.fitness if snapshot is not None else None
 
     def _collect_usage(self) -> None:
         attempts, self._ledger_offset = _recent_llm_attempts(
@@ -593,7 +600,8 @@ class LLaMEACheckpointWriter:
         ):
             self._summarized.add(completed)
             persist_search_summary(
-                self._run, state, target_iterations=self._target_iterations
+                self._run, state, target_iterations=self._target_iterations,
+                latest_ranks=self._latest_ranks(),
             )
         self._collect_usage()
         if completed != self._last_completed:

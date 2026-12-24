@@ -310,17 +310,36 @@ def checkpoint_bytes(
     )
 
 
+def _comparison_ranks(
+    values: Mapping[str, float], iteration: int
+) -> dict[str, float | None]:
+    proposal_id = f"llamea:proposal:{iteration}"
+    proposal = values.get(proposal_id) if len(values) == 2 else None
+    incumbent = (
+        next(value for key, value in values.items() if key != proposal_id)
+        if proposal is not None
+        else None
+    )
+    return {
+        "incumbent_rank": incumbent,
+        "proposal_rank": proposal,
+        "ranking_delta": proposal - incumbent
+        if proposal is not None and incumbent is not None
+        else None,
+    }
+
+
 def persist_search_summary(
     run: ExperimentRun,
     state: LLaMEASearchState[PermutationSourceArtifact],
     *,
     target_iterations: int,
+    latest_ranks: Mapping[str, float] | None = None,
 ) -> None:
     """Persist the consolidated progress summary for one checkpoint state.
 
     This is observability only: it never feeds the prompt, ranking or
-    acceptance logic. Code diversity is computed with the existing analysis
-    helper over the initial candidate and every proposal source in order.
+    acceptance logic. Feedback at i+1 holds the comparison from i.
     """
     from collections import Counter
 
@@ -356,6 +375,12 @@ def persist_search_summary(
                 "iteration": index + 1,
                 "accepted": accepted,
                 "score": state.scores[index + 1],
+                **_comparison_ranks(
+                    state.feedback[index + 1].values
+                    if index + 1 < len(state.feedback)
+                    else latest_ranks or {},
+                    index + 1,
+                ),
                 "family": (
                     state.operator_families[index]
                     if index < len(state.operator_families)

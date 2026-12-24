@@ -200,7 +200,10 @@ def test_search_config_accepts_cluster_history_options() -> None:
 
 def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
     run = ExperimentStore(tmp_path).create_run({}, {}, seed=1)
-    persist_search_summary(run, _state(), target_iterations=50)
+    persist_search_summary(
+        run, _state(), target_iterations=50,
+        latest_ranks={"llamea:initial": 1.5, "llamea:proposal:1": 1.5},
+    )
     record = next(
         item
         for item in run.verify_artifacts()
@@ -212,6 +215,9 @@ def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
     assert payload["operator_families"] == ["cycle"]
     assert payload["code_diversity"]["unique_codes"] == 2
     assert payload["timeline"][0]["accepted"] is False
+    assert payload["timeline"][0]["incumbent_rank"] == 1.5
+    assert payload["timeline"][0]["proposal_rank"] == 1.5
+    assert payload["timeline"][0]["ranking_delta"] == 0
 
 
 def test_persist_state_sources_mirrors_best_py(tmp_path) -> None:

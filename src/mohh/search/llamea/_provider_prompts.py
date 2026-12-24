@@ -118,7 +118,9 @@ def _strategy_instruction(
     elif strategy == "CREATE":
         instruction = (
             "DESIGN TASK — CREATE\n"
-            "Explore a structural principle different from recent attempts. "
+            "Design a different inheritance or completion rule. Changing only "
+            "the random generator, mask pattern, cut points or name is insufficient. "
+            "Consider increasingly similar parents. "
             "Introduce a new representation, assignment selection, completion rule "
             "or other substantive innovation. Explain how both parents contribute. "
             "Name the innovation in Modification."

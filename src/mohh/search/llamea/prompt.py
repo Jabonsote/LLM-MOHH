@@ -60,11 +60,19 @@ def bounded_prompt(
             else "Use a compact implementation with bounded loops and no prose "
             "outside the required headers and complete Python code."
         )
-        return (
+        prefix = (
             f"The previous answer reached the token limit on retry {retry}. "
             f"{compactness}\n"
-            + render(replace(feedback, history=(), mechanisms=()))
         )
+        feedback = replace(
+            feedback, history=feedback.history[-2:], mechanisms=feedback.mechanisms[-2:]
+        )
+        original = render
+
+        def render_retry(item: FeedbackArtifact) -> str:
+            return prefix + original(item)
+
+        render = render_retry
     if window is None or feedback.repair_stage:
         return render(feedback)
     settings = dict(parameters)
@@ -192,12 +200,24 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
             f"make parent {parent} affect child {child} through inheritance, "
             "completion, mapping or another explicit construction step"
         )
+    for child, parent in re.findall(
+        r"Child ([12]) inherited no distinct ([AB]) assignments", observation
+    ):
+        constraints.append(
+            f"explain how parent {parent} influences child {child} through order, "
+            "mapping or completion, or revise the rule if it has no influence. "
+            "Direct copying is optional"
+        )
+    if "Synthetic outputs match" in observation or "Probe match with" in observation:
+        constraints.append(
+            "change a construction decision that can produce different outputs "
+            "on the same inputs"
+        )
     if not constraints:
         return ""
     return (
         "BEHAVIORAL CONSTRAINT FROM THE PREVIOUS PROPOSAL\n"
         f"{observation}\n"
-        "Do not repeat the same mechanism with the same parent dominance. "
         + "; ".join(constraints)
         + ". Explain this correction in Modification."
     )

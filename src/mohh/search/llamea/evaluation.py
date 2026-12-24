@@ -387,7 +387,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         if (
             spec is None
             or resolve_workers(self._workers) <= 1
-            or not _is_picklable(spec)
+            or not _is_picklable(pending)
+            or (not _workers_inherit_state() and not _is_picklable(spec))
         ):
             return None
         tasks = tuple(
@@ -417,7 +418,9 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     (subject, instance_id, spec) for subject, instance_id in tasks
                 )
             executor = self._process_executor(spec)
-            outcomes = parallel_map(function, task_values, executor=executor)
+            outcomes = parallel_map(
+                function, task_values, executor=executor, threads=False
+            )
         except Exception as error:
             record_progress_events(
                 self._progress_path,
@@ -557,14 +560,16 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     def _process_executor(self, spec: _WorkerSpec) -> Executor | None:
         """Reuse one process pool for all cohorts in this search."""
         workers = resolve_workers(self._workers)
-        if workers <= 1 or not _is_picklable(spec):
+        if workers <= 1 or (not _workers_inherit_state() and not _is_picklable(spec)):
             return None
         if self._executor is not None and self._executor_spec == spec:
             return self._executor
         self.close()
-        if _workers_inherit_state():
-            _initialize_worker(spec)
-        self._executor = ProcessPoolExecutor(max_workers=workers)
+        self._executor = ProcessPoolExecutor(
+            max_workers=workers,
+            initializer=_initialize_worker,
+            initargs=(spec if _workers_inherit_state() else None,),
+        )
         self._executor_spec = spec
         return self._executor
 
@@ -574,8 +579,6 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._executor_spec = None
         if executor is not None:
             executor.shutdown(wait=True, cancel_futures=False)
-        if _workers_inherit_state():
-            _initialize_worker(None)
 
     def _worker_spec_inputs(self) -> _WorkerSpec | None:
         """Worker inputs when the runner can be rebuilt from its configuration."""

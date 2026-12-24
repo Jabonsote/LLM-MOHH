@@ -19,12 +19,13 @@ from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.loop_helpers import _with_prompt_history
 
 
-def test_truncation_keeps_task_without_optional_memory():
+def test_truncation_keeps_task_and_two_recent_entries_per_block():
     from mohh.search.llamea.feedback import add_repair_context
     from mohh.search.llamea.prompt import bounded_prompt
 
     feedback = FeedbackArtifact(
-        "disabled", None, {}, history=("old",), mechanisms=("old",)
+        "disabled", None, {},
+        history=("old", "h1", "h2"), mechanisms=("old", "m1", "m2")
     )
     retry = add_repair_context(
         feedback, "provider", "LLM_TRUNCATED", response_received=True
@@ -33,6 +34,43 @@ def test_truncation_keeps_task_without_optional_memory():
         lambda f: f"COMBINE {f.history} {f.mechanisms}", retry, 4096, ()
     )
     assert "token limit" in prompt and "COMBINE" in prompt and "old" not in prompt
+    assert all(entry in prompt for entry in ("h1", "h2", "m1", "m2"))
+
+
+def test_missing_assignments_are_not_proof_of_insensitivity():
+    from mohh.search.llamea.prompt import render_with_feedback
+    from mohh.search.llamea.prompt_templates import render_template
+
+    feedback = FeedbackArtifact(
+        "disabled", None, {},
+        history=("create; behavior=Child 1 inherited no distinct B assignments.",),
+    )
+    prompt = render_with_feedback(render_template, None, feedback)
+    assert "explain how parent B influences child 1" in prompt
+    assert "Direct copying is optional" in prompt
+    assert "No separate mutation" in prompt and "in place" in prompt
+    assert "absent from both parents" in prompt
+
+
+def test_retry_drops_oversized_memory_but_keeps_recent_observation():
+    from mohh.search.llamea.prompt import bounded_prompt, token_count
+
+    feedback = FeedbackArtifact(
+        "disabled", None, {}, history=("x" * 200, "recent"), truncated=True
+    )
+    prompt = bounded_prompt(lambda f: " ".join(f.history), feedback, 720, ())
+    assert "recent" in prompt and "xxx" not in prompt
+    assert token_count(prompt) <= 720 - 360 - 256
+
+
+def test_comparison_ranks_use_the_opponent_before_acceptance():
+    from mohh.experiments.llamea_persistence import _comparison_ranks
+
+    values = {"llamea:proposal:7": 1.0, "llamea:proposal:3": 2.0}
+    assert _comparison_ranks(values, 7) == {
+        "incumbent_rank": 2.0, "proposal_rank": 1.0, "ranking_delta": -1.0
+    }
+    assert _comparison_ranks(values, 8)["ranking_delta"] is None
 
 
 def test_repeated_truncation_requests_compact_output():

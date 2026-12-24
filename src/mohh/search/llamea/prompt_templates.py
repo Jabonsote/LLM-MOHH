@@ -35,7 +35,8 @@ _CONTRACT = (
     "IMPLEMENTATION REQUIREMENTS\n"
     "Define exactly one synchronous Python function:\n"
     "def crossover(parent_a, parent_b, random_seed):\n"
-    "Parents are permutations of range(n), n >= 2. Use both without mutation.\n"
+    "Parents are permutations of range(n), n >= 2. Use both. "
+    "Do not modify either input parent in place.\n"
     "Return a tuple of two independent permutation lists of range(n).\n"
     "When parental disagreement permits it, make both offspring meaningful "
     "recombinations. Identical offspring or parental copies are acceptable "
@@ -76,7 +77,13 @@ _DOMAIN = (
     "Numerical labels and consecutive indices carry no quality or proximity "
     "meaning. A shared assignment may be useful or harmful, so preserving it "
     "is a hypothesis to test. An assignment is a facility-location pair and "
-    "changing it affects interactions with other assignments."
+    "changing it affects interactions with other assignments.\n\n"
+    "EVOLUTIONARY CONTEXT\n"
+    "No separate mutation operator is applied. As parents become similar, "
+    "consider how to preserve useful structure while continuing exploration. "
+    "You may reorder, exchange, reverse or remap inherited elements to "
+    "introduce assignments absent from both parents when this serves a "
+    "specific purpose."
 )
 
 _FORMAT = (

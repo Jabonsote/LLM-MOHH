@@ -146,8 +146,6 @@ def add_repair_context(
             feedback,
             truncated=True,
             truncation_retries=feedback.truncation_retries + 1,
-            history=(),
-            mechanisms=(),
         )
     if not response_received or stage not in ("validation", "parsing"):
         return feedback
