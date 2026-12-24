@@ -54,11 +54,11 @@ def bounded_prompt(
     if feedback.truncated:
         retry = max(1, feedback.truncation_retries)
         compactness = (
-            "Use the shortest correct implementation you can. Return only the "
-            "required headers and complete Python code."
+            "Return the complete correct implementation. Return only the required "
+            "headers and complete Python code. Do not omit code."
             if retry == 1
-            else "Use a compact implementation with bounded loops and no prose "
-            "outside the required headers and complete Python code."
+            else "Return the complete implementation with bounded loops and no "
+            "prose outside the required headers and Python code. Do not omit code."
         )
         prefix = (
             f"The previous answer reached the token limit on retry {retry}. "
