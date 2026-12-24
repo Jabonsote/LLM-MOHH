@@ -190,7 +190,7 @@ class LlmProposalGenerator:
             raise ValueError("invalid proposal repair data")
         if not isinstance(notes, (list, tuple, Trace)) or any(
             not isinstance(item, Mapping)
-            or any(not isinstance(v, str) or len(v) > 240 for v in item.values())
+            or any(not isinstance(v, str) for v in item.values())
             for item in notes
         ):
             raise ValueError("invalid proposal notes")
@@ -281,7 +281,7 @@ class LlmProposalGenerator:
             if isinstance(observation, tuple):
                 observation, notes["behavior_sha256"] = observation
             if observation:
-                notes["behavior"] = " ".join(observation.split())[:180]
+                notes["behavior"] = " ".join(observation.split())
         if notes or self._note_trace:
             if iteration < len(self._note_trace):
                 replacement = MappingProxyType(notes)

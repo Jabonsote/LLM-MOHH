@@ -50,7 +50,7 @@ def test_ollama_adapter_passes_effective_request_and_records_usage(monkeypatch):
     sent = json.loads(captured[0][0].data)
     assert sent["prompt"] == "choose CX"
     assert sent["options"] == {"temperature": 0}
-    assert captured[0][1] == 120
+    assert captured[0][1] == 1800
     assert response.text == "CX"
     assert response.input_tokens == 12
     assert response.output_tokens == 2

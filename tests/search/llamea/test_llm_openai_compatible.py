@@ -103,6 +103,10 @@ def test_vllm_adapter_records_malformed_completion(monkeypatch):
     assert provider.attempt_records[0].output_tokens is None
 
 
+def test_vllm_allows_long_generations():
+    assert OpenAICompatibleProvider("http://localhost:8000").timeout_seconds == 1800
+
+
 def test_vllm_adapter_rejects_nonpositive_timeout():
     with pytest.raises(ValueError, match="timeout"):
         OpenAICompatibleProvider("http://localhost:8000", timeout_seconds=0)

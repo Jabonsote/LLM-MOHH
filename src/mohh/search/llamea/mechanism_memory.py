@@ -40,20 +40,16 @@ class DesignMemory:
             note = notes[index]
             if not isinstance(note, Mapping):
                 continue
-            change = " ".join(str(note.get("modification", "")).split()).casefold()[
-                :180
-            ]
-            mechanism = " ".join(str(note.get("mechanism", "")).split()).casefold()[
-                :180
-            ]
+            change = " ".join(str(note.get("modification", "")).split()).casefold()
+            mechanism = " ".join(str(note.get("mechanism", "")).split()).casefold()
             digest = str(note.get("behavior_sha256", ""))
             if change and note.get("source_id"):
                 self.lineage.append(
                     DesignObservation(
                         (note["source_id"], note.get("second_id", "")),
-                        str(note["modification"])[:140],
+                        str(note["modification"]),
                         accepted[index],
-                        str(note.get("source_mechanism", "reference"))[:100],
+                        str(note.get("source_mechanism", "reference")),
                     )
                 )
             if not accepted[index]:
@@ -65,12 +61,8 @@ class DesignMemory:
             self.rejected_mechanisms.pop(mechanism, None)
             self.rejected_outputs.pop(digest, None)
             text = "; ".join(
-                f"{key}={note[key][:limit]}"
-                for key, limit in (
-                    ("mechanism", 100),
-                    ("modification", 140),
-                    ("behavior", 120),
-                )
+                f"{key}={note[key]}"
+                for key in ("modification", "mechanism", "behavior")
                 if isinstance(note.get(key), str) and note[key]
             )
             if text:

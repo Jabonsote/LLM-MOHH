@@ -6,7 +6,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
+from mohh.infrastructure.llm_contracts import (
+    GENERATION_TIMEOUT_SECONDS,
+    LlmRequest,
+    LlmResponse,
+)
 from mohh.infrastructure.llm_recording import RecordingProvider
 from mohh.infrastructure.llm_replay import LlmProviderError
 from mohh.infrastructure.llm_usage import LlmError
@@ -18,7 +22,9 @@ _TRUNCATED = "LLM completion truncated at token limit"
 class OpenAICompatibleProvider(RecordingProvider):
     """Call `/v1/chat/completions` without coupling search to the server."""
 
-    def __init__(self, endpoint: str, timeout_seconds: int = 120) -> None:
+    def __init__(
+        self, endpoint: str, timeout_seconds: int = GENERATION_TIMEOUT_SECONDS
+    ) -> None:
         parsed = urlparse(endpoint)
         if (
             parsed.scheme not in {"http", "https"}

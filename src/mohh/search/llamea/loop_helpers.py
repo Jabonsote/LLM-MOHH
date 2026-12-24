@@ -55,15 +55,14 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                 description = mechanism(note)
                 modification = str(note.get("modification", ""))
                 behavior = str(note.get("behavior", ""))
-                if note.get("source_mechanism"):
-                    entry += f"; source={str(note['source_mechanism'])[:65]}"
-                if description:
-                    entry += f"; mechanism={description[:120]}"
-                if behavior:
-                    entry += f"; behavior={behavior[:100]}"
                 if modification:
-                    entry += f"; modification={modification[:240]}"
-        entry = entry[:512]
+                    entry += f"; modification={modification}"
+                if note.get("source_mechanism"):
+                    entry += f"; source={note['source_mechanism']}"
+                if description:
+                    entry += f"; mechanism={description}"
+                if behavior:
+                    entry += f"; behavior={behavior}"
         entries.append(entry)
     history = tuple(entries)
     last_error = None

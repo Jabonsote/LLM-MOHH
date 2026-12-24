@@ -88,12 +88,11 @@ def _validate_prompt_history(history: object, last_error: object) -> None:
     if not isinstance(history, tuple) or any(
         not isinstance(item, str)
         or not item.strip()
-        or len(item) > 512
         or "\n" in item
         or "\r" in item
         for item in history
     ):
-        raise ValueError("feedback history must contain short single-line entries")
+        raise ValueError("feedback history must contain single-line entries")
     if last_error is not None and (
         not isinstance(last_error, str)
         or not last_error.strip()

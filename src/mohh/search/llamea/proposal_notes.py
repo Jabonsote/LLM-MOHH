@@ -1,4 +1,4 @@
-"""Bounded, non-executable annotations for LLaMEA proposals."""
+"""Non-executable annotations for LLaMEA proposals."""
 
 import re
 from collections.abc import Mapping
@@ -7,7 +7,8 @@ from mohh.infrastructure.code_validation import extract_source, strip_reasoning
 
 
 def annotations(response: str) -> dict[str, str]:
-    header = strip_reasoning(response).partition("```")[0][:1500]
+    header = strip_reasoning(response).partition("```")[0]
+    header = re.split(r"(?im)^[ \t]*#?[ \t]*Code[ \t]*:|^def crossover\(", header, 1)[0]
     notes: dict[str, str] = {}
     headings = list(
         re.finditer(
@@ -19,9 +20,8 @@ def annotations(response: str) -> dict[str, str]:
         end = headings[index + 1].start() if index + 1 < len(headings) else len(header)
         raw = header[match.end() : end]
         value = " ".join(
-            re.sub(r"^\s*#\s?", "", line).strip()
-            for line in raw.splitlines()
-        ).strip()[:240]
+            re.sub(r"^\s*#\s?", "", line).strip() for line in raw.splitlines()
+        ).strip()
         if value:
             notes.setdefault(match[1].lower(), value)
     return notes

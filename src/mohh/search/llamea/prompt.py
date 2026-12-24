@@ -96,6 +96,9 @@ def bounded_prompt(
             if cost <= remaining:
                 remaining -= cost
                 selected.append(entry)
+            else:
+                # Keep a contiguous suffix so an older probe cannot become current.
+                break
     while history or designs:
         trial = replace(
             feedback,
@@ -195,7 +198,7 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
     if not history or "; behavior=" not in history[-1]:
         return ""
     entry = history[-1]
-    observation = entry.partition("; behavior=")[2]
+    observation = entry.rpartition("; behavior=")[2].partition("; modification=")[0]
     constraints = []
     for parent, child in re.findall(
         r"Changing parent ([AB]) had no effect on child ([12])", observation
@@ -214,8 +217,10 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
         )
     if "Synthetic outputs match" in observation or "Probe match with" in observation:
         constraints.append(
-            "change a construction decision that can produce different outputs "
-            "on the same inputs"
+            "Previous synthetic tests reproduced an earlier operator's outputs. "
+            "Identify which construction decision caused this similarity. "
+            "Replace that decision in your next proposal. "
+            "Changing the implementation alone is insufficient"
         )
     if not constraints:
         return ""

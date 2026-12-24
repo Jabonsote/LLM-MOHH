@@ -7,7 +7,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from mohh.infrastructure.llm_contracts import LlmRequest, LlmResponse
+from mohh.infrastructure.llm_contracts import (
+    GENERATION_TIMEOUT_SECONDS,
+    LlmRequest,
+    LlmResponse,
+)
 from mohh.infrastructure.llm_recording import RecordingProvider
 from mohh.infrastructure.llm_replay import LlmProviderError
 from mohh.infrastructure.llm_usage import LlmError
@@ -94,7 +98,7 @@ class OllamaProvider(RecordingProvider):
             method="POST",
         )
         # The endpoint is operator-configured, not request-controlled.
-        with urlopen(http_request, timeout=120) as response:  # nosec B310
+        with urlopen(http_request, timeout=GENERATION_TIMEOUT_SECONDS) as response:  # nosec B310
             result = json.loads(response.read())
         if not isinstance(result, dict) or not isinstance(result.get("response"), str):
             raise ValueError("Ollama returned an invalid response")

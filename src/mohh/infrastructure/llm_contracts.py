@@ -21,6 +21,8 @@ from mohh.infrastructure.llm_records import (
 )
 from mohh.infrastructure.llm_usage import CostUsage, LlmError, TokenUsage
 
+GENERATION_TIMEOUT_SECONDS = 30 * 60
+
 
 @dataclass(frozen=True)
 class LlmRequest:

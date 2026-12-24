@@ -24,8 +24,11 @@ def test_truncation_keeps_task_and_two_recent_entries_per_block():
     from mohh.search.llamea.prompt import bounded_prompt
 
     feedback = FeedbackArtifact(
-        "disabled", None, {},
-        history=("old", "h1", "h2"), mechanisms=("old", "m1", "m2")
+        "disabled",
+        None,
+        {},
+        history=("old", "h1", "h2"),
+        mechanisms=("old", "m1", "m2"),
     )
     retry = add_repair_context(
         feedback, "provider", "LLM_TRUNCATED", response_received=True
@@ -42,7 +45,9 @@ def test_missing_assignments_are_not_proof_of_insensitivity():
     from mohh.search.llamea.prompt_templates import render_template
 
     feedback = FeedbackArtifact(
-        "disabled", None, {},
+        "disabled",
+        None,
+        {},
         history=("create; behavior=Child 1 inherited no distinct B assignments.",),
     )
     prompt = render_with_feedback(render_template, None, feedback)
@@ -68,7 +73,9 @@ def test_comparison_ranks_use_the_opponent_before_acceptance():
 
     values = {"llamea:proposal:7": 1.0, "llamea:proposal:3": 2.0}
     assert _comparison_ranks(values, 7) == {
-        "incumbent_rank": 2.0, "proposal_rank": 1.0, "ranking_delta": -1.0
+        "incumbent_rank": 2.0,
+        "proposal_rank": 1.0,
+        "ranking_delta": -1.0,
     }
     assert _comparison_ranks(values, 8)["ranking_delta"] is None
 
@@ -123,9 +130,7 @@ def test_behavior_feedback_becomes_an_actionable_constraint():
             "disabled",
             None,
             {},
-            history=(
-                "create; behavior=Changing parent B had no effect on child 1.",
-            ),
+            history=("create; behavior=Changing parent B had no effect on child 1.",),
         ),
     )
 
@@ -182,7 +187,7 @@ def test_annotation_parser_ignores_code_and_preserves_first_header():
     }
 
 
-def test_annotation_parser_keeps_bounded_multiline_decisions():
+def test_annotation_parser_keeps_multiline_decisions():
     from mohh.search.llamea.proposal_notes import annotations
 
     notes = annotations(
@@ -196,6 +201,48 @@ def test_annotation_parser_keeps_bounded_multiline_decisions():
         "Preserve cycles and complete remaining positions in forward order."
     )
     assert notes["modification"] == "Forward completion -> reverse completion."
+
+
+def test_full_decision_survives_restore_memory_and_prompt():
+    from mohh.infrastructure.llm import MockProvider
+    from mohh.infrastructure.llm_contracts import LlmResponse
+    from mohh.search.llamea.mechanism_memory import DesignMemory, memory_note
+    from mohh.search.llamea.provider import LlmProposalGenerator
+
+    change = "forward " * 220 + "→ reverse completion."
+    response = (
+        f"# Mechanism: fill\n# Modification: {change}\n# Code:\n```python\nx\n```"
+    )
+    generator = LlmProposalGenerator(
+        MockProvider(LlmResponse(response, "mock")),
+        "mock",
+        str,
+        str,
+        configuration_id="notes",
+    )
+    generator("parent", 0)
+    generator.restore_state(generator.snapshot_state())
+    note = generator.snapshot_state()["proposal_notes"][0]
+    assert note["modification"] == change
+    note["source_id"] = "a"
+    memory = DesignMemory(8)
+    memory.advance([note], [True], 1)
+    assert change in memory.related(("a",))[0]
+    assert change in memory_note(8, memory.entries())
+    assert memory.entries()[0].startswith("modification=")
+    memory.advance(
+        [note, note, {"modification": change + " other"}], [True, False, False], 3
+    )
+    assert len(memory.entries()) == 1
+
+
+def test_probe_match_requires_a_new_construction_decision():
+    from mohh.search.llamea.prompt import _behavior_constraint
+
+    prompt = _behavior_constraint(
+        ("create; behavior=Probe match with an earlier proposal.",)
+    )
+    assert "Replace that decision in your next proposal" in prompt
 
 
 def test_delta_chain_replays_and_rejects_tampering(tmp_path):
@@ -238,7 +285,7 @@ def test_projection_handles_partial_tail_and_retry(tmp_path):
     assert json.loads(target.read_text())["totals"] == expected["totals"]
 
 
-def test_history_preserves_result_under_truncation():
+def test_history_preserves_complete_notes_and_result():
     artifact = FeedbackArtifact("disabled", None, {})
     state = SimpleNamespace(
         accepted=[False, True],
@@ -256,7 +303,7 @@ def test_history_preserves_result_under_truncation():
     entry = _with_prompt_history(
         artifact, state, SimpleNamespace(prompt_history=2)
     ).history[0]
-    assert len(entry) <= 512
+    assert entry.count("x" * 180) == 3
     assert "decision=rejected" in entry and "delta=+0.6" in entry
 
 
@@ -285,13 +332,16 @@ def test_history_preserves_the_modification_that_won():
 def test_behavior_constraint_uses_only_the_immediately_previous_observation():
     from mohh.search.llamea.prompt import _behavior_constraint
 
-    assert _behavior_constraint(
-        (
-            "proposal=llamea:proposal:1; behavior=Changing parent B had no effect "
-            "on child 1.",
-            "proposal=llamea:proposal:2; decision=rejected",
+    assert (
+        _behavior_constraint(
+            (
+                "proposal=llamea:proposal:1; behavior=Changing parent B had no effect "
+                "on child 1.",
+                "proposal=llamea:proposal:2; decision=rejected",
+            )
         )
-    ) == ""
+        == ""
+    )
 
 
 def test_probe_holds_seed_fixed_when_changing_one_parent():
