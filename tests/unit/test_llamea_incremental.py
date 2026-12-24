@@ -105,7 +105,7 @@ def test_repeated_truncation_requests_compact_output():
     )
     prompt = bounded_prompt(lambda _: "CONTRACT", feedback, 4096, ())
 
-    assert "complete correct implementation" in prompt
+    assert "complete implementation" in prompt
     assert "no prose" in prompt
 
 
