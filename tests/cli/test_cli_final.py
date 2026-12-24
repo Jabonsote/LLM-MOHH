@@ -64,6 +64,7 @@ def _configuration(operator_id: str = "cx") -> dict[str, object]:
         "budgets": [{"budget_id": "small", "evaluations": 2}],
         "sampling_configuration_id": "permutation-random-unique-v1",
         "paired_initial_population": True,
+        "workers": 1,
         "provenance": {},
     }
 
@@ -358,7 +359,7 @@ def test_final_resume_cli_completes_a_real_partial_run(tmp_path, capsys, monkeyp
         resumed_path.parent.parent.name, resumed_path.name, resumed_path
     )
 
-    assert run_count == 5
+    assert run_count == 4
     assert resumed_run.verify()
     assert (
         len(read_final_observations(resumed_path / "raw/final-observations.json")) == 4

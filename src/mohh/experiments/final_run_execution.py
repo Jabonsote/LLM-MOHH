@@ -4,18 +4,22 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from dataclasses import dataclass
 
 from mohh.core.parallel import limit_blas_threads, resolve_workers
 from mohh.evaluation.final import FinalObservation
-from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments._final_cell_evidence import (
     FinalCellKey,
     final_cell_key,
     missing_checkpoint_record,
 )
-from mohh.experiments._final_cell_run import run_cell_group  # noqa: F401
+from mohh.experiments._final_cell_run import run_cell
 from mohh.experiments._final_cell_tasks import (
     _CellGroup,
     _CellOutcome,
@@ -25,6 +29,7 @@ from mohh.experiments._final_cell_tasks import (
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
+from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
@@ -106,17 +111,18 @@ def _pending_groups(
     return pending
 
 
-def _execute(
+def _execute(  # noqa: C901
     pending: list[_CellGroup],
     config: FinalRunConfig,
     run: ExperimentRun,
     reused: int,
-    on_group,
+    on_task,
 ) -> None:
     workers = resolve_workers(config.workers)
-    pending_cells = sum(len(group.repetitions) for group in pending)
+    tasks = [(group, task) for group in pending for task in group.tasks()]
+    pending_cells = len(tasks)
     progress = FinalProgress(run.directory, pending_cells, reused, workers)
-    if not pending:
+    if not tasks:
         progress.publish("COMPLETE")
         return ()
 
@@ -127,26 +133,37 @@ def _execute(
     try:
         if use_processes:
             limit_blas_threads()
-        with pool_type(max_workers=min(workers, len(pending))) as pool:
-            futures = {
-                pool.submit(run_cell_group, group): index
-                for index, group in enumerate(pending)
-            }
-            for future in as_completed(futures):
-                index = futures[future]
+        with pool_type(max_workers=min(workers, len(tasks))) as pool:
+            task_iter = iter(tasks)
+            futures = {}
+
+            def submit_next() -> bool:
                 try:
-                    group_outcomes = future.result()
-                    on_group(pending[index], group_outcomes)
-                except BaseException as error:
-                    progress.record(
-                        count=len(pending[index].repetitions),
-                        failed=True,
-                        error=f"{type(error).__name__}: {error}",
-                    )
-                    for other in futures:
-                        other.cancel()
-                    raise
-                progress.record(count=len(pending[index].repetitions))
+                    group, task = next(task_iter)
+                except StopIteration:
+                    return False
+                futures[pool.submit(run_cell, task)] = (group, task)
+                return True
+
+            for _ in range(min(workers * 2, len(tasks))):
+                submit_next()
+            while futures:
+                completed, _ = wait(futures, return_when=FIRST_COMPLETED)
+                for future in completed:
+                    group, task = futures.pop(future)
+                    try:
+                        on_task(group, task, future.result())
+                    except BaseException as error:
+                        progress.record(
+                            count=1,
+                            failed=True,
+                            error=f"{type(error).__name__}: {error}",
+                        )
+                        for other in futures:
+                            other.cancel()
+                        raise
+                    progress.record(count=1)
+                    submit_next()
     except BaseException:
         progress.publish("FAILED")
         raise
@@ -185,20 +202,17 @@ def evaluate_final_cells(
         candidates,
         specs if specs else (None,) * len(candidates),
     )
-    def persist_group(
-        group: _CellGroup, group_outcomes: tuple[_CellOutcome, ...]
+    def persist_task(
+        _group: _CellGroup, task: _CellTask, outcome: _CellOutcome
     ) -> None:
-        for task, outcome in zip(group.tasks(), group_outcomes, strict=True):
-            _record_outcome(
-                outcome, task, run, budget_ids, missing_checkpoints
-            )
+        _record_outcome(outcome, task, run, budget_ids, missing_checkpoints)
 
     _execute(
         pending,
         config,
         run,
         len(completed_cell_keys),
-        persist_group,
+        persist_task,
     )
     persisted: dict[tuple[str, str], FinalObservation] = {}
     for path in sorted((run.directory / "events").glob("final-observations-*.json")):
@@ -206,7 +220,32 @@ def evaluate_final_cells(
             json.loads(path.read_text(encoding="utf-8"))
         ):
             persisted[(observation.run_id, observation.budget_id)] = observation
-    observations = list(persisted.values())
+    candidate_order = {
+        candidate.candidate_id: index
+        for index, (candidate, _) in enumerate(candidates)
+    }
+    evaluator_order = {
+        evaluator.definition.evaluator_moea_id: index
+        for index, evaluator in enumerate(design.evaluators)
+    }
+    instance_order = {
+        instance_id: index
+        for index, instance_id in enumerate(design.instances)
+    }
+    budget_order = {
+        budget.budget_id: index
+        for index, budget in enumerate(config.budgets)
+    }
+    observations = sorted(
+        persisted.values(),
+        key=lambda item: (
+            candidate_order[item.candidate_id],
+            evaluator_order[item.evaluator_moea_id],
+            instance_order[item.instance_id],
+            item.repetition,
+            budget_order[item.budget_id],
+        ),
+    )
     if not observations:
         observations = list(completed_observations)
     from mohh.search.llamea.evaluation_progress import write_progress_snapshot
