@@ -88,12 +88,15 @@ class OllamaProvider(RecordingProvider):
 
     def _generate(self, request: LlmRequest) -> dict[str, object]:
         parameters = dict(request.parameters)
+        thinking = parameters.pop("think", None)
         body = {
             "model": self.model,
             "prompt": request.prompt,
             "stream": False,
             "options": parameters,
         }
+        if thinking is not None:
+            body["think"] = bool(thinking)
         encoded = json.dumps(body).encode("utf-8")
         http_request = Request(
             f"{self.endpoint}/api/generate",

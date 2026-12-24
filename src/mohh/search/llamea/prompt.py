@@ -152,8 +152,10 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
             "The following changes were already rejected:\n"
             + "\n".join(f"- {item}" for item in feedback.rejected_decisions)
             + "\nChanging subset size, sampling bounds, cut count or fixed "
-            "proportions alone is not a new construction decision. Choose a "
-            "different inheritance or completion decision."
+            "proportions alone is not a new construction decision. Do not reuse "
+            "the same representation named above under a new label. Choose a "
+            "different inheritance or completion decision, and state it as "
+            "replace <old decision> with <new decision> in Modification."
         )
     if feedback.competitive_change:
         sections.append(
@@ -205,7 +207,8 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
             sections.append(
                 "The proposal tied the incumbent in this comparison. Superiority "
                 "was not established. Consider combining a useful property of "
-                "the proposal with a different construction decision."
+                "the proposal with a different construction decision. The next "
+                "Modification must name the structural decision being replaced."
             )
         elif feedback.accepted is False and delta > 0:
             sections.append(
@@ -213,7 +216,8 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
                 "The proposal was worse. Do not preserve its central inheritance "
                 "decision under a new name or with a different random mask.\n"
                 "Your next proposal must identify one concrete structural decision "
-                "that changes because of this result."
+                "that changes because of this result. State it as replace <old "
+                "decision> with <new decision> in Modification."
             )
 
     return append_blocks(*sections)

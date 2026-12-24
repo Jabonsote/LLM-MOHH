@@ -59,6 +59,23 @@ def test_ollama_adapter_passes_effective_request_and_records_usage(monkeypatch):
     assert provider.attempt_records[0].status == "completed"
 
 
+def test_ollama_adapter_sends_think_as_protocol_field(monkeypatch):
+    captured = []
+    payload = {"model": "small-local", "response": "CX"}
+
+    def fake_urlopen(request, timeout):
+        captured.append(json.loads(request.data))
+        return _Response(payload)
+
+    monkeypatch.setattr("mohh.infrastructure.llm_ollama.urlopen", fake_urlopen)
+    OllamaProvider("small-local").complete(
+        LlmRequest("choose CX", "small-local", "think-off", (("think", False),))
+    )
+
+    assert captured[0]["think"] is False
+    assert "think" not in captured[0]["options"]
+
+
 def test_ollama_adapter_rejects_remote_endpoint():
     with pytest.raises(ValueError, match="local HTTP"):
         OllamaProvider("small-local", "https://example.invalid")

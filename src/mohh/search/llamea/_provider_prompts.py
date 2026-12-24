@@ -74,6 +74,12 @@ def strategy_prompt(
     )
     if strategy == "REFINE" and feedback.accepted is False:
         instruction += " The last rejection concerns a separate proposal."
+    if feedback.accepted is False and feedback.values:
+        instruction += (
+            " The previous proposal did not improve the incumbent. Do not repeat "
+            "the same inheritance representation from the recent decisions, even "
+            "with different parameters."
+        )
     prefix = f"{instruction}\n"
     if context.targeting_family:
         prefix += (

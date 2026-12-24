@@ -918,7 +918,8 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "The proposal was worse. Do not preserve its central inheritance "
         "decision under a new name or with a different random mask.\n"
         "Your next proposal must identify one concrete structural decision "
-        "that changes because of this result."
+        "that changes because of this result. State it as replace <old "
+        "decision> with <new decision> in Modification."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,
