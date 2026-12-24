@@ -80,6 +80,12 @@ def strategy_prompt(
             "the same inheritance representation from the recent decisions, even "
             "with different parameters."
         )
+    if feedback.rejected_decisions:
+        instruction += (
+            "\nRECENTLY REJECTED DECISIONS — DO NOT REPEAT\n"
+            + "\n".join(f"- {item}" for item in feedback.rejected_decisions)
+            + "\nChoose a different inheritance or completion rule."
+        )
     prefix = f"{instruction}\n"
     if context.targeting_family:
         prefix += (

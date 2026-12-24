@@ -113,6 +113,35 @@ def test_cluster_schedule_prior_and_repair():
     ]
 
 
+def test_rejected_decisions_are_at_the_start_of_strategy_prompt():
+    from types import SimpleNamespace
+
+    from mohh.search.llamea._provider_prompts import strategy_prompt
+
+    feedback = FeedbackArtifact(
+        "ranking",
+        "snapshot",
+        {"incumbent": 1.0, "proposal": 2.0},
+        incumbent_id="incumbent",
+        proposal_id="proposal",
+        accepted=False,
+        rejected_decisions=("llamea:proposal:1: replace mask with segment",),
+    )
+    context = ProposalStrategyContext(
+        0, "create", None, None, "incumbent", "fingerprint"
+    )
+    prompt = strategy_prompt(
+        lambda _candidate: "BASE PROMPT",
+        lambda _candidate, _feedback: "BASE PROMPT",
+        SimpleNamespace(source="incumbent source"),
+        0,
+        feedback,
+        context,
+    )
+
+    assert prompt.index("RECENTLY REJECTED DECISIONS") < prompt.index("BASE PROMPT")
+
+
 def test_combine_supplies_two_sources_and_repair_uses_failed_source():
     from types import SimpleNamespace
 
