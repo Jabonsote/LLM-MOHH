@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+import mohh.experiments._configured_final_publication as final_publication
 from mohh.data.datasets import build_manifest
 from mohh.experiments.configured_final_evaluation import (
     run_configured_final_evaluation,
@@ -80,6 +81,27 @@ def test_configured_final_run_uses_process_workers_for_artifact_resolver(tmp_pat
 
     assert result.status == "completed"
     assert len(result.observations) == 8
+
+
+def test_shard_publication_does_not_build_benchmark_before_merge(tmp_path, monkeypatch):
+    config, operators = _configured_final_setup(tmp_path)
+
+    def unexpected_benchmark(*args, **kwargs):
+        raise AssertionError("benchmark must be published after shard merge")
+
+    monkeypatch.setenv("MOHH_FINAL_SKIP_BENCHMARK", "1")
+    monkeypatch.setattr(
+        final_publication, "_publish_benchmark_report", unexpected_benchmark
+    )
+
+    result = run_configured_final_evaluation(
+        config,
+        tmp_path / "shard-results",
+        operator_resolver=lambda candidate: operators[candidate.operator_id],
+    )
+
+    assert result.status == "completed"
+    assert result.observations
 
 
 def test_partial_final_run_reuses_complete_cells_and_records_each_attempt(
