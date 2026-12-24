@@ -19,6 +19,7 @@ from mohh.experiments.final_plan_reader import read_final_evaluation_plan
 from mohh.experiments.final_run_config import parse_final_run_config
 from mohh.experiments.final_run_resume import load_partial_final_run
 from mohh.experiments.store import ExperimentRun, ExperimentStore
+from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.moea.checkpoints import MoeaCheckpoint
 from mohh.moea.moead_contract import MoeadContractAdapter
 from mohh.moea.pymoo_adapter import PymooMoeaAdapter
@@ -70,8 +71,20 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
 
 def test_configured_final_run_uses_process_workers_for_artifact_resolver(tmp_path):
     config, _ = _configured_final_setup(tmp_path)
-    config = replace(config, candidates=config.candidates[2:], workers=2)
-    resolver = build_final_operator_resolver(config.candidates)
+    artifact = GEPermutationArtifact.create(("cx", "pmx"))
+    operator_root = tmp_path / "operators"
+    operator_root.mkdir()
+    (operator_root / f"{artifact.artifact_sha256}.json").write_text(
+        json.dumps(artifact.to_payload()), encoding="utf-8"
+    )
+    candidates = (
+        replace(config.candidates[0], operator_artifact_id=artifact.artifact_sha256),
+        *config.candidates[2:],
+    )
+    config = replace(config, candidates=candidates, workers=2)
+    resolver = build_final_operator_resolver(
+        config.candidates, artifact_roots=(tmp_path,)
+    )
 
     result = run_configured_final_evaluation(
         config,
@@ -80,7 +93,7 @@ def test_configured_final_run_uses_process_workers_for_artifact_resolver(tmp_pat
     )
 
     assert result.status == "completed"
-    assert len(result.observations) == 8
+    assert len(result.observations) == 12
 
 
 def test_shard_publication_does_not_build_benchmark_before_merge(tmp_path, monkeypatch):
