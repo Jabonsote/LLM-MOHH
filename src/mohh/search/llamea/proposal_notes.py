@@ -9,11 +9,21 @@ from mohh.infrastructure.code_validation import extract_source, strip_reasoning
 def annotations(response: str) -> dict[str, str]:
     header = strip_reasoning(response).partition("```")[0][:1500]
     notes: dict[str, str] = {}
-    for match in re.finditer(
-        r"(?im)^# *(Name|Mechanism|Modification|Description|Design idea): *(.+)$",
-        header,
-    ):
-        notes.setdefault(match[1].lower(), " ".join(match[2].split())[:180])
+    headings = list(
+        re.finditer(
+            r"(?im)^#\s*(Name|Mechanism|Modification|Description|Design idea)\s*:\s*",
+            header,
+        )
+    )
+    for index, match in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(header)
+        raw = header[match.end() : end]
+        value = " ".join(
+            re.sub(r"^\s*#\s?", "", line).strip()
+            for line in raw.splitlines()
+        ).strip()[:240]
+        if value:
+            notes.setdefault(match[1].lower(), value)
     return notes
 
 

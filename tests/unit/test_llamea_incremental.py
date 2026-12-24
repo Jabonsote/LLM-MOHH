@@ -182,6 +182,22 @@ def test_annotation_parser_ignores_code_and_preserves_first_header():
     }
 
 
+def test_annotation_parser_keeps_bounded_multiline_decisions():
+    from mohh.search.llamea.proposal_notes import annotations
+
+    notes = annotations(
+        "# Mechanism: Preserve cycles\n"
+        "# and complete remaining positions in forward order.\n"
+        "# Modification: Forward completion\n"
+        "# -> reverse completion.\n"
+        "```python\nreturn None"
+    )
+    assert notes["mechanism"] == (
+        "Preserve cycles and complete remaining positions in forward order."
+    )
+    assert notes["modification"] == "Forward completion -> reverse completion."
+
+
 def test_delta_chain_replays_and_rejects_tampering(tmp_path):
     series = CheckpointSeries()
     for i in range(5):
@@ -242,6 +258,40 @@ def test_history_preserves_result_under_truncation():
     ).history[0]
     assert len(entry) <= 512
     assert "decision=rejected" in entry and "delta=+0.6" in entry
+
+
+def test_history_preserves_the_modification_that_won():
+    artifact = FeedbackArtifact("disabled", None, {})
+    state = SimpleNamespace(
+        accepted=[True],
+        generation_failures=[],
+        feedback=[artifact, artifact],
+        generation_state={
+            "proposal_notes": [
+                {
+                    "mechanism": "cycles",
+                    "modification": "Forward completion -> reverse completion.",
+                }
+            ],
+            "proposal_contexts": [{"strategy": "refine"}],
+        },
+    )
+    entry = _with_prompt_history(
+        artifact, state, SimpleNamespace(prompt_history=1)
+    ).history[0]
+    assert "modification=Forward completion -> reverse completion." in entry
+
+
+def test_behavior_constraint_uses_only_the_immediately_previous_observation():
+    from mohh.search.llamea.prompt import _behavior_constraint
+
+    assert _behavior_constraint(
+        (
+            "proposal=llamea:proposal:1; behavior=Changing parent B had no effect "
+            "on child 1.",
+            "proposal=llamea:proposal:2; decision=rejected",
+        )
+    ) == ""
 
 
 def test_probe_holds_seed_fixed_when_changing_one_parent():

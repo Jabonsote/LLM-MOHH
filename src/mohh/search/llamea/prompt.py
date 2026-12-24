@@ -192,14 +192,10 @@ def render_with_feedback(
 
 def _behavior_constraint(history: tuple[str, ...]) -> str:
     """Turn the latest parent-sensitivity observation into an action."""
-    observations = [
-        entry.partition("; behavior=")[2]
-        for entry in reversed(history)
-        if "; behavior=" in entry
-    ]
-    if not observations:
+    if not history or "; behavior=" not in history[-1]:
         return ""
-    observation = observations[0]
+    entry = history[-1]
+    observation = entry.partition("; behavior=")[2]
     constraints = []
     for parent, child in re.findall(
         r"Changing parent ([AB]) had no effect on child ([12])", observation
@@ -223,8 +219,11 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
         )
     if not constraints:
         return ""
+    proposal = entry.partition("proposal=")[2].partition(";")[0]
+    source = f" ({proposal})" if proposal else ""
     return (
-        "BEHAVIORAL CONSTRAINT FROM THE PREVIOUS PROPOSAL\n"
+        "BEHAVIORAL CONSTRAINT FROM THE IMMEDIATELY PREVIOUS PROPOSAL"
+        f"{source}\n"
         f"{observation}\n"
         + "; ".join(constraints)
         + ". Explain this correction in Modification."

@@ -93,8 +93,8 @@ def advance_state(
         state.operator_families,
         min(state.best_score, score),
         (
-            state.completed_iterations
-            if score <= state.best_score
+            state.completed_iterations + 1
+            if score < state.best_score
             else state.best_iteration
         ),
     )

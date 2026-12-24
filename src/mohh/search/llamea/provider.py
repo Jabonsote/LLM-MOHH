@@ -190,7 +190,7 @@ class LlmProposalGenerator:
             raise ValueError("invalid proposal repair data")
         if not isinstance(notes, (list, tuple, Trace)) or any(
             not isinstance(item, Mapping)
-            or any(not isinstance(v, str) or len(v) > 180 for v in item.values())
+            or any(not isinstance(v, str) or len(v) > 240 for v in item.values())
             for item in notes
         ):
             raise ValueError("invalid proposal notes")

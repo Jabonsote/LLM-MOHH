@@ -102,6 +102,22 @@ def test_novelty_failure_uses_generation_retry_budget():
     assert result.incumbent is replacement
 
 
+def test_best_iteration_tracks_strict_objective_improvement_not_equal_acceptance():
+    proposals = iter((1.0, 1.0))
+    result = run_llamea(
+        2.0,
+        LLaMEAConfig(iterations=2, accept_equal=True),
+        generate=lambda *_: next(proposals),
+        evaluate_cohort=lambda cohort: tuple(float(item.candidate) for item in cohort),
+        candidate_fingerprint=repr,
+    )
+
+    assert result.incumbent_id == "llamea:proposal:2"
+    assert result.checkpoint_state is not None
+    assert result.checkpoint_state.best_score == 1.0
+    assert result.checkpoint_state.best_iteration == 1
+
+
 def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
     from mohh.infrastructure.sandbox import SandboxUnavailable
 

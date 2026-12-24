@@ -27,6 +27,14 @@ def dispatch_request(
             response_received=error.response_received,
             retryable=error.error.retryable,
         ) from error
+    except (ConnectionError, OSError, TimeoutError) as error:
+        raise InvalidProposalError(
+            "provider",
+            type(error).__name__,
+            request.request_id,
+            response_received=False,
+            retryable=True,
+        ) from error
     try:
         _validate_effective_response(request, response)
     except ValueError as error:

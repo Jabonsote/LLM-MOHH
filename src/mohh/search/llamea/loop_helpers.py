@@ -44,7 +44,7 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
             context = contexts[index]
             if isinstance(context, Mapping):
                 strategy = str(context.get("strategy", "unknown"))
-        entry = f"{strategy}; decision={outcome}"
+        entry = f"proposal={proposal_id}; {strategy}; decision={outcome}"
         values = comparison.values
         if index < end - 1 and len(values) == 2 and proposal_id in values:
             incumbent = next(v for k, v in values.items() if k != proposal_id)
@@ -58,11 +58,12 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                 if note.get("source_mechanism"):
                     entry += f"; source={str(note['source_mechanism'])[:65]}"
                 if description:
-                    entry += f"; mechanism={description[:85]}"
-                if modification:
-                    entry += f"; modification={modification[:125]}"
+                    entry += f"; mechanism={description[:120]}"
                 if behavior:
-                    entry += f"; behavior={behavior[:120]}"
+                    entry += f"; behavior={behavior[:100]}"
+                if modification:
+                    entry += f"; modification={modification[:240]}"
+        entry = entry[:512]
         entries.append(entry)
     history = tuple(entries)
     last_error = None

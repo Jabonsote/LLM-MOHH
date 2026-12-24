@@ -166,5 +166,11 @@ def _strategy_instruction(
         "number of selected positions is not a substantive innovation by itself.\n"
         "If the recent rejected operators are mask-based, do not propose another "
         "mask-based operator unless the representation or completion rule changes."
+        "\n\nAPPROACH DECISION\n"
+        "Before coding, choose one central inheritance or completion decision to "
+        "keep or replace. If recent attempts used the same representation, change "
+        "the representation or completion rule, not only the seed, mask or cut "
+        "points. State the chosen change briefly in Modification; do not output "
+        "your reasoning."
     )
     return strategy, instruction

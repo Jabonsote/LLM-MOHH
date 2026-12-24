@@ -29,6 +29,28 @@ from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
 
+def test_transport_error_is_retryable_at_the_provider_boundary():
+    from mohh.search.llamea._proposal_dispatch import dispatch_request
+
+    class OfflineProvider:
+        def complete(self, _request):
+            raise TimeoutError("local provider timeout")
+
+    with pytest.raises(InvalidProposalError) as captured:
+        dispatch_request(
+            LlmRequest("prompt", "mock", request_id="r-0"),
+            OfflineProvider(),
+            None,
+            str,
+        )
+
+    error = captured.value
+    assert error.stage == "provider"
+    assert error.cause_type == "TimeoutError"
+    assert error.response_received is False
+    assert error.retryable is True
+
+
 def test_cluster_schedule_prior_and_repair():
     import json
     from pathlib import Path
