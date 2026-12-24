@@ -233,14 +233,10 @@ class LlmProposalGenerator:
             parameters = tuple(sorted(settings.items()))
         if truncation_retries:
             settings = dict(parameters)
-            output_key = (
-                "max_tokens" if "max_tokens" in settings else "num_predict"
-            )
+            output_key = "max_tokens" if "max_tokens" in settings else "num_predict"
             output_tokens = settings.get(output_key, 1024)
             if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
-                settings[output_key] = output_tokens * 2 ** min(
-                    truncation_retries, 16
-                )
+                settings[output_key] = output_tokens * 2 ** min(truncation_retries, 16)
             parameters = tuple(sorted(settings.items()))
         if repair and self._repair:
             prompt = fit_repair(prompt, self._repair, self._context_window)
@@ -274,6 +270,7 @@ class LlmProposalGenerator:
             raise
         self._repair = ""
         notes = annotations(text)
+        notes["proposal_id"] = f"llamea:proposal:{iteration + 1}"
         if iteration < len(self._context_trace):
             self._annotate_source(notes, self._context_trace[iteration])
         if self._describe is not None:

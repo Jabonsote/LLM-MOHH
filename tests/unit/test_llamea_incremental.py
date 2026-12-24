@@ -344,6 +344,40 @@ def test_prompt_keeps_winner_and_match_outside_recent_history_on_tie():
     assert "tied the incumbent" in prompt and "proposal was worse" not in prompt
 
 
+def test_prompt_uses_proposal_ids_for_winner_and_rejected_decisions():
+    from mohh.search.llamea.loop_helpers import _with_prompt_history
+
+    artifact = FeedbackArtifact(
+        "ranking",
+        "comparison",
+        {"llamea:proposal:4": 1, "llamea:proposal:5": 2},
+        incumbent_id="llamea:proposal:4",
+        proposal_id="llamea:proposal:5",
+        accepted=False,
+    )
+    notes = [
+        {"proposal_id": "llamea:proposal:4", "modification": "winning change"},
+        {"proposal_id": "llamea:proposal:5", "modification": "rejected one"},
+        {"proposal_id": "llamea:proposal:6", "modification": "rejected two"},
+        {"proposal_id": "llamea:proposal:7", "modification": "rejected three"},
+        {"proposal_id": "llamea:proposal:8", "modification": "rejected four"},
+    ]
+    state = SimpleNamespace(
+        incumbent_id="llamea:proposal:4",
+        accepted=[True, False, False, False, False],
+        generation_failures=[],
+        feedback=[],
+        generation_state={"proposal_notes": notes, "proposal_contexts": []},
+    )
+    result = _with_prompt_history(artifact, state, SimpleNamespace(prompt_history=1))
+    assert "proposal_id=llamea:proposal:4" in result.incumbent_change
+    assert result.rejected_decisions == (
+        "llamea:proposal:6: rejected two",
+        "llamea:proposal:7: rejected three",
+        "llamea:proposal:8: rejected four",
+    )
+
+
 def test_history_preserves_the_modification_that_won():
     artifact = FeedbackArtifact("disabled", None, {})
     state = SimpleNamespace(

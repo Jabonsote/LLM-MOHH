@@ -51,7 +51,9 @@ _CONTRACT = (
     "membership masks or monotonic cursors when appropriate. Avoid repeated "
     "list.index(), list.remove(), linear membership searches inside loops, "
     "repeated sorting of unchanged data and unbounded rejection sampling. "
-    "Every iterative construction must make progress."
+    "Every iterative construction must make progress. "
+    "Changing subset size, sampling bounds, cut count or fixed proportions "
+    "alone is not a new construction decision."
 )
 
 _STOCHASTIC_DESIGN = (
@@ -73,7 +75,15 @@ _COMPOSITION = (
     "crossover. Intermediate permutations may be transformed, mapped, "
     "partially preserved or recombined. You may use an intermediate permutation "
     "as input to another inheritance decision. Each construction stage should have "
-    "a distinct purpose. Prefer a bounded number of linear-time passes."
+    "a distinct purpose. Prefer a bounded number of linear-time passes.\n"
+    "Before implementing, check two different parent permutations mentally. "
+    "The construction must be able to produce offspring that differ structurally "
+    "from both parents. Reconstructing or exchanging the parents through "
+    "intermediate operations is not meaningful recombination. Check that the "
+    "claimed modification changes the resulting offspring. Do not include this "
+    "analysis in the response.\n"
+    "When completing an offspring, use a cursor or availability structure instead "
+    "of restarting a scan from index zero after each assignment."
 )
 
 _DOMAIN = (

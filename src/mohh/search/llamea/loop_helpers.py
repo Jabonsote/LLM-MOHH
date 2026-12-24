@@ -31,8 +31,13 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
     contexts = generation.get("proposal_contexts", ())
     end = len(state.accepted)
     if isinstance(notes, (tuple, list, Trace)) and artifact.policy == "ranking":
+        rejected_decisions = _recent_rejected_decisions(notes, state.accepted)
+        competitive_change = _competitive_change(artifact, notes)
         artifact = _replace(
-            artifact, incumbent_change=_winning_change(state.incumbent_id, notes)
+            artifact,
+            incumbent_change=_winning_change(state.incumbent_id, notes),
+            rejected_decisions=rejected_decisions,
+            competitive_change=competitive_change,
         )
     start = max(0, end - config.prompt_history)
     for index in range(start, end):
@@ -106,16 +111,62 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
 
 
 def _winning_change(incumbent_id: str, notes) -> str:
-    number = incumbent_id.removeprefix("llamea:proposal:")
-    if not number.isdecimal() or not 1 <= int(number) <= len(notes):
-        return ""
-    note = notes[int(number) - 1]
+    note = next(
+        (
+            item
+            for item in notes
+            if isinstance(item, Mapping) and item.get("proposal_id") == incumbent_id
+        ),
+        None,
+    )
+    if note is None:
+        number = incumbent_id.removeprefix("llamea:proposal:")
+        if not number.isdecimal() or not 1 <= int(number) <= len(notes):
+            return ""
+        note = notes[int(number) - 1]
     change = note.get("modification") if isinstance(note, Mapping) else None
     if not change:
         return ""
     return (
-        f"CURRENT INCUMBENT — accepted at iteration {number}\nModification: {change}\n"
+        f"CURRENT INCUMBENT — proposal_id={incumbent_id}\nModification: {change}\n"
         "The operator won locally. This change's contribution is unverified."
+    )
+
+
+def _recent_rejected_decisions(notes, accepted) -> tuple[str, ...]:
+    decisions = []
+    for index, was_accepted in enumerate(accepted):
+        if was_accepted or index >= len(notes) or not isinstance(notes[index], Mapping):
+            continue
+        note = notes[index]
+        change = str(note.get("modification", "")).strip()
+        if change:
+            proposal_id = str(note.get("proposal_id", f"llamea:proposal:{index + 1}"))
+            decisions.append(f"{proposal_id}: {change}")
+    return tuple(decisions[-3:])
+
+
+def _competitive_change(artifact: FeedbackArtifact, notes) -> str:
+    if artifact.accepted is not False or len(artifact.values) != 2:
+        return ""
+    if not artifact.incumbent_id or not artifact.proposal_id:
+        return ""
+    delta = (
+        artifact.values[artifact.proposal_id] - artifact.values[artifact.incumbent_id]
+    )
+    if delta != 0:
+        return ""
+    note = next(
+        (
+            item
+            for item in notes
+            if isinstance(item, Mapping)
+            and item.get("proposal_id") == artifact.proposal_id
+        ),
+        None,
+    )
+    return (
+        str(note.get("modification", "")).strip() if isinstance(note, Mapping) else ""
     )
 
 

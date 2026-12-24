@@ -54,17 +54,7 @@ def persist_result(
                 "score_scope": "local_cohort",
                 "incumbent_sha256": result.incumbent.artifact_sha256,
                 "proposals": [item.artifact_sha256 for item in result.proposals],
-                "feedback": [
-                    {
-                        "policy": item.policy,
-                        "context_id": item.context_id,
-                        "values": dict(item.values),
-                        "reason": item.reason,
-                        "repair_stage": item.repair_stage,
-                        "repair_cause_type": item.repair_cause_type,
-                    }
-                    for item in result.feedback
-                ],
+                "feedback": [_feedback_payload(item) for item in result.feedback],
                 "historical_selection": selection,
                 "selected_operator_sha256": (
                     selection.get("best_artifact_sha256") if selection else None
@@ -72,6 +62,24 @@ def persist_result(
             }
         ),
     )
+
+
+def _feedback_payload(item: object) -> dict[str, object]:
+    payload = {
+        "policy": item.policy,
+        "context_id": item.context_id,
+        "values": dict(item.values),
+        "reason": item.reason,
+        "repair_stage": item.repair_stage,
+        "repair_cause_type": item.repair_cause_type,
+    }
+    extra = {
+        "incumbent_change": item.incumbent_change,
+        "rejected_decisions": list(item.rejected_decisions),
+        "competitive_change": item.competitive_change,
+    }
+    payload.update({key: value for key, value in extra.items() if value})
+    return payload
 
 
 def _persist_tournament_operators(

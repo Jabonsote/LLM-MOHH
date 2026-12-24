@@ -237,9 +237,9 @@ def _repeated_source(
         return False
     source_hash = sha256(source.encode("utf-8")).hexdigest()
     incumbent = getattr(state, "incumbent", None)
-    previous_candidates = (
-        (incumbent,) if incumbent is not None else ()
-    ) + tuple(state.proposals)
+    previous_candidates = ((incumbent,) if incumbent is not None else ()) + tuple(
+        state.proposals
+    )
     for item in previous_candidates:
         previous = getattr(item, "source", None)
         if not isinstance(previous, str):

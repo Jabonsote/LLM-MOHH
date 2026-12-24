@@ -125,7 +125,9 @@ def fit_generation_parameters(
     if available < _MIN_COMPLETION:
         raise ValueError("prompt exceeds the configured LLM context window")
     output_key = (
-        "max_tokens" if "max_tokens" in settings else "num_predict"
+        "max_tokens"
+        if "max_tokens" in settings
+        else "num_predict"
         if "num_predict" in settings
         else None
     )
@@ -135,7 +137,7 @@ def fit_generation_parameters(
     return tuple(sorted(settings.items()))
 
 
-def render_with_feedback(
+def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
     render: Callable[[object | None], str],
     candidate: object | None,
     feedback: FeedbackArtifact,
@@ -144,6 +146,22 @@ def render_with_feedback(
     sections = [prompt]
     if feedback.incumbent_change:
         sections.append(feedback.incumbent_change)
+    if feedback.rejected_decisions:
+        sections.append(
+            "RECENT STRUCTURAL DECISIONS\n"
+            "The following changes were already rejected:\n"
+            + "\n".join(f"- {item}" for item in feedback.rejected_decisions)
+            + "\nChanging subset size, sampling bounds, cut count or fixed "
+            "proportions alone is not a new construction decision. Choose a "
+            "different inheritance or completion decision."
+        )
+    if feedback.competitive_change:
+        sections.append(
+            "PREVIOUS COMPETITIVE MODIFICATION\n"
+            f"Modification: {feedback.competitive_change}\n"
+            "This proposal tied the incumbent. Reuse its useful property only "
+            "as part of a different construction decision."
+        )
     if feedback.history:
         lines = "\n".join(f"- {entry}" for entry in feedback.history)
         sections.append(f"Recent attempts (most recent last):\n{lines}")
@@ -251,7 +269,8 @@ def append_repair_context(prompt: str, feedback: FeedbackArtifact) -> str:
         prompt,
         f"The previous proposal failed {feedback.repair_stage} "
         f"({cause}). Repair it using the same output format. "
-        "Use the diagnostic only to repair the code; do not include it in the output.",
+        "Use the diagnostic only to repair the code; do not include it in the output. "
+        "Return only the four required headers and the complete Python implementation.",
     )
 
 

@@ -53,10 +53,12 @@ def write_human_progress(
             f"phase        : {get('phase').upper()}",
             f"generation   : {get('generation')} / {get('target')}",
             f"operator     : {get('operator_id')}",
+            f"proposal id  : {get('proposal_id')}",
             f"family       : {get('operator_family')}",
             f"accepted     : {get('accepted')}",
             f"incumbent    : {get('incumbent')}  score {get('incumbent_score')}  "
             f"rank {get('incumbent_rank')}",
+            f"comparison   : {get('comparison_incumbent_id')}",
             f"proposal     : score {get('proposal_score')}  "
             f"rank {get('proposal_rank')}",
             f"delta        : {get('ranking_delta')} ({get('ranking_direction')})",

@@ -21,14 +21,26 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
     if not isinstance(values, Mapping):
         raise ValueError("LLaMEA checkpoint feedback values are invalid")
     legacy_keys = {"policy", "context_id", "values", "reason"}
-    repair_keys = legacy_keys | {"repair_stage", "repair_cause_type"}
-    if set(payload) not in (legacy_keys, repair_keys) or any(
+    optional_keys = {
+        "repair_stage",
+        "repair_cause_type",
+        "incumbent_change",
+        "rejected_decisions",
+        "competitive_change",
+    }
+    allowed_keys = legacy_keys | optional_keys
+    if not set(payload).issubset(allowed_keys) or any(
         not isinstance(key, str) for key in values
     ):
         raise ValueError("LLaMEA checkpoint feedback structure is invalid")
     policy = payload.get("policy")
     if policy not in ("disabled", "ranking"):
         raise ValueError("LLaMEA checkpoint feedback policy is invalid")
+    rejected = payload.get("rejected_decisions", ())
+    if not isinstance(rejected, list) or any(
+        not isinstance(item, str) for item in rejected
+    ):
+        raise ValueError("LLaMEA checkpoint rejected decisions are invalid")
     return FeedbackArtifact(
         cast(Literal["disabled", "ranking"], policy),
         payload.get("context_id"),
@@ -36,6 +48,9 @@ def _read_feedback(payload: object) -> FeedbackArtifact:
         payload.get("reason"),
         payload.get("repair_stage"),
         payload.get("repair_cause_type"),
+        incumbent_change=str(payload.get("incumbent_change", "")),
+        rejected_decisions=tuple(rejected),
+        competitive_change=str(payload.get("competitive_change", "")),
     )
 
 

@@ -49,6 +49,9 @@ def encode_state_payload(
                 "reason": item.reason,
                 "repair_stage": item.repair_stage,
                 "repair_cause_type": item.repair_cause_type,
+                "incumbent_change": item.incumbent_change,
+                "rejected_decisions": list(item.rejected_decisions),
+                "competitive_change": item.competitive_change,
             }
             for item in state.feedback[offsets.get("feedback", 0) :]
         ],

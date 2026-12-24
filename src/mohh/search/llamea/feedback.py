@@ -27,6 +27,8 @@ class FeedbackArtifact:
     truncated: bool = False
     truncation_retries: int = 0
     incumbent_change: str = ""
+    rejected_decisions: tuple[str, ...] = ()
+    competitive_change: str = ""
 
     def __post_init__(self) -> None:  # noqa: C901 - validates one immutable artifact
         if self.policy not in ("disabled", "ranking"):
@@ -59,6 +61,11 @@ class FeedbackArtifact:
             raise ValueError("feedback accepted must be a boolean when present")
         if type(self.truncation_retries) is not int or self.truncation_retries < 0:
             raise ValueError("feedback truncation retries must be non-negative")
+        _validate_prompt_history(self.rejected_decisions, None)
+        if self.competitive_change and (
+            "\n" in self.competitive_change or "\r" in self.competitive_change
+        ):
+            raise ValueError("feedback competitive change must be single-line")
         if any(not isinstance(key, str) or not key.strip() for key in self.values):
             raise ValueError("feedback candidate identities must be nonempty")
         if any(
@@ -87,10 +94,7 @@ def _validate_repair_context(stage: str | None, cause_type: str | None) -> None:
 
 def _validate_prompt_history(history: object, last_error: object) -> None:
     if not isinstance(history, tuple) or any(
-        not isinstance(item, str)
-        or not item.strip()
-        or "\n" in item
-        or "\r" in item
+        not isinstance(item, str) or not item.strip() or "\n" in item or "\r" in item
         for item in history
     ):
         raise ValueError("feedback history must contain single-line entries")
