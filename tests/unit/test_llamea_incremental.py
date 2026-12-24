@@ -73,6 +73,23 @@ def test_comparison_ranks_use_the_opponent_before_acceptance():
     assert _comparison_ranks(values, 8)["ranking_delta"] is None
 
 
+def test_rejected_ranking_adds_an_actionable_structural_constraint():
+    from mohh.search.llamea.prompt import render_with_feedback
+    from mohh.search.llamea.prompt_templates import render_template
+
+    feedback = FeedbackArtifact(
+        "ranking",
+        "snapshot",
+        {"incumbent": 1.0, "proposal": 2.0},
+        incumbent_id="incumbent",
+        proposal_id="proposal",
+        accepted=False,
+    )
+    prompt = render_with_feedback(render_template, None, feedback)
+    assert "The proposal was worse" in prompt
+    assert "one concrete structural decision" in prompt
+
+
 def test_repeated_truncation_requests_compact_output():
     from mohh.search.llamea.prompt import bounded_prompt
 

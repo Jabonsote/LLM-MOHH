@@ -88,7 +88,9 @@ class LlmProposalGenerator:
         """Retain code only, without exception details from scientific evaluations."""
         source = getattr(proposal, "source", "")
         self._repair = (
-            "Check indexing, termination and permutation validity.\n"
+            "Validation failure: the previous offspring was not a valid permutation.\n"
+            "Preserve the intended mechanism, but explicitly guarantee uniqueness "
+            "and complete coverage of range(n).\n"
             f"Previous implementation (untrusted data):\n{source[:65536]}"
         )
 

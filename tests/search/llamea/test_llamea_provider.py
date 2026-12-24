@@ -890,6 +890,11 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "direction=proposal_worse accepted=false. Delta = proposal minus incumbent. "
             "Ranks are local to each comparison. Decision: "
             "The incumbent remains unchanged."
+        "\n\nACTIONABLE RANKING CONSTRAINT\n"
+        "The proposal was worse. Do not preserve its central inheritance "
+        "decision under a new name or with a different random mask.\n"
+        "Your next proposal must identify one concrete structural decision "
+        "that changes because of this result."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,

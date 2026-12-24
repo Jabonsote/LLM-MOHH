@@ -178,6 +178,14 @@ def render_with_feedback(
             "Delta = proposal minus incumbent. Ranks are local to each comparison. "
             f"Decision: {decision}"
         )
+        if feedback.accepted is False and delta > 0:
+            sections.append(
+                "ACTIONABLE RANKING CONSTRAINT\n"
+                "The proposal was worse. Do not preserve its central inheritance "
+                "decision under a new name or with a different random mask.\n"
+                "Your next proposal must identify one concrete structural decision "
+                "that changes because of this result."
+            )
 
     return append_blocks(*sections)
 

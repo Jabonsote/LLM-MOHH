@@ -160,4 +160,11 @@ def _strategy_instruction(
                 "improvement. Do not make a cosmetic rewrite. State the change "
                 "briefly in Modification."
             )
+    instruction += (
+        "\n\nSTRUCTURAL NOVELTY CONSTRAINT\n"
+        "A second mask, a different seed, different cut points, or a different "
+        "number of selected positions is not a substantive innovation by itself.\n"
+        "If the recent rejected operators are mask-based, do not propose another "
+        "mask-based operator unless the representation or completion rule changes."
+    )
     return strategy, instruction
