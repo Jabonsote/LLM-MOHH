@@ -39,11 +39,40 @@ CELL_FIELDS = (
 
 
 def _run_directories(root: Path) -> list[Path]:
-    """Every shard run directory (a directory holding the raw observations)."""
-    found = sorted({path.parent.parent for path in root.rglob(OBSERVATIONS.name)})
-    if not found:
+    """Select the best persisted run for each shard, ignoring stale retries."""
+    candidates = sorted({path.parent.parent for path in root.rglob(OBSERVATIONS.name)})
+    if not candidates:
         raise SystemExit(f"no {OBSERVATIONS} under {root}")
-    return found
+    by_shard: dict[Path, list[Path]] = {}
+    for run in candidates:
+        by_shard.setdefault(run.parents[2], []).append(run)
+    selected: list[Path] = []
+    for shard, runs in sorted(by_shard.items()):
+        ranked = sorted(
+            runs,
+            key=lambda run: (
+                _observation_count(run),
+                _is_completed(run),
+                run.stat().st_mtime_ns,
+            ),
+            reverse=True,
+        )
+        selected.append(ranked[0])
+        for stale in ranked[1:]:
+            print(f"ignored stale shard run: {stale}")
+    return selected
+
+
+def _observation_count(run: Path) -> int:
+    payload = json.loads((run / OBSERVATIONS).read_text(encoding="utf-8"))
+    return len(payload.get("observations", ()))
+
+
+def _is_completed(run: Path) -> bool:
+    statuses = sorted(run.glob("status-*.json"))
+    if not statuses:
+        return False
+    return json.loads(statuses[-1].read_text(encoding="utf-8")).get("status") == "completed"
 
 
 def _cell(observation: dict[str, Any]) -> tuple[Any, ...]:
