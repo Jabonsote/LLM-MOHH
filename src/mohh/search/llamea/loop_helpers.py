@@ -30,6 +30,10 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
     notes = generation.get("proposal_notes", ())
     contexts = generation.get("proposal_contexts", ())
     end = len(state.accepted)
+    if isinstance(notes, (tuple, list, Trace)) and artifact.policy == "ranking":
+        artifact = _replace(
+            artifact, incumbent_change=_winning_change(state.incumbent_id, notes)
+        )
     start = max(0, end - config.prompt_history)
     for index in range(start, end):
         accepted = state.accepted[index]
@@ -55,6 +59,30 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                 description = mechanism(note)
                 modification = str(note.get("modification", ""))
                 behavior = str(note.get("behavior", ""))
+                if (
+                    index == end - 1
+                    and note.get("behavior_sha256")
+                    and (
+                        "Probe match" in behavior
+                        or "proposed earlier" in behavior
+                        or "Synthetic outputs match" in behavior
+                    )
+                ):
+                    for previous in range(index):
+                        old = notes[previous]
+                        if (
+                            isinstance(old, Mapping)
+                            and old.get("behavior_sha256") == note["behavior_sha256"]
+                        ):
+                            verdict = (
+                                "accepted" if state.accepted[previous] else "rejected"
+                            )
+                            change = old.get("modification") or mechanism(old)
+                            behavior += (
+                                f" Probe match with iteration {previous + 1} "
+                                f"({verdict}). Earlier change: {change}"
+                            )
+                            break
                 if modification:
                     entry += f"; modification={modification}"
                 if note.get("source_mechanism"):
@@ -75,6 +103,20 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
             f"iter {failure.iteration + 1}: {failure.stage} {failure.cause_type}"
         )
     return _replace(artifact, history=history, last_error=last_error)
+
+
+def _winning_change(incumbent_id: str, notes) -> str:
+    number = incumbent_id.removeprefix("llamea:proposal:")
+    if not number.isdecimal() or not 1 <= int(number) <= len(notes):
+        return ""
+    note = notes[int(number) - 1]
+    change = note.get("modification") if isinstance(note, Mapping) else None
+    if not change:
+        return ""
+    return (
+        f"CURRENT INCUMBENT — accepted at iteration {number}\nModification: {change}\n"
+        "The operator won locally. This change's contribution is unverified."
+    )
 
 
 def _restore_repair_context(

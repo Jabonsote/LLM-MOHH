@@ -307,6 +307,43 @@ def test_history_preserves_complete_notes_and_result():
     assert "decision=rejected" in entry and "delta=+0.6" in entry
 
 
+def test_prompt_keeps_winner_and_match_outside_recent_history_on_tie():
+    from mohh.search.llamea.prompt import render_with_feedback
+
+    artifact = FeedbackArtifact(
+        "ranking",
+        "comparison",
+        {"a": 1.5, "b": 1.5},
+        incumbent_id="a",
+        proposal_id="b",
+        accepted=False,
+    )
+    state = SimpleNamespace(
+        incumbent_id="llamea:proposal:1",
+        accepted=[True, False, False],
+        generation_failures=[],
+        feedback=[],
+        generation_state={
+            "proposal_notes": [
+                {"modification": "Shuffle residuals"},
+                {"behavior_sha256": "same", "modification": "Select positions"},
+                {
+                    "behavior_sha256": "same",
+                    "behavior": "Probe match with an earlier proposal.",
+                },
+            ]
+        },
+    )
+    prompt = render_with_feedback(
+        lambda _: "task",
+        None,
+        _with_prompt_history(artifact, state, SimpleNamespace(prompt_history=1)),
+    )
+    assert "Shuffle residuals" in prompt
+    assert "iteration 2 (rejected). Earlier change: Select positions" in prompt
+    assert "tied the incumbent" in prompt and "proposal was worse" not in prompt
+
+
 def test_history_preserves_the_modification_that_won():
     artifact = FeedbackArtifact("disabled", None, {})
     state = SimpleNamespace(

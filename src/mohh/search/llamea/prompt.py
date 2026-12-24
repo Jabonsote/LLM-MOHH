@@ -142,6 +142,8 @@ def render_with_feedback(
 ) -> str:
     prompt = render(candidate)
     sections = [prompt]
+    if feedback.incumbent_change:
+        sections.append(feedback.incumbent_change)
     if feedback.history:
         lines = "\n".join(f"- {entry}" for entry in feedback.history)
         sections.append(f"Recent attempts (most recent last):\n{lines}")
@@ -181,7 +183,13 @@ def render_with_feedback(
             "Delta = proposal minus incumbent. Ranks are local to each comparison. "
             f"Decision: {decision}"
         )
-        if feedback.accepted is False and delta > 0:
+        if feedback.accepted is False and delta == 0:
+            sections.append(
+                "The proposal tied the incumbent in this comparison. Superiority "
+                "was not established. Consider combining a useful property of "
+                "the proposal with a different construction decision."
+            )
+        elif feedback.accepted is False and delta > 0:
             sections.append(
                 "ACTIONABLE RANKING CONSTRAINT\n"
                 "The proposal was worse. Do not preserve its central inheritance "

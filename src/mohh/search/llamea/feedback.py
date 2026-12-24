@@ -26,6 +26,7 @@ class FeedbackArtifact:
     mechanisms: tuple[str, ...] = ()
     truncated: bool = False
     truncation_retries: int = 0
+    incumbent_change: str = ""
 
     def __post_init__(self) -> None:  # noqa: C901 - validates one immutable artifact
         if self.policy not in ("disabled", "ranking"):

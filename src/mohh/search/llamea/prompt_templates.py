@@ -71,7 +71,8 @@ _COMPOSITION = (
     "COMPOSITION\n"
     "You may compose multiple lightweight transformations into a coherent "
     "crossover. Intermediate permutations may be transformed, mapped, "
-    "partially preserved or recombined. Each construction stage should have "
+    "partially preserved or recombined. You may use an intermediate permutation "
+    "as input to another inheritance decision. Each construction stage should have "
     "a distinct purpose. Prefer a bounded number of linear-time passes."
 )
 

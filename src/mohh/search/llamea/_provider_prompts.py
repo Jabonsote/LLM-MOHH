@@ -160,10 +160,20 @@ def _strategy_instruction(
                 "improvement. Do not make a cosmetic rewrite. State the change "
                 "briefly in Modification."
             )
+    question = {
+        "CREATE": "Which decision has already been explored? Choose a different "
+        "structural principle. You may depart entirely from the incumbent.",
+        "COMBINE": "How can both sources contribute to one construction?",
+        "REFINE_PRIOR": "What useful property of the reference should remain, "
+        "and which decision limits it?",
+        "REFINE": "What useful property of the incumbent should remain, "
+        "and which single decision limits recombination?",
+    }[strategy]
     instruction += (
         "\n\nAPPROACH DECISION\n"
-        "What useful property of the current operator should be preserved, and "
-        "which construction decision should change based on the available feedback? "
+        f"{question} Compare your design with recent modifications. Would the same "
+        "parents and seed yield meaningfully different offspring? "
+        "If not, reconsider the rule. "
         "Make this decision internally before implementing the crossover. "
         "Report only the resulting change in Modification."
     )
