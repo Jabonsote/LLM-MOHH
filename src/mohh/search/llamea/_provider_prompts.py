@@ -119,7 +119,7 @@ def _strategy_instruction(
         instruction = (
             "DESIGN TASK — CREATE\n"
             "Design a different inheritance or completion rule. Changing only "
-            "the random generator, mask pattern, cut points or name is insufficient. "
+            "parameters or names is insufficient. "
             "Consider increasingly similar parents. "
             "Introduce a new representation, assignment selection, completion rule "
             "or other substantive innovation. Explain how both parents contribute. "
@@ -161,16 +161,10 @@ def _strategy_instruction(
                 "briefly in Modification."
             )
     instruction += (
-        "\n\nSTRUCTURAL NOVELTY CONSTRAINT\n"
-        "A second mask, a different seed, different cut points, or a different "
-        "number of selected positions is not a substantive innovation by itself.\n"
-        "If the recent rejected operators are mask-based, do not propose another "
-        "mask-based operator unless the representation or completion rule changes."
         "\n\nAPPROACH DECISION\n"
-        "Before coding, choose one central inheritance or completion decision to "
-        "keep or replace. If recent attempts used the same representation, change "
-        "the representation or completion rule, not only the seed, mask or cut "
-        "points. State the chosen change briefly in Modification; do not output "
-        "your reasoning."
+        "What useful property of the current operator should be preserved, and "
+        "which construction decision should change based on the available feedback? "
+        "Make this decision internally before implementing the crossover. "
+        "Report only the resulting change in Modification."
     )
     return strategy, instruction

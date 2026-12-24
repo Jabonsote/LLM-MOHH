@@ -3,7 +3,8 @@
 import json
 import time
 from dataclasses import replace
-from urllib.error import HTTPError, URLError
+from http.client import IncompleteRead
+from urllib.error import HTTPError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
@@ -54,13 +55,16 @@ class OllamaProvider(RecordingProvider):
         try:
             payload = self._generate(request)
             response = self._response(request, payload, started)
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError) as error:
-            detail = getattr(error, "reason", str(error))
-            code = (
-                "LLM_TRUNCATED"
-                if isinstance(error, _TruncatedGeneration)
-                else "OLLAMA_LOCAL"
-            )
+        except (OSError, IncompleteRead, ValueError, KeyError) as error:
+            reason = getattr(error, "reason", error)
+            detail = str(reason) or type(error).__name__
+            code = "OLLAMA_LOCAL"
+            if isinstance(error, _TruncatedGeneration):
+                code = "LLM_TRUNCATED"
+            elif isinstance(reason, TimeoutError):
+                code = "OLLAMA_TIMEOUT"
+            elif isinstance(reason, (ConnectionError, IncompleteRead)):
+                code = "OLLAMA_DISCONNECTED"
             failed = self._failure(
                 request, str(detail), started, retryable=not protocol_parameters
             )

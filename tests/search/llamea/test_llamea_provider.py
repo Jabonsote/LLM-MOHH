@@ -99,6 +99,8 @@ def test_cluster_schedule_prior_and_repair():
     first, second, last = provider.request_records
     assert prior.source in first.prompt
     assert "REFERENCE OPERATOR SOURCE:" in first.prompt
+    assert "What useful property" in first.prompt
+    assert "actual change in the executed code" in second.prompt
     assert "classical reference operator" in first.prompt
     assert "ACCEPTED DESIGN MEMORY" in first.prompt
     assert "- order" in first.prompt and "- cycle" in first.prompt

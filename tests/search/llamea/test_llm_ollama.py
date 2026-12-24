@@ -128,6 +128,36 @@ def test_llm_generation_config_rejects_embedded_endpoint_credentials(endpoint):
         LlmGenerationConfig("openai-compatible", "local-model", endpoint=endpoint)
 
 
+def test_disconnect_retries_same_iteration(monkeypatch):
+    from http.client import RemoteDisconnected
+
+    from mohh.search.llamea import LLaMEAConfig, LlmProposalGenerator, run_llamea
+
+    provider = OllamaProvider("small-local")
+    delays = []
+
+    def respond(request, timeout):
+        if not provider.attempt_records:
+            raise RemoteDisconnected("connection closed")
+        return _Response({"model": provider.model, "response": "1"})
+
+    monkeypatch.setattr("mohh.infrastructure.llm_ollama.urlopen", respond)
+    monkeypatch.setattr("mohh.search.llamea._proposal_attempts.sleep", delays.append)
+    result = run_llamea(
+        2,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=LlmProposalGenerator(
+            provider, provider.model, str, int, configuration_id="retry"
+        ),
+        evaluate_cohort=lambda cohort: tuple(float(x.candidate) for x in cohort),
+        candidate_fingerprint=str,
+    )
+    assert delays == [1]
+    assert result.generation_failures[0].cause_type == "OLLAMA_DISCONNECTED"
+    assert result.accepted == (True,)
+    assert len(provider.attempt_records) == 2
+
+
 def test_ollama_adapter_records_server_failures(monkeypatch):
     def fail_urlopen(*_args, **_kwargs):
         raise TimeoutError("local server timeout")
@@ -140,6 +170,7 @@ def test_ollama_adapter_records_server_failures(monkeypatch):
 
     assert provider.attempt_records[0].status == "error"
     assert provider.attempt_records[0].error is not None
+    assert provider.attempt_records[0].error.code == "OLLAMA_TIMEOUT"
 
 
 def test_ollama_adapter_classifies_truncation_for_adaptive_retry(monkeypatch):

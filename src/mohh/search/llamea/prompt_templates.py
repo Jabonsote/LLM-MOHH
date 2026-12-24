@@ -63,7 +63,8 @@ _STOCHASTIC_DESIGN = (
     "reproducible. Randomness should support a meaningful structural "
     "mechanism. Avoid unnecessary random operations. Do not use the lowest "
     "bit of a linear-congruential value for repeated binary choices; it can "
-    "alternate deterministically."
+    "alternate deterministically. For example, use (state >> 16) & 1 "
+    "after updating a 32-bit state."
 )
 
 _COMPOSITION = (
@@ -89,12 +90,13 @@ _DOMAIN = (
 )
 
 _FORMAT = (
+    "Check that Modification describes an actual change in the executed code. "
+    "Do not claim a change already present in the source.\n"
+    "Return only the headers and compact code without comments.\n"
     "Answer in exactly this format:\n\n"
     "# Name: <short operator name>\n"
     "# Mechanism: <one sentence describing the construction>\n"
     "# Modification: <one sentence: changed decision -> replacement>\n"
-    "Keep Mechanism and Modification to one sentence each. Return no prose "
-    "outside these headers and the code. Prefer compact code without comments.\n"
     "# Code:\n"
     "```python\n"
     "<complete implementation>\n```"

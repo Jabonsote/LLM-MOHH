@@ -45,6 +45,13 @@ def persist_result(
                 "scores": list(result.scores),
                 "accepted": list(result.accepted),
                 "incumbent_id": result.incumbent_id,
+                "incumbent_iteration": max(
+                    (i for i, accepted in enumerate(result.accepted, 1) if accepted),
+                    default=0,
+                ),
+                "best_score": min(result.scores),
+                "best_iteration": result.scores.index(min(result.scores)),
+                "score_scope": "local_cohort",
                 "incumbent_sha256": result.incumbent.artifact_sha256,
                 "proposals": [item.artifact_sha256 for item in result.proposals],
                 "feedback": [

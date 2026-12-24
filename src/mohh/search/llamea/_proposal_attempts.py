@@ -1,6 +1,7 @@
 """Retry-bounded proposal generation with repair feedback."""
 
 from collections.abc import Callable
+from time import sleep
 
 from mohh.search.llamea.contracts import (
     Candidate,
@@ -94,6 +95,8 @@ def generate_proposal_with_retries(
             failures += 1
             if error.retryable is False or failures > config.generation_retries:
                 raise
+            if error.stage == "provider" and error.cause_type == "OLLAMA_DISCONNECTED":
+                sleep(min(failures, 5))
 
 
 def notify_checkpoint(

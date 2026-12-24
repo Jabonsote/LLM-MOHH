@@ -359,6 +359,11 @@ def persist_search_summary(
         "improvements": sum(1 for accepted in state.accepted if accepted),
         "best_score": state.best_score,
         "best_iteration": state.best_iteration,
+        "incumbent_iteration": max(
+            (i for i, accepted in enumerate(state.accepted, 1) if accepted),
+            default=0,
+        ),
+        "score_scope": "local_cohort",
         "incumbent_id": state.incumbent_id,
         "failures_by_reason": dict(sorted(failures.items())),
         "operator_families": list(state.operator_families),

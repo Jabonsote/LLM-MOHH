@@ -211,6 +211,8 @@ def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
     )
     payload = __import__("json").loads((run.directory / record["path"]).read_text())
     assert payload["completed_iterations"] == 1
+    assert payload["incumbent_iteration"] == 0
+    assert payload["score_scope"] == "local_cohort"
     assert payload["improvements"] == 0
     assert payload["operator_families"] == ["cycle"]
     assert payload["code_diversity"]["unique_codes"] == 2
