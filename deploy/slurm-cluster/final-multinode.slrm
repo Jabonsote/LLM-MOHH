@@ -148,6 +148,9 @@ or on the login node:
   python scripts/analysis/final_shards.py <final.json> --shards <nodes> --out-dir $SHARD_DIR"
 
     export MOHH_WORKERS="$workers"
+    # Shards are evidence producers. Benchmark tables require the union of all
+    # shards and are published once by the launcher after the merge.
+    export MOHH_FINAL_SKIP_BENCHMARK=1
     mohh_log "shard     : $shard_index (${SLURMD_NODENAME:-unknown}, $cpus core(s), $workers worker(s))"
     mohh_log "shard     : $shard"
     mohh_log "output    : $shard_output"

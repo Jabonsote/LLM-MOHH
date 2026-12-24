@@ -1,5 +1,6 @@
 """Status details and publication of configured final-evaluation results."""
 
+import os
 from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -81,14 +82,15 @@ def publish_execution_result(
     snapshot_artifacts = publish_final_evaluation_series(
         run, observations, frames, plan=design.plan, allow_missing_frames=True
     )
-    _publish_benchmark_report(
-        run,
-        observations,
-        expected_repetitions=tuple(
-            int(repetition["repetition"])
-            for repetition in design.configuration["repetitions"]
-        ),
-    )
+    if os.environ.get("MOHH_FINAL_SKIP_BENCHMARK") != "1":
+        _publish_benchmark_report(
+            run,
+            observations,
+            expected_repetitions=tuple(
+                int(repetition["repetition"])
+                for repetition in design.configuration["repetitions"]
+            ),
+        )
     run.publish_status(
         "completed",
         {"plan_id": design.plan.plan_id, "observation_count": len(observations)},
