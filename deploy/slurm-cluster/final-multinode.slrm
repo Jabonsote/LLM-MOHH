@@ -24,6 +24,7 @@
 #   SHARD_DIR     shard directory (default $OUTPUT/shards)
 #   ARTIFACT_DIRS space-separated GE/LLaMEA run dirs (or catalog labels)
 #   MERGE         1 = merge the shards after the step (default 0)
+#   RESUME        1 = reuse completed shard outputs under OUTPUT (default 0)
 #   MERGED_OUT    benchmark tree (default $OUTPUT/benchmark)
 #   MOHH_WORKERS  override the per-node worker count (default: node cores - reserve)
 #
@@ -78,6 +79,7 @@ CONFIG="${CONFIG:-}"
 SHARD_DIR="${SHARD_DIR:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
+RESUME="${RESUME:-0}"
 MERGED_OUT="${MERGED_OUT:-}"
 BUILD_FINAL="${BUILD_FINAL:-}"
 TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
@@ -119,6 +121,37 @@ shard_path() {
     # Same name final_shards.py writes (zero padded), so a prepared directory
     # and an in-job split are interchangeable.
     printf '%s/final-shard-%02d.json' "$SHARD_DIR" "$1"
+}
+
+shard_complete() {
+    local shard_output="$1"
+    [ "$RESUME" = "1" ] || return 1
+    python - "$shard_output" <<'PY'
+from pathlib import Path
+import json
+import sys
+
+root = Path(sys.argv[1])
+best = 0
+for observations in root.rglob("raw/final-observations.json"):
+    run = observations.parent.parent
+    statuses = sorted(run.glob("status-*.json"))
+    if not statuses:
+        continue
+    try:
+        if json.loads(statuses[-1].read_text()).get("status") != "completed":
+            continue
+        rows = json.loads(observations.read_text()).get("observations", ())
+        cells = {
+            (row["candidate_id"], row["instance_id"],
+             row["evaluator_moea_id"], row["repetition"])
+            for row in rows
+        }
+        best = max(best, len(cells))
+    except (KeyError, OSError, TypeError, ValueError):
+        continue
+print(best)
+PY
 }
 
 # --- Common setup (batch script and every node process) ---------------------
@@ -174,7 +207,7 @@ or on the login node:
 
 run_worker() {
     local claim_dir="$SHARD_DIR/.claims"
-    local index
+    local index shard_output
     mkdir -p "$claim_dir"
     while :; do
         index=""
@@ -185,6 +218,11 @@ run_worker() {
             fi
         done
         [ -n "$index" ] || return 0
+        shard_output="$OUTPUT/shard-$(printf '%02d' "$index")"
+        if [ "$(shard_complete "$shard_output")" -gt 0 ] 2>/dev/null; then
+            mohh_log "reusing completed shard $index: $shard_output"
+            continue
+        fi
         run_shard "$index"
     done
 }
@@ -236,9 +274,20 @@ if [ -n "$CONFIG" ]; then
     export MOHH_FINAL_PROGRESS_PATH="$OUTPUT/progress.txt"
     export MOHH_FINAL_PROGRESS_TOTAL="$GLOBAL_TOTAL"
     export MOHH_FINAL_PROGRESS_WORKERS="$WORKERS_TOTAL"
+    RESUMED_CELLS=0
     rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
     mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
     python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"
+    if [ "$RESUME" = "1" ]; then
+        for ((index = 0; index < SHARD_COUNT; index++)); do
+            shard_output="$OUTPUT/shard-$(printf '%02d' "$index")"
+            count="$(shard_complete "$shard_output")"
+            if [ "$count" -gt 0 ] 2>/dev/null; then
+                RESUMED_CELLS=$((RESUMED_CELLS + count))
+            fi
+        done
+    fi
+    export MOHH_FINAL_PROGRESS_REUSED="$RESUMED_CELLS"
 fi
 
 missing=()

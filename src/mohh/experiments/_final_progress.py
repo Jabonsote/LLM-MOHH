@@ -24,6 +24,7 @@ class FinalProgress:
         self.global_workers = int(
             os.environ.get("MOHH_FINAL_PROGRESS_WORKERS", str(workers))
         )
+        self.global_reused = int(os.environ.get("MOHH_FINAL_PROGRESS_REUSED", "0"))
         self.global_state = self.path.with_name(".progress-state.json")
         self.global_lock = self.path.with_name(".progress.lock")
         self.is_global = configured_path is not None
@@ -96,7 +97,7 @@ class FinalProgress:
                 if initialize and not self.global_state.exists():
                     state = {
                         "total": self.global_total,
-                        "done": 0,
+                        "done": self.global_reused,
                         "failed": 0,
                         "started": time(),
                         "workers": self.global_workers,
@@ -137,7 +138,11 @@ class FinalProgress:
                 remaining = max(total - terminal, 0)
                 elapsed = max(time() - float(state["started"]), 0.0)
                 percent = 100 * terminal / total if total else 100
-                eta = f"{elapsed * remaining / terminal / 60:.1f} min" if terminal else "-"
+                eta = (
+                    f"{elapsed * remaining / terminal / 60:.1f} min"
+                    if terminal
+                    else "-"
+                )
                 status = "FAILED" if phase == "FAILED" else (
                     "COMPLETE" if terminal == total else "RUNNING"
                 )
@@ -147,7 +152,8 @@ class FinalProgress:
                         f"MOHH | FINAL MOEA EVALUATION | {status}\n"
                         f"Completed   {terminal:,} / {total:,} cells ({percent:.2f}%)\n"
                         f"Remaining   {remaining:,}   Failed {failed}\n"
-                        f"Workers     {state['workers']}   Elapsed {elapsed / 60:.1f} min "
+                        f"Workers     {state['workers']}   "
+                        f"Elapsed {elapsed / 60:.1f} min "
                         f" ETA {eta}\n"
                         + (f"Last error  {last_error}\n" if last_error else "")
                     ),
