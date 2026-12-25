@@ -98,6 +98,7 @@ class FinalProgress:
                     state = {
                         "total": self.global_total,
                         "done": self.global_reused,
+                        "reused": self.global_reused,
                         "failed": 0,
                         "started": time(),
                         "workers": self.global_workers,
@@ -138,9 +139,10 @@ class FinalProgress:
                 remaining = max(total - terminal, 0)
                 elapsed = max(time() - float(state["started"]), 0.0)
                 percent = 100 * terminal / total if total else 100
+                processed = max(terminal - int(state.get("reused", 0)), 0)
                 eta = (
-                    f"{elapsed * remaining / terminal / 60:.1f} min"
-                    if terminal
+                    f"{elapsed * remaining / processed / 60:.1f} min"
+                    if processed
                     else "-"
                 )
                 status = "FAILED" if phase == "FAILED" else (
