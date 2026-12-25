@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import time
 import uuid
 from collections import defaultdict
@@ -89,6 +90,13 @@ def record_progress_events(
             "retry_number": fields.get("retry_number"),
             "candidate_ids": fields.get("candidate_ids", ()),
             "retry_stage": fields.get("retry_stage", "evaluation"),
+            "operator_id": fields.get("operator_id"),
+            "operator_artifact_id": fields.get("operator_artifact_id"),
+            "seed": fields.get("seed"),
+            "sampling_seed": fields.get("sampling_seed"),
+            "group_id": fields.get("group_id"),
+            "cpu_seconds": fields.get("cpu_seconds"),
+            "worker_host": socket.gethostname(),
         }
         lines.append(json_bytes(event, ensure_ascii=True, sort_keys=False))
     if not lines:

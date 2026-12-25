@@ -25,6 +25,9 @@ class FinalProgress:
             os.environ.get("MOHH_FINAL_PROGRESS_WORKERS", str(workers))
         )
         self.global_reused = int(os.environ.get("MOHH_FINAL_PROGRESS_REUSED", "0"))
+        self.instance_totals = self._parse_instance_totals(
+            os.environ.get("MOHH_FINAL_PROGRESS_INSTANCE_TOTALS", "")
+        )
         self.global_state = self.path.with_name(".progress-state.json")
         self.global_lock = self.path.with_name(".progress.lock")
         self.is_global = configured_path is not None
@@ -33,6 +36,8 @@ class FinalProgress:
         self.workers = min(pending, workers)
         self.done = self.failed = 0
         self.last_error: str | None = None
+        self.active = self.workers
+        self.active_task: str | None = None
         self.lock = Lock()
         self.started = self.last = monotonic()
         if self.is_global:
@@ -40,17 +45,36 @@ class FinalProgress:
         self.publish("RUNNING" if pending else "COMPLETE")
 
     def record(
-        self, *, count: int = 1, failed: bool = False, error: str | None = None
+        self,
+        *,
+        count: int = 1,
+        failed: bool = False,
+        error: str | None = None,
+        active: int | None = None,
+        instance_id: str | None = None,
     ) -> None:
         with self.lock:
+            if active is not None:
+                self.active = max(int(active), 0)
             self.failed += count if failed else 0
             self.done += 0 if failed else count
             if self.is_global:
-                self._global_update(count, failed, error=error)
+                self._global_update(
+                    count, failed, error=error, instance_id=instance_id
+                )
             elif error:
                 self.last_error = error
             if monotonic() - self.last >= 10:
                 self.publish("RUNNING")
+
+    def heartbeat(self, active: int, task: str | None = None) -> None:
+        """Publish liveness while workers are inside a long cell."""
+        with self.lock:
+            self.active = max(int(active), 0)
+            self.active_task = task
+            if self.is_global:
+                self._global_update(0, False, active=self.active, active_task=task)
+            self.publish("RUNNING")
 
     def publish(self, phase: str) -> None:
         self.last = monotonic()
@@ -73,11 +97,26 @@ class FinalProgress:
                 f"({percent:.2f}%)\n"
                 f"Remaining   {remaining:,}   Failed {self.failed} "
                 f"  Reused {self.reused}\n"
-                f"Workers     {self.workers}   Elapsed {elapsed / 60:.1f} min "
+                f"Workers     {self.workers}   Active {self.active}   "
+                f"Elapsed {elapsed / 60:.1f} min "
                 f"  ETA {eta}\n"
+                + (f"Active task {self.active_task}\n" if self.active_task else "")
                 + (f"Last error  {self.last_error}\n" if self.last_error else "")
             )
             replace_text(self.path, text)
+
+    @staticmethod
+    def _parse_instance_totals(raw: str) -> dict[str, int]:
+        totals: dict[str, int] = {}
+        for item in raw.split(";"):
+            if "=" not in item:
+                continue
+            name, value = item.rsplit("=", 1)
+            try:
+                totals[name] = int(value)
+            except ValueError:
+                continue
+        return totals
 
     def _global_update(
         self,
@@ -86,6 +125,9 @@ class FinalProgress:
         *,
         initialize: bool = False,
         error: str | None = None,
+        active: int | None = None,
+        active_task: str | None = None,
+        instance_id: str | None = None,
     ) -> None:
         """Update one shared progress state under a filesystem lock."""
         if fcntl is None:
@@ -102,6 +144,12 @@ class FinalProgress:
                         "failed": 0,
                         "started": time(),
                         "workers": self.global_workers,
+                        "active": self.global_workers,
+                        "active_task": None,
+                        "instances": {
+                            name: {"total": total, "completed": 0, "failed": 0}
+                            for name, total in self.instance_totals.items()
+                        },
                         "last_error": None,
                     }
                 elif self.global_state.exists():
@@ -113,13 +161,29 @@ class FinalProgress:
                         "failed": 0,
                         "started": time(),
                         "workers": self.global_workers,
+                        "active": self.global_workers,
+                        "active_task": None,
+                        "instances": {
+                            name: {"total": total, "completed": 0, "failed": 0}
+                            for name, total in self.instance_totals.items()
+                        },
                         "last_error": None,
                     }
                 if not initialize:
                     state["done"] += 0 if failed else count
                     state["failed"] += count if failed else 0
+                    if instance_id:
+                        instances = state.setdefault("instances", {})
+                        item = instances.setdefault(
+                            instance_id,
+                            {"total": 0, "completed": 0, "failed": 0},
+                        )
+                        item["failed" if failed else "completed"] += count
                 if error:
                     state["last_error"] = error
+                if active is not None:
+                    state["active"] = max(int(active), 0)
+                    state["active_task"] = active_task
                 replace_text(self.global_state, json.dumps(state, sort_keys=True))
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
@@ -135,6 +199,9 @@ class FinalProgress:
                 done = int(state["done"])
                 failed = int(state["failed"])
                 last_error = state.get("last_error")
+                active = int(state.get("active", state["workers"]))
+                active_task = state.get("active_task")
+                instances = state.get("instances", {})
                 terminal = min(done + failed, total)
                 remaining = max(total - terminal, 0)
                 elapsed = max(time() - float(state["started"]), 0.0)
@@ -154,10 +221,25 @@ class FinalProgress:
                         f"MOHH | FINAL MOEA EVALUATION | {status}\n"
                         f"Completed   {terminal:,} / {total:,} cells ({percent:.2f}%)\n"
                         f"Remaining   {remaining:,}   Failed {failed}\n"
-                        f"Workers     {state['workers']}   "
+                        f"Workers     {state['workers']}   Active {active}   "
                         f"Elapsed {elapsed / 60:.1f} min "
                         f" ETA {eta}\n"
+                        + (f"Active task {active_task}\n" if active_task else "")
                         + (f"Last error  {last_error}\n" if last_error else "")
+                    ),
+                )
+                replace_text(
+                    self.path.with_name("progress-by-instance.json"),
+                    json.dumps(
+                        {
+                            "schema": "mohh-final-progress-by-instance-1",
+                            "total": total,
+                            "completed": done,
+                            "failed": failed,
+                            "instances": instances,
+                        },
+                        indent=2,
+                        sort_keys=True,
                     ),
                 )
             finally:

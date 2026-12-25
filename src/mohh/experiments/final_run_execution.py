@@ -41,6 +41,14 @@ from mohh.operators.permutation import PairOperator
 __all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]
 
 
+def _task_label(task: _CellTask) -> str:
+    return (
+        f"{task.candidate.candidate_id}/{task.instance_id}/"
+        f"{task.evaluator.definition.evaluator_moea_id}/"
+        f"rep-{task.repetition.repetition}"
+    )
+
+
 @dataclass(frozen=True)
 class FinalCellBatch:
     """Available observations and explicit missing-budget evidence."""
@@ -148,7 +156,13 @@ def _execute(  # noqa: C901
             for _ in range(min(workers * 2, len(tasks))):
                 submit_next()
             while futures:
-                completed, _ = wait(futures, return_when=FIRST_COMPLETED)
+                completed, _ = wait(
+                    futures, timeout=10.0, return_when=FIRST_COMPLETED
+                )
+                if not completed:
+                    active = next(iter(futures.values()))[1]
+                    progress.heartbeat(len(futures), _task_label(active))
+                    continue
                 for future in completed:
                     group, task = futures.pop(future)
                     try:
@@ -158,11 +172,16 @@ def _execute(  # noqa: C901
                             count=1,
                             failed=True,
                             error=f"{type(error).__name__}: {error}",
+                            instance_id=task.instance_id,
                         )
                         for other in futures:
                             other.cancel()
                         raise
-                    progress.record(count=1)
+                    progress.record(
+                        count=1,
+                        active=len(futures),
+                        instance_id=task.instance_id,
+                    )
                     submit_next()
     except BaseException:
         progress.publish("FAILED")

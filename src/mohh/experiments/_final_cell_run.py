@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import resource
 from functools import lru_cache
 from time import perf_counter_ns
 
@@ -42,6 +43,11 @@ def _default_registry():
     return default_moea_registry()
 
 
+def _cpu_seconds() -> float:
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    return usage.ru_utime + usage.ru_stime
+
+
 def run_cell(task: _CellTask, *, emit_progress: bool = True) -> _CellOutcome:
     """Execute one independent cell; every input determines its result."""
     started_progress = __import__("time").perf_counter()
@@ -56,6 +62,14 @@ def run_cell(task: _CellTask, *, emit_progress: bool = True) -> _CellOutcome:
         status="started",
     )
     started = perf_counter_ns()
+    started_cpu = _cpu_seconds()
+    progress_fields = {
+        "operator_id": task.candidate.operator_id,
+        "operator_artifact_id": task.candidate.operator_artifact_id,
+        "seed": task.repetition.seed,
+        "sampling_seed": task.sampling_seed,
+        "group_id": task.group_id,
+    }
     try:
         adapter = _adapter(task)
         result = adapter.run(task.problem, task.repetition.seed)
@@ -71,6 +85,8 @@ def run_cell(task: _CellTask, *, emit_progress: bool = True) -> _CellOutcome:
             status="failed",
             elapsed_seconds=__import__("time").perf_counter() - started_progress,
             error=type(error).__name__,
+            cpu_seconds=_cpu_seconds() - started_cpu,
+            **progress_fields,
         )
         raise
     elapsed = perf_counter_ns() - started
@@ -100,6 +116,8 @@ def run_cell(task: _CellTask, *, emit_progress: bool = True) -> _CellOutcome:
         status="completed",
         objective_evaluations=result.evaluations,
         elapsed_seconds=__import__("time").perf_counter() - started_progress,
+        cpu_seconds=_cpu_seconds() - started_cpu,
+        **progress_fields,
     )
     return _CellOutcome(result, template, elapsed)
 

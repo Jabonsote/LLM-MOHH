@@ -583,3 +583,29 @@ def test_global_final_progress_includes_reused_cells(tmp_path, monkeypatch):
     text = progress.path.read_text()
     assert "60.00%" in text
     assert "Remaining   4" in text
+
+
+def test_global_final_progress_publishes_heartbeat_and_active_task(tmp_path, monkeypatch):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_TOTAL", "10")
+    progress = module.FinalProgress(tmp_path, 10, 0, 2)
+    progress.heartbeat(2, "ge/instance/nsga2/rep-0")
+    text = progress.path.read_text()
+    assert "Active 2" in text
+    assert "Active task ge/instance/nsga2/rep-0" in text
+
+
+def test_global_final_progress_counts_completed_cells_by_instance(tmp_path, monkeypatch):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_TOTAL", "4")
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_INSTANCE_TOTALS", "a=2;b=2")
+    progress = module.FinalProgress(tmp_path, 4, 0, 1)
+    progress.record(instance_id="a")
+    progress.publish("RUNNING")
+    payload = json.loads((tmp_path / "progress-by-instance.json").read_text())
+    assert payload["instances"]["a"]["completed"] == 1
+    assert payload["instances"]["a"]["total"] == 2

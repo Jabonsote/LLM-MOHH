@@ -271,8 +271,10 @@ if [ -n "$CONFIG" ]; then
     [ -f "$CONFIG" ] || mohh_die "configuration not found: $CONFIG"
     rm -rf "$SHARD_DIR/.claims"
     GLOBAL_TOTAL="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["candidates"])*len(d["evaluators"])*len(d["instance_ids"])*len(d["repetitions"]))' "$CONFIG")"
+    GLOBAL_INSTANCE_TOTALS="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); n=len(d["candidates"])*len(d["evaluators"])*len(d["repetitions"]); print(";".join(f"{item}={n}" for item in d["instance_ids"]))' "$CONFIG")"
     export MOHH_FINAL_PROGRESS_PATH="$OUTPUT/progress.txt"
     export MOHH_FINAL_PROGRESS_TOTAL="$GLOBAL_TOTAL"
+    export MOHH_FINAL_PROGRESS_INSTANCE_TOTALS="$GLOBAL_INSTANCE_TOTALS"
     export MOHH_FINAL_PROGRESS_WORKERS="$WORKERS_TOTAL"
     RESUMED_CELLS=0
     rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
