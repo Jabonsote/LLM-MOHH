@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import json
+from collections.abc import Iterable, Iterator, Mapping
 from concurrent.futures import (
     FIRST_COMPLETED,
     ProcessPoolExecutor,
@@ -28,6 +29,7 @@ from mohh.experiments._final_cell_tasks import (
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
+from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
@@ -93,9 +95,8 @@ def _pending_groups(
     design: ResolvedFinalDesign,
     candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
     operator_specs: tuple[FinalOperatorSpec | None, ...],
-) -> list[_CellGroup]:
+) -> Iterator[_CellGroup]:
     """One transport group per candidate/evaluator/instance."""
-    pending: list[_CellGroup] = []
     specs = {
         candidate.candidate_id: spec
         for (candidate, _), spec in zip(candidates, operator_specs, strict=True)
@@ -114,25 +115,24 @@ def _pending_groups(
                     specs[candidate.candidate_id],
                 )
                 if group is not None:
-                    pending.append(group)
-    return pending
+                    yield group
 
 
 def _execute(  # noqa: C901
-    pending: list[_CellGroup],
+    pending: Iterable[_CellGroup],
     config: FinalRunConfig,
     run: ExperimentRun,
     reused: int,
+    pending_cells: int,
+    use_processes: bool,
     on_task,
 ) -> None:
     workers = resolve_workers(config.workers)
-    pending_cells = sum(len(group.repetitions) for group in pending)
     progress = FinalProgress(run.directory, pending_cells, reused, workers)
     if not pending_cells:
         progress.publish("COMPLETE")
         return ()
 
-    use_processes = all(group.operator_spec is not None for group in pending)
     if workers == 1:
         use_processes = False
     pool_type = ProcessPoolExecutor if use_processes else ThreadPoolExecutor
@@ -226,26 +226,30 @@ def evaluate_final_cells(
         candidates,
         specs if specs else (None,) * len(candidates),
     )
-    persisted: dict[tuple[str, str], FinalObservation] = {
-        (observation.run_id, observation.budget_id): observation
-        for observation in completed_observations
-    }
-
     def persist_task(
         _group: _CellGroup, task: _CellTask, outcome: _CellOutcome
     ) -> None:
-        for observation in _record_outcome(
-            outcome, task, run, budget_ids, missing_checkpoints
-        ):
-            persisted[observation.run_id, observation.budget_id] = observation
+        _record_outcome(outcome, task, run, budget_ids, missing_checkpoints)
 
     _execute(
         pending,
         config,
         run,
         len(completed_cell_keys),
+        len(candidates)
+        * len(design.evaluators)
+        * len(design.instances)
+        * len(config.repetitions)
+        - len(completed_cell_keys),
+        bool(specs) and all(item is not None for item in specs),
         persist_task,
     )
+    persisted: dict[tuple[str, str], FinalObservation] = {}
+    for path in sorted((run.directory / "events").glob("final-observations-*.json")):
+        for observation in observations_from_payload(
+            json.loads(path.read_text(encoding="utf-8"))
+        ):
+            persisted[(observation.run_id, observation.budget_id)] = observation
     candidate_order = {
         candidate.candidate_id: index
         for index, (candidate, _) in enumerate(candidates)
