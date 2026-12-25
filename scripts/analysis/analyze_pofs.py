@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from mohh.analysis.pof.benchmark_raw import (
@@ -12,6 +13,13 @@ from mohh.analysis.pof.benchmark_raw import (
     write_candidate_comparison_report,
 )
 from mohh.analysis.pof.io import read_pof_directory
+
+
+def _write_progress(path: Path | None, text: str) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text + "\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -31,6 +39,11 @@ def main() -> None:
         help="Accepted for launcher compatibility; budgets come from POF metadata.",
     )
     args = parser.parse_args()
+    progress_path = (
+        Path(os.environ["MOHH_FINAL_ANALYSIS_PROGRESS_PATH"])
+        if os.environ.get("MOHH_FINAL_ANALYSIS_PROGRESS_PATH")
+        else None
+    )
 
     pofs = [
         pof
@@ -50,7 +63,12 @@ def main() -> None:
         ) or expected_repetitions
 
     budgets = sorted({str(pof.metadata.budget_id) for pof in pofs if pof.metadata})
-    for budget in budgets:
+    _write_progress(
+        progress_path,
+        f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets 0 / {len(budgets)}\n"
+        f"Raw POFs {len(pofs):,}\nIndicators pending",
+    )
+    for index, budget in enumerate(budgets, start=1):
         budget_pofs = [
             pof
             for pof in pofs
@@ -68,6 +86,16 @@ def main() -> None:
         print(f"budget={budget}: analyzed {len(records)} raw run POFs")
         for name, paths in artifacts.items():
             print(f"  {name}: {paths}")
+        _write_progress(
+            progress_path,
+            f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets {index} / {len(budgets)}\n"
+            f"Completed {budget}\nIndicators HV/Riesz written for this budget",
+        )
+    _write_progress(
+        progress_path,
+        f"MOHH | BENCHMARK TABLES | COMPLETE\nBudgets {len(budgets)} / {len(budgets)}\n"
+        f"Raw POFs {len(pofs):,}\nIndicators HV/Riesz written",
+    )
 
 
 if __name__ == "__main__":

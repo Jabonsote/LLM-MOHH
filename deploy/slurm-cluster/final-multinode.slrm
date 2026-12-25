@@ -319,6 +319,12 @@ if [ "$MERGE" = "1" ]; then
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
     if [ "$BUILD_FINAL" = "1" ]; then
         mohh_log "analyzing merged POFs"
+        export MOHH_FINAL_ANALYSIS_PROGRESS_PATH="$OUTPUT/analysis-progress.txt"
+        printf '%s\n' \
+            'MOHH | BENCHMARK TABLES | STARTING' \
+            "Output $OUTPUT/analysis" \
+            'Indicators HV/Riesz pending' \
+            > "$MOHH_FINAL_ANALYSIS_PROGRESS_PATH"
         python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
             --out "$OUTPUT/analysis" --final-config "$CONFIG"
     fi
