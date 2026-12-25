@@ -101,7 +101,13 @@ def strategy_prompt(
         prompt = f"{source_role}:\n{prompt}"
     return append_repair_context(
         append_blocks(
-            prefix + prompt, memory_note(memory_capacity, feedback.mechanisms)
+            prefix + prompt,
+            memory_note(memory_capacity, feedback.mechanisms),
+            "FINAL DESIGN CHECK\n"
+            "Make one structural change only. Before returning, verify that "
+            "Modification names a real inheritance or completion rule replacement. "
+            "A changed parameter, mask size, cut point, shuffle, reversal or seed "
+            "is not sufficient."
         ),
         feedback,
     )
