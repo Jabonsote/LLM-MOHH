@@ -955,7 +955,9 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "and state it as replace <old decision> with <new decision> in "
         "Modification. Changing only subset size, sampling bounds, cut "
         "points, mask density, fixed proportions, shuffle, reversal or "
-        "random seed does not count as a structural change."
+        "random seed does not count as a structural change. Do not copy the "
+        "current incumbent's central representation unchanged; preserve only "
+        "a useful property and replace the construction rule itself."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,

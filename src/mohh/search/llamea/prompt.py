@@ -226,7 +226,9 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
             "and state it as replace <old decision> with <new decision> in "
             "Modification. Changing only subset size, sampling bounds, cut "
             "points, mask density, fixed proportions, shuffle, reversal or "
-            "random seed does not count as a structural change."
+            "random seed does not count as a structural change. Do not copy the "
+            "current incumbent's central representation unchanged; preserve only "
+            "a useful property and replace the construction rule itself."
         )
 
     return append_blocks(*sections)
