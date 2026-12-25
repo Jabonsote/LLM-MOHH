@@ -134,9 +134,9 @@ def test_behavior_feedback_becomes_an_actionable_constraint():
         ),
     )
 
-    assert "BEHAVIORAL CONSTRAINT" in prompt
+    assert "RECENT BEHAVIORAL EVIDENCE" in prompt
     assert "make parent B affect child 1" in prompt
-    assert prompt.index("BEHAVIORAL CONSTRAINT") < prompt.index("STOCHASTIC DESIGN")
+    assert prompt.index("RECENT BEHAVIORAL EVIDENCE") < prompt.index("STOCHASTIC DESIGN")
 
 
 def test_lineage_keeps_rejected_transition_and_filters_unrelated_sources():
@@ -242,7 +242,7 @@ def test_probe_match_requires_a_new_construction_decision():
     prompt = _behavior_constraint(
         ("create; behavior=Probe match with an earlier proposal.",)
     )
-    assert "Replace that decision in your next proposal" in prompt
+    assert "replace that decision in the next proposal" in prompt
 
 
 def test_delta_chain_replays_and_rejects_tampering(tmp_path):
@@ -400,19 +400,20 @@ def test_history_preserves_the_modification_that_won():
     assert "modification=Forward completion -> reverse completion." in entry
 
 
-def test_behavior_constraint_uses_only_the_immediately_previous_observation():
+def test_behavior_constraint_uses_recent_observations():
     from mohh.search.llamea.prompt import _behavior_constraint
 
-    assert (
-        _behavior_constraint(
-            (
-                "proposal=llamea:proposal:1; behavior=Changing parent B had no effect "
-                "on child 1.",
-                "proposal=llamea:proposal:2; decision=rejected",
-            )
+    prompt = _behavior_constraint(
+        (
+            "proposal=llamea:proposal:1; behavior=Changing parent B had no effect "
+            "on child 1.",
+            "proposal=llamea:proposal:2; behavior=Child 2 inherited no distinct A "
+            "assignments.",
+            "proposal=llamea:proposal:3; decision=rejected",
         )
-        == ""
     )
+    assert "Changing parent B had no effect on child 1." in prompt
+    assert "Child 2 inherited no distinct A assignments." in prompt
 
 
 def test_probe_holds_seed_fixed_when_changing_one_parent():

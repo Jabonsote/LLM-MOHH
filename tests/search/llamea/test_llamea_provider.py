@@ -949,6 +949,13 @@ def test_composed_generator_delivers_enabled_feedback_and_omits_disabled_scores(
         "Your next proposal must identify one concrete structural decision "
         "that changes because of this result. State it as replace <old "
         "decision> with <new decision> in Modification."
+        "\n\nNEXT STRUCTURAL DECISION\n"
+        "Before writing code, choose one central inheritance or completion "
+        "decision to replace. The next proposal must implement that change "
+        "and state it as replace <old decision> with <new decision> in "
+        "Modification. Changing only subset size, sampling bounds, cut "
+        "points, mask density, fixed proportions, shuffle, reversal or "
+        "random seed does not count as a structural change."
     )
     assert [record.prompt_sha256 for record in provider.request_records] == [
         LlmRequest(disabled_prompt, "mock").prompt_sha256,

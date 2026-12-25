@@ -219,47 +219,58 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
                 "that changes because of this result. State it as replace <old "
                 "decision> with <new decision> in Modification."
             )
+        sections.append(
+            "NEXT STRUCTURAL DECISION\n"
+            "Before writing code, choose one central inheritance or completion "
+            "decision to replace. The next proposal must implement that change "
+            "and state it as replace <old decision> with <new decision> in "
+            "Modification. Changing only subset size, sampling bounds, cut "
+            "points, mask density, fixed proportions, shuffle, reversal or "
+            "random seed does not count as a structural change."
+        )
 
     return append_blocks(*sections)
 
 
 def _behavior_constraint(history: tuple[str, ...]) -> str:
-    """Turn the latest parent-sensitivity observation into an action."""
-    if not history or "; behavior=" not in history[-1]:
+    """Turn recent parent-sensitivity observations into bounded actions."""
+    entries = [entry for entry in history[-3:] if "; behavior=" in entry]
+    if not entries:
         return ""
-    entry = history[-1]
-    observation = entry.rpartition("; behavior=")[2].partition("; modification=")[0]
+    observations = []
     constraints = []
-    for parent, child in re.findall(
-        r"Changing parent ([AB]) had no effect on child ([12])", observation
-    ):
-        constraints.append(
-            f"make parent {parent} affect child {child} through inheritance, "
-            "completion, mapping or another explicit construction step"
-        )
-    for child, parent in re.findall(
-        r"Child ([12]) inherited no distinct ([AB]) assignments", observation
-    ):
-        constraints.append(
-            f"explain how parent {parent} influences child {child} through order, "
-            "mapping or completion, or revise the rule if it has no influence. "
-            "Direct copying is optional"
-        )
-    if "Synthetic outputs match" in observation or "Probe match with" in observation:
-        constraints.append(
-            "Previous synthetic tests reproduced an earlier operator's outputs. "
-            "Identify which construction decision caused this similarity. "
-            "Replace that decision in your next proposal. "
-            "Changing the implementation alone is insufficient"
-        )
+    for entry in entries:
+        observation = entry.rpartition("; behavior=")[2].partition("; modification=")[0]
+        if observation and observation not in observations:
+            observations.append(observation)
+        for parent, child in re.findall(
+            r"Changing parent ([AB]) had no effect on child ([12])", observation
+        ):
+            constraints.append(
+                f"make parent {parent} affect child {child} through inheritance, "
+                "completion, mapping or another explicit construction step"
+            )
+        for child, parent in re.findall(
+            r"Child ([12]) inherited no distinct ([AB]) assignments", observation
+        ):
+            constraints.append(
+                f"explain how parent {parent} influences child {child} through order, "
+                "mapping or completion, or revise the rule if it has no influence. "
+                "Direct copying is optional"
+            )
+        if "Synthetic outputs match" in observation or "Probe match with" in observation:
+            constraints.append(
+                "identify which construction decision caused the similarity and "
+                "replace that decision in the next proposal"
+            )
+    constraints = list(dict.fromkeys(constraints))
     if not constraints:
         return ""
-    proposal = entry.partition("proposal=")[2].partition(";")[0]
-    source = f" ({proposal})" if proposal else ""
     return (
-        "BEHAVIORAL CONSTRAINT FROM THE IMMEDIATELY PREVIOUS PROPOSAL"
-        f"{source}\n"
-        f"{observation}\n"
+        "RECENT BEHAVIORAL EVIDENCE\n"
+        + "\n".join(f"- {item}" for item in observations)
+        + "\nThe next proposal must address at least one of these observations "
+        "through a changed inheritance or completion rule.\n"
         + "; ".join(constraints)
         + ". Explain this correction in Modification."
     )
