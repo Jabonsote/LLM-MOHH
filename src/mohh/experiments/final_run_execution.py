@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from concurrent.futures import (
     FIRST_COMPLETED,
@@ -29,7 +28,6 @@ from mohh.experiments._final_cell_tasks import (
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
-from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
@@ -63,7 +61,7 @@ def _record_outcome(
     run: ExperimentRun,
     budget_ids: Mapping[int, str],
     missing_checkpoints: list[dict[str, object]],
-) -> None:
+) -> tuple[FinalObservation, ...]:
     """Persist one executed cell and collect its observations and misses."""
     batch = checkpoint_batch_from_results(
         outcome.template, budget_ids, outcome.result.checkpoints
@@ -87,6 +85,7 @@ def _record_outcome(
         )
         for item in batch.missing
     )
+    return batch.observations
 
 
 def _pending_groups(
@@ -127,10 +126,9 @@ def _execute(  # noqa: C901
     on_task,
 ) -> None:
     workers = resolve_workers(config.workers)
-    tasks = [(group, task) for group in pending for task in group.tasks()]
-    pending_cells = len(tasks)
+    pending_cells = sum(len(group.repetitions) for group in pending)
     progress = FinalProgress(run.directory, pending_cells, reused, workers)
-    if not tasks:
+    if not pending_cells:
         progress.publish("COMPLETE")
         return ()
 
@@ -141,8 +139,12 @@ def _execute(  # noqa: C901
     try:
         if use_processes:
             limit_blas_threads()
-        with pool_type(max_workers=min(workers, len(tasks))) as pool:
-            task_iter = iter(tasks)
+        with pool_type(max_workers=min(workers, pending_cells)) as pool:
+            task_iter = (
+                (group, group.task(item))
+                for group in pending
+                for item in group.repetitions
+            )
             futures = {}
 
             def submit_next() -> bool:
@@ -153,7 +155,7 @@ def _execute(  # noqa: C901
                 futures[pool.submit(run_cell, task)] = (group, task)
                 return True
 
-            for _ in range(min(workers * 2, len(tasks))):
+            for _ in range(min(workers * 2, pending_cells)):
                 submit_next()
             while futures:
                 completed, _ = wait(
@@ -166,7 +168,8 @@ def _execute(  # noqa: C901
                 for future in completed:
                     group, task = futures.pop(future)
                     try:
-                        on_task(group, task, future.result())
+                        outcome = future.result()
+                        on_task(group, task, outcome)
                     except BaseException as error:
                         progress.record(
                             count=1,
@@ -181,6 +184,8 @@ def _execute(  # noqa: C901
                         count=1,
                         active=len(futures),
                         instance_id=task.instance_id,
+                        completed_task=_task_label(task),
+                        elapsed_seconds=outcome.elapsed / 1_000_000_000,
                     )
                     submit_next()
     except BaseException:
@@ -221,10 +226,18 @@ def evaluate_final_cells(
         candidates,
         specs if specs else (None,) * len(candidates),
     )
+    persisted: dict[tuple[str, str], FinalObservation] = {
+        (observation.run_id, observation.budget_id): observation
+        for observation in completed_observations
+    }
+
     def persist_task(
         _group: _CellGroup, task: _CellTask, outcome: _CellOutcome
     ) -> None:
-        _record_outcome(outcome, task, run, budget_ids, missing_checkpoints)
+        for observation in _record_outcome(
+            outcome, task, run, budget_ids, missing_checkpoints
+        ):
+            persisted[observation.run_id, observation.budget_id] = observation
 
     _execute(
         pending,
@@ -233,12 +246,6 @@ def evaluate_final_cells(
         len(completed_cell_keys),
         persist_task,
     )
-    persisted: dict[tuple[str, str], FinalObservation] = {}
-    for path in sorted((run.directory / "events").glob("final-observations-*.json")):
-        for observation in observations_from_payload(
-            json.loads(path.read_text(encoding="utf-8"))
-        ):
-            persisted[(observation.run_id, observation.budget_id)] = observation
     candidate_order = {
         candidate.candidate_id: index
         for index, (candidate, _) in enumerate(candidates)

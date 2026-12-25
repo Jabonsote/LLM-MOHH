@@ -38,6 +38,10 @@ class FinalProgress:
         self.last_error: str | None = None
         self.active = self.workers
         self.active_task: str | None = None
+        self.last_completed_task: str | None = None
+        self.last_completed_seconds: float | None = None
+        self.slowest_task: str | None = None
+        self.slowest_seconds: float | None = None
         self.lock = Lock()
         self.started = self.last = monotonic()
         if self.is_global:
@@ -52,15 +56,31 @@ class FinalProgress:
         error: str | None = None,
         active: int | None = None,
         instance_id: str | None = None,
+        completed_task: str | None = None,
+        elapsed_seconds: float | None = None,
     ) -> None:
         with self.lock:
             if active is not None:
                 self.active = max(int(active), 0)
             self.failed += count if failed else 0
             self.done += 0 if failed else count
+            if completed_task and elapsed_seconds is not None and not failed:
+                self.last_completed_task = completed_task
+                self.last_completed_seconds = float(elapsed_seconds)
+                if (
+                    self.slowest_seconds is None
+                    or elapsed_seconds > self.slowest_seconds
+                ):
+                    self.slowest_task = completed_task
+                    self.slowest_seconds = float(elapsed_seconds)
             if self.is_global:
                 self._global_update(
-                    count, failed, error=error, instance_id=instance_id
+                    count,
+                    failed,
+                    error=error,
+                    instance_id=instance_id,
+                    completed_task=completed_task,
+                    elapsed_seconds=elapsed_seconds,
                 )
             elif error:
                 self.last_error = error
@@ -101,6 +121,21 @@ class FinalProgress:
                 f"Elapsed {elapsed / 60:.1f} min "
                 f"  ETA {eta}\n"
                 + (f"Active task {self.active_task}\n" if self.active_task else "")
+                + (
+                    f"Last completed {self.last_completed_task} "
+                    f"({self.last_completed_seconds:.1f}s)\n"
+                    if (
+                        self.last_completed_task
+                        and self.last_completed_seconds is not None
+                    )
+                    else ""
+                )
+                + (
+                    f"Slowest cell {self.slowest_task} "
+                    f"({self.slowest_seconds:.1f}s)\n"
+                    if self.slowest_task and self.slowest_seconds is not None
+                    else ""
+                )
                 + (f"Last error  {self.last_error}\n" if self.last_error else "")
             )
             replace_text(self.path, text)
@@ -128,6 +163,8 @@ class FinalProgress:
         active: int | None = None,
         active_task: str | None = None,
         instance_id: str | None = None,
+        completed_task: str | None = None,
+        elapsed_seconds: float | None = None,
     ) -> None:
         """Update one shared progress state under a filesystem lock."""
         if fcntl is None:
@@ -146,6 +183,10 @@ class FinalProgress:
                         "workers": self.global_workers,
                         "active": self.global_workers,
                         "active_task": None,
+                        "last_completed_task": None,
+                        "last_completed_seconds": None,
+                        "slowest_task": None,
+                        "slowest_seconds": None,
                         "instances": {
                             name: {"total": total, "completed": 0, "failed": 0}
                             for name, total in self.instance_totals.items()
@@ -163,6 +204,10 @@ class FinalProgress:
                         "workers": self.global_workers,
                         "active": self.global_workers,
                         "active_task": None,
+                        "last_completed_task": None,
+                        "last_completed_seconds": None,
+                        "slowest_task": None,
+                        "slowest_seconds": None,
                         "instances": {
                             name: {"total": total, "completed": 0, "failed": 0}
                             for name, total in self.instance_totals.items()
@@ -184,6 +229,15 @@ class FinalProgress:
                 if active is not None:
                     state["active"] = max(int(active), 0)
                     state["active_task"] = active_task
+                if completed_task and elapsed_seconds is not None and not failed:
+                    state["last_completed_task"] = completed_task
+                    state["last_completed_seconds"] = float(elapsed_seconds)
+                    if (
+                        state.get("slowest_seconds") is None
+                        or elapsed_seconds > float(state["slowest_seconds"])
+                    ):
+                        state["slowest_task"] = completed_task
+                        state["slowest_seconds"] = float(elapsed_seconds)
                 replace_text(self.global_state, json.dumps(state, sort_keys=True))
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
@@ -201,6 +255,10 @@ class FinalProgress:
                 last_error = state.get("last_error")
                 active = int(state.get("active", state["workers"]))
                 active_task = state.get("active_task")
+                last_completed_task = state.get("last_completed_task")
+                last_completed_seconds = state.get("last_completed_seconds")
+                slowest_task = state.get("slowest_task")
+                slowest_seconds = state.get("slowest_seconds")
                 instances = state.get("instances", {})
                 terminal = min(done + failed, total)
                 remaining = max(total - terminal, 0)
@@ -225,6 +283,21 @@ class FinalProgress:
                         f"Elapsed {elapsed / 60:.1f} min "
                         f" ETA {eta}\n"
                         + (f"Active task {active_task}\n" if active_task else "")
+                        + (
+                            f"Last completed {last_completed_task} "
+                            f"({float(last_completed_seconds):.1f}s)\n"
+                            if (
+                                last_completed_task
+                                and last_completed_seconds is not None
+                            )
+                            else ""
+                        )
+                        + (
+                            f"Slowest cell {slowest_task} "
+                            f"({float(slowest_seconds):.1f}s)\n"
+                            if slowest_task and slowest_seconds is not None
+                            else ""
+                        )
                         + (f"Last error  {last_error}\n" if last_error else "")
                     ),
                 )
