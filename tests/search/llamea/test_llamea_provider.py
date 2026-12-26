@@ -146,6 +146,28 @@ def test_rejected_decisions_are_at_the_start_of_strategy_prompt():
     )
 
 
+def test_repeated_position_completion_gets_one_actionable_constraint():
+    from mohh.search.llamea.prompt import render_with_feedback
+
+    feedback = FeedbackArtifact(
+        "ranking",
+        "snapshot",
+        {"incumbent": 1.0, "proposal": 2.0},
+        incumbent_id="incumbent",
+        proposal_id="proposal",
+        accepted=False,
+        rejected_decisions=(
+            "p14: position-based with order-preserving complement",
+            "p15: segment crossover with rotated remaining values",
+            "p16: position subset with shuffled remaining values",
+        ),
+    )
+    prompt = render_with_feedback(lambda _candidate: "BASE PROMPT", None, feedback)
+
+    assert "REPEATED CONSTRUCTION PATTERN" in prompt
+    assert "Do not propose another variant" in prompt
+
+
 def test_combine_supplies_two_sources_and_repair_uses_failed_source():
     from types import SimpleNamespace
 

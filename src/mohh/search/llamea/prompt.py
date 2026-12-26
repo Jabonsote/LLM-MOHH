@@ -157,6 +157,9 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
             "different inheritance or completion decision, and state it as "
             "replace <old decision> with <new decision> in Modification."
         )
+        repetition = _repetition_constraint(feedback.rejected_decisions)
+        if repetition:
+            sections.append(repetition)
     if feedback.competitive_change:
         sections.append(
             "PREVIOUS COMPETITIVE MODIFICATION\n"
@@ -260,7 +263,10 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
                 "mapping or completion, or revise the rule if it has no influence. "
                 "Direct copying is optional"
             )
-        if "Synthetic outputs match" in observation or "Probe match with" in observation:
+        if (
+            "Synthetic outputs match" in observation
+            or "Probe match with" in observation
+        ):
             constraints.append(
                 "identify which construction decision caused the similarity and "
                 "replace that decision in the next proposal"
@@ -275,6 +281,25 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
         "through a changed inheritance or completion rule.\n"
         + "; ".join(constraints)
         + ". Explain this correction in Modification."
+    )
+
+
+def _repetition_constraint(decisions: tuple[str, ...]) -> str:
+    """Turn repeated subset/segment completion into one concrete constraint."""
+    recent = decisions[-3:]
+    markers = ("position", "segment", "order crossover", "remaining", "subset")
+    repeated = sum(
+        any(marker in decision.lower() for marker in markers) for decision in recent
+    )
+    if repeated < 2:
+        return ""
+    return (
+        "REPEATED CONSTRUCTION PATTERN\n"
+        "Recent rejected proposals repeatedly select positions or segments and "
+        "fill the remaining slots from the other parent. Do not propose another "
+        "variant with a new order, rotation or shuffle. Replace that inheritance "
+        "rule with a different mapping, cycle, adjacency or other non-complement "
+        "construction, and name the replacement in Modification."
     )
 
 
