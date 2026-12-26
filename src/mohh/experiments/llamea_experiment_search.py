@@ -117,6 +117,49 @@ def _describe_matches(
     return note
 
 
+def _profile_for_description(
+    candidate: PermutationSourceArtifact,
+    *,
+    sandbox: SandboxExecutor,
+    policy: SandboxPolicy,
+    retries: int | None,
+    progress_path: Path,
+    fingerprints: dict[str, str],
+    first_behavior: dict[str, str],
+    behavior_notes: dict[str, str],
+) -> tuple[str | None, str]:
+    """Profile a parsed candidate without making profiling part of parsing."""
+    key = candidate.artifact_sha256
+    if key in fingerprints:
+        return (
+            fingerprints[key],
+            "The source artifact was proposed earlier; its synthetic probe "
+            "behavior is unchanged.",
+        )
+    try:
+        digest, observation = _profile_candidate(
+            candidate, sandbox, policy, retries, progress_path
+        )
+    except (SandboxUnavailable, ValueError) as error:
+        cause = error.__cause__
+        cause_type = type(cause).__name__ if cause is not None else type(error).__name__
+        return (
+            None,
+            "Synthetic behavior profile unavailable "
+            f"({cause_type}); evaluate the proposal directly.",
+        )
+    fingerprints[key] = digest
+    if digest in first_behavior:
+        observation = (
+            "Probe match with an earlier proposal. Equivalence is uncertain. "
+            + observation
+        )
+    else:
+        first_behavior[digest] = key
+    behavior_notes[key] = observation
+    return digest, observation
+
+
 def run_search(
     run: ExperimentRun,
     config: LLaMEAExperimentConfig,
@@ -133,7 +176,6 @@ def run_search(
     fingerprints: dict[str, str] = {}
     behavior_notes: dict[str, str] = {}
     first_behavior: dict[str, str] = {}
-    latest_behavior_note = ""
     references = {
         item.artifact_sha256: item for item in (search_initial, *prior_sources)
     }
@@ -143,33 +185,7 @@ def run_search(
     )
 
     def parse_proposal(text: str) -> PermutationSourceArtifact:
-        nonlocal latest_behavior_note
-        candidate = PermutationSourceArtifact.create(text)
-        key = candidate.artifact_sha256
-        if key not in fingerprints:
-            digest, observation = _profile_candidate(
-                candidate,
-                sandbox,
-                config.sandbox,
-                config.search.evaluation_retries,
-                run.directory / "evaluation-progress.jsonl",
-            )
-            fingerprints[key] = digest
-            if digest in first_behavior:
-                observation = (
-                    "Probe match with an earlier proposal. Equivalence is uncertain. "
-                    + observation
-                )
-            else:
-                first_behavior[digest] = key
-            behavior_notes[key] = observation
-            latest_behavior_note = observation
-        else:
-            latest_behavior_note = (
-                "The source artifact was proposed earlier; its synthetic probe "
-                "behavior is unchanged."
-            )
-        return candidate
+        return PermutationSourceArtifact.create(text)
 
     def reference_digest(key: str) -> str | None:
         if (
@@ -189,11 +205,23 @@ def run_search(
     def describe(candidate: object) -> str | tuple[str, str]:
         if not isinstance(candidate, PermutationSourceArtifact):
             return ""
-        digest = fingerprints[candidate.artifact_sha256]
+        digest, behavior_note = _profile_for_description(
+            candidate,
+            sandbox=sandbox,
+            policy=config.sandbox,
+            retries=config.search.evaluation_retries,
+            progress_path=run.directory / "evaluation-progress.jsonl",
+            fingerprints=fingerprints,
+            first_behavior=first_behavior,
+            behavior_notes=behavior_notes,
+        )
         context = generator.active_context
-        return _describe_matches(
-            context, digest, latest_behavior_note, reference_digest
-        ), digest
+        description = (
+            _describe_matches(context, digest, behavior_note, reference_digest)
+            if digest is not None
+            else behavior_note
+        )
+        return (description, digest) if digest is not None else description
 
     generation = replace(config.generation, ledger_path=str(ledger_path))
     generator = build_configured_generator(

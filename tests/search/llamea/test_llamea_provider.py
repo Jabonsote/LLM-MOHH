@@ -66,7 +66,7 @@ def test_cluster_schedule_prior_and_repair():
     assert settings.max_requests == search["iterations"] * (
         1 + search["generation_retries"]
     )
-    assert dict(settings.parameters)["max_tokens"] == 4096
+    assert dict(settings.parameters)["max_tokens"] == 16384
     provider = MockProvider(LlmResponse("result", settings.model))
     prior = PermutationSourceArtifact.create(
         (path.parent / config["strong_priors"][0]).read_text()

@@ -317,6 +317,53 @@ def test_transient_behavior_probe_infrastructure_failure_is_retried(
     assert attempts[PROPOSAL_SOURCE.strip()] == 2
 
 
+def test_behavior_probe_failure_does_not_turn_into_parsing_failure(
+    tmp_path, monkeypatch
+):
+    import mohh.experiments.llamea_experiment_search as search
+
+    provider = SourceProvider()
+    config = replace(_config(), search=LLaMEAConfig(iterations=1))
+
+    def behavior_profile_failure(*_args):
+        raise ValueError("sandbox execution failed")
+
+    monkeypatch.setattr(search, "behavior_profile", behavior_profile_failure)
+    result = _run(tmp_path, config, provider)
+
+    assert result.iterations == 1
+    assert result.generation_failures == ()
+    run_directory = _run_directory(tmp_path / "experiments")
+    checkpoint = json.loads(
+        sorted((run_directory / "checkpoints").glob("*.json"))[-1].read_text()
+    )
+    notes = checkpoint["state"]["generation_state"]["proposal_notes"]
+    assert "Synthetic behavior profile unavailable" in notes[0]["behavior"]
+
+
+def test_terminal_failure_marks_existing_progress_views(tmp_path):
+    from mohh.experiments.llamea_run_status import _mark_progress_terminal
+    from mohh.experiments.store import ExperimentRun
+
+    run_directory = tmp_path / "run"
+    run_directory.mkdir()
+    (run_directory / "progress.status.txt").write_text(
+        "phase=running generation=3\n", encoding="utf-8"
+    )
+    (run_directory / "progress.view.txt").write_text(
+        "phase        : RUNNING\n", encoding="utf-8"
+    )
+    run = ExperimentRun("experiment", "run", run_directory)
+
+    _mark_progress_terminal(run, "failed", ValueError("boom"), "search")
+
+    assert "phase=failed" in (run_directory / "progress.status.txt").read_text()
+    assert "terminal_error=ValueError" in (
+        run_directory / "progress.status.txt"
+    ).read_text()
+    assert "phase        : FAILED" in (run_directory / "progress.view.txt").read_text()
+
+
 def test_configured_experiment_screens_priors_together_before_search(tmp_path):
     provider = SourceProvider()
     result = _run(
