@@ -97,7 +97,13 @@ MERGED_OUT="${MERGED_OUT:-$OUTPUT/benchmark}"
 # granted on this node), then this machine (only reachable off-cluster).
 node_cpus() {
     local variable digits raw character
-    for variable in SLURM_CPUS_PER_TASK SLURM_CPUS_ON_NODE; do
+    # The batch step is allocated as many 1-CPU tasks as there are workers;
+    # only node mode should read the per-task value.
+    local variables=(SLURM_CPUS_ON_NODE SLURM_CPUS_PER_TASK)
+    if [ "$MODE" = "node" ]; then
+        variables=(SLURM_CPUS_PER_TASK SLURM_CPUS_ON_NODE)
+    fi
+    for variable in "${variables[@]}"; do
         raw="${!variable:-}"
         digits=""
         for ((i = 0; i < ${#raw}; i++)); do
