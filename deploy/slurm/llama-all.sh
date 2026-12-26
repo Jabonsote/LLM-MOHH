@@ -15,14 +15,16 @@
 #      which has internet, and verifies them. When already present, it only
 #      checks that the folder is complete and moves on: no download, no
 #      waiting.
-#   3. Submits ONE GPU job that serves the model with vLLM and runs the
-#      search against it on the same node.
+#   3. Submits two CPU worker nodes plus one GPU coordinator. The workers
+#      consume the coordinator's shared LUSTRE queue.
 #
 # Options by environment:
 #   MODEL / MODEL_PROFILE  model id or profile (default openai/gpt-oss-20b)
 #   CONFIG                 LLaMEA config (default below)
 #   OUTPUT                 search output dir (default results/llm-search)
-#   CPUS / MEM / TIME      job sizing (default 24 / 96G / 1-00:00:00)
+#   CPUS / MEM / TIME      GPU job sizing (default 52 / 96G / 1-00:00:00)
+#   LLM_NODES              CPU worker nodes (default 2)
+#   LLM_TASKS_PER_NODE     CPU workers per node (default 52)
 #   MOHH_SEED              replica seed (one search per node/generation;
 #                          replicate per node with different seeds, and
 #                          shard the final evaluation across nodes)
@@ -52,10 +54,11 @@ if [ -n "${1:-}" ]; then
 fi
 CONFIG="${CONFIG:-configs/llamea/cluster-50-experiment.json}"
 OUTPUT="${OUTPUT:-results/llm-search}"
-CPUS="${CPUS:-24}"
+CPUS="${CPUS:-52}"
 MEM="${MEM:-96G}"
 TIME="${TIME:-1-00:00:00}"
-JOB_NAME="${JOB_NAME:-mohh-llamea-gpu}"
+LLM_NODES="${LLM_NODES:-2}"
+LLM_TASKS_PER_NODE="${LLM_TASKS_PER_NODE:-52}"
 
 mkdir -p logs results models "$OUTPUT"
 
@@ -98,29 +101,11 @@ path = ensure_model(sys.argv[1])
 print(f"Model ready: {sys.argv[1]} -> {path}")
 PY
 
-# 3. Exactly one GPU job.
-echo "Submitting one GPU job (vLLM + LLaMEA search) ..."
-JOB="$(MODEL="$MODEL" CONFIG="$CONFIG" OUTPUT="$OUTPUT" \
-    sbatch --parsable --export=ALL \
-    --job-name="$JOB_NAME" \
-    --cpus-per-task="$CPUS" --mem="$MEM" --time="$TIME" \
-    deploy/slurm/llamea-gpu.slrm)"
-echo "  job:    $JOB"
-echo "  log:    logs/mohh-llamea-gpu-${JOB}.out"
-echo "  err:    logs/mohh-llamea-gpu-${JOB}.err"
-echo "  vllm:   $OUTPUT.vllm-server.log"
-
-if [ "${WAIT:-0}" = "1" ]; then
-    echo "Waiting for job $JOB ..."
-    while squeue -h -j "$JOB" 2>/dev/null | grep -q .; do
-        sleep 30
-    done
-    tail -n 80 "logs/mohh-llamea-gpu-${JOB}.out" 2>/dev/null || true
-    tail -n 40 "logs/mohh-llamea-gpu-${JOB}.err" 2>/dev/null || true
-fi
-
-echo
-echo "Monitor with:"
-echo "  squeue -u \$USER"
-echo "  tail -f logs/mohh-llamea-gpu-${JOB}.out"
-echo "  tail -f $OUTPUT.vllm-server.log"
+# 3. Submit the distributed LLaMEA run: CPU workers first, then the GPU
+# coordinator. The pipeline creates the shared queue and exports it to both.
+LLM_NODES="$LLM_NODES" \
+LLM_TASKS_PER_NODE="$LLM_TASKS_PER_NODE" \
+LLM_CPUS="$CPUS" LLM_MEM="$MEM" TIME_LLM="$TIME" \
+MODEL="$MODEL" MODEL_PROFILE="$MODEL_PROFILE" \
+CONFIG_LLM="$CONFIG" LLM_OUTPUT="$OUTPUT" WAIT="${WAIT:-0}" \
+bash deploy/slurm/submit-pipeline.sh llm
