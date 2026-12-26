@@ -31,10 +31,8 @@
 #   TIME_FINAL      time limit (default 30-00:00:00 = ixachi maximum)
 #   DRY_RUN=1       print the sbatch command without submitting
 #
-# The job (final-multinode.slrm) splits CONFIG into NODES balanced instance
-# shards if CONFIG is given, fails with a clear message if any shard file is
-# missing, runs one shard per node with every core of that node, and merges
-# afterwards when MERGE=1.
+# The default job partitions individual cells across all Slurm processes. Set
+# CELL_SHARDING=0 only for the legacy instance-shard mode.
 
 set -euo pipefail
 
@@ -53,6 +51,7 @@ MODE="${1:-final}"
 NODES="${NODES:-2}"
 TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
 SHARD_COUNT="${SHARD_COUNT:-}"
+CELL_SHARDING="${CELL_SHARDING:-1}"
 FINAL_METHOD="${FINAL_METHOD:-ge}"
 case "$FINAL_METHOD" in
     ge|llm) ;;
@@ -198,13 +197,13 @@ submit_final() {
     [ "$NODES" -ge 1 ] 2>/dev/null || mohh_die "NODES must be a positive integer (got '$NODES')"
     [ "$TASKS_PER_NODE" -ge 1 ] 2>/dev/null || mohh_die "TASKS_PER_NODE must be positive"
     local workers_total=$((NODES * TASKS_PER_NODE))
-    SHARD_COUNT="${SHARD_COUNT:-$((workers_total * 2))}"
+    SHARD_COUNT="${SHARD_COUNT:-$workers_total}"
     [ "$SHARD_COUNT" -ge "$workers_total" ] 2>/dev/null || mohh_die "SHARD_COUNT must cover all workers"
     [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
     [ -z "$CONFIG" ] || [ -f "$CONFIG" ] || mohh_die "configuration not found before sbatch: $CONFIG"
     [ -f "$JOB_SCRIPT" ] || mohh_die "job script not found: $JOB_SCRIPT"
 
-    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,RESUME=$RESUME,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT"
+    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,RESUME=$RESUME,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT,CELL_SHARDING=$CELL_SHARDING"
     [ -n "$CONFIG" ] && export_vars+=",CONFIG=$CONFIG"
     [ -n "$SHARD_DIR" ] && export_vars+=",SHARD_DIR=$SHARD_DIR"
     [ -n "$MERGED_OUT" ] && export_vars+=",MERGED_OUT=$MERGED_OUT"

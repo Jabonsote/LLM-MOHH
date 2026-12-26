@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterable, Iterator, Mapping
 from concurrent.futures import (
     FIRST_COMPLETED,
@@ -48,6 +49,20 @@ def _task_label(task: _CellTask) -> str:
         f"{task.evaluator.definition.evaluator_moea_id}/"
         f"rep-{task.repetition.repetition}"
     )
+
+
+def _cell_shard_assignment() -> tuple[int, int] | None:
+    """Return the optional Slurm cell partition, or ``None`` locally."""
+    raw_index = os.environ.get("MOHH_FINAL_CELL_SHARD_INDEX", "").strip()
+    raw_count = os.environ.get("MOHH_FINAL_CELL_SHARD_COUNT", "").strip()
+    if not raw_index and not raw_count:
+        return None
+    if not (raw_index.isdigit() and raw_count.isdigit()):
+        raise ValueError("final cell shard variables must be non-negative integers")
+    index, count = int(raw_index), int(raw_count)
+    if count < 1 or index >= count:
+        raise ValueError("final cell shard index must be less than its count")
+    return index, count
 
 
 @dataclass(frozen=True)
@@ -137,15 +152,24 @@ def _execute(  # noqa: C901
     if workers == 1:
         use_processes = False
     pool_type = ProcessPoolExecutor if use_processes else ThreadPoolExecutor
+    cell_shard = _cell_shard_assignment()
     try:
         if use_processes:
             limit_blas_threads()
         with pool_type(max_workers=min(workers, pending_cells)) as pool:
-            task_iter = (
-                (group, group.task(item))
-                for group in pending
-                for item in group.repetitions
-            )
+            def iter_tasks():
+                ordinal = 0
+                for group in pending:
+                    for item in group.repetitions:
+                        task = group.task(item)
+                        if (
+                            cell_shard is None
+                            or ordinal % cell_shard[1] == cell_shard[0]
+                        ):
+                            yield group, task
+                        ordinal += 1
+
+            task_iter = iter_tasks()
             futures = {}
 
             def submit_next() -> bool:

@@ -1,12 +1,10 @@
 #!/bin/bash
 #
-# Final evaluation across N nodes in ONE allocation: dynamically claimed shards.
+# Final evaluation across N nodes in ONE allocation: disjoint cell partitions.
 #
 # The final evaluation is 31 repetitions x 5 solvers x test instances x
-# candidates independent cells, sharded by instance (scripts/analysis/
-# final_shards.py). Workers claim the next free shard after each completion,
-# so a faster worker keeps processing instead of leaving a node idle. Shards
-# are prepared before the step (when CONFIG is given) and merged after it.
+# candidates independent cells. Each Slurm process runs a disjoint deterministic
+# subset of those cells and writes an independent output shard for merging.
 #
 # Usage (prefer the launcher, deploy/slurm-cluster/submit-final.sh):
 #   CONFIG=results/final-eval/final.json OUTPUT=results/final-eval \
@@ -84,6 +82,7 @@ MERGED_OUT="${MERGED_OUT:-}"
 BUILD_FINAL="${BUILD_FINAL:-}"
 TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
 SHARD_COUNT="${SHARD_COUNT:-}"
+CELL_SHARDING="${CELL_SHARDING:-1}"
 SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
 FINAL_INSTANCES="${FINAL_INSTANCES:-}"
 FINAL_REPS="${FINAL_REPS:-}"
@@ -172,7 +171,11 @@ run_shard() {
     cpus="$(node_cpus)"
     # Keep one CPU for the shard coordinator, matching GE's worker sizing.
     workers="${MOHH_WORKERS:-$(( cpus > 1 ? cpus - 1 : 1 ))}"
-    shard="$(shard_path "$shard_index")"
+    if [ "$CELL_SHARDING" = "1" ]; then
+        shard="$CONFIG"
+    else
+        shard="$(shard_path "$shard_index")"
+    fi
     shard_output="$OUTPUT/shard-$(printf '%02d' "$shard_index")"
 
     [ -f "$shard" ] || mohh_die "shard not found: $shard
@@ -181,6 +184,13 @@ or on the login node:
   python scripts/analysis/final_shards.py <final.json> --shards <nodes> --out-dir $SHARD_DIR"
 
     export MOHH_WORKERS="$workers"
+    # Every Slurm task runs the same config but owns a disjoint sequence of
+    # candidate/instance/evaluator/repetition cells.
+    if [ "$CELL_SHARDING" = "1" ]; then
+        export MOHH_FINAL_CELL_SHARD_INDEX="${SLURM_PROCID:-0}"
+        export MOHH_FINAL_CELL_SHARD_COUNT="${SLURM_NTASKS:-1}"
+        export MOHH_FINAL_PROGRESS_WORKERS="$((workers * ${SLURM_NTASKS:-1}))"
+    fi
     # Shards are evidence producers. Benchmark tables require the union of all
     # shards and are published once by the launcher after the merge.
     export MOHH_FINAL_SKIP_BENCHMARK=1
@@ -208,6 +218,10 @@ or on the login node:
 run_worker() {
     local claim_dir="$SHARD_DIR/.claims"
     local index shard_output
+    if [ "$CELL_SHARDING" = "1" ]; then
+        run_shard "${SLURM_PROCID:-0}"
+        return 0
+    fi
     mkdir -p "$claim_dir"
     while :; do
         index=""
@@ -278,8 +292,12 @@ if [ -n "$CONFIG" ]; then
     export MOHH_FINAL_PROGRESS_WORKERS="$WORKERS_TOTAL"
     RESUMED_CELLS=0
     rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
-    mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
-    python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"
+    if [ "$CELL_SHARDING" = "1" ]; then
+        mohh_log "partitioning final cells across $WORKERS_TOTAL Slurm workers"
+    else
+        mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
+        python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"
+    fi
     if [ "$RESUME" = "1" ]; then
         for ((index = 0; index < SHARD_COUNT; index++)); do
             shard_output="$OUTPUT/shard-$(printf '%02d' "$index")"
@@ -293,9 +311,11 @@ if [ -n "$CONFIG" ]; then
 fi
 
 missing=()
-for ((index = 0; index < SHARD_COUNT; index++)); do
-    [ -f "$(shard_path "$index")" ] || missing+=("$(shard_path "$index")")
-done
+if [ "$CELL_SHARDING" != "1" ]; then
+  for ((index = 0; index < SHARD_COUNT; index++)); do
+      [ -f "$(shard_path "$index")" ] || missing+=("$(shard_path "$index")")
+  done
+fi
 if [ ${#missing[@]} -gt 0 ]; then
     mohh_die "missing ${#missing[@]} of $SHARD_COUNT shard file(s):
   ${missing[*]}
