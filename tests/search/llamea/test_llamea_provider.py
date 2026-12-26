@@ -169,6 +169,14 @@ def test_repeated_position_completion_gets_one_actionable_constraint():
     assert "is invalid for the next proposal" in prompt
 
 
+def test_proposal_format_discourages_verbose_output():
+    from mohh.search.llamea.prompt_templates import render_repair_template
+
+    prompt = render_repair_template()
+
+    assert "Do not include analysis, planning, explanations" in prompt
+
+
 def test_combine_supplies_two_sources_and_repair_uses_failed_source():
     from types import SimpleNamespace
 

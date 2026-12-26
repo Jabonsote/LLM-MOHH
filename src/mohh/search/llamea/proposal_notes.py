@@ -40,7 +40,9 @@ def repair_data(response: str, error: Exception) -> str:
     except ValueError:
         source = "".join(strip_reasoning(response).partition("def crossover")[1:])
     diagnostic = (
-        "Validation did not accept the implementation. Check the required function "
+        "The response format or implementation was not accepted. Return exactly "
+        "the four required headers followed by the complete Python code block. "
+        "Check the required function "
         "signature, two independent valid permutation children, parent immutability, "
         "termination and use of permitted built-ins."
     )

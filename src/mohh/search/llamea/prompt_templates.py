@@ -103,7 +103,9 @@ _DOMAIN = (
 _FORMAT = (
     "Check that Modification describes an actual change in the executed code. "
     "Do not claim a change already present in the source.\n"
-    "Return only the headers and compact code without comments.\n"
+    "Return only the headers and compact code without comments. Do not include "
+    "analysis, planning, explanations or text outside these four headers and the "
+    "code block.\n"
     "Answer in exactly this format:\n\n"
     "# Name: <short operator name>\n"
     "# Mechanism: <one sentence describing the construction>\n"
