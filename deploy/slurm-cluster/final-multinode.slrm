@@ -190,6 +190,7 @@ or on the login node:
         export MOHH_FINAL_CELL_SHARD_INDEX="${SLURM_PROCID:-0}"
         export MOHH_FINAL_CELL_SHARD_COUNT="${SLURM_NTASKS:-1}"
         export MOHH_FINAL_PROGRESS_WORKERS="$((workers * ${SLURM_NTASKS:-1}))"
+        export MOHH_FINAL_CELL_QUEUE="$OUTPUT/.cell-claims"
     fi
     # Shards are evidence producers. Benchmark tables require the union of all
     # shards and are published once by the launcher after the merge.
@@ -294,6 +295,7 @@ if [ -n "$CONFIG" ]; then
     rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
     if [ "$CELL_SHARDING" = "1" ]; then
         mohh_log "partitioning final cells across $WORKERS_TOTAL Slurm workers"
+        mkdir -p "$OUTPUT/.cell-claims"
     else
         mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
         python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"

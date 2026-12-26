@@ -12,6 +12,7 @@ from concurrent.futures import (
     wait,
 )
 from dataclasses import dataclass
+from pathlib import Path
 
 from mohh.core.parallel import limit_blas_threads, resolve_workers
 from mohh.evaluation.final import FinalObservation
@@ -63,6 +64,18 @@ def _cell_shard_assignment() -> tuple[int, int] | None:
     if count < 1 or index >= count:
         raise ValueError("final cell shard index must be less than its count")
     return index, count
+
+
+def _claim_cell(ordinal: int) -> bool:
+    """Atomically claim a cell when the cluster queue is enabled."""
+    queue = os.environ.get("MOHH_FINAL_CELL_QUEUE", "").strip()
+    if not queue:
+        return True
+    try:
+        Path(queue, str(ordinal)).mkdir()
+    except FileExistsError:
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -162,10 +175,16 @@ def _execute(  # noqa: C901
                 for group in pending:
                     for item in group.repetitions:
                         task = group.task(item)
-                        if (
-                            cell_shard is None
+                        queue = os.environ.get("MOHH_FINAL_CELL_QUEUE", "").strip()
+                        assigned = (
+                            bool(queue)
+                            or cell_shard is None
                             or ordinal % cell_shard[1] == cell_shard[0]
-                        ):
+                        )
+                        if assigned:
+                            if not _claim_cell(ordinal):
+                                ordinal += 1
+                                continue
                             yield group, task
                         ordinal += 1
 
@@ -180,7 +199,9 @@ def _execute(  # noqa: C901
                 futures[pool.submit(run_cell, task)] = (group, task)
                 return True
 
-            for _ in range(min(workers * 2, pending_cells)):
+            # One in-flight cell per worker keeps the shared queue available
+            # for work stealing instead of reserving a second batch locally.
+            for _ in range(min(workers, pending_cells)):
                 submit_next()
             while futures:
                 completed, _ = wait(
