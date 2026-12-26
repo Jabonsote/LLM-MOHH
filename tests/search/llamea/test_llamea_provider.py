@@ -166,6 +166,7 @@ def test_repeated_position_completion_gets_one_actionable_constraint():
 
     assert "REPEATED CONSTRUCTION PATTERN" in prompt
     assert "Do not propose another variant" in prompt
+    assert "is invalid for the next proposal" in prompt
 
 
 def test_combine_supplies_two_sources_and_repair_uses_failed_source():

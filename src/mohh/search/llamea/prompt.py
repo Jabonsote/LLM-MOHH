@@ -294,12 +294,13 @@ def _repetition_constraint(decisions: tuple[str, ...]) -> str:
     if repeated < 2:
         return ""
     return (
-        "REPEATED CONSTRUCTION PATTERN\n"
+        "REPEATED CONSTRUCTION PATTERN — HARD CONSTRAINT\n"
         "Recent rejected proposals repeatedly select positions or segments and "
         "fill the remaining slots from the other parent. Do not propose another "
-        "variant with a new order, rotation or shuffle. Replace that inheritance "
-        "rule with a different mapping, cycle, adjacency or other non-complement "
-        "construction, and name the replacement in Modification."
+        "variant with a new order, rotation or shuffle. A position/segment subset "
+        "followed by complement filling is invalid for the next proposal. Replace "
+        "that inheritance rule with a different mapping, cycle, adjacency or other "
+        "non-complement construction, and name the replacement in Modification."
     )
 
 
