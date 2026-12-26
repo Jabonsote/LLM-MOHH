@@ -70,7 +70,14 @@ def record_progress_events(
     lines = []
     for fields in events:
         status = fields.get("status")
-        if status not in {"started", "completed", "failed", "cache_hit", "retry"}:
+        if status not in {
+            "started",
+            "completed",
+            "persisted",
+            "failed",
+            "cache_hit",
+            "retry",
+        }:
             raise ValueError(f"unsupported evaluation progress status: {status}")
         event = {
             "schema": "llamea-evaluation-progress-1",
@@ -97,6 +104,9 @@ def record_progress_events(
             "group_id": fields.get("group_id"),
             "cpu_seconds": fields.get("cpu_seconds"),
             "worker_host": socket.gethostname(),
+            "serialization_seconds": fields.get("serialization_seconds"),
+            "artifact_write_seconds": fields.get("artifact_write_seconds"),
+            "total_cell_seconds": fields.get("total_cell_seconds"),
         }
         lines.append(json_bytes(event, ensure_ascii=True, sort_keys=False))
     if not lines:
@@ -251,6 +261,9 @@ class ProgressProjection:
                     "cache_hits": 0,
                     "objective_evaluations": 0,
                     "elapsed_seconds": None,
+                    "serialization_seconds": None,
+                    "artifact_write_seconds": None,
+                    "total_cell_seconds": None,
                     "updated_at": None,
                 },
             )
@@ -356,6 +369,13 @@ def _apply_event(cell: dict[str, Any], event: Mapping[str, Any]) -> None:
         cell["objective_evaluations"] += evaluations
     if isinstance(event.get("elapsed_seconds"), (int, float)):
         cell["elapsed_seconds"] = event["elapsed_seconds"]
+    for field in (
+        "serialization_seconds",
+        "artifact_write_seconds",
+        "total_cell_seconds",
+    ):
+        if isinstance(event.get(field), (int, float)):
+            cell[field] = event[field]
     cell["updated_at"] = event.get("timestamp")
 
 

@@ -42,6 +42,9 @@ class FinalProgress:
         self.last_completed_seconds: float | None = None
         self.slowest_task: str | None = None
         self.slowest_seconds: float | None = None
+        self.last_persist_seconds: float | None = None
+        self.slowest_persist_task: str | None = None
+        self.slowest_persist_seconds: float | None = None
         self.lock = Lock()
         self.started = self.last = monotonic()
         if self.is_global:
@@ -58,6 +61,7 @@ class FinalProgress:
         instance_id: str | None = None,
         completed_task: str | None = None,
         elapsed_seconds: float | None = None,
+        persistence_seconds: float | None = None,
     ) -> None:
         with self.lock:
             if active is not None:
@@ -73,6 +77,14 @@ class FinalProgress:
                 ):
                     self.slowest_task = completed_task
                     self.slowest_seconds = float(elapsed_seconds)
+            if persistence_seconds is not None and not failed:
+                self.last_persist_seconds = float(persistence_seconds)
+                if (
+                    self.slowest_persist_seconds is None
+                    or persistence_seconds > self.slowest_persist_seconds
+                ):
+                    self.slowest_persist_task = completed_task
+                    self.slowest_persist_seconds = float(persistence_seconds)
             if self.is_global:
                 self._global_update(
                     count,
@@ -81,6 +93,7 @@ class FinalProgress:
                     instance_id=instance_id,
                     completed_task=completed_task,
                     elapsed_seconds=elapsed_seconds,
+                    persistence_seconds=persistence_seconds,
                 )
             elif error:
                 self.last_error = error
@@ -136,6 +149,18 @@ class FinalProgress:
                     if self.slowest_task and self.slowest_seconds is not None
                     else ""
                 )
+                + (
+                    f"Last persist {self.last_persist_seconds:.1f}s\n"
+                    if self.last_persist_seconds is not None
+                    else ""
+                )
+                + (
+                    f"Slowest persist {self.slowest_persist_task} "
+                    f"({self.slowest_persist_seconds:.1f}s)\n"
+                    if self.slowest_persist_task
+                    and self.slowest_persist_seconds is not None
+                    else ""
+                )
                 + (f"Last error  {self.last_error}\n" if self.last_error else "")
             )
             replace_text(self.path, text)
@@ -153,7 +178,7 @@ class FinalProgress:
                 continue
         return totals
 
-    def _global_update(
+    def _global_update(  # noqa: C901
         self,
         count: int,
         failed: bool,
@@ -165,6 +190,7 @@ class FinalProgress:
         instance_id: str | None = None,
         completed_task: str | None = None,
         elapsed_seconds: float | None = None,
+        persistence_seconds: float | None = None,
     ) -> None:
         """Update one shared progress state under a filesystem lock."""
         if fcntl is None:
@@ -187,6 +213,9 @@ class FinalProgress:
                         "last_completed_seconds": None,
                         "slowest_task": None,
                         "slowest_seconds": None,
+                        "last_persist_seconds": None,
+                        "slowest_persist_task": None,
+                        "slowest_persist_seconds": None,
                         "instances": {
                             name: {"total": total, "completed": 0, "failed": 0}
                             for name, total in self.instance_totals.items()
@@ -208,6 +237,9 @@ class FinalProgress:
                         "last_completed_seconds": None,
                         "slowest_task": None,
                         "slowest_seconds": None,
+                        "last_persist_seconds": None,
+                        "slowest_persist_task": None,
+                        "slowest_persist_seconds": None,
                         "instances": {
                             name: {"total": total, "completed": 0, "failed": 0}
                             for name, total in self.instance_totals.items()
@@ -238,6 +270,15 @@ class FinalProgress:
                     ):
                         state["slowest_task"] = completed_task
                         state["slowest_seconds"] = float(elapsed_seconds)
+                if persistence_seconds is not None and not failed:
+                    state["last_persist_seconds"] = float(persistence_seconds)
+                    if (
+                        state.get("slowest_persist_seconds") is None
+                        or persistence_seconds
+                        > float(state["slowest_persist_seconds"])
+                    ):
+                        state["slowest_persist_task"] = completed_task
+                        state["slowest_persist_seconds"] = float(persistence_seconds)
                 replace_text(self.global_state, json.dumps(state, sort_keys=True))
             finally:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
@@ -259,6 +300,9 @@ class FinalProgress:
                 last_completed_seconds = state.get("last_completed_seconds")
                 slowest_task = state.get("slowest_task")
                 slowest_seconds = state.get("slowest_seconds")
+                last_persist_seconds = state.get("last_persist_seconds")
+                slowest_persist_task = state.get("slowest_persist_task")
+                slowest_persist_seconds = state.get("slowest_persist_seconds")
                 instances = state.get("instances", {})
                 terminal = min(done + failed, total)
                 remaining = max(total - terminal, 0)
@@ -296,6 +340,18 @@ class FinalProgress:
                             f"Slowest cell {slowest_task} "
                             f"({float(slowest_seconds):.1f}s)\n"
                             if slowest_task and slowest_seconds is not None
+                            else ""
+                        )
+                        + (
+                            f"Last persist {float(last_persist_seconds):.1f}s\n"
+                            if last_persist_seconds is not None
+                            else ""
+                        )
+                        + (
+                            f"Slowest persist {slowest_persist_task} "
+                            f"({float(slowest_persist_seconds):.1f}s)\n"
+                            if slowest_persist_task
+                            and slowest_persist_seconds is not None
                             else ""
                         )
                         + (f"Last error  {last_error}\n" if last_error else "")

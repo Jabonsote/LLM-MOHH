@@ -37,6 +37,7 @@ from mohh.experiments.final_run_setup import ResolvedFinalDesign
 from mohh.experiments.store import ExperimentRun
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
+from mohh.search.llamea.evaluation_progress import record_progress_events
 
 __all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]
 
@@ -63,12 +64,12 @@ def _record_outcome(
     run: ExperimentRun,
     budget_ids: Mapping[int, str],
     missing_checkpoints: list[dict[str, object]],
-) -> tuple[FinalObservation, ...]:
+) -> tuple[tuple[FinalObservation, ...], float, float]:
     """Persist one executed cell and collect its observations and misses."""
     batch = checkpoint_batch_from_results(
         outcome.template, budget_ids, outcome.result.checkpoints
     )
-    record_moea_execution(
+    serialization_seconds, artifact_write_seconds = record_moea_execution(
         run,
         outcome.template,
         outcome.elapsed,
@@ -87,7 +88,7 @@ def _record_outcome(
         )
         for item in batch.missing
     )
-    return batch.observations
+    return batch.observations, serialization_seconds, artifact_write_seconds
 
 
 def _pending_groups(
@@ -169,7 +170,7 @@ def _execute(  # noqa: C901
                     group, task = futures.pop(future)
                     try:
                         outcome = future.result()
-                        on_task(group, task, outcome)
+                        persistence = on_task(group, task, outcome)
                     except BaseException as error:
                         progress.record(
                             count=1,
@@ -186,6 +187,11 @@ def _execute(  # noqa: C901
                         instance_id=task.instance_id,
                         completed_task=_task_label(task),
                         elapsed_seconds=outcome.elapsed / 1_000_000_000,
+                        persistence_seconds=(
+                            persistence[1] + persistence[2]
+                            if persistence is not None
+                            else None
+                        ),
                     )
                     submit_next()
     except BaseException:
@@ -228,8 +234,32 @@ def evaluate_final_cells(
     )
     def persist_task(
         _group: _CellGroup, task: _CellTask, outcome: _CellOutcome
-    ) -> None:
-        _record_outcome(outcome, task, run, budget_ids, missing_checkpoints)
+    ) -> tuple[tuple[FinalObservation, ...], float, float]:
+        observations, serialization_seconds, artifact_write_seconds = _record_outcome(
+            outcome, task, run, budget_ids, missing_checkpoints
+        )
+        record_progress_events(
+            task.progress_path,
+            (
+                {
+                    "candidate_id": task.candidate.candidate_id,
+                    "instance_id": task.instance_id,
+                    "evaluator_id": task.evaluator.configuration_id,
+                    "repetition": task.repetition.repetition,
+                    "budget_id": task.budget_id,
+                    "status": "persisted",
+                    "elapsed_seconds": outcome.elapsed / 1_000_000_000,
+                    "serialization_seconds": serialization_seconds,
+                    "artifact_write_seconds": artifact_write_seconds,
+                    "total_cell_seconds": (
+                        outcome.elapsed / 1_000_000_000
+                        + serialization_seconds
+                        + artifact_write_seconds
+                    ),
+                },
+            ),
+        )
+        return observations, serialization_seconds, artifact_write_seconds
 
     _execute(
         pending,
