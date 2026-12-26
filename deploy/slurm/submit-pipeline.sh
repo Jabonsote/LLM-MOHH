@@ -83,6 +83,7 @@ LLM_CPUS="${LLM_CPUS:-52}"
 LLM_WORKERS="${LLM_WORKERS:-50}"
 LLM_MEM="${LLM_MEM:-96G}"
 GPU_NODE="${GPU_NODE:-}"
+GPU_EXCLUDE="${GPU_EXCLUDE:-graphos1}"
 SHARDS="${SHARDS:-2}"
 FINAL_NODES="${FINAL_NODES:-2}"
 FINAL_TASKS_PER_NODE="${FINAL_TASKS_PER_NODE:-52}"
@@ -167,6 +168,7 @@ submit_ge() {
 submit_llm() {
     [ "$LLM_REPLICAS" -eq 1 ] || mohh_die "LLaMEA uses one distributed scientific run; set LLM_REPLICAS=1"
     [ "$LLM_NODES" -eq 2 ] || mohh_die "LLaMEA single-run mode uses exactly 2 CPU nodes plus one GPU coordinator"
+    [ "$GPU_NODE" != "graphos1" ] || mohh_die "graphos1 is disabled for LLaMEA GPU jobs"
     local seed output queue_root worker_job coordinator_job
     seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
     output="$LLM_OUTPUT/seed-$seed"
@@ -206,6 +208,7 @@ submit_llm() {
         --exclusive \
         --mem="$LLM_MEM" \
         ${GPU_NODE:+--nodelist="$GPU_NODE"} \
+        ${GPU_EXCLUDE:+--exclude="$GPU_EXCLUDE"} \
         --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE))",FINAL_EVAL=0 \
         --time="$TIME_LLM" \
         "$HERE/llamea-gpu.slrm"
