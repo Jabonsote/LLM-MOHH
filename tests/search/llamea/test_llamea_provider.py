@@ -140,10 +140,7 @@ def test_rejected_decisions_are_at_the_start_of_strategy_prompt():
     )
 
     assert prompt.index("RECENTLY REJECTED DECISIONS") < prompt.index("BASE PROMPT")
-    assert prompt.endswith(
-        "A changed parameter, mask size, cut point, shuffle, reversal or seed "
-        "is not sufficient."
-    )
+    assert "changing parent A must be able to affect both offspring" in prompt
 
 
 def test_repeated_position_completion_gets_one_actionable_constraint():
@@ -164,10 +161,8 @@ def test_repeated_position_completion_gets_one_actionable_constraint():
     )
     prompt = render_with_feedback(lambda _candidate: "BASE PROMPT", None, feedback)
 
-    assert "REPEATED CONSTRUCTION PATTERN" in prompt
-    assert "Do not propose another variant" in prompt
-    assert "is invalid for the next proposal" in prompt
-    assert "REJECTION STREAK" in prompt
+    assert "RECENTLY REJECTED DECISIONS" in prompt
+    assert "changing parent B must be able to affect both offspring" in prompt
 
 
 def test_proposal_format_discourages_verbose_output():

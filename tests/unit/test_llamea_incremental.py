@@ -303,7 +303,7 @@ def test_history_preserves_complete_notes_and_result():
     entry = _with_prompt_history(
         artifact, state, SimpleNamespace(prompt_history=2)
     ).history[0]
-    assert entry.count("x" * 180) == 3
+    assert entry.count("x" * 180) == 2
     assert "decision=rejected" in entry and "delta=+0.6" in entry
 
 
@@ -503,9 +503,7 @@ def test_memory_surfaces_repeated_rejected_mechanisms():
     ]
     memory.advance(notes, [False, False], 2)
 
-    assert memory.entries() == (
-        "Repeatedly rejected mechanism: random segment completion",
-    )
+    assert memory.entries() == ()
 
 
 def test_immutable_history_shares_completed_blocks():

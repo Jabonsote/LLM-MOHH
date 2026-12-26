@@ -199,7 +199,13 @@ def _skeleton(candidate: object | None, family: str | None) -> str:
 
 def render_repair_template() -> str:
     """Return the small contract used when only code repair is required."""
-    return "\n\n".join((_CONTRACT, _FORMAT))
+    return (
+        "REPAIR OUTPUT\n"
+        "Return exactly the four required headers and the complete crossover "
+        "function. Return two independent permutation lists and do not include "
+        "analysis, planning or any text outside them.\n\n"
+        + _FORMAT
+    )
 
 
 @dataclass(frozen=True)

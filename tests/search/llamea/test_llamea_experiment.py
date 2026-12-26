@@ -668,7 +668,11 @@ def test_mechanism_history_and_synthetic_matches_are_diagnostic(tmp_path):
         "Synthetic probes produced only parent copies."
     )
     assert "matches proposal 1" in report["proposals"][1]["behavior"]
-    assert "mechanism=Alternate cycles by length." in provider.prompts[1]
+    assert "mechanism=Alternate cycles by length." not in provider.prompts[1]
+    assert (
+        "behavior=Synthetic probes produced only parent copies."
+        in provider.prompts[1]
+    )
     assert "Synthetic probes produced only parent copies." in provider.prompts[1]
     assert result.proposals[0].source == PROPOSAL_SOURCE.strip()
     data = json.loads((directory / "llamea-result.json").read_text())

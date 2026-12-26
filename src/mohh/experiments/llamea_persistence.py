@@ -144,6 +144,23 @@ def write_progress_status(
     path = run.directory / "progress.status.txt"
     replace_text(path, line + "\n")
     write_human_progress(run.directory, fields, kind="llm")
+    mirror_progress_views(run)
+
+
+def mirror_progress_views(run: ExperimentRun) -> None:
+    """Expose the latest human progress at the seed output root."""
+    view_path = run.directory / "progress.view.txt"
+    if not view_path.is_file():
+        return
+    try:
+        text = view_path.read_text(encoding="utf-8")
+        root = run.directory.parents[2]
+        if not root.name.startswith("seed-"):
+            return
+        replace_text(root / "progress.txt", text)
+        replace_text(root / "progress.view.txt", text)
+    except (IndexError, OSError):
+        return
 
 
 def _operator_progress(

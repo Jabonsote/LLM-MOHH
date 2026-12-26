@@ -16,6 +16,34 @@ _OVERHEAD = 256
 _MIN_COMPLETION = 512
 
 
+def structural_change_rule() -> str:
+    """Return the single canonical instruction for structural novelty."""
+    return (
+        "Choose one concrete structural decision in the inheritance or completion "
+        "rule to replace. "
+        "Changing only subset size, sampling bounds, cut points, mask density, "
+        "fixed proportions, shuffle, reversal or random seed is not a structural "
+        "change. Before writing code, mentally test two different parent "
+        "permutations: changing parent A must be able to affect both offspring, "
+        "and changing parent B must be able to affect both offspring. If either "
+        "test fails, replace the rule. State the change as old decision -> new "
+        "decision in Modification and implement that exact change."
+    )
+
+
+def rejected_decision_block(decisions: tuple[str, ...]) -> str:
+    """Render the bounded rejected-decision memory used by prompts."""
+    recent = decisions[-3:]
+    if not recent:
+        return ""
+    return (
+        "RECENTLY REJECTED DECISIONS — DO NOT REPEAT\n"
+        + "\n".join(f"- {item}" for item in recent)
+        + "\n"
+        + structural_change_rule()
+    )
+
+
 @lru_cache(maxsize=4)
 def _counter(path: str) -> Callable[[str], int]:
     if path and Path(path).is_file():
@@ -132,7 +160,11 @@ def fit_generation_parameters(
         else None
     )
     output_tokens = settings.get(output_key) if output_key else None
-    if isinstance(output_tokens, int) and not isinstance(output_tokens, bool):
+    if (
+        output_key is not None
+        and isinstance(output_tokens, int)
+        and not isinstance(output_tokens, bool)
+    ):
         settings[output_key] = min(output_tokens, available)
     return tuple(sorted(settings.items()))
 
@@ -147,27 +179,7 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
     if feedback.incumbent_change:
         sections.append(feedback.incumbent_change)
     if feedback.rejected_decisions:
-        sections.append(
-            "RECENT STRUCTURAL DECISIONS\n"
-            "The following changes were already rejected:\n"
-            + "\n".join(f"- {item}" for item in feedback.rejected_decisions)
-            + "\nChanging subset size, sampling bounds, cut count or fixed "
-            "proportions alone is not a new construction decision. Do not reuse "
-            "the same representation named above under a new label. Choose a "
-            "different inheritance or completion decision, and state it as "
-            "replace <old decision> with <new decision> in Modification."
-        )
-        repetition = _repetition_constraint(feedback.rejected_decisions)
-        if repetition:
-            sections.append(repetition)
-        if len(feedback.rejected_decisions) >= 3:
-            sections.append(
-                "REJECTION STREAK\n"
-                "At least three recent proposals were rejected. Do not rename or "
-                "slightly parameterize any of those construction decisions. Choose "
-                "one inheritance or completion rule not present in the list, and "
-                "make Modification state the exact old rule and its replacement."
-            )
+        sections.append(rejected_decision_block(feedback.rejected_decisions))
     if feedback.competitive_change:
         sections.append(
             "PREVIOUS COMPETITIVE MODIFICATION\n"
@@ -225,21 +237,11 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
             sections.append(
                 "ACTIONABLE RANKING CONSTRAINT\n"
                 "The proposal was worse. Do not preserve its central inheritance "
-                "decision under a new name or with a different random mask.\n"
-                "Your next proposal must identify one concrete structural decision "
-                "that changes because of this result. State it as replace <old "
-                "decision> with <new decision> in Modification."
+                "decision under a new name or with a different random mask."
             )
         sections.append(
             "NEXT STRUCTURAL DECISION\n"
-            "Before writing code, choose one central inheritance or completion "
-            "decision to replace. The next proposal must implement that change "
-            "and state it as replace <old decision> with <new decision> in "
-            "Modification. Changing only subset size, sampling bounds, cut "
-            "points, mask density, fixed proportions, shuffle, reversal or "
-            "random seed does not count as a structural change. Do not copy the "
-            "current incumbent's central representation unchanged; preserve only "
-            "a useful property and replace the construction rule itself."
+            + structural_change_rule()
         )
 
     return append_blocks(*sections)
@@ -288,27 +290,7 @@ def _behavior_constraint(history: tuple[str, ...]) -> str:
         + "\nThe next proposal must address at least one of these observations "
         "through a changed inheritance or completion rule.\n"
         + "; ".join(constraints)
-        + ". Explain this correction in Modification."
-    )
-
-
-def _repetition_constraint(decisions: tuple[str, ...]) -> str:
-    """Turn repeated subset/segment completion into one concrete constraint."""
-    recent = decisions[-3:]
-    markers = ("position", "segment", "order crossover", "remaining", "subset")
-    repeated = sum(
-        any(marker in decision.lower() for marker in markers) for decision in recent
-    )
-    if repeated < 2:
-        return ""
-    return (
-        "REPEATED CONSTRUCTION PATTERN — HARD CONSTRAINT\n"
-        "Recent rejected proposals repeatedly select positions or segments and "
-        "fill the remaining slots from the other parent. Do not propose another "
-        "variant with a new order, rotation or shuffle. A position/segment subset "
-        "followed by complement filling is invalid for the next proposal. Replace "
-        "that inheritance rule with a different mapping, cycle, adjacency or other "
-        "non-complement construction, and name the replacement in Modification."
+        + ". Apply the structural change rule and name the correction in Modification."
     )
 
 

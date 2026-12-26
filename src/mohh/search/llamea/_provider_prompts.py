@@ -3,7 +3,11 @@
 from collections.abc import Callable
 
 from mohh.search.llamea.feedback import FeedbackArtifact
-from mohh.search.llamea.prompt import append_repair_context
+from mohh.search.llamea.prompt import (
+    append_repair_context,
+    rejected_decision_block,
+    structural_change_rule,
+)
 from mohh.search.llamea.prompt_templates import append_blocks, render_repair_template
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
@@ -74,18 +78,8 @@ def strategy_prompt(
     )
     if strategy == "REFINE" and feedback.accepted is False:
         instruction += " The last rejection concerns a separate proposal."
-    if feedback.accepted is False and feedback.values:
-        instruction += (
-            " The previous proposal did not improve the incumbent. Do not repeat "
-            "the same inheritance representation from the recent decisions, even "
-            "with different parameters."
-        )
     if feedback.rejected_decisions:
-        instruction += (
-            "\nRECENTLY REJECTED DECISIONS — DO NOT REPEAT\n"
-            + "\n".join(f"- {item}" for item in feedback.rejected_decisions)
-            + "\nChoose a different inheritance or completion rule."
-        )
+        instruction += "\n" + rejected_decision_block(feedback.rejected_decisions)
     prefix = f"{instruction}\n"
     if context.targeting_family:
         prefix += (
@@ -104,10 +98,7 @@ def strategy_prompt(
             prefix + prompt,
             memory_note(memory_capacity, feedback.mechanisms),
             "FINAL DESIGN CHECK\n"
-            "Make one structural change only. Before returning, verify that "
-            "Modification names a real inheritance or completion rule replacement. "
-            "A changed parameter, mask size, cut point, shuffle, reversal or seed "
-            "is not sufficient."
+            + structural_change_rule()
         ),
         feedback,
     )

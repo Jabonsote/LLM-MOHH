@@ -3,7 +3,10 @@
 from pathlib import Path
 
 from mohh.core.storage import replace_text
-from mohh.experiments.llamea_persistence import persist_llm_ledger
+from mohh.experiments.llamea_persistence import (
+    mirror_progress_views,
+    persist_llm_ledger,
+)
 from mohh.experiments.store import ExperimentRun
 from mohh.search.llamea.errors import LLaMEAEvaluationError
 
@@ -77,3 +80,4 @@ def _mark_progress_terminal(
             "phase        : RUNNING", f"phase        : {status.upper()}"
         )
         replace_text(view_path, text)
+    mirror_progress_views(run)

@@ -61,7 +61,6 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
         if isinstance(notes, (tuple, list, Trace)) and index < len(notes):
             note = notes[index]
             if isinstance(note, Mapping):
-                description = mechanism(note)
                 modification = str(note.get("modification", ""))
                 behavior = str(note.get("behavior", ""))
                 if (
@@ -92,8 +91,6 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                     entry += f"; modification={modification}"
                 if note.get("source_mechanism"):
                     entry += f"; source={note['source_mechanism']}"
-                if description:
-                    entry += f"; mechanism={description}"
                 if behavior:
                     entry += f"; behavior={behavior}"
         entries.append(entry)
