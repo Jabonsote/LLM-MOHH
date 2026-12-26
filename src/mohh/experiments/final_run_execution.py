@@ -222,6 +222,7 @@ def _execute(  # noqa: C901
                             failed=True,
                             error=f"{type(error).__name__}: {error}",
                             instance_id=task.instance_id,
+                            evaluator_id=task.evaluator.definition.evaluator_moea_id,
                         )
                         for other in futures:
                             other.cancel()
@@ -230,6 +231,7 @@ def _execute(  # noqa: C901
                         count=1,
                         active=len(futures),
                         instance_id=task.instance_id,
+                        evaluator_id=task.evaluator.definition.evaluator_moea_id,
                         completed_task=_task_label(task),
                         elapsed_seconds=outcome.elapsed / 1_000_000_000,
                         persistence_seconds=(
@@ -270,6 +272,11 @@ def evaluate_final_cells(
         str(run.directory / "evaluation-progress.jsonl"),
     )
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
+    evaluator_total = len(candidates) * len(design.instances) * len(config.repetitions)
+    os.environ["MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS"] = ";".join(
+        f"{item.definition.evaluator_moea_id}={evaluator_total}"
+        for item in design.evaluators
+    )
     missing_checkpoints: list[dict[str, object]] = []
     pending = _pending_groups(
         plan,

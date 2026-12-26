@@ -125,7 +125,7 @@ FINAL_PROFILE_ID = "canonical-final-evaluation-v1"
 FINAL_SOLVERS: tuple[str, ...] = (
     "moead",
     "nsga2",
-    "smsemoa-approx",
+    "smsemoa",
     "rvea",
     "nsga3",
 )
@@ -181,8 +181,6 @@ def _final_evaluator_parameters(solver: str) -> dict[str, Any]:
         "population_size": FINAL_POPULATION_SIZE,
         "generations": FINAL_GENERATIONS,
     }
-    if solver == "smsemoa-approx":
-        parameters["approximate_hv"] = True
     return parameters
 
 

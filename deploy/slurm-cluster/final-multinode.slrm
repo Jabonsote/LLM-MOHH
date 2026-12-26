@@ -80,7 +80,7 @@ MERGE="${MERGE:-0}"
 RESUME="${RESUME:-0}"
 MERGED_OUT="${MERGED_OUT:-}"
 BUILD_FINAL="${BUILD_FINAL:-}"
-TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-$(node_cpus)}"
 SHARD_COUNT="${SHARD_COUNT:-}"
 CELL_SHARDING="${CELL_SHARDING:-1}"
 SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
@@ -286,12 +286,14 @@ mohh_log "merge     : $MERGE"
 
 if [ -n "$CONFIG" ]; then
     [ -f "$CONFIG" ] || mohh_die "configuration not found: $CONFIG"
-    rm -rf "$SHARD_DIR/.claims"
+    rm -rf "$OUTPUT/.cell-claims"
     GLOBAL_TOTAL="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["candidates"])*len(d["evaluators"])*len(d["instance_ids"])*len(d["repetitions"]))' "$CONFIG")"
     GLOBAL_INSTANCE_TOTALS="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); n=len(d["candidates"])*len(d["evaluators"])*len(d["repetitions"]); print(";".join(f"{item}={n}" for item in d["instance_ids"]))' "$CONFIG")"
+    GLOBAL_EVALUATOR_TOTALS="$(python -c 'import json,sys; d=json.load(open(sys.argv[1])); n=len(d["candidates"])*len(d["instance_ids"])*len(d["repetitions"]); print(";".join(str(item["evaluator_moea_id"])+"="+str(n) for item in d["evaluators"]))' "$CONFIG")"
     export MOHH_FINAL_PROGRESS_PATH="$OUTPUT/progress.txt"
     export MOHH_FINAL_PROGRESS_TOTAL="$GLOBAL_TOTAL"
     export MOHH_FINAL_PROGRESS_INSTANCE_TOTALS="$GLOBAL_INSTANCE_TOTALS"
+    export MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS="$GLOBAL_EVALUATOR_TOTALS"
     export MOHH_FINAL_PROGRESS_WORKERS="$WORKERS_TOTAL"
     RESUMED_CELLS=0
     rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
@@ -329,7 +331,9 @@ or on the login node:
 fi
 
 cpus="$(node_cpus)"
-step=(--ntasks="$WORKERS_TOTAL" --ntasks-per-node="$TASKS_PER_NODE" --cpus-per-task="$cpus" --label)
+cpus_per_task=$((cpus / TASKS_PER_NODE))
+[ "$cpus_per_task" -ge 1 ] || mohh_die "TASKS_PER_NODE exceeds allocated CPUs"
+step=(--ntasks="$WORKERS_TOTAL" --ntasks-per-node="$TASKS_PER_NODE" --cpus-per-task="$cpus_per_task" --label)
 
 mohh_log "launching $WORKERS_TOTAL dynamic shard worker(s): srun ${step[*]} bash $SELF --node"
 srun "${step[@]}" bash "$SELF" --node

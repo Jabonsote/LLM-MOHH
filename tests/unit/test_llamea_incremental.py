@@ -628,3 +628,18 @@ def test_global_final_progress_counts_completed_cells_by_instance(tmp_path, monk
     payload = json.loads((tmp_path / "progress-by-instance.json").read_text())
     assert payload["instances"]["a"]["completed"] == 1
     assert payload["instances"]["a"]["total"] == 2
+
+
+def test_final_progress_counts_completed_cells_by_evaluator(tmp_path, monkeypatch):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_TOTAL", "4")
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS", "moead=2;smsemoa=2")
+    progress = module.FinalProgress(tmp_path, 4, 0, 2)
+    progress.record(evaluator_id="smsemoa")
+    progress.publish("RUNNING")
+    text = progress.path.read_text()
+    assert "MOEA progress" in text
+    assert "smsemoa      1/2 failed 0" in text
+    assert "moead        0/2 failed 0" in text

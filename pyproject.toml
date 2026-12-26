@@ -9,7 +9,6 @@ description = "Plataforma experimental de operadores multiobjetivo"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "numpy>=2,<2.3",
-    "pygmo>=2.19,<3",
     "pymoo>=0.6.2,<0.7",
     "rfc8785>=0.1.4,<1",
 ]

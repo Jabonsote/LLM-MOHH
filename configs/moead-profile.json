@@ -95,7 +95,7 @@
     "solvers": [
       "moead",
       "nsga2",
-      "smsemoa-approx",
+      "smsemoa",
       "rvea",
       "nsga3"
     ],
@@ -162,7 +162,6 @@
       "probability": 0.0
     },
     "crossover_probability": 1.0,
-    "smsemoa_approximate_hv": true,
     "classical_operators": [
       "cx",
       "pmx",

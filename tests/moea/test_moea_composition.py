@@ -20,14 +20,13 @@ def test_default_registry_composes_independent_adapters():
         "nsga2",
         "nsga3",
         "smsemoa",
-        "smsemoa-approx",
         "rvea",
     )
     assert registry.capabilities("moead").name == "moead"
     assert registry.capabilities("nsga2").name == "nsga2"
     assert registry.capabilities("nsga3").name == "nsga3"
     assert registry.capabilities("smsemoa").name == "smsemoa"
-    assert registry.capabilities("smsemoa-approx").name == "smsemoa-approx"
+    assert registry.capabilities("smsemoa").name == "smsemoa"
     assert registry.capabilities("rvea").name == "rvea"
     assert all(
         registry.capabilities(name).supports_checkpoints for name in registry.names()

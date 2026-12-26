@@ -32,6 +32,9 @@ class FinalProgress:
         self.instance_totals = self._parse_instance_totals(
             os.environ.get("MOHH_FINAL_PROGRESS_INSTANCE_TOTALS", "")
         )
+        self.evaluator_totals = self._parse_instance_totals(
+            os.environ.get("MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS", "")
+        )
         self.global_state = self.path.with_name(".progress-state.json")
         self.global_lock = self.path.with_name(".progress.lock")
         self.is_global = configured_path is not None
@@ -39,6 +42,10 @@ class FinalProgress:
         self.reused = reused
         self.workers = min(pending, workers)
         self.done = self.failed = 0
+        self.evaluators = {
+            name: {"total": total, "completed": 0, "failed": 0}
+            for name, total in self.evaluator_totals.items()
+        }
         self.last_error: str | None = None
         self.active = self.workers
         self.active_task: str | None = None
@@ -63,6 +70,7 @@ class FinalProgress:
         error: str | None = None,
         active: int | None = None,
         instance_id: str | None = None,
+        evaluator_id: str | None = None,
         completed_task: str | None = None,
         elapsed_seconds: float | None = None,
         persistence_seconds: float | None = None,
@@ -72,6 +80,12 @@ class FinalProgress:
                 self.active = max(int(active), 0)
             self.failed += count if failed else 0
             self.done += 0 if failed else count
+            if evaluator_id:
+                evaluator = self.evaluators.setdefault(
+                    evaluator_id,
+                    {"total": 0, "completed": 0, "failed": 0},
+                )
+                evaluator["failed" if failed else "completed"] += count
             if completed_task and elapsed_seconds is not None and not failed:
                 self.last_completed_task = completed_task
                 self.last_completed_seconds = float(elapsed_seconds)
@@ -95,6 +109,7 @@ class FinalProgress:
                     failed,
                     error=error,
                     instance_id=instance_id,
+                    evaluator_id=evaluator_id,
                     completed_task=completed_task,
                     elapsed_seconds=elapsed_seconds,
                     persistence_seconds=persistence_seconds,
@@ -138,6 +153,7 @@ class FinalProgress:
                 f"Elapsed {elapsed / 60:.1f} min "
                 f"  ETA {eta}\n"
                 + (f"Active task {self.active_task}\n" if self.active_task else "")
+                + self._evaluator_lines(self.evaluators)
                 + (
                     f"Last completed {self.last_completed_task} "
                     f"({self.last_completed_seconds:.1f}s)\n"
@@ -182,6 +198,16 @@ class FinalProgress:
                 continue
         return totals
 
+    @staticmethod
+    def _evaluator_lines(evaluators: dict[str, dict[str, int]]) -> str:
+        if not evaluators:
+            return ""
+        return "MOEA progress\n" + "".join(
+            f"  {name:<12} {item['completed']:,}/{item['total']:,}"
+            f" failed {item['failed']}\n"
+            for name, item in sorted(evaluators.items())
+        )
+
     def _global_update(  # noqa: C901
         self,
         count: int,
@@ -192,6 +218,7 @@ class FinalProgress:
         active: int | None = None,
         active_task: str | None = None,
         instance_id: str | None = None,
+        evaluator_id: str | None = None,
         completed_task: str | None = None,
         elapsed_seconds: float | None = None,
         persistence_seconds: float | None = None,
@@ -228,6 +255,10 @@ class FinalProgress:
                             name: {"total": total, "completed": 0, "failed": 0}
                             for name, total in self.instance_totals.items()
                         },
+                        "evaluators": {
+                            name: {"total": total, "completed": 0, "failed": 0}
+                            for name, total in self.evaluator_totals.items()
+                        },
                         "last_error": None,
                     }
                 elif self.global_state.exists():
@@ -256,6 +287,10 @@ class FinalProgress:
                             name: {"total": total, "completed": 0, "failed": 0}
                             for name, total in self.instance_totals.items()
                         },
+                        "evaluators": {
+                            name: {"total": total, "completed": 0, "failed": 0}
+                            for name, total in self.evaluator_totals.items()
+                        },
                         "last_error": None,
                     }
                 if not initialize:
@@ -265,6 +300,13 @@ class FinalProgress:
                         instances = state.setdefault("instances", {})
                         item = instances.setdefault(
                             instance_id,
+                            {"total": 0, "completed": 0, "failed": 0},
+                        )
+                        item["failed" if failed else "completed"] += count
+                    if evaluator_id:
+                        evaluators = state.setdefault("evaluators", {})
+                        item = evaluators.setdefault(
+                            evaluator_id,
                             {"total": 0, "completed": 0, "failed": 0},
                         )
                         item["failed" if failed else "completed"] += count
@@ -365,6 +407,7 @@ class FinalProgress:
                         f"Elapsed {elapsed / 60:.1f} min "
                         f" ETA {eta}\n"
                         + shard_lines
+                        + self._evaluator_lines(state.get("evaluators", {}))
                         + (f"Active task {active_task}\n" if active_task else "")
                         + (
                             f"Last completed {last_completed_task} "

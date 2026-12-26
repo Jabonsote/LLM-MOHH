@@ -16,7 +16,7 @@
 #   OUTPUT          results root (default: results/ge-final-<timestamp>)
 #   ARTIFACT_DIRS   space-separated GE/LLaMEA run dirs (or catalog labels)
 #   NODES           allocated nodes (default 2, capped by sinfo)
-#   TASKS_PER_NODE  concurrent shard workers per node (default 1)
+#   TASKS_PER_NODE  concurrent shard workers per node (default: all node cores)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 1)
 #   RESUME          1 = reuse completed shard outputs under OUTPUT (default 0)
@@ -49,7 +49,7 @@ mkdir -p logs
 
 MODE="${1:-final}"
 NODES="${NODES:-2}"
-TASKS_PER_NODE="${TASKS_PER_NODE:-1}"
+TASKS_PER_NODE="${TASKS_PER_NODE:-}"
 SHARD_COUNT="${SHARD_COUNT:-}"
 CELL_SHARDING="${CELL_SHARDING:-1}"
 FINAL_METHOD="${FINAL_METHOD:-ge}"
@@ -124,6 +124,7 @@ partition_nodes() {
 submit_final() {
     local cores available
     cores="$(node_cores)"
+    TASKS_PER_NODE="${TASKS_PER_NODE:-$cores}"
     if [ "${TIME_FINAL^^}" = "UNLIMITED" ]; then
         local partition_limit=""
         if command -v sinfo >/dev/null 2>&1; then

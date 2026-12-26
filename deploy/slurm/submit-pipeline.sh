@@ -82,6 +82,7 @@ LLM_REPLICAS="${LLM_REPLICAS:-1}"
 LLM_CPUS="${LLM_CPUS:-52}"
 LLM_WORKERS="${LLM_WORKERS:-50}"
 LLM_MEM="${LLM_MEM:-96G}"
+GPU_NODE="${GPU_NODE:-}"
 SHARDS="${SHARDS:-2}"
 FINAL_NODES="${FINAL_NODES:-2}"
 FINAL_TASKS_PER_NODE="${FINAL_TASKS_PER_NODE:-52}"
@@ -204,6 +205,7 @@ submit_llm() {
         --gres=gpu:1 \
         --exclusive \
         --mem="$LLM_MEM" \
+        ${GPU_NODE:+--nodelist="$GPU_NODE"} \
         --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE))",FINAL_EVAL=0 \
         --time="$TIME_LLM" \
         "$HERE/llamea-gpu.slrm"
