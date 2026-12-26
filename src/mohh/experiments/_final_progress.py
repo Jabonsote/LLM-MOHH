@@ -24,6 +24,10 @@ class FinalProgress:
         self.global_workers = int(
             os.environ.get("MOHH_FINAL_PROGRESS_WORKERS", str(workers))
         )
+        self.progress_shard = os.environ.get("MOHH_FINAL_PROGRESS_SHARD", "local")
+        self.progress_shard_count = int(
+            os.environ.get("MOHH_FINAL_PROGRESS_SHARD_COUNT", "0")
+        )
         self.global_reused = int(os.environ.get("MOHH_FINAL_PROGRESS_REUSED", "0"))
         self.instance_totals = self._parse_instance_totals(
             os.environ.get("MOHH_FINAL_PROGRESS_INSTANCE_TOTALS", "")
@@ -209,6 +213,10 @@ class FinalProgress:
                         "workers": self.global_workers,
                         "active": self.global_workers,
                         "active_task": None,
+                        "shards": {
+                            str(index): {"active": 0, "task": None}
+                            for index in range(self.progress_shard_count)
+                        },
                         "last_completed_task": None,
                         "last_completed_seconds": None,
                         "slowest_task": None,
@@ -233,6 +241,10 @@ class FinalProgress:
                         "workers": self.global_workers,
                         "active": self.global_workers,
                         "active_task": None,
+                        "shards": {
+                            str(index): {"active": 0, "task": None}
+                            for index in range(self.progress_shard_count)
+                        },
                         "last_completed_task": None,
                         "last_completed_seconds": None,
                         "slowest_task": None,
@@ -261,6 +273,10 @@ class FinalProgress:
                 if active is not None:
                     state["active"] = max(int(active), 0)
                     state["active_task"] = active_task
+                    state.setdefault("shards", {})[self.progress_shard] = {
+                        "active": max(int(active), 0),
+                        "task": active_task,
+                    }
                 if completed_task and elapsed_seconds is not None and not failed:
                     state["last_completed_task"] = completed_task
                     state["last_completed_seconds"] = float(elapsed_seconds)
@@ -317,6 +333,19 @@ class FinalProgress:
                 status = "FAILED" if phase == "FAILED" else (
                     "COMPLETE" if terminal == total else "RUNNING"
                 )
+                shard_lines = "".join(
+                    f"Shard {name}    Active {int(details.get('active', 0))}"
+                    + (
+                        f"   Task {details['task']}"
+                        if details.get("task")
+                        else ""
+                    )
+                    + "\n"
+                    for name, details in sorted(
+                        state.get("shards", {}).items(),
+                        key=lambda item: str(item[0]),
+                    )
+                )
                 replace_text(
                     self.path,
                     (
@@ -326,6 +355,7 @@ class FinalProgress:
                         f"Workers     {state['workers']}   Active {active}   "
                         f"Elapsed {elapsed / 60:.1f} min "
                         f" ETA {eta}\n"
+                        + shard_lines
                         + (f"Active task {active_task}\n" if active_task else "")
                         + (
                             f"Last completed {last_completed_task} "

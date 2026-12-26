@@ -597,6 +597,24 @@ def test_global_final_progress_publishes_heartbeat_and_active_task(tmp_path, mon
     assert "Active task ge/instance/nsga2/rep-0" in text
 
 
+def test_global_final_progress_reports_active_tasks_per_shard(tmp_path, monkeypatch):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_TOTAL", "4")
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_SHARD_COUNT", "2")
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_SHARD", "0")
+    first = module.FinalProgress(tmp_path, 4, 0, 2)
+    first.heartbeat(2, "shard-0-task")
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_SHARD", "1")
+    second = module.FinalProgress(tmp_path, 4, 0, 2)
+    second.heartbeat(1, "shard-1-task")
+
+    text = second.path.read_text()
+    assert "Shard 0    Active 2   Task shard-0-task" in text
+    assert "Shard 1    Active 1   Task shard-1-task" in text
+
+
 def test_global_final_progress_counts_completed_cells_by_instance(tmp_path, monkeypatch):
     from mohh.experiments import _final_progress as module
 

@@ -189,6 +189,8 @@ or on the login node:
     if [ "$CELL_SHARDING" = "1" ]; then
         export MOHH_FINAL_CELL_SHARD_INDEX="${SLURM_PROCID:-0}"
         export MOHH_FINAL_CELL_SHARD_COUNT="${SLURM_NTASKS:-1}"
+        export MOHH_FINAL_PROGRESS_SHARD="${SLURM_PROCID:-0}"
+        export MOHH_FINAL_PROGRESS_SHARD_COUNT="${SLURM_NTASKS:-1}"
         export MOHH_FINAL_PROGRESS_WORKERS="$((workers * ${SLURM_NTASKS:-1}))"
         export MOHH_FINAL_CELL_QUEUE="$OUTPUT/.cell-claims"
     fi
