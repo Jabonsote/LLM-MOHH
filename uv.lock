@@ -2124,6 +2124,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
+    { name = "pygmo" },
     { name = "pymoo" },
     { name = "rfc8785" },
 ]
@@ -2156,6 +2157,7 @@ requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'llamea'", specifier = ">=0.24" },
     { name = "huggingface-hub", marker = "extra == 'models'", specifier = ">=0.24" },
     { name = "numpy", specifier = ">=2,<2.3" },
+    { name = "pygmo", specifier = ">=2.19,<3" },
     { name = "pymoo", specifier = ">=0.6.2,<0.7" },
     { name = "rfc8785", specifier = ">=0.1.4,<1" },
     { name = "vllm", marker = "extra == 'vllm'", specifier = ">=0.6.3" },
@@ -4161,6 +4163,25 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/49/2e/ced460408999b33da6b31b0021b0f37d329e202d4169aeb164493778f25b/pygments-2.21.0.tar.gz", hash = "sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c", size = 5005329, upload-time = "2026-08-17T08:02:48.824Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl", hash = "sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9", size = 1250147, upload-time = "2026-08-17T08:02:44.912Z" },
+]
+
+[[package]]
+name = "pygmo"
+version = "2.20.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cloudpickle" },
+    { name = "numpy" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/38/d6/db51e96e32e4ae796b38359b837196b27a1298f04968c8eb6ca3abec6760/pygmo-2.20.0-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:fe0cfca84c72262391d69fd7b4fd844a48e56e16212b455d91279d35cbcd1ec6", size = 15405103, upload-time = "2026-10-06T06:21:59.876Z" },
+    { url = "https://files.pythonhosted.org/packages/26/0f/2416866709d3e048e3bfb7c4c2499076bc735b01fdf604855ad1070cc2bb/pygmo-2.20.0-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:2e3aaaf171774c6c8bef061f215dc028caa48a39fe64e34d8bd033060b44d862", size = 16868794, upload-time = "2026-10-06T06:22:02.783Z" },
+    { url = "https://files.pythonhosted.org/packages/de/bb/83746f44e43e40e7da88d079b2b1afab8cff77e5c9c5a5b66cc556542cea/pygmo-2.20.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1f46138b8c24f741fa1674b20cfa472cf09d93b9ac3cc7940709dfe5ff7c57db", size = 15408459, upload-time = "2026-10-06T06:22:05.794Z" },
+    { url = "https://files.pythonhosted.org/packages/df/2b/3f26c400c79d5a8da2243e9ac0275bca512b5f21ceea422bdbfc054f781f/pygmo-2.20.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:50ff2a403a669c46779568fb343bc2c526b20d67409f88e87934435c2c07c022", size = 16876133, upload-time = "2026-10-06T06:22:08.751Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/28/1308a3fb95e2aee2098be34a319588f5bf061480730ed9cbe8278548b8ae/pygmo-2.20.0-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3d2b54f9cd3d6b1154f4e06fc6044e90ed5bf7f7ead8aa521b65aee2975f5071", size = 15408508, upload-time = "2026-10-06T06:22:11.793Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/01/560335ce14ee6a0e82b63cb408b5200c499572bf332cbac0b7b783ed99ee/pygmo-2.20.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ce1bdf4e8de515431ed8296c727859e96b20106076a483eaa5ab9579c136ebd4", size = 16876368, upload-time = "2026-10-06T06:22:15.122Z" },
 ]
 
 [[package]]

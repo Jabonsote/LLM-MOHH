@@ -42,7 +42,13 @@ from mohh.moea.pymoo_adapter import (
 )
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
 from mohh.moea.rvea import RVEA_CAPABILITIES, RVEARunConfig, rvea_adapter, rvea_registry
-from mohh.moea.sms import SMSEMOAConfig, smsemoa_adapter, smsemoa_registry
+from mohh.moea.sms import (
+    SMSEMOAApproxConfig,
+    SMSEMOAConfig,
+    smsemoa_adapter,
+    smsemoa_approx_adapter,
+    smsemoa_registry,
+)
 
 MoeadResult = MoeaResult
 
@@ -89,7 +95,9 @@ __all__ = [
     "nsga3_adapter",
     "nsga3_registry",
     "SMSEMOAConfig",
+    "SMSEMOAApproxConfig",
     "smsemoa_adapter",
+    "smsemoa_approx_adapter",
     "smsemoa_registry",
     "RVEA_CAPABILITIES",
     "RVEARunConfig",

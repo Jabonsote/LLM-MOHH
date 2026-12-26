@@ -45,7 +45,7 @@ from mohh.moea.profile import (
 )
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-EXPECTED_SOLVERS = ["moead", "nsga2", "smsemoa", "rvea", "nsga3"]
+EXPECTED_SOLVERS = ["moead", "nsga2", "smsemoa-approx", "rvea", "nsga3"]
 EXPECTED_BUDGETS = {
     "nominal-evaluations-10k": 10500,
     "nominal-evaluations-30k": 31500,
@@ -150,6 +150,7 @@ def test_canonical_evaluators_match_parser_schema_and_values():
         assert item["parameters"]["generations"] == 500
     by_id = {item["evaluator_moea_id"]: item for item in evaluators}
     assert by_id["moead"]["parameters"]["direction_method"] == "energy"
+    assert by_id["smsemoa-approx"]["parameters"]["approximate_hv"] is True
     # NSGA-III/RVEA directions are resolved at run time (shape depends on
     # n_obj); their JSON parameters must not pin a concrete matrix.
     assert "reference_directions" not in by_id["nsga3"]["parameters"]

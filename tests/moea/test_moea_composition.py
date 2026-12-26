@@ -15,11 +15,19 @@ from mohh.problems.mqap import MQAP
 
 def test_default_registry_composes_independent_adapters():
     registry = default_moea_registry()
-    assert registry.names() == ("moead", "nsga2", "nsga3", "smsemoa", "rvea")
+    assert registry.names() == (
+        "moead",
+        "nsga2",
+        "nsga3",
+        "smsemoa",
+        "smsemoa-approx",
+        "rvea",
+    )
     assert registry.capabilities("moead").name == "moead"
     assert registry.capabilities("nsga2").name == "nsga2"
     assert registry.capabilities("nsga3").name == "nsga3"
     assert registry.capabilities("smsemoa").name == "smsemoa"
+    assert registry.capabilities("smsemoa-approx").name == "smsemoa-approx"
     assert registry.capabilities("rvea").name == "rvea"
     assert all(
         registry.capabilities(name).supports_checkpoints for name in registry.names()

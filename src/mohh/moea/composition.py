@@ -16,7 +16,13 @@ from mohh.moea.nsga3 import (
 from mohh.moea.pymoo_adapter import MoeaCapabilities
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
 from mohh.moea.rvea import RVEA_CAPABILITIES, RVEARunConfig, rvea_adapter
-from mohh.moea.sms import SMS_EMOA_CAPABILITIES, smsemoa_adapter
+from mohh.moea.sms import (
+    SMS_EMOA_APPROX_CAPABILITIES,
+    SMS_EMOA_CAPABILITIES,
+    SMSEMOAApproxConfig,
+    smsemoa_adapter,
+    smsemoa_approx_adapter,
+)
 from mohh.operators import OperatorRegistry, default_operator_registry
 
 MOEAD_CAPABILITIES = MoeaCapabilities(
@@ -39,6 +45,14 @@ def default_moea_registry() -> MoeaRegistry:
             MoeaRegistration("nsga3", NSGA3_CAPABILITIES, nsga3_adapter, NSGA3Config)
         )
         .register(MoeaRegistration("smsemoa", SMS_EMOA_CAPABILITIES, smsemoa_adapter))
+        .register(
+            MoeaRegistration(
+                "smsemoa-approx",
+                SMS_EMOA_APPROX_CAPABILITIES,
+                smsemoa_approx_adapter,
+                SMSEMOAApproxConfig,
+            )
+        )
         .register(
             MoeaRegistration("rvea", RVEA_CAPABILITIES, rvea_adapter, RVEARunConfig)
         )

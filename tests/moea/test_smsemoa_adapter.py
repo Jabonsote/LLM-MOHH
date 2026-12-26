@@ -4,7 +4,13 @@ import numpy as np
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.moea import SMSEMOAConfig, smsemoa_adapter, smsemoa_registry
+from mohh.moea import (
+    SMSEMOAApproxConfig,
+    SMSEMOAConfig,
+    smsemoa_adapter,
+    smsemoa_approx_adapter,
+    smsemoa_registry,
+)
 from mohh.operators.registry import permutation_pair
 from mohh.problems.mqap import MQAP
 
@@ -50,4 +56,36 @@ def test_smsemoa_records_budget_checkpoints() -> None:
 
 
 def test_smsemoa_registry_isolated():
-    assert smsemoa_registry().names() == ("smsemoa",)
+    assert smsemoa_registry().names() == ("smsemoa", "smsemoa-approx")
+
+
+def test_smsemoa_approx_can_be_disabled():
+    adapter = smsemoa_registry().build_from_parameters(
+        "smsemoa-approx",
+        {"population_size": 4, "generations": 1, "approximate_hv": False},
+        PermutationCrossover(permutation_pair("ox")),
+        NoMutation(),
+    )
+    assert adapter.config.approximate_hv is False
+
+
+def test_smsemoa_approx_runs_many_objectives():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array(
+            [
+                [[0, 1], [1, 0]],
+                [[0, 2], [2, 0]],
+                [[0, 3], [3, 0]],
+                [[0, 4], [4, 0]],
+            ]
+        ),
+    )
+    adapter = smsemoa_approx_adapter(
+        SMSEMOAApproxConfig(population_size=4, generations=2),
+        PermutationCrossover(permutation_pair("ox")),
+        NoMutation(),
+    )
+    result = adapter.run(problem, seed=4)
+    assert result.status == "completed"
+    assert result.front.shape[1] == 4

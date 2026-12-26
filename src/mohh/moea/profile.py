@@ -122,7 +122,13 @@ def canonical_moea_parameters() -> dict[str, Any]:
 # is the only variation source.
 
 FINAL_PROFILE_ID = "canonical-final-evaluation-v1"
-FINAL_SOLVERS: tuple[str, ...] = ("moead", "nsga2", "smsemoa", "rvea", "nsga3")
+FINAL_SOLVERS: tuple[str, ...] = (
+    "moead",
+    "nsga2",
+    "smsemoa-approx",
+    "rvea",
+    "nsga3",
+)
 FINAL_SEEDS: tuple[int, ...] = tuple(range(31))
 FINAL_N_EXPERIMENTS = len(FINAL_SEEDS)
 FINAL_BUDGETS: Mapping[str, int] = MappingProxyType(
@@ -167,14 +173,17 @@ def _final_evaluator_parameters(solver: str) -> dict[str, Any]:
             "mutation_enabled": MOEAD_MUTATION_ENABLED,
             "mutation_probability": MOEAD_MUTATION_PROBABILITY,
         }
-    # NSGA-II / SMS-EMOA / NSGA-III / RVEA: pin population and generations
+    # NSGA-II / SMS-EMOA variants / NSGA-III / RVEA: pin population and generations
     # only. NSGA-III and RVEA keep reference_directions empty so their
     # adapters resolve the canonical Riesz-energy directions (105 points,
     # seed 1) for the problem's objective count at run time.
-    return {
+    parameters = {
         "population_size": FINAL_POPULATION_SIZE,
         "generations": FINAL_GENERATIONS,
     }
+    if solver == "smsemoa-approx":
+        parameters["approximate_hv"] = True
+    return parameters
 
 
 def canonical_final_evaluators() -> list[dict[str, Any]]:
