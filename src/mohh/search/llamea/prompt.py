@@ -160,6 +160,14 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
         repetition = _repetition_constraint(feedback.rejected_decisions)
         if repetition:
             sections.append(repetition)
+        if len(feedback.rejected_decisions) >= 3:
+            sections.append(
+                "REJECTION STREAK\n"
+                "At least three recent proposals were rejected. Do not rename or "
+                "slightly parameterize any of those construction decisions. Choose "
+                "one inheritance or completion rule not present in the list, and "
+                "make Modification state the exact old rule and its replacement."
+            )
     if feedback.competitive_change:
         sections.append(
             "PREVIOUS COMPETITIVE MODIFICATION\n"
