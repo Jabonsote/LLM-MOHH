@@ -611,6 +611,7 @@ def test_global_final_progress_reports_active_tasks_per_shard(tmp_path, monkeypa
     second.heartbeat(1, "shard-1-task")
 
     text = second.path.read_text()
+    assert "Workers     2   Active 3   Queued 1" in text
     assert "Shard 0    Active 2   Task shard-0-task" in text
     assert "Shard 1    Active 1   Task shard-1-task" in text
 

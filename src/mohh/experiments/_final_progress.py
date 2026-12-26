@@ -271,12 +271,15 @@ class FinalProgress:
                 if error:
                     state["last_error"] = error
                 if active is not None:
-                    state["active"] = max(int(active), 0)
                     state["active_task"] = active_task
                     state.setdefault("shards", {})[self.progress_shard] = {
                         "active": max(int(active), 0),
                         "task": active_task,
                     }
+                    state["active"] = sum(
+                        int(details.get("active", 0))
+                        for details in state["shards"].values()
+                    )
                 if completed_task and elapsed_seconds is not None and not failed:
                     state["last_completed_task"] = completed_task
                     state["last_completed_seconds"] = float(elapsed_seconds)
@@ -322,6 +325,11 @@ class FinalProgress:
                 instances = state.get("instances", {})
                 terminal = min(done + failed, total)
                 remaining = max(total - terminal, 0)
+                active = sum(
+                    int(details.get("active", 0))
+                    for details in state.get("shards", {}).values()
+                )
+                queued = max(remaining - active, 0)
                 elapsed = max(time() - float(state["started"]), 0.0)
                 percent = 100 * terminal / total if total else 100
                 processed = max(terminal - int(state.get("reused", 0)), 0)
@@ -353,6 +361,7 @@ class FinalProgress:
                         f"Completed   {terminal:,} / {total:,} cells ({percent:.2f}%)\n"
                         f"Remaining   {remaining:,}   Failed {failed}\n"
                         f"Workers     {state['workers']}   Active {active}   "
+                        f"Queued {queued}   "
                         f"Elapsed {elapsed / 60:.1f} min "
                         f" ETA {eta}\n"
                         + shard_lines
