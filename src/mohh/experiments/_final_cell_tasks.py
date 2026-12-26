@@ -150,7 +150,7 @@ def _sampling(
 def build_task(
     plan: _CellPlan,
     candidate: FinalRunCandidate,
-    operator: PairOperator,
+    operator: PairOperator | None,
     evaluator: ResolvedFinalEvaluator,
     instance_id: str,
     problem: Problem,

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import json
+from concurrent.futures import ProcessPoolExecutor
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,7 @@ from mohh.analysis.pof.scenarios import (
     scenario_key,
 )
 from mohh.core.fronts import nondominated
+from mohh.core.parallel import limit_blas_threads, resolve_workers
 from mohh.core.pof_format import PofMetadata, pof_bytes
 from mohh.indicators.riesz import potential_energy
 
@@ -144,6 +146,33 @@ def _prepare_raw_pof(pof: PofFile) -> PofFile:
     )
 
 
+def _evaluate_raw_chunk(
+    payload: tuple[list[PofFile], dict[ScenarioKey, NDArray[np.float64]]]
+) -> list[BenchmarkRawRecord]:
+    """Evaluate a bounded batch in one process; references are read-only."""
+    pofs, references = payload
+    records: list[BenchmarkRawRecord] = []
+    for pof in pofs:
+        key = scenario_key(pof)
+        assert key is not None
+        reference = references[key]
+        records.append(
+            BenchmarkRawRecord(
+                pof=pof,
+                result=IndicatorResult(
+                    hv=compute_hv(pof.points, reference=reference),
+                    riesz_energy=potential_energy(pof.points),
+                    n_points=pof.n_points,
+                    n_obj=pof.n_obj,
+                    hv_reference=reference,
+                    riesz_s=float(pof.n_obj + 1),
+                    riesz_definition="riesz_potential_energy_log1p_raw",
+                ),
+            )
+        )
+    return records
+
+
 def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:
     grouped: dict[ScenarioKey, list[NDArray[np.float64]]] = defaultdict(list)
     for pof in pofs:
@@ -161,30 +190,28 @@ def evaluate_raw(
     pofs: Iterable[PofFile],
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
+    workers: int = 1,
 ) -> tuple[list[BenchmarkRawRecord], dict[ScenarioKey, NDArray[np.float64]]]:
-    """Evaluate raw HV with the MOEA Benchmark scenario protocol."""
+    """Evaluate raw HV with the MOEA Benchmark scenario protocol.
+
+    Independent POFs are evaluated in bounded process batches when ``workers``
+    is greater than one; references and ordering remain identical.
+    """
     items = validate_raw_inputs(pofs, expected_repetitions=expected_repetitions)
     references = _scenario_reference(items)
-    records: list[BenchmarkRawRecord] = []
-    for pof in items:
-        key = scenario_key(pof)
-        assert key is not None
-        reference = references[key]
-        hv = compute_hv(pof.points, reference=reference)
-        records.append(
-            BenchmarkRawRecord(
-                pof=pof,
-                result=IndicatorResult(
-                    hv=hv,
-                    riesz_energy=potential_energy(pof.points),
-                    n_points=pof.n_points,
-                    n_obj=pof.n_obj,
-                    hv_reference=reference,
-                    riesz_s=float(pof.n_obj + 1),
-                    riesz_definition="riesz_potential_energy_log1p_raw",
-                ),
-            )
-        )
+    resolved = min(resolve_workers(workers), len(items))
+    if resolved <= 1 or len(items) < resolved * 2:
+        records = _evaluate_raw_chunk((items, references))
+    else:
+        limit_blas_threads()
+        chunk_size = (len(items) + resolved - 1) // resolved
+        payloads = [
+            (items[index : index + chunk_size], references)
+            for index in range(0, len(items), chunk_size)
+        ]
+        with ProcessPoolExecutor(max_workers=resolved) as pool:
+            chunks = pool.map(_evaluate_raw_chunk, payloads)
+            records = [record for chunk in chunks for record in chunk]
     return records, references
 
 

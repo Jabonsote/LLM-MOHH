@@ -21,7 +21,7 @@ def main() -> None:
     args = parser.parse_args()
 
     pofs = read_pof_directory(args.pof_root)
-    records, references = evaluate_raw(pofs)
+    records, references = evaluate_raw(pofs, workers=0)
     written = write_raw_report(
         records,
         references,

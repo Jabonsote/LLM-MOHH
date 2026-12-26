@@ -75,7 +75,7 @@ def main() -> None:
             if pof.metadata and str(pof.metadata.budget_id) == budget
         ]
         records, references = evaluate_raw(
-            budget_pofs, expected_repetitions=expected_repetitions
+            budget_pofs, expected_repetitions=expected_repetitions, workers=0
         )
         artifacts = write_candidate_comparison_report(
             records,

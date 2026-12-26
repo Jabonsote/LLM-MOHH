@@ -23,11 +23,10 @@ from mohh.experiments._final_cell_evidence import (
 )
 from mohh.experiments._final_cell_run import run_cell
 from mohh.experiments._final_cell_tasks import (
-    _CellGroup,
     _CellOutcome,
     _CellPlan,
     _CellTask,
-    build_group,
+    build_task,
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
@@ -36,9 +35,11 @@ from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
 from mohh.experiments.final_run_setup import ResolvedFinalDesign
+from mohh.experiments.final_run_setup_contracts import ResolvedFinalEvaluator
 from mohh.experiments.store import ExperimentRun
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
+from mohh.problems.contracts import Problem
 from mohh.search.llamea.evaluation_progress import record_progress_events
 
 __all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]
@@ -119,13 +120,26 @@ def _record_outcome(
     return batch.observations, serialization_seconds, artifact_write_seconds
 
 
-def _pending_groups(
+@dataclass(frozen=True)
+class _PendingCell:
+    """Cheap cell descriptor; population sampling is deliberately deferred."""
+
+    candidate: FinalRunCandidate
+    operator: PairOperator | None
+    evaluator: ResolvedFinalEvaluator
+    instance_id: str
+    problem: Problem
+    digest: str
+    operator_spec: FinalOperatorSpec | None
+
+
+def _pending_cells(
     plan: _CellPlan,
     design: ResolvedFinalDesign,
     candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
     operator_specs: tuple[FinalOperatorSpec | None, ...],
-) -> Iterator[_CellGroup]:
-    """One transport group per candidate/evaluator/instance."""
+) -> Iterator[_PendingCell]:
+    """Yield descriptors without sampling populations or building groups."""
     specs = {
         candidate.candidate_id: spec
         for (candidate, _), spec in zip(candidates, operator_specs, strict=True)
@@ -133,8 +147,7 @@ def _pending_groups(
     for candidate, operator in candidates:
         for evaluator in design.evaluators:
             for instance_id, (problem, digest) in design.instances.items():
-                group = build_group(
-                    plan,
+                yield _PendingCell(
                     candidate,
                     None if specs[candidate.candidate_id] is not None else operator,
                     evaluator,
@@ -143,12 +156,11 @@ def _pending_groups(
                     digest,
                     specs[candidate.candidate_id],
                 )
-                if group is not None:
-                    yield group
 
 
 def _execute(  # noqa: C901
-    pending: Iterable[_CellGroup],
+    pending: Iterable[_PendingCell],
+    plan: _CellPlan,
     config: FinalRunConfig,
     run: ExperimentRun,
     reused: int,
@@ -172,20 +184,33 @@ def _execute(  # noqa: C901
         with pool_type(max_workers=min(workers, pending_cells)) as pool:
             def iter_tasks():
                 ordinal = 0
-                for group in pending:
-                    for item in group.repetitions:
-                        task = group.task(item)
+                for cell in pending:
+                    for repetition in config.repetitions:
+                        key = final_cell_key(
+                            cell.candidate, cell.evaluator, cell.instance_id, repetition
+                        )
+                        if key in plan.completed_cell_keys:
+                            continue
                         queue = os.environ.get("MOHH_FINAL_CELL_QUEUE", "").strip()
                         assigned = (
                             bool(queue)
                             or cell_shard is None
                             or ordinal % cell_shard[1] == cell_shard[0]
                         )
-                        if assigned:
-                            if not _claim_cell(ordinal):
-                                ordinal += 1
-                                continue
-                            yield group, task
+                        if assigned and _claim_cell(ordinal):
+                            task = build_task(
+                                plan,
+                                cell.candidate,
+                                cell.operator,
+                                cell.evaluator,
+                                cell.instance_id,
+                                cell.problem,
+                                cell.digest,
+                                repetition,
+                                cell.operator_spec,
+                            )
+                            if task is not None:
+                                yield cell, task
                         ordinal += 1
 
             task_iter = iter_tasks()
@@ -278,14 +303,14 @@ def evaluate_final_cells(
         for item in design.evaluators
     )
     missing_checkpoints: list[dict[str, object]] = []
-    pending = _pending_groups(
+    pending = _pending_cells(
         plan,
         design,
         candidates,
         specs if specs else (None,) * len(candidates),
     )
     def persist_task(
-        _group: _CellGroup, task: _CellTask, outcome: _CellOutcome
+        _group: object, task: _CellTask, outcome: _CellOutcome
     ) -> tuple[tuple[FinalObservation, ...], float, float]:
         observations, serialization_seconds, artifact_write_seconds = _record_outcome(
             outcome, task, run, budget_ids, missing_checkpoints
@@ -315,6 +340,7 @@ def evaluate_final_cells(
 
     _execute(
         pending,
+        plan,
         config,
         run,
         len(completed_cell_keys),
