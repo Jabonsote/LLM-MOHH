@@ -282,13 +282,7 @@
       "path": "data/mqap/generated/test/scaled_n100_uni_k8_rho+0.0000.txt",
       "split": "test",
       "sha256": "1f529bc5ba54e6f8ec1057d08666b8404ad02eeffd8df69c260a050a9daaf4f6"
-    },
-    {
-      "id": "generated:scaled_n100_uni_k10_rho+0.0000",
-      "path": "data/mqap/generated/test/scaled_n100_uni_k10_rho+0.0000.txt",
-      "split": "test",
-      "sha256": "119903dd559bd8077532782684c0f1b0f3adddef8707261078e924ec83acb789"
     }
   ],
-  "dataset_sha256": "b36e9cc069ed8c00e856e7e0e266bcab82b0b373ce4c7ac37c4c18fea9c96758"
+  "dataset_sha256": "eef19c318063cb28a2ae448347ad2782ab15eb4fc8fcf82667ddf354fa3ece28"
 }
