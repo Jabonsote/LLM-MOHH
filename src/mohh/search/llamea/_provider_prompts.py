@@ -1,6 +1,7 @@
 """Prompt assembly for LLaMEA proposal generation."""
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.prompt import (
@@ -68,6 +69,14 @@ def strategy_prompt(
             feedback,
         )
     source = None if context.strategy in ("create", "combine") else incumbent
+    if context.strategy == "create":
+        feedback = replace(
+            feedback,
+            history=feedback.history[-3:],
+            mechanisms=feedback.mechanisms[-3:],
+            incumbent_change="",
+            competitive_change="",
+        )
     prompt = (
         render(source)
         if feedback.policy == "disabled"

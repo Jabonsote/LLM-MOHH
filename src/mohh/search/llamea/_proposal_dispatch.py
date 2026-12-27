@@ -7,7 +7,7 @@ from mohh.infrastructure.llm_replay import (
     LlmProviderError,
     validate_response_identity,
 )
-from mohh.search.llamea.errors import InvalidProposalError
+from mohh.search.llamea.errors import InvalidProposalError, ProbeFailure
 
 
 def dispatch_request(
@@ -57,6 +57,14 @@ def dispatch_request(
             ) from error
     try:
         return parse(response.text)
+    except ProbeFailure as error:
+        raise InvalidProposalError(
+            "validation",
+            error.cause_type,
+            request.request_id,
+            response_received=True,
+            retryable=True,
+        ) from error
     except (ValueError, SyntaxError) as error:
         raise InvalidProposalError(
             "parsing",

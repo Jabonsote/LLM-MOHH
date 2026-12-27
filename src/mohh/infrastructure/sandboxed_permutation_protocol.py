@@ -119,7 +119,24 @@ def _parse_children(value: object, size: int) -> tuple[list[int], list[int]]:
         or len(value) != 2
         or any(not _is_valid_permutation(child, size) for child in value)
     ):
-        raise ValueError("sandbox crossover must return two valid permutations")
+        message = "sandbox crossover must return two valid permutations"
+        if isinstance(value, (tuple, list)):
+            for index, child in enumerate(value[:2], 1):
+                if isinstance(child, (list, tuple)) and all(
+                    type(x) is int for x in child
+                ):
+                    if not _is_valid_permutation(child, size):
+                        from collections import Counter
+
+                        counts = Counter(child)
+                        duplicates = sorted(x for x, n in counts.items() if n > 1)
+                        missing = sorted(set(range(size)) - counts.keys())
+                        message += (
+                            f". Child {index}, n={size}, "
+                            f"duplicates={duplicates}, missing={missing}"
+                        )
+                        break
+        raise ValueError(message)
     return value[0], value[1]
 
 

@@ -17,6 +17,14 @@ def classify_operator_failure(error: BaseException) -> str:
     return type(error).__name__
 
 
+class ProbeFailure(ValueError):
+    """A preflight failure, distinct from fitness and from optional diagnostics."""
+
+    def __init__(self, cause_type: str, message: str):
+        self.cause_type = cause_type
+        super().__init__(message)
+
+
 class InvalidProposalError(ValueError):
     """The generated response could not be turned into a valid candidate."""
 

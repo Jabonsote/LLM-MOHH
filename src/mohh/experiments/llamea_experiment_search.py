@@ -45,6 +45,7 @@ from mohh.search.llamea.contracts import (
     GenerateWithContext,
     GenerateWithFeedback,
 )
+from mohh.search.llamea.errors import ProbeFailure
 from mohh.search.llamea.evaluation import PermutationCohortEvaluator
 from mohh.search.llamea.models import LLaMEAResult
 from mohh.search.llamea.priors import PriorCandidate, screen_prior_candidates
@@ -140,6 +141,8 @@ def _profile_for_description(
         digest, observation = _profile_candidate(
             candidate, sandbox, policy, retries, progress_path
         )
+    except ProbeFailure:
+        raise
     except (SandboxUnavailable, ValueError) as error:
         cause = error.__cause__
         cause_type = type(cause).__name__ if cause is not None else type(error).__name__
@@ -398,6 +401,10 @@ def _profile_candidate(
         try:
             return behavior_profile(candidate, sandbox, policy)
         except SandboxUnavailable as error:
+            if "isolated execution timed out" in str(error):
+                raise ProbeFailure(
+                    "ProbeTimeout", "sandbox execution timed out"
+                ) from error
             if not error.retryable:
                 raise ValueError("synthetic operator probe failed") from error
             attempt += 1
@@ -628,7 +635,9 @@ class LLaMEACheckpointWriter:
         ):
             self._summarized.add(completed)
             persist_search_summary(
-                self._run, state, target_iterations=self._target_iterations,
+                self._run,
+                state,
+                target_iterations=self._target_iterations,
                 latest_ranks=self._latest_ranks(),
             )
         self._collect_usage()
@@ -637,9 +646,7 @@ class LLaMEACheckpointWriter:
             attempts, self._pending_attempts = self._pending_attempts, []
             objective_total = 0
             if isinstance(progress_totals, Mapping):
-                objective_total = int(
-                    progress_totals.get("objective_evaluations") or 0
-                )
+                objective_total = int(progress_totals.get("objective_evaluations") or 0)
             objective_evaluations = max(
                 0, objective_total - self._last_objective_evaluations
             )

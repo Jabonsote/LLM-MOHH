@@ -265,6 +265,9 @@ class LlmProposalGenerator:
     def _parse_response(self, text: str, iteration: int) -> object:
         try:
             candidate = self._parse(text)
+            observation = (
+                self._describe(candidate) if self._describe is not None else None
+            )
         except (ValueError, SyntaxError) as error:
             self._repair = repair_data(text, error)
             raise
@@ -273,8 +276,7 @@ class LlmProposalGenerator:
         notes["proposal_id"] = f"llamea:proposal:{iteration + 1}"
         if iteration < len(self._context_trace):
             self._annotate_source(notes, self._context_trace[iteration])
-        if self._describe is not None:
-            observation = self._describe(candidate)
+        if observation is not None:
             if isinstance(observation, tuple):
                 observation, notes["behavior_sha256"] = observation
             if observation:

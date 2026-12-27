@@ -11,6 +11,7 @@ from mohh.infrastructure.sandboxed_permutation import (
     SandboxedOperatorError,
     SandboxedPermutationCrossover,
 )
+from mohh.search.llamea.errors import ProbeFailure
 
 
 def behavior_fingerprint(
@@ -46,9 +47,7 @@ def behavior_profile(
                 (base, base[::-1]),
                 (rng.permutation(base), rng.permutation(base)),
             )
-            children, sensitivity = _probe_pairs(
-                operator, pairs, size >= 7
-            )
+            children, sensitivity = _probe_pairs(operator, pairs, size >= 7)
             digest.update(np.asarray(children, dtype="<i8").tobytes())
             for (first, second), (child_a, child_b) in zip(
                 pairs, children, strict=True
@@ -71,8 +70,14 @@ def behavior_profile(
                 identical_pair_count += child_tuples[0] == child_tuples[1]
             if size >= 7 and insensitive:
                 insensitive.intersection_update(sensitivity)
+        # Keep historical fingerprints stable and reuse the open sandbox.
+        _check_larger_inputs(operator, rng)
     except SandboxedOperatorError as error:
-        raise ValueError("sandbox execution failed") from error
+        raise ProbeFailure("ProbeExecutionError", "sandbox execution failed") from error
+    except ValueError as error:
+        if "sandbox crossover must return two valid permutations" in str(error):
+            raise ProbeFailure("InvalidOffspring", str(error)) from error
+        raise
     finally:
         operator.close()
     return digest.hexdigest(), _observation(
@@ -82,6 +87,18 @@ def behavior_profile(
         insensitive,
         inherited,
     )
+
+
+def _check_larger_inputs(
+    operator: SandboxedPermutationCrossover, rng: np.random.Generator
+) -> None:
+    for size in (10, 20, 50, 100):
+        a = rng.permutation(size)
+        b = a.copy()
+        b[: size // 2] = rng.permutation(b[: size // 2])
+        operator.cross_batch(
+            ((a, a), (a, a[::-1]), (a, b), (a, rng.permutation(size))), rng
+        )
 
 
 def _observation(
@@ -122,9 +139,7 @@ def _probe_pairs(
     operator: SandboxedPermutationCrossover,
     pairs: tuple[tuple[Permutation, Permutation], ...],
     check_sensitivity: bool,
-) -> tuple[
-    tuple[tuple[Permutation, Permutation], ...], list[tuple[int, str]]
-]:
+) -> tuple[tuple[tuple[Permutation, Permutation], ...], list[tuple[int, str]]]:
     """Batch baseline and one-parent variants under the same operator seed."""
     count = len(pairs)
     probes = list(pairs)
@@ -154,7 +169,5 @@ def _probe_pairs(
 class _ProbeSeed:
     """Use one fixed operator seed so parent changes are the only variable."""
 
-    def integers(
-        self, low: int, high: int | None = None, dtype: object = None
-    ) -> int:
+    def integers(self, low: int, high: int | None = None, dtype: object = None) -> int:
         return min(3, low - 1) if high is None else 42

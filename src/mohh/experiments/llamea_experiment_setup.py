@@ -16,7 +16,10 @@ from mohh.experiments.llamea_provenance import (
     _effective_provenance,
     _resolved_configuration,
 )
-from mohh.experiments.llamea_resume import load_interrupted_llamea_run
+from mohh.experiments.llamea_resume import (
+    load_cluster_continuation,
+    load_interrupted_llamea_run,
+)
 from mohh.experiments.store import ExperimentRun, ExperimentStore
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
@@ -128,7 +131,15 @@ def _validated_resume_source(
 ]:
     if resume_from is None:
         return None, None
-    source, state = load_interrupted_llamea_run(resume_from, configuration, provenance)
+    from mohh.core.identity import config_id
+
+    expected = config_id({"configuration": configuration, "provenance": provenance})
+    loader = (
+        load_interrupted_llamea_run
+        if resume_from.parent.parent.name == expected
+        else load_cluster_continuation
+    )
+    source, state = loader(resume_from, configuration, provenance)
     if output_root.resolve().is_relative_to(source.directory):
         raise ValueError("LLaMEA resume output cannot be inside the source run")
     return source, state

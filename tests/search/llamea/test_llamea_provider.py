@@ -51,7 +51,8 @@ def test_transport_error_is_retryable_at_the_provider_boundary():
     assert error.retryable is True
 
 
-def test_cluster_schedule_prior_and_repair():
+def test_cluster_schedule_prior_and_repair(monkeypatch):
+    monkeypatch.setenv("MOHH_VLLM_CONTEXT", "16384")
     import json
     from pathlib import Path
 
@@ -96,6 +97,9 @@ def test_cluster_schedule_prior_and_repair():
     generator.generate_with_context("parent", 0, repair, context)
     generator(prior, 1549)
     first, second, last = provider.request_records
+    assert all(
+        0 < dict(r.parameters)["max_tokens"] < 16384 for r in (first, second, last)
+    )
     assert prior.source in first.prompt
     assert "REFERENCE OPERATOR SOURCE:" in first.prompt
     assert "What useful property" in first.prompt

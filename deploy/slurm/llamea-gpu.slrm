@@ -52,6 +52,7 @@ OUTPUT="${OUTPUT:-results/llm-search}"
 PORT="${PORT:-8000}"
 GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.9}"
 MAX_MODEL_LEN="${MAX_MODEL_LEN:-16384}"
+export MOHH_VLLM_CONTEXT="$MAX_MODEL_LEN"
 MAX_NUM_SEQS="${MAX_NUM_SEQS:-1}"
 TENSOR_PARALLEL="${TENSOR_PARALLEL:-1}"
 SERVER_TIMEOUT="${SERVER_TIMEOUT:-1800}"
@@ -168,7 +169,7 @@ cleanup() {
 trap cleanup EXIT TERM INT
 
 mohh_log "waiting for vLLM at $MOHH_OPENAI_ENDPOINT (timeout ${SERVER_TIMEOUT}s)"
-if ! python - "$SERVER_TIMEOUT" <<'PY'
+if ! python - "$SERVER_TIMEOUT" "$VLLM_PID" <<'PY'
 import os
 import sys
 
@@ -176,7 +177,14 @@ from mohh.infrastructure.model_management import http_ready, wait_for
 
 endpoint = os.environ["MOHH_OPENAI_ENDPOINT"].rstrip("/")
 timeout = float(sys.argv[1])
-if not wait_for(lambda: http_ready(f"{endpoint}/models"), seconds=timeout):
+def ready():
+    try:
+        os.kill(int(sys.argv[2]), 0)
+    except ProcessLookupError:
+        raise SystemExit("vLLM exited before serving requests")
+    return http_ready(f"{endpoint}/models")
+
+if not wait_for(ready, seconds=timeout):
     raise SystemExit(f"vLLM endpoint not ready: {endpoint}/models")
 print(f"vLLM ready: {endpoint}/models")
 PY
@@ -190,7 +198,11 @@ mohh_log "validating LLaMEA configuration"
 mohh search llamea validate "$CONFIG"
 
 mohh_log "running LLaMEA search"
-mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+if [ -n "${RESUME_FROM:-}" ]; then
+    mohh search llamea resume "$RESUME_FROM" --configuration "$CONFIG" --output-dir "$OUTPUT"
+else
+    mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+fi
 
 mohh_write_provenance "$OUTPUT/provenance"
 

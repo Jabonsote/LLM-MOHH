@@ -54,6 +54,11 @@ if [ -n "${1:-}" ]; then
 fi
 CONFIG="${CONFIG:-configs/llamea/cluster-50-experiment.json}"
 OUTPUT="${OUTPUT:-results/llm-search}"
+if [ -n "${RESUME_FROM:-}" ]; then
+    [ -f "$RESUME_FROM/run.json" ] || { echo "Missing resume run.json" >&2; exit 1; }
+    export RESUME_FROM
+    OUTPUT="$OUTPUT-resume-$(date +%Y%m%d-%H%M%S)"
+fi
 CPUS="${CPUS:-52}"
 MEM="${MEM:-96G}"
 TIME="${TIME:-1-00:00:00}"

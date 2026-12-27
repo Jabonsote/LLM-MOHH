@@ -461,7 +461,7 @@ def test_behavior_profile_batches_baseline_and_parent_sensitivity(monkeypatch):
 
     behavior.behavior_profile(candidate, object(), object())
 
-    assert calls == [4, 12, 12]
+    assert calls == [4, 12, 12, 4, 4, 4, 4]
 
 
 def test_attempts_are_consumed_once_even_with_retries(tmp_path):

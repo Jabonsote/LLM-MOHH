@@ -2,6 +2,7 @@
 
 import json
 import time
+from http.client import IncompleteRead
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -54,6 +55,8 @@ class OpenAICompatibleProvider(RecordingProvider):
             HTTPError,
             URLError,
             TimeoutError,
+            ConnectionError,
+            IncompleteRead,
             ValueError,
             KeyError,
             IndexError,
@@ -63,7 +66,10 @@ class OpenAICompatibleProvider(RecordingProvider):
                 request,
                 str(detail),
                 started,
-                retryable=not protocol_parameters,
+                retryable=not protocol_parameters
+                and not (
+                    isinstance(error, HTTPError) and error.code in (401, 403, 404)
+                ),
                 payload=payload,
             )
             self.record_attempt(request, response, "error")

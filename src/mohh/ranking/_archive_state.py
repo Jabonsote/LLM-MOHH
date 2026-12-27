@@ -127,6 +127,14 @@ class ArchiveState:
             for key, value in payload["fronts"].items()
         }
         consolidated = _readonly(consolidate(fronts.values()))
+        # Canonical JSON sorts candidate keys, changing first-occurrence order.
+        # Preserve the saved order only after verifying every row and multiplicity.
+        saved = np.asarray(payload["consolidated"])
+        if saved.shape == consolidated.shape and not np.array_equal(
+            saved, consolidated
+        ):
+            if sorted(saved.tolist()) == sorted(consolidated.tolist()):
+                consolidated = _readonly(saved.astype(np.float64))
         restored: ArchiveState = cls._trusted(
             payload["context_id"],
             MappingProxyType(fronts),

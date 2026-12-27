@@ -103,6 +103,25 @@ def test_vllm_adapter_records_malformed_completion(monkeypatch):
     assert provider.attempt_records[0].output_tokens is None
 
 
+@pytest.mark.parametrize(
+    "code, retryable", [(401, False), (429, True), (503, True), (None, True)]
+)
+def test_vllm_transport_retry(monkeypatch, code, retryable):
+    from urllib.error import HTTPError
+
+    def fail(*args, **kwargs):
+        if code is None:
+            raise ConnectionResetError("disconnected")
+        raise HTTPError("http://localhost", code, "failed", {}, None)
+
+    monkeypatch.setattr("mohh.infrastructure.llm_openai_compatible.urlopen", fail)
+    provider = OpenAICompatibleProvider("http://localhost:8000")
+    with pytest.raises(LlmProviderError) as caught:
+        provider.complete(LlmRequest("prompt", "local-model", "request-bad"))
+    assert caught.value.error.retryable is retryable
+    assert len(provider.attempt_records) == 1
+
+
 def test_vllm_allows_long_generations():
     assert OpenAICompatibleProvider("http://localhost:8000").timeout_seconds == 1800
 

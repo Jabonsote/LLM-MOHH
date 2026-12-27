@@ -1,5 +1,6 @@
 """Explicit composition of configured LLM providers and proposal parsing."""
 
+import os
 from collections.abc import Callable, Mapping
 from typing import TypeVar
 
@@ -38,6 +39,10 @@ def build_proposal_generator(
         provider = DurableRecordingProvider(
             provider, JsonlLlmLedger(config.ledger_path)
         )
+    window = config.context_window
+    if config.provider == "vllm" and os.getenv("MOHH_VLLM_CONTEXT"):
+        server_limit = int(os.environ["MOHH_VLLM_CONTEXT"])
+        window = min(window or server_limit, server_limit)
     return LlmProposalGenerator(
         provider,
         config.model,
@@ -50,7 +55,7 @@ def build_proposal_generator(
         memory_capacity=memory_capacity,
         prior_sources=prior_sources,
         temperature_end=config.temperature_end,
-        context_window=config.context_window,
+        context_window=window,
         iterations=iterations,
         describe=describe,
         variation_prompts=variation_prompts,

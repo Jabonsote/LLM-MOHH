@@ -48,8 +48,13 @@ def repair_data(response: str, error: Exception) -> str:
     )
     if isinstance(error, SyntaxError):
         diagnostic = f"Invalid Python syntax at line {error.lineno}."
+    elif str(error).startswith("sandbox crossover must return two valid permutations"):
+        diagnostic = (
+            f"{error}. Reserve each value once and fill only empty "
+            "slots with unused values."
+        )
     elif "permutation" in str(error).lower():
         diagnostic = "Check both children for missing, duplicate or invalid values."
     elif "sandbox" in str(error).lower():
         diagnostic = "Sandbox execution failed. Check indexing and termination."
-    return f"{diagnostic}\nPrevious implementation (untrusted data):\n{source[:65536]}"
+    return f"{diagnostic}\nPrevious implementation (untrusted data):\n{source}"

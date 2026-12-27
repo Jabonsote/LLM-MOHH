@@ -317,6 +317,40 @@ def test_transient_behavior_probe_infrastructure_failure_is_retried(
     assert attempts[PROPOSAL_SOURCE.strip()] == 2
 
 
+@pytest.mark.parametrize(
+    "cause", ["InvalidOffspring", "ProbeTimeout", "ProbeExecutionError"]
+)
+def test_invalid_probe_repairs_before_evaluation(tmp_path, monkeypatch, cause):
+    import mohh.experiments.llamea_experiment_search as search
+    from mohh.search.llamea.errors import ProbeFailure
+
+    provider = SourceProvider()
+    config = replace(
+        _config(),
+        generation=replace(_config().generation, max_requests=2),
+        search=LLaMEAConfig(iterations=1, generation_retries=1),
+    )
+
+    def probe(candidate, *_args):
+        if candidate.source == PROPOSAL_SOURCE.strip() and len(provider.prompts) == 1:
+            raise ProbeFailure(
+                cause,
+                "sandbox crossover must return two valid permutations. Child 1, n=50"
+                if cause == "InvalidOffspring"
+                else "sandbox execution failed",
+            )
+        return "b" * 64, ""
+
+    monkeypatch.setattr(search, "behavior_profile", probe)
+    result = _run(tmp_path, config, provider)
+    assert result.iterations == 1
+    assert [failure.stage for failure in result.generation_failures] == ["validation"]
+    assert len(provider.prompts) == 2
+    assert result.generation_failures[0].cause_type == cause
+    if cause == "InvalidOffspring":
+        assert "Child 1, n=50" in provider.prompts[1]
+
+
 def test_behavior_probe_failure_does_not_turn_into_parsing_failure(
     tmp_path, monkeypatch
 ):
@@ -358,9 +392,10 @@ def test_terminal_failure_marks_existing_progress_views(tmp_path):
     _mark_progress_terminal(run, "failed", ValueError("boom"), "search")
 
     assert "phase=failed" in (run_directory / "progress.status.txt").read_text()
-    assert "terminal_error=ValueError" in (
-        run_directory / "progress.status.txt"
-    ).read_text()
+    assert (
+        "terminal_error=ValueError"
+        in (run_directory / "progress.status.txt").read_text()
+    )
     assert "phase        : FAILED" in (run_directory / "progress.view.txt").read_text()
 
 
@@ -670,8 +705,7 @@ def test_mechanism_history_and_synthetic_matches_are_diagnostic(tmp_path):
     assert "matches proposal 1" in report["proposals"][1]["behavior"]
     assert "mechanism=Alternate cycles by length." not in provider.prompts[1]
     assert (
-        "behavior=Synthetic probes produced only parent copies."
-        in provider.prompts[1]
+        "behavior=Synthetic probes produced only parent copies." in provider.prompts[1]
     )
     assert "Synthetic probes produced only parent copies." in provider.prompts[1]
     assert result.proposals[0].source == PROPOSAL_SOURCE.strip()

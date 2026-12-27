@@ -107,9 +107,13 @@ def generate_proposal_with_retries(
                 and failures > config.generation_retries
             ):
                 raise
-            if error.stage == "provider" and (
-                config.generation_retries is None
-                or error.cause_type == "OLLAMA_DISCONNECTED"
+            if (
+                error.stage == "provider"
+                and error.cause_type != "LLM_TRUNCATED"
+                and (
+                    config.generation_retries is None
+                    or error.cause_type == "OLLAMA_DISCONNECTED"
+                )
             ):
                 sleep(min(failures, 5))
 

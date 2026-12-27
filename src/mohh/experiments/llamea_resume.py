@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from mohh.core.identity import config_id
 from mohh.core.storage import json_bytes
+from mohh.evaluation import EvaluationContext
 from mohh.experiments.store import ExperimentRun
 from mohh.infrastructure.checkpoints.llamea import load_llamea_checkpoint
 from mohh.infrastructure.checkpoints.models import CheckpointIdentity
@@ -52,6 +55,8 @@ def persist_resume_lineage(run: ExperimentRun, source: ExperimentRun) -> None:
                 else "strong-prior-screening",
                 "source_experiment_id": source.experiment_id,
                 "source_run_id": source.run_id,
+                "destination_experiment_id": run.experiment_id,
+                "prompt_revision": "strategy-memory-v2",
                 "policy": (
                     "restore-last-complete-checkpoint"
                     if _has_search_checkpoint(source)
@@ -92,6 +97,58 @@ def load_interrupted_llamea_run(
     if stage != "search":
         raise ValueError("LLaMEA run did not stop during screening or search")
     return run, _load_search_checkpoint(run, records)
+
+
+def load_cluster_continuation(
+    source: Path, configuration: dict[str, Any], provenance: dict[str, Any]
+):
+    """Allow only the documented two-process to vectorized cluster transition."""
+    from copy import deepcopy
+
+    previous = deepcopy(configuration)
+    if (
+        previous["moea"]["name"] != "parallel_moead"
+        or previous["moea"]["parameters"].get("parallel_processes") != 1
+        or previous["generation"]["provider"] != "vllm"
+        or previous["generation"]["max_requests"] is not None
+        or previous["search"]["generation_retries"] is not None
+    ):
+        raise ValueError("LLaMEA resume configuration does not match the source run")
+    previous["moea"]["parameters"]["parallel_processes"] = 2
+    previous["generation"]["max_requests"] = 4650
+    previous["search"]["generation_retries"] = 2
+    run, state = load_interrupted_llamea_run(source, previous, provenance)
+    if state is None or state.generation_state is None or state.evaluator_state is None:
+        raise ValueError("cluster continuation requires a search checkpoint")
+    generator = dict(state.generation_state)
+    evaluator = dict(state.evaluator_state)
+    context = EvaluationContext(**evaluator["context"])
+    if (
+        generator["configuration_id"] != config_id(previous["generation"])
+        or generator["max_requests"] != 4650
+        or state.generation_retries != 2
+        or context.budget_id != "moea-config:" + config_id(previous["moea"])
+    ):
+        raise ValueError("cluster checkpoint identity mismatch")
+    updated = replace(
+        context, budget_id="moea-config:" + config_id(configuration["moea"])
+    )
+    archives = {}
+    for key, archive in evaluator["archives"].items():
+        if archive["context_id"] != context.archive_id(key):
+            raise ValueError("cluster archive identity mismatch")
+        archives[key] = {**archive, "context_id": updated.archive_id(key)}
+    evaluator["archives"] = archives
+    evaluator["context"] = {**evaluator["context"], "budget_id": updated.budget_id}
+    generator.update(
+        configuration_id=config_id(configuration["generation"]), max_requests=None
+    )
+    return run, replace(
+        state,
+        generation_retries=None,
+        generation_state=generator,
+        evaluator_state=evaluator,
+    )
 
 
 def _load_search_checkpoint(
@@ -213,8 +270,6 @@ def _validate_status_history(run: ExperimentRun) -> None:
 
 
 def _experiment_id(configuration: dict[str, Any], provenance: dict[str, Any]) -> str:
-    from mohh.core.identity import config_id
-
     return config_id({"configuration": configuration, "provenance": provenance})
 
 

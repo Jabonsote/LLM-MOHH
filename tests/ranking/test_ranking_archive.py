@@ -14,6 +14,17 @@ from mohh.ranking import (
 )
 
 
+def test_resume_after_json_sorts_candidate_keys():
+    archive = add_front(empty_archive("x"), "z", np.array([[1.0, 2.0]]))
+    archive = add_front(archive, "a", np.array([[2.0, 1.0]]))
+    payload = archive.to_payload()
+    payload["fronts"] = dict(sorted(payload["fronts"].items()))
+    assert ArchiveState.from_payload(payload).to_payload() == payload
+    payload["consolidated"][0] = payload["consolidated"][1]
+    with pytest.raises(ValueError, match="consolidated"):
+        ArchiveState.from_payload(payload)
+
+
 def test_cached_identity_preserves_jcs_and_immutable_front_sharing():
     from mohh.core.identity import config_id
     from mohh.ranking.historical import _archive_id
