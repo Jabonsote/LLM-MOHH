@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from typing import Any
 
-from mohh.cluster.experimental.distributed.task import describe_instance
 from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 from mohh.infrastructure.sandboxed_permutation import sandboxed_permutation_crossover
 from mohh.problems.contracts import Problem
+from mohh.problems.mqap import MQAP
 
 
 def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
@@ -19,6 +20,7 @@ def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
     )
     from mohh.problems import default_problem_registry
 
+    cell_started = time.perf_counter()
     artifact = PermutationSourceArtifact.from_payload(task["artifact"])
     instance = default_problem_registry().build(
         task["problem"]["name"], **task["problem"]["parameters"]
@@ -31,7 +33,6 @@ def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
         function_name=artifact.function_name,
     )
     progress_path = task.get("progress_path")
-    import time
 
     from mohh.search.llamea.evaluation_progress import record_progress_event
 
@@ -68,6 +69,17 @@ def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
             instance_id=task["instance_id"],
             status="completed",
             objective_evaluations=result.evaluations,
+            total_cell_seconds=time.perf_counter() - cell_started,
+            adapter_setup_seconds=(
+                None
+                if result.adapter_setup_ns is None
+                else result.adapter_setup_ns / 1e9
+            ),
+            solve_seconds=(
+                None if result.pymoo_run_ns is None else result.pymoo_run_ns / 1e9
+            ),
+            evaluator_id=task["moea_name"],
+            seed=task["seed"],
             elapsed_seconds=time.perf_counter() - started,
         )
     finally:
@@ -78,4 +90,10 @@ def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
 
 
 def problem_payload(problem: Problem) -> dict[str, Any]:
-    return describe_instance(problem)
+    # The LLaMEA queue uses pickle, so matrices need no Python list conversion.
+    if not isinstance(problem, MQAP):
+        raise ValueError("distributed LLaMEA requires MQAP")
+    return {
+        "name": "mqap",
+        "parameters": {"distance": problem.distance, "flows": problem.flows},
+    }

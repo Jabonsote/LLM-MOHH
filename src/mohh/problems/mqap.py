@@ -38,6 +38,19 @@ class MQAP:
         assigned = self.distance[permutation[:, None], permutation[None, :]]
         return cast(NDArray[np.int64], np.einsum("kij,ij->k", self.flows, assigned))
 
+    def evaluate_batch(self, solutions: NDArray[np.int64]) -> NDArray[np.int64]:
+        """Evaluate a population with the same integer arithmetic as evaluate."""
+        x = np.asarray(solutions)
+        if (
+            x.ndim != 2
+            or x.shape[1] != self.n_var
+            or not np.issubdtype(x.dtype, np.integer)
+            or not np.all(np.sort(x, axis=1) == self._expected_permutation)
+        ):
+            raise ValueError("solutions must be integer permutations")
+        assigned = self.distance[x[:, :, None], x[:, None, :]]
+        return np.einsum("kij,bij->bk", self.flows, assigned)
+
     @property
     def content_sha256(self) -> str:
         """Hash the effective matrices used by this problem instance."""

@@ -6,6 +6,7 @@ import numpy as np
 from pymoo.core.problem import ElementwiseProblem  # type: ignore[import-untyped]
 
 from mohh.problems.contracts import Problem
+from mohh.problems.mqap import MQAP
 
 
 class PymooProblem(ElementwiseProblem):  # type: ignore[misc]
@@ -48,3 +49,14 @@ def _is_positive_integer(value: object) -> bool:
 
 class PymooMQAP(PymooProblem):
     """Backward-compatible name for the generic problem adapter."""
+
+
+class BatchMQAP(PymooProblem):
+    """Evaluate pymoo's full offspring batch in one NumPy call."""
+
+    def __init__(self, problem: MQAP):
+        super().__init__(problem)
+        self.elementwise = False
+
+    def _evaluate(self, x: Any, out: dict[str, Any], *args: Any, **kwargs: Any) -> None:
+        out["F"] = self.domain_problem.evaluate_batch(x).astype(np.float64)

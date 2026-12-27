@@ -151,6 +151,51 @@ def test_parallel_moead_preserves_the_initial_cohort_and_batch_budget():
     )
 
 
+@pytest.mark.parametrize("size, objectives", [(2, 2), (99, 3), (100, 5)])
+def test_mqap_batch_preserves_integer_objectives_and_validation(size, objectives):
+    rng = np.random.default_rng(42)
+    problem = MQAP(
+        rng.integers(100, size=(size, size)),
+        rng.integers(100, size=(objectives, size, size)),
+    )
+    x = np.array([rng.permutation(size) for _ in range(105)])
+    np.testing.assert_array_equal(
+        problem.evaluate_batch(x), [problem.evaluate(row) for row in x]
+    )
+    for invalid in (x.astype(float), x[:, :-1], np.zeros_like(x)):
+        with pytest.raises(ValueError, match="permutations"):
+            problem.evaluate_batch(invalid)
+
+
+def test_vectorized_parallel_moead_matches_process_pool():
+    from dataclasses import replace
+
+    rng = np.random.default_rng(42)
+    problem = MQAP(
+        rng.integers(100, size=(12, 12)), rng.integers(100, size=(3, 12, 12))
+    )
+    config = ParallelMoeadRunConfig(
+        population_size=12,
+        partitions=None,
+        direction_method="energy",
+        neighbors=3,
+        generations=5,
+    )
+    assert config.parallel_processes == 1
+    results = [
+        parallel_moead_adapter(
+            replace(config, parallel_processes=count),
+            PermutationCrossover(permutation_pair("ox")),
+            NoMutation(),
+        ).run(problem, 42)
+        for count in (1, 2)
+    ]
+    for field in ("initial_objectives", "solutions", "front", "evaluations"):
+        np.testing.assert_array_equal(
+            getattr(results[0], field), getattr(results[1], field)
+        )
+
+
 def test_moead_rejects_duplicate_policy_it_does_not_implement():
     with pytest.raises(ValueError, match="does not expose eliminate_duplicates"):
         MoeadRunConfig(eliminate_duplicates=True)

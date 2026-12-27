@@ -11,7 +11,7 @@ from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
-from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.adapters.pymoo_problem import BatchMQAP, PymooProblem
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
 from mohh.moea.profile import (
@@ -22,6 +22,7 @@ from mohh.moea.profile import (
 from mohh.moea.pymoo_adapter import PymooRunConfig
 from mohh.moea.reference_directions import direction_count
 from mohh.problems.contracts import Problem
+from mohh.problems.mqap import MQAP
 
 
 @dataclass(frozen=True)
@@ -70,7 +71,7 @@ class MoeadRunConfig(PymooRunConfig):
 class ParallelMoeadRunConfig(MoeadRunConfig):
     """MOEA/D profile plus opt-in worker processes for pymoo's batch variant."""
 
-    parallel_processes: int = 2
+    parallel_processes: int = 1
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -80,6 +81,7 @@ class ParallelMoeadRunConfig(MoeadRunConfig):
             or self.parallel_processes < 1
         ):
             raise ValueError("parallel_processes must be a positive integer")
+
 
 class MoeadContractAdapter:
     """Expose MOEA/D through the same execution contract as other adapters."""
@@ -112,6 +114,12 @@ class MoeadContractAdapter:
             prob_neighbor_mating=self.config.prob_neighbor_mating,
             evaluation_budgets=self.config.evaluation_budgets,
         )
+        if (
+            isinstance(problem, MQAP)
+            and self._adapter.algorithm_class is ParallelMOEAD
+            and self._adapter.parallel_processes == 1
+        ):
+            return self._adapter.run(BatchMQAP(problem), config, seed)
         return self._adapter.run(PymooProblem(problem), config, seed)
 
 

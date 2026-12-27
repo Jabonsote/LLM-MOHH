@@ -77,7 +77,7 @@ GE_NODES="${GE_NODES:-2}"
 GE_TASKS_PER_NODE="${GE_TASKS_PER_NODE:-52}"
 GE_REPLICAS="${GE_REPLICAS:-1}"
 LLM_NODES="${LLM_NODES:-2}"
-LLM_TASKS_PER_NODE="${LLM_TASKS_PER_NODE:-52}"
+LLM_TASKS_PER_NODE="${LLM_TASKS_PER_NODE:-25}"
 LLM_REPLICAS="${LLM_REPLICAS:-1}"
 LLM_CPUS="${LLM_CPUS:-52}"
 LLM_WORKERS="${LLM_WORKERS:-50}"
@@ -187,8 +187,7 @@ submit_llm() {
         --nodes="$LLM_NODES" \
         --ntasks-per-node="$LLM_TASKS_PER_NODE" \
         --cpus-per-task=1 \
-        --exclusive \
-        --mem=0 \
+        --ntasks="$((LLM_NODES * LLM_TASKS_PER_NODE))" \
         --export=ALL,QUEUE_ROOT="$queue_root",OUTPUT="$output" \
         --time="$TIME_LLM" \
         "$HERE/../slurm-cluster/llamea-workers.slrm"

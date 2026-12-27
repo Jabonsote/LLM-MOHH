@@ -9,10 +9,8 @@
 #SBATCH -J mohh-llm-workers
 #SBATCH -p ixachi
 #SBATCH -N 2
-#SBATCH --ntasks-per-node=52
+#SBATCH --ntasks-per-node=25
 #SBATCH -c 1
-#SBATCH --exclusive
-#SBATCH --mem=0
 #SBATCH --time=1-00:00:00
 #SBATCH -o logs/mohh-llm-workers-%j.out
 #SBATCH -e logs/mohh-llm-workers-%j.err
@@ -38,7 +36,7 @@ CPUS="${SLURM_CPUS_PER_TASK:-1}"
 [ "$TASKS" -ge 1 ] || mohh_die "worker allocation has no tasks"
 
 srun --ntasks="$TASKS" --ntasks-per-node="$TPN" --cpus-per-task="$CPUS" \
-    --kill-on-bad-exit=1 --label \
+    --cpu-bind=cores --kill-on-bad-exit=1 --label \
     python -m mohh.cluster.experimental.distributed.llm_worker "$QUEUE_ROOT"
 
 mohh_log "LLaMEA worker allocation finished"

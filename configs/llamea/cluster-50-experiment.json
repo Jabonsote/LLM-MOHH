@@ -488,7 +488,7 @@
       "prob_neighbor_mating": 0.9,
       "mutation_enabled": false,
       "mutation_probability": 0,
-      "parallel_processes": 2
+      "parallel_processes": 1
     }
   },
   "evaluation": {

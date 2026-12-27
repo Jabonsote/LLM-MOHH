@@ -24,7 +24,7 @@
 #   OUTPUT                 search output dir (default results/llm-search)
 #   CPUS / MEM / TIME      GPU job sizing (default 52 / 96G / 1-00:00:00)
 #   LLM_NODES              CPU worker nodes (default 2)
-#   LLM_TASKS_PER_NODE     CPU workers per node (default 52)
+#   LLM_TASKS_PER_NODE     CPU workers per node (default 25 for 50 instances)
 #   MOHH_SEED              replica seed (one search per node/generation;
 #                          replicate per node with different seeds, and
 #                          shard the final evaluation across nodes)
@@ -58,7 +58,7 @@ CPUS="${CPUS:-52}"
 MEM="${MEM:-96G}"
 TIME="${TIME:-1-00:00:00}"
 LLM_NODES="${LLM_NODES:-2}"
-LLM_TASKS_PER_NODE="${LLM_TASKS_PER_NODE:-52}"
+LLM_TASKS_PER_NODE="${LLM_TASKS_PER_NODE:-25}"
 
 mkdir -p logs results models "$OUTPUT"
 
