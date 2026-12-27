@@ -39,7 +39,8 @@ def _proposal_generation_failures(
     return tuple(
         failure
         for failure in state.current_failures(iteration)
-        if failure.cause_type not in {"SandboxedOperatorError", "SandboxUnavailable"}
+        if failure.cause_type
+        not in {"SandboxedOperatorError", "SandboxUnavailable", "SandboxTimeout"}
     )
 
 

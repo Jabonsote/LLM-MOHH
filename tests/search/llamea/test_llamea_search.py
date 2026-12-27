@@ -39,6 +39,7 @@ from mohh.search.llamea import (
     run_llamea,
 )
 from mohh.search.llamea.errors import InvalidProposalError
+from mohh.search.llamea.errors import classify_operator_failure
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.provider import LlmProposalGenerator
 
@@ -145,6 +146,51 @@ def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
     assert calls == 2  # initial attempt plus one configured retry
     assert checkpoints[-1].completed_iterations == 0
     assert checkpoints[-1].proposals == ()
+
+
+def test_sandbox_timeout_is_recorded_and_search_continues_with_next_proposal():
+    calls = 0
+    proposals = iter((3.0, 2.0))
+
+    def generate(*_):
+        return next(proposals)
+
+    def evaluate(cohort):
+        nonlocal calls
+        if len(cohort) == 1:
+            return (4.0,)
+        calls += 1
+        if calls < 3:
+            raise LLaMEAEvaluationError(
+                tuple(item.candidate_id for item in cohort),
+                "SandboxTimeout",
+                retryable=True,
+            )
+        return (4.0, 2.0)
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1, evaluation_retries=1),
+        generate=generate,
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert result.proposals == (2.0,)
+    assert result.accepted == (True,)
+    assert calls == 3
+    assert result.generation_failures[0].stage == "evaluation"
+    assert result.generation_failures[0].cause_type == "SandboxTimeout"
+
+
+def test_distributed_sandbox_timeout_is_classified_as_retryable_timeout():
+    assert (
+        classify_operator_failure(
+            RuntimeError("WorkerFailure: SandboxUnavailable: isolated execution timed out")
+        )
+        == "SandboxTimeout"
+    )
 
 
 def test_invalid_sandbox_permutation_retries_the_proposal():

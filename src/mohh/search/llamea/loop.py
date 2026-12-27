@@ -180,7 +180,12 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             operator_failure = error.cause_type == "SandboxedOperatorError" or (
                 error.cause_type == "SandboxUnavailable" and error.retryable is False
             )
-            if config.generation_retries < 1 or not operator_failure:
+            infrastructure_failure = (
+                error.cause_type == "SandboxTimeout" and error.retryable is True
+            )
+            if config.generation_retries < 1 or not (
+                operator_failure or infrastructure_failure
+            ):
                 raise
             generator = generate_with_context or generate_with_feedback or generate
             owner = getattr(generator, "__self__", generator)
@@ -190,7 +195,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             state = record_generation_failure(
                 state,
                 evaluate,
-                "validation",
+                "evaluation" if infrastructure_failure else "validation",
                 error.cause_type,
                 generator,
                 None,
@@ -285,6 +290,7 @@ def _score_with_retries(
                 "ConnectionResetError",
                 "ConnectionRefusedError",
                 "SandboxUnavailable",
+                "SandboxTimeout",
             }:
                 raise
             if error.retryable is False:

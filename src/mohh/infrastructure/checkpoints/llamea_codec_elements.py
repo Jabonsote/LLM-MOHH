@@ -69,12 +69,12 @@ def _read_failure(payload: object) -> ProposalGenerationFailure:
     ):
         raise ValueError("LLaMEA checkpoint proposal failure is invalid")
     stage = payload.get("stage")
-    if stage not in ("validation", "parsing", "provider"):
+    if stage not in ("validation", "parsing", "provider", "evaluation"):
         raise ValueError("LLaMEA checkpoint proposal failure stage is invalid")
     return ProposalGenerationFailure(
         read_int(payload, "iteration"),
         read_int(payload, "retry"),
-        cast(Literal["validation", "parsing", "provider"], stage),
+        cast(Literal["validation", "parsing", "provider", "evaluation"], stage),
         read_string(payload, "cause_type"),
         _optional_string(payload.get("request_id")),
         read_bool(payload, "response_received"),

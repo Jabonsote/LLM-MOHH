@@ -4,6 +4,12 @@
 def classify_operator_failure(error: BaseException) -> str:
     """Map sandbox contract failures to the repairable operator category."""
     message = str(error).lower()
+    if "timed out" in message and (
+        "sandbox" in message
+        or "workerfailure" in message
+        or "isolated execution" in message
+    ):
+        return "SandboxTimeout"
     if "sandbox" in message and (
         "crossover" in message or "permutation" in message or "output" in message
     ):

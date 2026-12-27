@@ -516,9 +516,14 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         try:
             outcomes: list[tuple[str, str, MoeaResult]] = wait(queue, len(tasks))
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
+            cause_type = classify_operator_failure(error)
             raise LLaMEAEvaluationError(
                 tuple(item.candidate_id for item in pending),
-                classify_operator_failure(error),
+                cause_type,
+                retryable=(
+                    cause_type == "SandboxTimeout"
+                    and "timed out" in str(error).lower()
+                ),
             ) from error
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending

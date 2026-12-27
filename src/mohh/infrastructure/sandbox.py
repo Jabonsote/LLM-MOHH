@@ -189,7 +189,7 @@ class BubblewrapSession:
                 if not events:
                     self.close()
                     raise SandboxUnavailable(
-                        "isolated execution timed out", retryable=False
+                        "isolated execution timed out"
                     )
                 line = process.stdout.readline(self._policy.max_output_bytes + 1)
                 if len(line) > self._policy.max_output_bytes:

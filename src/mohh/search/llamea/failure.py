@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ProposalGenerationFailure:
-    """A failed candidate parse/validation attempt; it has no score."""
+    """A failed proposal or its evaluation; it has no score."""
 
     iteration: int
     retry: int
@@ -20,7 +20,7 @@ class ProposalGenerationFailure:
             raise ValueError("proposal failure iteration must be non-negative")
         if type(self.retry) is not int or self.retry < 0:
             raise ValueError("proposal failure retry must be non-negative")
-        if self.stage not in ("validation", "parsing", "provider"):
+        if self.stage not in ("validation", "parsing", "provider", "evaluation"):
             raise ValueError("proposal failure stage is invalid")
         if not isinstance(self.cause_type, str) or not self.cause_type:
             raise ValueError("proposal failure cause type is required")
