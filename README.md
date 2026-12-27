@@ -70,7 +70,7 @@ data/mqap/
 - **Generated test**: 11 instances with `K = 2` and 11 with `K = 3`,
   using Latin hypercube sampling of `n` over `[10, 100]` and `rho` over
   `[-1, 1]`, mixing the `uni` and `rl` generator families as in training;
-  plus one `n = 100`, `rho = 0` base instance with `K = 5`.
+  plus one `n = 100`, `rho = 0` base instance expanded to `K = 4, 5`.
 
 The final test split combines both sources: `kc/original` and
 `generated/test`; the manifest is built dynamically from the files in both

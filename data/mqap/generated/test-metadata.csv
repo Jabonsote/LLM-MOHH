@@ -21,4 +21,5 @@ lhs-k3,lhs_k3_rl_08_n13_rho-0.3897.txt,rl,13,3,-0.3897,920007
 lhs-k3,lhs_k3_uni_09_n41_rho-0.6625.txt,uni,41,3,-0.6625,920008
 lhs-k3,lhs_k3_rl_10_n80_rho+0.3675.txt,rl,80,3,0.3675,920009
 lhs-k3,lhs_k3_uni_11_n33_rho+0.6587.txt,uni,33,3,0.6587,920010
+hard-scaled,scaled_n100_uni_k4_rho+0.0000.txt,uni-scaled,100,4,0.0,930000
 hard-scaled,scaled_n100_uni_k5_rho+0.0000.txt,uni-scaled,100,5,0.0,930000
