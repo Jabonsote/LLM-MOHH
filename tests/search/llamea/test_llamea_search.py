@@ -1534,6 +1534,46 @@ def test_operator_repairs_do_not_consume_invalid_response_retry_budget():
     assert evaluator.calls == 4
 
 
+def test_operator_repair_failure_is_not_recorded_as_llm_response():
+    class RecoveringOperator:
+        def __init__(self):
+            self.calls = 0
+
+        def __call__(self, cohort):
+            if len(cohort) == 1:
+                return (4.0,)
+            self.calls += 1
+            if self.calls == 1:
+                raise SandboxUnavailable("operator runtime failure", retryable=False)
+            return (4.0, 3.0)
+
+    class Generator:
+        def __init__(self):
+            self.calls = 0
+
+        def __call__(self, *_):
+            self.calls += 1
+            return 3.0
+
+        def remember_evaluation_failure(self, _proposal):
+            pass
+
+    generator = Generator()
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=generator,
+        evaluate_cohort=RecoveringOperator(),
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    failure = result.generation_failures[0]
+    assert failure.cause_type == "SandboxUnavailable"
+    assert failure.request_id is None
+    assert not failure.response_received
+
+
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):
     proposals = iter(("bad", 1.0))
     captured = []

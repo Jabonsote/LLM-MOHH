@@ -194,7 +194,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 error.cause_type,
                 generator,
                 None,
-                callable(remember_failure),
+                False,
                 True,
             )
             notify_checkpoint(observer, state)
