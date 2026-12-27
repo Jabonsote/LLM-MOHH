@@ -1,16 +1,18 @@
 """MOEA/D adapter with an explicit profile and zero-safe ASF."""
 
+from multiprocessing import Pool
 from time import perf_counter_ns
 from typing import Any
 
 import numpy as np
 from pymoo.algorithms.moo.moead import MOEAD  # type: ignore[import-untyped]
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
-from pymoo.decomposition.asf import ASF  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
+from pymoo.decomposition.asf import ASF  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
+from pymoo.parallelization.starmap import StarmapParallelization  # type: ignore[import-untyped]
 
 from mohh.moea.checkpoints import EvaluationBudgetRecorder
 from mohh.moea.contracts import MoeaResult, validate_seed
@@ -27,13 +29,20 @@ class MoeadAdapter:
     """Run MOEA/D for a pymoo-compatible problem and injected operators."""
 
     def __init__(
-        self, crossover: Crossover, mutation: Mutation, sampling: Sampling | None = None
+        self,
+        crossover: Crossover,
+        mutation: Mutation,
+        sampling: Sampling | None = None,
+        algorithm_class: type[MOEAD] = MOEAD,
+        parallel_processes: int = 1,
     ):
         self.crossover = crossover
         self.mutation = mutation
         self.sampling = (
             sampling if sampling is not None else PermutationRandomSampling()
         )
+        self.algorithm_class = algorithm_class
+        self.parallel_processes = parallel_processes
 
     def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
         """Run MOEA/D and translate the pymoo result into the domain contract.
@@ -43,6 +52,12 @@ class MoeadAdapter:
         directions.
         """
         validate_seed(seed)
+        if self.parallel_processes < 1:
+            raise ValueError("parallel_processes must be positive")
+        pool = None
+        if self.parallel_processes > 1:
+            pool = Pool(processes=self.parallel_processes)
+            problem.elementwise_runner = StarmapParallelization(pool.starmap)
         setup_started = perf_counter_ns()
         directions = effective_reference_directions(
             config.direction_method,
@@ -55,7 +70,7 @@ class MoeadAdapter:
                 "neighbors cannot exceed the number of reference directions "
                 f"({len(directions)})"
             )
-        algorithm = MOEAD(
+        algorithm = self.algorithm_class(
             ref_dirs=directions,
             n_neighbors=config.neighbors,
             prob_neighbor_mating=config.prob_neighbor_mating,
@@ -77,9 +92,14 @@ class MoeadAdapter:
         run_options = {"seed": seed, "verbose": False}
         if checkpoint_recorder is not None:
             run_options["callback"] = checkpoint_recorder
-        result = minimize(
-            problem, algorithm, ("n_gen", config.generations), **run_options
-        )
+        try:
+            result = minimize(
+                problem, algorithm, ("n_gen", config.generations), **run_options
+            )
+        finally:
+            if pool is not None:
+                pool.close()
+                pool.join()
         pymoo_run_ns = perf_counter_ns() - solve_started
         internal_generations = int(result.algorithm.n_gen)
         recorder = result.algorithm.evaluator.callback

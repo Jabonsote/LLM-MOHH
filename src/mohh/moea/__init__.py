@@ -8,7 +8,12 @@ from mohh.moea.initial_population import (
     fixed_population_sampling,
 )
 from mohh.moea.moead import MoeadAdapter, MoeadConfig
-from mohh.moea.moead_contract import MoeadContractAdapter, MoeadRunConfig
+from mohh.moea.moead_contract import (
+    MoeadContractAdapter,
+    MoeadRunConfig,
+    ParallelMoeadRunConfig,
+    parallel_moead_adapter,
+)
 from mohh.moea.nsga2 import NSGA2Config, nsga2_adapter, nsga2_registry
 from mohh.moea.nsga3 import (
     NSGA3_CAPABILITIES,
@@ -56,6 +61,8 @@ __all__ = [
     "MoeadConfig",
     "MoeadContractAdapter",
     "MoeadRunConfig",
+    "ParallelMoeadRunConfig",
+    "parallel_moead_adapter",
     "MoeadResult",
     "MoeaCapabilities",
     "MoeaRegistration",

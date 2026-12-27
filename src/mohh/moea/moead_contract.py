@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 
 import numpy as np
+from pymoo.algorithms.moo.moead import (  # type: ignore[import-untyped]
+    MOEAD,
+    ParallelMOEAD,
+)
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
@@ -62,6 +66,21 @@ class MoeadRunConfig(PymooRunConfig):
             )
 
 
+@dataclass(frozen=True)
+class ParallelMoeadRunConfig(MoeadRunConfig):
+    """MOEA/D profile plus opt-in worker processes for pymoo's batch variant."""
+
+    parallel_processes: int = 2
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if (
+            isinstance(self.parallel_processes, bool)
+            or not isinstance(self.parallel_processes, int)
+            or self.parallel_processes < 1
+        ):
+            raise ValueError("parallel_processes must be a positive integer")
+
 class MoeadContractAdapter:
     """Expose MOEA/D through the same execution contract as other adapters."""
 
@@ -71,9 +90,17 @@ class MoeadContractAdapter:
         crossover: Crossover,
         mutation: Mutation,
         sampling: Sampling | None = None,
+        algorithm_class: type[MOEAD] = MOEAD,
+        parallel_processes: int = 1,
     ) -> None:
         self.config = config
-        self._adapter = MoeadAdapter(crossover, mutation, sampling)
+        self._adapter = MoeadAdapter(
+            crossover,
+            mutation,
+            sampling,
+            algorithm_class=algorithm_class,
+            parallel_processes=parallel_processes,
+        )
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
         config = MoeadConfig(
@@ -98,6 +125,25 @@ def moead_adapter(
     if not isinstance(config, MoeadRunConfig):
         raise TypeError("MOEA/D requires MoeadRunConfig")
     return MoeadContractAdapter(config, crossover, mutation, sampling)
+
+
+def parallel_moead_adapter(
+    config: PymooRunConfig,
+    crossover: Crossover,
+    mutation: Mutation,
+    sampling: Sampling | None = None,
+) -> MoeadContractAdapter:
+    """Build pymoo's batch-update ParallelMOEAD with the canonical profile."""
+    if not isinstance(config, ParallelMoeadRunConfig):
+        raise TypeError("parallel MOEA/D requires ParallelMoeadRunConfig")
+    return MoeadContractAdapter(
+        config,
+        crossover,
+        mutation,
+        sampling,
+        algorithm_class=ParallelMOEAD,
+        parallel_processes=config.parallel_processes,
+    )
 
 
 def _validate_mutation_profile(enabled: object, probability: object) -> None:

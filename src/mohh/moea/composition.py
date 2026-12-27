@@ -5,7 +5,12 @@ import os
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration.models import ComponentConfig
 from mohh.moea.contracts import Moea
-from mohh.moea.moead_contract import MoeadRunConfig, moead_adapter
+from mohh.moea.moead_contract import (
+    MoeadRunConfig,
+    ParallelMoeadRunConfig,
+    moead_adapter,
+    parallel_moead_adapter,
+)
 from mohh.moea.mutation import profile_mutation
 from mohh.moea.nsga2 import NSGA2_CAPABILITIES, nsga2_adapter
 from mohh.moea.nsga3 import (
@@ -25,6 +30,12 @@ MOEAD_CAPABILITIES = MoeaCapabilities(
     min_objectives=2,
     supports_checkpoints=True,
 )
+PARALLEL_MOEAD_CAPABILITIES = MoeaCapabilities(
+    name="parallel_moead",
+    representations=("permutation",),
+    min_objectives=2,
+    supports_checkpoints=True,
+)
 
 
 def default_moea_registry() -> MoeaRegistry:
@@ -33,6 +44,14 @@ def default_moea_registry() -> MoeaRegistry:
         MoeaRegistry()
         .register(
             MoeaRegistration("moead", MOEAD_CAPABILITIES, moead_adapter, MoeadRunConfig)
+        )
+        .register(
+            MoeaRegistration(
+                "parallel_moead",
+                PARALLEL_MOEAD_CAPABILITIES,
+                parallel_moead_adapter,
+                ParallelMoeadRunConfig,
+            )
         )
         .register(MoeaRegistration("nsga2", NSGA2_CAPABILITIES, nsga2_adapter))
         .register(

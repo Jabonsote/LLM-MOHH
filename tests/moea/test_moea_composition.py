@@ -5,7 +5,13 @@ import pytest
 from pymoo.operators.sampling.rnd import PermutationRandomSampling
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.moea import MoeadRunConfig, NSGA3Config, RVEARunConfig, default_moea_registry
+from mohh.moea import (
+    MoeadRunConfig,
+    NSGA3Config,
+    ParallelMoeadRunConfig,
+    RVEARunConfig,
+    default_moea_registry,
+)
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import MoeaCapabilities, PymooRunConfig
 from mohh.moea.registry import MoeaRegistration, MoeaRegistry
@@ -17,12 +23,14 @@ def test_default_registry_composes_independent_adapters():
     registry = default_moea_registry()
     assert registry.names() == (
         "moead",
+        "parallel_moead",
         "nsga2",
         "nsga3",
         "smsemoa",
         "rvea",
     )
     assert registry.capabilities("moead").name == "moead"
+    assert registry.capabilities("parallel_moead").name == "parallel_moead"
     assert registry.capabilities("nsga2").name == "nsga2"
     assert registry.capabilities("nsga3").name == "nsga3"
     assert registry.capabilities("smsemoa").name == "smsemoa"
@@ -52,6 +60,22 @@ def test_default_registry_builds_and_runs_moead():
         NoMutation(),
     )
     assert adapter.run(problem, seed=4).status == "completed"
+
+
+def test_parallel_moead_uses_the_same_profile_and_batch_size():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    adapter = default_moea_registry().build(
+        "parallel_moead",
+        ParallelMoeadRunConfig(population_size=4, neighbors=2, generations=1),
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+    result = adapter.run(problem, seed=4)
+    assert result.status == "completed"
+    assert result.population_size == 4
 
 
 @pytest.mark.parametrize(

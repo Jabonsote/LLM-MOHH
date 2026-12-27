@@ -4,9 +4,16 @@ import numpy as np
 import pytest
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
-from mohh.moea import MoeadContractAdapter, MoeadRunConfig
+from mohh.moea import (
+    MoeadContractAdapter,
+    MoeadRunConfig,
+    ParallelMoeadRunConfig,
+)
 from mohh.moea.contracts import MoeaResult
-from mohh.moea.moead_contract import moead_adapter
+from mohh.moea.moead_contract import (
+    moead_adapter,
+    parallel_moead_adapter,
+)
 from mohh.moea.mutation import NoMutation
 from mohh.moea.pymoo_adapter import PymooRunConfig
 from mohh.operators.registry import permutation_pair
@@ -100,6 +107,50 @@ def test_moead_json_budget_lists_are_normalized_to_immutable_tuples():
     assert config.evaluation_budgets == (10, 20)
 
 
+def test_parallel_moead_accepts_an_explicit_process_count():
+    config = ParallelMoeadRunConfig(parallel_processes=2)
+
+    assert config.parallel_processes == 2
+
+
+def test_parallel_moead_rejects_a_non_parallel_config():
+    with pytest.raises(TypeError, match="requires ParallelMoeadRunConfig"):
+        parallel_moead_adapter(
+            MoeadRunConfig(),
+            PermutationCrossover(permutation_pair("cx")),
+            NoMutation(),
+        )
+
+
+def test_parallel_moead_preserves_the_initial_cohort_and_batch_budget():
+    problem = MQAP(
+        np.array([[0, 1], [1, 0]]),
+        np.array([[[0, 1], [1, 0]], [[0, 2], [2, 0]]]),
+    )
+    config = ParallelMoeadRunConfig(
+        population_size=4,
+        partitions=None,
+        direction_method="energy",
+        neighbors=2,
+        generations=2,
+        parallel_processes=2,
+    )
+    crossover = PermutationCrossover(permutation_pair("cx"))
+    parallel = parallel_moead_adapter(config, crossover, NoMutation())
+    serial = MoeadContractAdapter(
+        config, PermutationCrossover(permutation_pair("cx")), NoMutation()
+    )
+
+    parallel_result = parallel.run(problem, seed=5)
+    serial_result = serial.run(problem, seed=5)
+
+    assert parallel_result.evaluations == 8
+    assert parallel_result.population_size == 4
+    assert np.array_equal(
+        parallel_result.initial_population, serial_result.initial_population
+    )
+
+
 def test_moead_rejects_duplicate_policy_it_does_not_implement():
     with pytest.raises(ValueError, match="does not expose eliminate_duplicates"):
         MoeadRunConfig(eliminate_duplicates=True)
@@ -130,6 +181,17 @@ def test_moead_contract_injects_the_sampling_strategy():
 def test_moead_registry_factory_rejects_generic_run_config():
     with pytest.raises(TypeError, match="MoeadRunConfig"):
         moead_adapter(
+            PymooRunConfig(generations=1),
+            PermutationCrossover(permutation_pair("cx")),
+            NoMutation(),
+        )
+
+
+def test_parallel_moead_registry_factory_rejects_generic_run_config():
+    with pytest.raises(
+        TypeError, match="parallel MOEA/D requires ParallelMoeadRunConfig"
+    ):
+        parallel_moead_adapter(
             PymooRunConfig(generations=1),
             PermutationCrossover(permutation_pair("cx")),
             NoMutation(),
