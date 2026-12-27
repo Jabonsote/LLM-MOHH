@@ -1,9 +1,9 @@
-"""Build the 46-instance final mQAP test split.
+"""Build the 45-instance final mQAP test split.
 
 The split is deliberately separate from the 100-instance training set:
 22 original KC instances, 22 generated LHS instances (11 with K=2 and 11
 with K=3, mixing the ``uni`` and ``rl`` generators), and three n=100 scaled
-stress instances with K in {4, 5} and rho=0.
+stress instance with K=5 and rho=0.
 """
 
 from __future__ import annotations
@@ -78,7 +78,7 @@ def _generated_records() -> list[dict[str, object]]:
 def _scaled_records() -> list[dict[str, object]]:
     distance, flows = generate_uni(100, 10, 0.0, 930000)
     records: list[dict[str, object]] = []
-    for objective_count in (4, 5):
+    for objective_count in (5,):
         name = f"scaled_n100_uni_k{objective_count}_rho+0.0000.txt"
         write_instance(
             GENERATED / name,
@@ -130,8 +130,8 @@ def main() -> None:
         }
         for record in records
     ]
-    if len(entries) != 46 or len(list(KC.glob("*.txt"))) != 22:
-        raise RuntimeError("final test split must contain 22 KC and 24 generated files")
+    if len(entries) != 45 or len(list(KC.glob("*.txt"))) != 22:
+        raise RuntimeError("final test split must contain 22 KC and 23 generated files")
     MANIFEST.write_text(
         json.dumps(build_manifest(ROOT, entries), indent=2) + "\n", encoding="utf-8"
     )

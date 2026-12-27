@@ -57,7 +57,7 @@ data/mqap/
   kc/original/          22 original Knowles-Corne instances (test)
   generated/
     train/              50 synthetic instances for training
-    test/               24 synthetic instances for final testing
+    test/               23 synthetic instances for final testing
 ```
 
 - **Original KC (22)**: 8 instances with `n = 10, K = 2`, 8 with `n = 20, K = 2`
@@ -67,17 +67,17 @@ data/mqap/
   hypercube sampling over
   `n in [10, 100]`, `K in [2, 5]` and `rho in [-1, 1]` (families `uni`/`rl`),
   with deterministic seeds; 20 instances were moved from the old test split.
-- **Generated test (24)**: 11 instances with `K = 2` and 11 with `K = 3`,
+- **Generated test (23)**: 11 instances with `K = 2` and 11 with `K = 3`,
   using Latin hypercube sampling of `n` over `[10, 100]` and `rho` over
   `[-1, 1]`, mixing the `uni` and `rl` generator families as in training;
-  plus one `n = 100`, `rho = 0` base instance expanded to `K = 4, 5`.
+  plus one `n = 100`, `rho = 0` base instance with `K = 5`.
 
 The final test split combines both sources: `kc/original` and
-`generated/test`, for **46 instances** in total (22 original KC, 22
-LHS-generated and 2 scaled hard instances). Per-instance parameters (`class`,
+`generated/test`, for **45 instances** in total (22 original KC, 22
+LHS-generated and 1 scaled hard instance). Per-instance parameters (`class`,
 `n`, `K`, family, `rho`, seed) are recorded in
 `data/mqap/generated/test-metadata.csv`, and `data/mqap/test-manifest.json`
-hashes all 46 files (verify with `uv run mohh dataset-verify
+hashes all 45 files (verify with `uv run mohh dataset-verify
 data/mqap/test-manifest.json --root .`). The previous 50-instance layout
 (22 generated + 6 `hard/`) is retired and must not be mixed with this
 definition in one evaluation.
@@ -121,7 +121,7 @@ CONFIG_LLM=../LLM-MOHH-data/train-50/configs/cluster-50-experiment.json \
 ```
 
 This reduces only the training/search workload. Final evaluation continues to
-use the declared 46-instance test split unless a separate final configuration
+use the declared 45-instance test split unless a separate final configuration
 selects another test set.
 
 `data/mqap/generated/README.md` documents the generator parameters, seeds and
@@ -818,7 +818,7 @@ mkdir -p results/final-ge
 python scripts/analysis/final_ge_config.py \
   results/ge-search/seed-42 \
   --output results/final-ge/final.json \
-  --instances 46 \
+  --instances 45 \
   --workers 0
 
 CONFIG=results/final-ge/final.json \
@@ -869,7 +869,7 @@ mkdir -p results/final-llm
 python scripts/analysis/final_llm_vs_classics.py \
   results/llm-search/seed-42 \
   --output results/final-llm/final.json \
-  --instances 46 \
+  --instances 45 \
   --workers 0
 
 CONFIG=results/final-llm/final.json \
@@ -887,7 +887,7 @@ allocation is available.
 The final GE and LLaMEA comparisons use the same dataset contract: both
 searches use the 50-instance training split (`configs/train-50-ge.json` and
 `configs/llamea/cluster-50-experiment.json`), and both final-evaluation
-builders default to all 46 instances in `data/mqap/test-manifest.json`. They
+builders default to all 45 instances in `data/mqap/test-manifest.json`. They
 also share the canonical 31 repetitions (seeds `0..30`) and MOEA profile.
 Smoke configurations are intentionally kept only as test fixtures and are not
 part of the execution surface documented here.
