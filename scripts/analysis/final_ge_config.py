@@ -52,10 +52,12 @@ def _best_operator(run_dir: Path, representative: str) -> str:
     return str(artifact)
 
 
-def _manifest_instance_ids(manifest: Path, count: int) -> list[str]:
-    """First ``count`` instance ids of the manifest, in declared order."""
+def _manifest_instance_ids(manifest: Path, count: int | None) -> list[str]:
+    """Return all manifest ids, or the first ``count`` ids for a smoke run."""
     payload = json.loads(manifest.read_text(encoding="utf-8"))
     ids = [str(record["id"]) for record in payload["instances"]]
+    if count is None:
+        return ids
     if count < 1 or count > len(ids):
         raise SystemExit(f"instances must be between 1 and {len(ids)}")
     return ids[:count]
@@ -68,8 +70,8 @@ def main() -> None:
     parser.add_argument(
         "--instances",
         type=int,
-        default=45,
-        help="all 45 test instances from the canonical manifest (default: 45)",
+        default=None,
+        help="number of manifest instances; default: all instances",
     )
     parser.add_argument(
         "--repetitions",

@@ -15,7 +15,7 @@ config next to the run so the evaluation can be reproduced with:
 
 Usage:
     python scripts/analysis/final_llm_vs_classics.py <llm_run_dir> \
-        [--instances 45] [--repetitions 31] [--workers 0]
+        [--instances N] [--repetitions 31] [--workers 0]
 """
 
 from __future__ import annotations
@@ -51,10 +51,12 @@ def _incumbent(run_dir: Path) -> tuple[str, str]:
     return str(artifact), model
 
 
-def _manifest_instance_ids(manifest: Path, count: int) -> list[str]:
-    """First ``count`` instance ids of the manifest, in declared order."""
+def _manifest_instance_ids(manifest: Path, count: int | None) -> list[str]:
+    """Return all manifest ids, or the first ``count`` ids for a smoke run."""
     payload = json.loads(manifest.read_text(encoding="utf-8"))
     ids = [str(record["id"]) for record in payload["instances"]]
+    if count is None:
+        return ids
     if count < 1 or count > len(ids):
         raise SystemExit(f"instances must be between 1 and {len(ids)}")
     return ids[:count]
@@ -66,8 +68,8 @@ def main() -> None:
     parser.add_argument(
         "--instances",
         type=int,
-        default=45,
-        help="all 45 test instances of the reserved split (canonical default: 45)",
+        default=None,
+        help="number of manifest instances; default: all instances",
     )
     parser.add_argument(
         "--repetitions",

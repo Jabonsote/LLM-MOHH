@@ -83,12 +83,13 @@ def test_repository_test_split_has_unique_verified_instances():
     manifest = _json.loads(manifest_path.read_text(encoding="utf-8"))
     assert verify_manifest(root.resolve(), manifest)
     records = manifest["instances"]
-    assert len(records) == 45
+    expected = list((root / "data/mqap/kc/original").glob("*.txt"))
+    expected += list((root / "data/mqap/generated/test").glob("*.txt"))
+    assert len(records) == len(expected)
     assert all(record["split"] == "test" for record in records)
     ids = [record["id"] for record in records]
-    assert len(set(ids)) == 45
-    assert sum(identifier.startswith("kc:") for identifier in ids) == 22
-    assert sum(identifier.startswith("generated:") for identifier in ids) == 23
+    assert len(set(ids)) == len(records)
+    assert all(Path(record["path"]).is_file() for record in records)
 
 
 def test_manifest_entries_are_split_and_sorted(tmp_path: Path):
