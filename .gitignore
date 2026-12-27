@@ -52,7 +52,11 @@ secrets/
 credentials/
 
 # Resultados y artefactos experimentales
-/results/
+/results/*
+!/results/ge-final-best/
+!/results/ge-final-best/final.json
+!/results/ge-final-best/operators/
+!/results/ge-final-best/operators/*.json
 /runs/
 /artifacts/
 /outputs/
