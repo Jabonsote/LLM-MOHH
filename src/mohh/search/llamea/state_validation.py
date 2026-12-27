@@ -84,7 +84,9 @@ def validate_trace(state: Any) -> None:
 
 
 def validate_failures(state: Any) -> None:
-    if type(state.generation_retries) is not int or state.generation_retries < 0:
+    if state.generation_retries is not None and (
+        type(state.generation_retries) is not int or state.generation_retries < 0
+    ):
         raise ValueError("LLaMEA generation retry policy is invalid")
     if not isinstance(state.generation_failures, tuple) or any(
         not isinstance(item, ProposalGenerationFailure)

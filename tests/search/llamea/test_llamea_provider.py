@@ -63,9 +63,8 @@ def test_cluster_schedule_prior_and_repair():
     config = json.loads(path.read_text())
     settings = LlmGenerationConfig.from_mapping(config["generation"])
     search = config["search"]
-    assert settings.max_requests == search["iterations"] * (
-        1 + search["generation_retries"]
-    )
+    assert settings.max_requests is None
+    assert search["generation_retries"] is None
     assert dict(settings.parameters)["max_tokens"] == 16384
     provider = MockProvider(LlmResponse("result", settings.model))
     prior = PermutationSourceArtifact.create(
@@ -162,6 +161,7 @@ def test_repeated_position_completion_gets_one_actionable_constraint():
     prompt = render_with_feedback(lambda _candidate: "BASE PROMPT", None, feedback)
 
     assert "RECENTLY REJECTED DECISIONS" in prompt
+    assert prompt.count("Choose one concrete structural decision") == 1
     assert "changing parent B must be able to affect both offspring" in prompt
 
 

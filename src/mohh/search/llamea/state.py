@@ -41,7 +41,7 @@ class LLaMEASearchState(Generic[Candidate]):
     feedback: tuple[FeedbackArtifact, ...] | Trace[FeedbackArtifact]
     evaluator_state: Mapping[str, object] | None = None
     generation_state: Mapping[str, object] | None = None
-    generation_retries: int = 0
+    generation_retries: int | None = 0
     generation_failures: tuple[ProposalGenerationFailure, ...] = ()
     proposal_strategy_seed: int | None = None
     operator_families: tuple[str, ...] = ()

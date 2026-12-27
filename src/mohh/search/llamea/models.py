@@ -16,7 +16,7 @@ class LLaMEAConfig:
 
     iterations: int = LLM_ITERATIONS
     accept_equal: bool = False
-    generation_retries: int = 0
+    generation_retries: int | None = 0
     workers: int = 0
     diversity: bool = False
     family_targeting: bool = False
@@ -42,7 +42,9 @@ class LLaMEAConfig:
             raise ValueError("iterations must be positive")
         if type(self.accept_equal) is not bool:
             raise ValueError("accept_equal must be a boolean")
-        if type(self.generation_retries) is not int or self.generation_retries < 0:
+        if self.generation_retries is not None and (
+            type(self.generation_retries) is not int or self.generation_retries < 0
+        ):
             raise ValueError("generation retries must be a non-negative integer")
         if self.evaluation_retries is not None and (
             type(self.evaluation_retries) is not int or self.evaluation_retries < 0

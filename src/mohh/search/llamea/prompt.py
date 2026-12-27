@@ -27,7 +27,11 @@ def structural_change_rule() -> str:
         "permutations: changing parent A must be able to affect both offspring, "
         "and changing parent B must be able to affect both offspring. If either "
         "test fails, replace the rule. State the change as old decision -> new "
-        "decision in Modification and implement that exact change."
+        "decision in Modification and implement that exact change. "
+        "For each child reserve each value at most once. Check that empty slots "
+        "and unused values have equal counts before completion. Copying positions "
+        "and completing in the same parent’s order reconstructs that parent. "
+        "If recent edits only change child 2, redesign child 1."
     )
 
 
@@ -36,11 +40,8 @@ def rejected_decision_block(decisions: tuple[str, ...]) -> str:
     recent = decisions[-3:]
     if not recent:
         return ""
-    return (
-        "RECENTLY REJECTED DECISIONS — DO NOT REPEAT\n"
-        + "\n".join(f"- {item}" for item in recent)
-        + "\n"
-        + structural_change_rule()
+    return "RECENTLY REJECTED DECISIONS — DO NOT REPEAT\n" + "\n".join(
+        f"- {item}" for item in recent
     )
 
 
@@ -239,10 +240,7 @@ def render_with_feedback(  # noqa: C901 - renders the bounded prompt sections
                 "The proposal was worse. Do not preserve its central inheritance "
                 "decision under a new name or with a different random mask."
             )
-        sections.append(
-            "NEXT STRUCTURAL DECISION\n"
-            + structural_change_rule()
-        )
+        sections.append("NEXT STRUCTURAL DECISION\n" + structural_change_rule())
 
     return append_blocks(*sections)
 

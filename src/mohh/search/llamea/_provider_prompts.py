@@ -78,7 +78,10 @@ def strategy_prompt(
     )
     if strategy == "REFINE" and feedback.accepted is False:
         instruction += " The last rejection concerns a separate proposal."
-    if feedback.rejected_decisions:
+    if (
+        feedback.rejected_decisions
+        and rejected_decision_block(feedback.rejected_decisions) not in prompt
+    ):
         instruction += "\n" + rejected_decision_block(feedback.rejected_decisions)
     prefix = f"{instruction}\n"
     if context.targeting_family:
@@ -97,8 +100,9 @@ def strategy_prompt(
         append_blocks(
             prefix + prompt,
             memory_note(memory_capacity, feedback.mechanisms),
-            "FINAL DESIGN CHECK\n"
-            + structural_change_rule()
+            ""
+            if structural_change_rule() in prompt
+            else "FINAL DESIGN CHECK\n" + structural_change_rule(),
         ),
         feedback,
     )

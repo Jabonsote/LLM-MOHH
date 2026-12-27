@@ -15,7 +15,7 @@ class LlmGenerationConfig:
     provider: str
     model: str
     parameters: tuple[Parameter, ...] = ()
-    max_requests: int = 1
+    max_requests: int | None = 1
     endpoint: str | None = None
     ledger_path: str | None = None
     temperature_end: float | None = None
@@ -29,7 +29,9 @@ class LlmGenerationConfig:
             or not self.model.strip()
         ):
             raise ValueError("LLM provider and model are required")
-        if type(self.max_requests) is not int or self.max_requests < 1:
+        if self.max_requests is not None and (
+            type(self.max_requests) is not int or self.max_requests < 1
+        ):
             raise ValueError("LLM request budget must be a positive integer")
         validate_parameters(self.parameters)
         if self.temperature_end is not None:

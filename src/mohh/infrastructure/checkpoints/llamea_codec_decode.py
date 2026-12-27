@@ -77,7 +77,11 @@ def decode_state_payload(
             feedback,
             evaluator_state,
             generation_state,
-            read_int(payload, "generation_retries")
+            (
+                None
+                if payload.get("generation_retries", 0) is None
+                else read_int(payload, "generation_retries")
+            )
             if schema
             in (
                 EARLIER_STATE_SCHEMA,

@@ -184,9 +184,10 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             infrastructure_failure = (
                 error.cause_type == "SandboxTimeout" and error.retryable is True
             )
-            if not circuit_breaker and (config.generation_retries < 1 or not (
-                operator_failure or infrastructure_failure
-            )):
+            if not circuit_breaker and (
+                config.generation_retries == 0
+                or not (operator_failure or infrastructure_failure)
+            ):
                 raise
             generator = generate_with_context or generate_with_feedback or generate
             owner = getattr(generator, "__self__", generator)

@@ -3,7 +3,7 @@
   "search": {
     "iterations": 1550,
     "accept_equal": false,
-    "generation_retries": 2,
+    "generation_retries": null,
     "evaluation_retries": 3,
     "workers": 0,
     "diversity": true,
@@ -24,7 +24,7 @@
     },
     "context_window": 32768,
     "temperature_end": 0.3,
-    "max_requests": 4650
+    "max_requests": null
   },
   "instances": [
     {

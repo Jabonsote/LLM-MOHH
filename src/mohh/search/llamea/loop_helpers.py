@@ -89,8 +89,6 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
                             break
                 if modification:
                     entry += f"; modification={modification}"
-                if note.get("source_mechanism"):
-                    entry += f"; source={note['source_mechanism']}"
                 if behavior:
                     entry += f"; behavior={behavior}"
         entries.append(entry)

@@ -28,7 +28,10 @@ def ensure_retry_budget(
     failures = _proposal_generation_failures(state, iteration)
     if any(failure.retryable is False for failure in failures):
         raise RuntimeError("proposal generation failure is not retryable")
-    if len(failures) > config.generation_retries:
+    if (
+        config.generation_retries is not None
+        and len(failures) > config.generation_retries
+    ):
         raise RuntimeError("proposal generation retry budget is exhausted")
 
 
@@ -99,9 +102,15 @@ def generate_proposal_with_retries(
             )
             notify_checkpoint(observer, state)
             failures += 1
-            if error.retryable is False or failures > config.generation_retries:
+            if error.retryable is False or (
+                config.generation_retries is not None
+                and failures > config.generation_retries
+            ):
                 raise
-            if error.stage == "provider" and error.cause_type == "OLLAMA_DISCONNECTED":
+            if error.stage == "provider" and (
+                config.generation_retries is None
+                or error.cause_type == "OLLAMA_DISCONNECTED"
+            ):
                 sleep(min(failures, 5))
 
 
