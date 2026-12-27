@@ -34,8 +34,10 @@ SEARCH_MOEA_PARAMETERS: MappingProxyType[str, object] = MappingProxyType(
     }
 )
 
-#: Name of the single inner MOEA used by every search.
+#: Standard inner MOEA name. LLaMEA's cluster profile may opt into the
+#: equivalent pymoo batch implementation without changing GE or final runs.
 SEARCH_MOEA_NAME = "moead"
+SEARCH_MOEA_NAMES = frozenset(("moead", "parallel_moead"))
 
 
 def canonical_search_moea() -> ComponentConfig:
@@ -51,7 +53,7 @@ def is_canonical_search_moea(moea: ComponentConfig) -> bool:
     because raw JSON parameters legitimately omit defaulted fields. The
     canonical fields themselves must match exactly.
     """
-    if moea.name != SEARCH_MOEA_NAME:
+    if moea.name not in SEARCH_MOEA_NAMES:
         return False
     parameters = dict(moea.parameters or {})
     # Fast path: raw parameters already match (tests, direct construction).

@@ -83,6 +83,27 @@ def test_default_moead_run_config_is_canonical():
     assert config.mutation_probability == 0.0
 
 
+def test_parallel_moead_is_accepted_as_the_cluster_search_profile():
+    from mohh.configuration.models import ComponentConfig
+    from mohh.configuration.search_moea_profile import is_canonical_search_moea
+
+    assert is_canonical_search_moea(
+        ComponentConfig(
+            "parallel_moead",
+            {
+                "population_size": 105,
+                "generations": 300,
+                "direction_method": "energy",
+                "neighbors": 10,
+                "prob_neighbor_mating": 0.9,
+                "mutation_enabled": False,
+                "mutation_probability": 0.0,
+                "parallel_processes": 2,
+            },
+        )
+    )
+
+
 def test_mutation_profile_default_is_off():
     assert type(profile_mutation(False, 0.0)).__name__ == "NoMutation"
 
