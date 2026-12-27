@@ -39,7 +39,7 @@ from mohh.search.llamea._evaluation_cohort_validation import validated_candidate
 from mohh.search.llamea._evaluation_publish import publish_cohort
 from mohh.search.llamea._evaluation_runner import evaluate_subject
 from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
-from mohh.search.llamea.errors import LLaMEAEvaluationError, classify_operator_failure
+from mohh.search.llamea.errors import LLaMEAEvaluationError
 from mohh.search.llamea.evaluation_cache import (
     EvaluationCacheConfig,
     PersistentEvaluationCache,
@@ -516,14 +516,24 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         try:
             outcomes: list[tuple[str, str, MoeaResult]] = wait(queue, len(tasks))
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
-            cause_type = classify_operator_failure(error)
+            done = {path.name for path in (queue / "done").glob("*.pkl")}
+            record_progress_events(
+                self._progress_path,
+                (
+                    {
+                        "candidate_id": task["candidate_id"],
+                        "instance_id": task["instance_id"],
+                        "status": "failed",
+                        "error": "CircuitBreaker:" + type(error).__name__,
+                    }
+                    for index, task in enumerate(tasks)
+                    if f"{index:06d}.pkl" not in done
+                ),
+            )
             raise LLaMEAEvaluationError(
                 tuple(item.candidate_id for item in pending),
-                cause_type,
-                retryable=(
-                    cause_type == "SandboxTimeout"
-                    and "timed out" in str(error).lower()
-                ),
+                "CircuitBreaker",
+                retryable=False,
             ) from error
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending

@@ -19,7 +19,13 @@ References:
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from concurrent.futures import Executor, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import (
+    FIRST_EXCEPTION,
+    Executor,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from typing import Literal, TypeVar, overload
 
 from mohh.core._worker_pool import (  # noqa: F401
@@ -118,6 +124,12 @@ def _submit(
     on_error: str,
 ) -> tuple[R | dict[str, object], ...]:
     futures = [executor.submit(function, task) for task in values]
+    done, _ = wait(futures, return_when=FIRST_EXCEPTION)
+    for future in done:
+        if future.exception() is not None:
+            for pending in futures:
+                pending.cancel()
+            raise future.exception()
     results: list[R | dict[str, object]] = []
     for index, (future, task) in enumerate(zip(futures, values, strict=True)):
         try:

@@ -12,6 +12,7 @@ from typing import TypeVar
 from uuid import uuid4
 
 T = TypeVar("T")
+ABORT = "ABORT"
 
 
 class WorkerFailure(RuntimeError):
@@ -39,13 +40,15 @@ def create(root: str | Path, tasks: Sequence[T]) -> None:
     (root / "READY").touch()
 
 
-def consume(root: str | Path, handler: Callable[[T], object]) -> int:
+def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C901
     root = Path(root)
     while not (root / "READY").exists():
         time.sleep(0.1)
     ran = 0
     total = len(list((root / "pending").glob("*.pkl")))
     while True:
+        if (root / ABORT).exists():
+            return ran
         claimed = None
         for task_path in sorted((root / "pending").glob("*.pkl")):
             if (root / "done" / task_path.name).exists() or (
@@ -60,6 +63,8 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:
             claimed = (task_path, claim)
             break
         if claimed is None:
+            if (root / ABORT).exists():
+                return ran
             claims = list((root / "claims").iterdir())
             done = list((root / "done").glob("*.pkl"))
             failed = list((root / "failed").glob("*.pkl"))
@@ -69,15 +74,16 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:
             continue
         task_path, claim = claimed
         try:
+            if (root / ABORT).exists():
+                return ran
             result = handler(pickle.loads(task_path.read_bytes()))
             _write(root / "done" / task_path.name, result)
             ran += 1
         except Exception as error:  # noqa: BLE001
             _write(root / "failed" / task_path.name, f"{type(error).__name__}: {error}")
+            (root / ABORT).touch(exist_ok=True)
             shutil.rmtree(claim, ignore_errors=True)
-            # The failure belongs to this task.  Keep the worker alive so
-            # independent generated operators can still be evaluated.
-            continue
+            return ran
         shutil.rmtree(claim, ignore_errors=True)
 
 
@@ -87,6 +93,13 @@ def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[T]:
     while True:
         failed = list((root / "failed").glob("*.pkl"))
         if failed:
+            (root / ABORT).touch(exist_ok=True)
+            for pending in (root / "pending").glob("*.pkl"):
+                _write(
+                    root / "failed" / pending.name,
+                    "CircuitBreaker: proposal aborted after first task failure",
+                )
+                pending.unlink()
             raise WorkerFailure(pickle.loads(failed[0].read_bytes()))
         done = sorted((root / "done").glob("*.pkl"))
         if len(done) == expected:

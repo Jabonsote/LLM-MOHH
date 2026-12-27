@@ -40,7 +40,12 @@ def _proposal_generation_failures(
         failure
         for failure in state.current_failures(iteration)
         if failure.cause_type
-        not in {"SandboxedOperatorError", "SandboxUnavailable", "SandboxTimeout"}
+        not in {
+            "CircuitBreaker",
+            "SandboxedOperatorError",
+            "SandboxUnavailable",
+            "SandboxTimeout",
+        }
     )
 
 

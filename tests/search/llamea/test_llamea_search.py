@@ -38,8 +38,7 @@ from mohh.search.llamea import (
     permutation_cohort_evaluator,
     run_llamea,
 )
-from mohh.search.llamea.errors import InvalidProposalError
-from mohh.search.llamea.errors import classify_operator_failure
+from mohh.search.llamea.errors import InvalidProposalError, classify_operator_failure
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.provider import LlmProposalGenerator
 
@@ -187,7 +186,9 @@ def test_sandbox_timeout_is_recorded_and_search_continues_with_next_proposal():
 def test_distributed_sandbox_timeout_is_classified_as_retryable_timeout():
     assert (
         classify_operator_failure(
-            RuntimeError("WorkerFailure: SandboxUnavailable: isolated execution timed out")
+            RuntimeError(
+                "WorkerFailure: SandboxUnavailable: isolated execution timed out"
+            )
         )
         == "SandboxTimeout"
     )
@@ -1475,6 +1476,36 @@ def test_first_evaluation_failure_retries_the_same_iteration_identity():
     assert result.accepted == (True,)
     assert result.incumbent_id == "llamea:proposal:1"
     assert not result.generation_failures
+
+
+def test_circuit_breaker_skips_failed_proposal_without_generation_retry_budget():
+    proposals = iter([3.0, 2.0])
+    calls = 0
+
+    def evaluate(cohort):
+        nonlocal calls
+        if len(cohort) == 1:
+            return (4.0,)
+        calls += 1
+        if calls == 1:
+            raise LLaMEAEvaluationError(
+                tuple(item.candidate_id for item in cohort),
+                "CircuitBreaker",
+                retryable=False,
+            )
+        return (4.0, 2.0)
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=0, evaluation_retries=0),
+        generate=lambda _candidate, _iteration: next(proposals),
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+
+    assert calls == 2
+    assert result.proposals == (2.0,)
+    assert result.generation_failures[0].cause_type == "CircuitBreaker"
 
 
 def test_evaluation_retry_restores_stateful_evaluator_before_retry():

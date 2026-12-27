@@ -177,15 +177,16 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 state, proposal, fingerprint, evaluate, config.evaluation_retries
             )
         except LLaMEAEvaluationError as error:
+            circuit_breaker = error.cause_type == "CircuitBreaker"
             operator_failure = error.cause_type == "SandboxedOperatorError" or (
                 error.cause_type == "SandboxUnavailable" and error.retryable is False
             )
             infrastructure_failure = (
                 error.cause_type == "SandboxTimeout" and error.retryable is True
             )
-            if config.generation_retries < 1 or not (
+            if not circuit_breaker and (config.generation_retries < 1 or not (
                 operator_failure or infrastructure_failure
-            ):
+            )):
                 raise
             generator = generate_with_context or generate_with_feedback or generate
             owner = getattr(generator, "__self__", generator)
