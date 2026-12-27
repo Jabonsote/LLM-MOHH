@@ -1,6 +1,16 @@
 """Typed candidate-generation failures safe to retry without assigning fitness."""
 
 
+def classify_operator_failure(error: BaseException) -> str:
+    """Map sandbox contract failures to the repairable operator category."""
+    message = str(error).lower()
+    if "sandbox" in message and (
+        "crossover" in message or "permutation" in message or "output" in message
+    ):
+        return "SandboxedOperatorError"
+    return type(error).__name__
+
+
 class InvalidProposalError(ValueError):
     """The generated response could not be turned into a valid candidate."""
 

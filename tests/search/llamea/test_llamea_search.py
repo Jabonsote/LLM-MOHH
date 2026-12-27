@@ -147,6 +147,31 @@ def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
     assert checkpoints[-1].proposals == ()
 
 
+def test_invalid_sandbox_permutation_retries_the_proposal():
+    calls = 0
+
+    def evaluate(cohort):
+        nonlocal calls
+        if len(cohort) == 1:
+            return (4.0,)
+        calls += 1
+        if calls == 1:
+            raise ValueError("sandbox crossover must return two valid permutations")
+        return (4.0, 3.0)
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1),
+        generate=lambda *_: 3.0,
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert result.proposals == (3.0,)
+    assert calls == 2
+
+
 class _SnapshotScorer:
     def __init__(self):
         self.ranking_snapshot = None

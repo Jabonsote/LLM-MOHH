@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from mohh.evaluation import EvaluationSubject
-from mohh.search.llamea.errors import LLaMEAEvaluationError
+from mohh.search.llamea.errors import LLaMEAEvaluationError, classify_operator_failure
 from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
@@ -58,7 +58,7 @@ def score_cohort(
     except Exception as error:
         raise LLaMEAEvaluationError(
             candidate_ids,
-            type(error).__name__,
+            classify_operator_failure(error),
             getattr(error, "retryable", None),
         ) from error
     if len(scores) != len(candidates):

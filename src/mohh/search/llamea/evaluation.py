@@ -39,7 +39,7 @@ from mohh.search.llamea._evaluation_cohort_validation import validated_candidate
 from mohh.search.llamea._evaluation_publish import publish_cohort
 from mohh.search.llamea._evaluation_runner import evaluate_subject
 from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
-from mohh.search.llamea.errors import LLaMEAEvaluationError
+from mohh.search.llamea.errors import LLaMEAEvaluationError, classify_operator_failure
 from mohh.search.llamea.evaluation_cache import (
     EvaluationCacheConfig,
     PersistentEvaluationCache,
@@ -467,11 +467,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     ) -> tuple[EvaluationResult, ...] | None:
         """Shard one LLaMEA cohort by instance, keeping one search owner."""
         from mohh.cluster.experimental.distributed.llm_tasks import problem_payload
-        from mohh.cluster.experimental.distributed.pickle_queue import (
-            WorkerFailure,
-            create,
-            wait,
-        )
+        from mohh.cluster.experimental.distributed.pickle_queue import create, wait
         from mohh.infrastructure.permutation_source_artifact import (
             PermutationSourceArtifact,
         )
@@ -522,9 +518,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             raise LLaMEAEvaluationError(
                 tuple(item.candidate_id for item in pending),
-                error.cause_type
-                if isinstance(error, WorkerFailure)
-                else type(error).__name__,
+                classify_operator_failure(error),
             ) from error
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending
