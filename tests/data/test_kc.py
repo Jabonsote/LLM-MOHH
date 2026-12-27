@@ -83,12 +83,12 @@ def test_repository_test_split_has_unique_verified_instances():
     manifest = _json.loads(manifest_path.read_text(encoding="utf-8"))
     assert verify_manifest(root.resolve(), manifest)
     records = manifest["instances"]
-    assert len(records) == 47
+    assert len(records) == 46
     assert all(record["split"] == "test" for record in records)
     ids = [record["id"] for record in records]
-    assert len(set(ids)) == 47
+    assert len(set(ids)) == 46
     assert sum(identifier.startswith("kc:") for identifier in ids) == 22
-    assert sum(identifier.startswith("generated:") for identifier in ids) == 25
+    assert sum(identifier.startswith("generated:") for identifier in ids) == 24
 
 
 def test_manifest_entries_are_split_and_sorted(tmp_path: Path):

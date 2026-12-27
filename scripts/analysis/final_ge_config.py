@@ -68,8 +68,8 @@ def main() -> None:
     parser.add_argument(
         "--instances",
         type=int,
-        default=47,
-        help="all 47 test instances from the canonical manifest (default: 47)",
+        default=46,
+        help="all 46 test instances from the canonical manifest (default: 46)",
     )
     parser.add_argument(
         "--repetitions",
