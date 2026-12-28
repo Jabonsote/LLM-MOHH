@@ -583,6 +583,25 @@ def test_global_final_progress_includes_reused_cells(tmp_path, monkeypatch):
     assert "Remaining   4" in text
 
 
+def test_global_final_progress_repairs_reused_count_after_worker_startup(
+    tmp_path, monkeypatch
+):
+    from mohh.experiments import _final_progress as module
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_TOTAL", "10")
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_REUSED", "0")
+    first = module.FinalProgress(tmp_path, 10, 0, 1)
+    first.record(count=3)
+
+    monkeypatch.setenv("MOHH_FINAL_PROGRESS_REUSED", "6")
+    resumed = module.FinalProgress(tmp_path, 4, 6, 1)
+
+    text = resumed.path.read_text()
+    assert "Completed   9 / 10 cells (90.00%)" in text
+    assert "Remaining   1" in text
+
+
 def test_global_final_progress_publishes_heartbeat_and_active_task(tmp_path, monkeypatch):
     from mohh.experiments import _final_progress as module
 

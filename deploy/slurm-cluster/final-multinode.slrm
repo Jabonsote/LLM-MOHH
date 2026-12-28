@@ -155,6 +155,15 @@ run_shard() {
     fi
     shard_output="$OUTPUT/shard-$(printf '%02d' "$shard_index")"
 
+    if [ "$RESUME" = "1" ]; then
+        [ -f "${MOHH_FINAL_COMPLETED_CELL_IDS:-}" ] || mohh_die \
+            "resume cell ID list was not propagated to worker $shard_index"
+        local resume_ids
+        resume_ids="$(wc -l < "$MOHH_FINAL_COMPLETED_CELL_IDS")"
+        [ "$resume_ids" = "${MOHH_FINAL_PROGRESS_REUSED:-}" ] || mohh_die \
+            "worker $shard_index received $resume_ids resume IDs, expected ${MOHH_FINAL_PROGRESS_REUSED:-0}"
+    fi
+
     [ -f "$shard" ] || mohh_die "shard not found: $shard
 Generate them with CONFIG=<final.json> (the job runs scripts/analysis/final_shards.py)
 or on the login node:
@@ -310,7 +319,7 @@ fi
 cpus="$(node_cpus)"
 cpus_per_task=$((cpus / TASKS_PER_NODE))
 [ "$cpus_per_task" -ge 1 ] || mohh_die "TASKS_PER_NODE exceeds allocated CPUs"
-step=(--ntasks="$WORKERS_TOTAL" --ntasks-per-node="$TASKS_PER_NODE" --cpus-per-task="$cpus_per_task" --label)
+step=(--ntasks="$WORKERS_TOTAL" --ntasks-per-node="$TASKS_PER_NODE" --cpus-per-task="$cpus_per_task" --export=ALL --label)
 
 mohh_log "launching $WORKERS_TOTAL dynamic shard worker(s): srun ${step[*]} bash $SELF --node"
 srun "${step[@]}" bash "$SELF" --node

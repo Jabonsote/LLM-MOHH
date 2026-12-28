@@ -293,6 +293,10 @@ class FinalProgress:
                         },
                         "last_error": None,
                     }
+                persisted_reused = int(state.get("reused", 0))
+                if self.global_reused > persisted_reused:
+                    state["done"] += self.global_reused - persisted_reused
+                    state["reused"] = self.global_reused
                 if not initialize:
                     state["done"] += 0 if failed else count
                     state["failed"] += count if failed else 0
