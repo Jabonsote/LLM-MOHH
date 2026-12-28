@@ -17,8 +17,11 @@ from mohh.evaluation.final import (
 )
 from mohh.experiments._configured_final_result import FinalExecutionResult
 from mohh.experiments.final_evaluation import (
+    final_plan_payload,
+    json_bytes,
     publish_final_evaluation_series,
     publish_partial_final_evaluation,
+    raw_observations_payload,
 )
 from mohh.experiments.final_run_resume import FinalRunResumeState
 from mohh.experiments.final_run_setup import ResolvedFinalDesign
@@ -65,6 +68,28 @@ def publish_execution_result(
     design: ResolvedFinalDesign,
 ) -> FinalExecutionResult:
     """Publish either partial evidence or the complete scientific frames."""
+    if os.environ.get("MOHH_FINAL_SKIP_BENCHMARK") == "1" and not missing:
+        raw_record = run.write_artifact(
+            "raw",
+            "final-observations.json",
+            json_bytes(raw_observations_payload(observations)),
+        )
+        plan_record = run.write_artifact(
+            "raw",
+            "final-evaluation-plan.json",
+            json_bytes(final_plan_payload(design.plan)),
+        )
+        run.publish_status(
+            "completed",
+            {
+                "plan_id": design.plan.plan_id,
+                "observation_count": len(observations),
+                "benchmark_pending_until_merge": True,
+            },
+        )
+        return FinalExecutionResult(
+            run, observations, (raw_record, plan_record), "completed", ()
+        )
     if missing:
         artifacts = publish_partial_final_evaluation(
             run, observations, missing, plan=design.plan

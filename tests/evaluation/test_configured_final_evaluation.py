@@ -115,6 +115,11 @@ def test_shard_publication_does_not_build_benchmark_before_merge(tmp_path, monke
 
     assert result.status == "completed"
     assert result.observations
+    assert not tuple((result.run.directory / "results").glob("final-frame-*.json"))
+    assert (result.run.directory / "raw" / "final-observations.json").is_file()
+    assert (result.run.directory / "raw" / "final-evaluation-plan.json").is_file()
+    status = sorted(result.run.directory.glob("status-*.json"))[-1]
+    assert json.loads(status.read_text())["status"] == "completed"
 
 
 def test_partial_final_run_reuses_complete_cells_and_records_each_attempt(
