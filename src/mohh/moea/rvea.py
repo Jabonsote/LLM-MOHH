@@ -115,6 +115,7 @@ def rvea_adapter(
         mutation=mutation,
         sampling=sampling if sampling is not None else PermutationRandomSampling(),
         resolve=_resolve_rvea,
+        batch_evaluation=True,
     )
 
 

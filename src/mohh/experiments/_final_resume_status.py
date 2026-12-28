@@ -43,6 +43,7 @@ def read_partial_status(run: ExperimentRun) -> dict[str, Any]:
     if [item["status"] for item in statuses] not in (
         ["created", "running", "partial"],
         ["created", "running", "failed"],
+        ["created", "running", "interrupted"],
     ):
         raise ValueError("only a partial final-evaluation run can be resumed")
     return statuses[-1]

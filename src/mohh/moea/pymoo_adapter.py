@@ -11,7 +11,7 @@ from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.optimize import minimize  # type: ignore[import-untyped]
 
-from mohh.adapters.pymoo_problem import PymooProblem
+from mohh.adapters.pymoo_problem import BatchMQAP, PymooProblem
 from mohh.moea.checkpoints import EvaluationBudgetRecorder, MoeaCheckpoint
 from mohh.moea.contracts import MoeaResult, validate_seed
 from mohh.moea.initial_population import record_initial_evaluation
@@ -22,6 +22,7 @@ from mohh.moea.pymoo_contracts import (
     PymooRunConfig,
 )
 from mohh.problems.contracts import Problem
+from mohh.problems.mqap import MQAP
 
 __all__ = [
     "AlgorithmFactory",
@@ -46,6 +47,7 @@ class PymooMoeaAdapter:
         mutation: Mutation,
         sampling: Sampling,
         resolve: ConfigResolver | None = None,
+        batch_evaluation: bool = False,
     ) -> None:
         self.capabilities = capabilities
         self.config = config
@@ -54,6 +56,7 @@ class PymooMoeaAdapter:
         self.mutation = mutation
         self.sampling = sampling
         self.resolve = resolve
+        self.batch_evaluation = batch_evaluation
 
     def run(self, problem: Problem, seed: int) -> MoeaResult:
         """Run the configured pymoo algorithm and translate its result.
@@ -66,7 +69,11 @@ class PymooMoeaAdapter:
         self.capabilities.validate(problem)
         config = self.resolve(self.config, problem) if self.resolve else self.config
         setup_started = perf_counter_ns()
-        pymoo_problem = PymooProblem(problem)
+        pymoo_problem = (
+            BatchMQAP(problem)
+            if self.batch_evaluation and isinstance(problem, MQAP)
+            else PymooProblem(problem)
+        )
         algorithm = self.factory(config, self.sampling, self.crossover, self.mutation)
         record_initial_evaluation(algorithm)
         adapter_setup_ns = perf_counter_ns() - setup_started

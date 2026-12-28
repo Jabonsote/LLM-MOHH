@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ from mohh.operators.registry import available_operators, permutation_pair
 
 def run_final_command(args: argparse.Namespace) -> None:
     """Validate or execute the final-evaluation design from a JSON file."""
+    signal.signal(signal.SIGTERM, _interrupt_on_sigterm)
     resume_state = (
         load_partial_final_run(args.run_dir) if args.final_action == "resume" else None
     )
@@ -72,6 +74,10 @@ def run_final_command(args: argparse.Namespace) -> None:
             resume_state=resume_state,
         )
     print(result.run.directory)
+
+
+def _interrupt_on_sigterm(_signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt("final evaluation received SIGTERM")
 
 
 def _artifact_roots(values: list[Path]) -> list[Path]:

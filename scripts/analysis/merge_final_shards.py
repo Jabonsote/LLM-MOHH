@@ -33,11 +33,17 @@ _EVENT = re.compile(
 )
 
 
-def _run_directories(root: Path) -> list[Path]:
+def _run_directories(root: Path, exclude: Path | None = None) -> list[Path]:
+    excluded = exclude.resolve() if exclude is not None else None
     runs = {
         path.parent.parent
         for pattern in ("final-observations-*.json", "final-observations.json")
         for path in root.rglob(pattern)
+        if (path.parent.parent / "run.json").is_file()
+        and (
+            excluded is None
+            or not path.parent.parent.resolve().is_relative_to(excluded)
+        )
     }
     if not runs:
         raise SystemExit(f"no saved final observations under {root}")
@@ -162,8 +168,13 @@ def _expected_cells(root: Path) -> set[tuple[Any, ...]]:
     for config_path in root.rglob("configuration.json"):
         config = json.loads(config_path.read_text(encoding="utf-8"))
         expected.update(
-            (candidate["candidate_id"], instance, evaluator["evaluator_moea_id"],
-             repetition["repetition"], budget["budget_id"])
+            (
+                candidate["candidate_id"],
+                instance,
+                evaluator["evaluator_moea_id"],
+                repetition["repetition"],
+                budget["budget_id"],
+            )
             for candidate in config["candidates"]
             for instance in config["instance_ids"]
             for evaluator in config["evaluators"]
@@ -236,9 +247,7 @@ def _write_run_pofs(
                 metadata = PofMetadata(
                     mop=observation["instance_id"],
                     n_obj=len(observation["front"][0]),
-                    population_size=(
-                        configured_population_sizes or {}
-                    ).get(
+                    population_size=(configured_population_sizes or {}).get(
                         observation["evaluation_configuration_id"],
                         observation["population_size"],
                     ),
@@ -250,7 +259,12 @@ def _write_run_pofs(
                     configuration_id=observation["evaluation_configuration_id"],
                 )
                 path = (
-                    out / "results" / "budgets" / budget / "raw" / instance
+                    out
+                    / "results"
+                    / "budgets"
+                    / budget
+                    / "raw"
+                    / instance
                     / (
                         f"{frame}-{budget}-{instance}-run-{candidate}-{moea}-"
                         f"{observation['repetition']}.pof"
@@ -308,8 +322,7 @@ def main() -> None:
     output = args.out.resolve()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     audit_dir = (
-        args.audit_dir
-        or source_root / "merge-audit" / f"merge-{stamp}-{os.getpid()}"
+        args.audit_dir or source_root / "merge-audit" / f"merge-{stamp}-{os.getpid()}"
     )
     audit_dir.mkdir(parents=True, exist_ok=False)
     report_path = audit_dir / "merge-report.json"
@@ -342,7 +355,7 @@ def main() -> None:
     save_report()
     try:
         progress("Discovering saved runs")
-        runs = _run_directories(source_root)
+        runs = _run_directories(source_root, exclude=output)
         progress(f"Found {len(runs):,} run directories; loading observations")
         merged, sources, duplicates = _merge_observations(runs, progress)
         expected = _expected_cells(source_root)
@@ -393,8 +406,10 @@ def main() -> None:
             f"{pofs:,} POFs"
         )
         print(f"runs        : {complete_runs} / {expected_runs}")
-        print(f"duplicates  : {len(duplicates)} execution IDs; "
-              f"{report['duplicate_run_copies']} extra copies")
+        print(
+            f"duplicates  : {len(duplicates)} execution IDs; "
+            f"{report['duplicate_run_copies']} extra copies"
+        )
         print(f"observations: {len(merged['observations'])} / {len(expected)}")
         print(f"POFs        : {pofs}; sources by category in {report_path}")
         print(f"audit       : {audit_dir}")

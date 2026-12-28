@@ -19,6 +19,7 @@ from scripts.analysis.merge_final_shards import (
 def _write_run(path: Path, schema: str = "final-observations-8") -> None:
     raw = path / "raw"
     raw.mkdir(parents=True)
+    (path / "run.json").write_text(json.dumps({"run_id": path.name}), encoding="utf-8")
     (raw / "final-observations.json").write_text(
         json.dumps({"schema": schema, "initial_arrays": {}, "observations": []}),
         encoding="utf-8",
@@ -31,6 +32,15 @@ def test_merge_keeps_each_saved_run_for_resume(tmp_path):
     _write_run(shard / "seed-0-run-02")
 
     assert _run_directories(tmp_path) == [shard / "seed-0", shard / "seed-0-run-02"]
+
+
+def test_merge_does_not_treat_its_own_output_as_a_source_run(tmp_path):
+    source = tmp_path / "shard-00" / "experiment" / "runs" / "seed-0"
+    _write_run(source)
+    benchmark = tmp_path / "benchmark"
+    _write_run(benchmark)
+
+    assert _run_directories(tmp_path, exclude=benchmark) == [source]
 
 
 def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
@@ -144,9 +154,7 @@ def test_merge_keeps_original_result_when_a_complete_cell_was_rerun(tmp_path):
             crossover_probability=1.0,
             mutation_probability=0.0,
         )
-        raw.write_bytes(
-            json.dumps(raw_observations_payload((observation,))).encode()
-        )
+        raw.write_bytes(json.dumps(raw_observations_payload((observation,))).encode())
         saved_runs.append(run)
     os.utime(saved_runs[0], ns=(1_000_000_000, 1_000_000_000))
 

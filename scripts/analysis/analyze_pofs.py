@@ -16,6 +16,8 @@ from mohh.analysis.pof.benchmark_raw import (
 from mohh.analysis.pof.io import read_pof_directory
 from mohh.analysis.pof.scenarios import scenario_key
 
+os.environ["MPLBACKEND"] = "Agg"
+
 
 def _write_progress(path: Path | None, text: str) -> None:
     if path is None:
@@ -93,12 +95,15 @@ def main() -> None:  # noqa: C901
         save_table_state("running")
     _write_progress(progress_path, "MOHH | BENCHMARK TABLES | LOADING POFs")
     try:
+        # Each merged observation is emitted once per comparison frame; `all`
+        # is the single copy needed for candidate-level benchmark statistics.
         pofs = [
             pof
             for pof in read_pof_directory(args.pof_root)
             if pof.metadata is not None
             and pof.metadata.coordinate_space == "raw"
             and pof.metadata.artifact_kind == "run"
+            and pof.metadata.frame_id == "all"
         ]
         if not pofs:
             raise ValueError("no metadata-bearing raw run POFs found")
@@ -106,9 +111,12 @@ def main() -> None:  # noqa: C901
         expected_repetitions = tuple(range(31))
         if args.final_config is not None:
             payload = json.loads(args.final_config.read_text(encoding="utf-8"))
-            expected_repetitions = tuple(
-                int(item["repetition"]) for item in payload.get("repetitions", ())
-            ) or expected_repetitions
+            expected_repetitions = (
+                tuple(
+                    int(item["repetition"]) for item in payload.get("repetitions", ())
+                )
+                or expected_repetitions
+            )
         if args.repetitions == "common":
             groups: dict[tuple[object, ...], set[int]] = {}
             for pof in pofs:
@@ -135,8 +143,7 @@ def main() -> None:  # noqa: C901
             pofs = [
                 pof
                 for pof in pofs
-                if pof.metadata is not None
-                and int(pof.metadata.run_id) in common
+                if pof.metadata is not None and int(pof.metadata.run_id) in common
             ]
 
         budgets = sorted({str(pof.metadata.budget_id) for pof in pofs if pof.metadata})
@@ -178,14 +185,14 @@ def main() -> None:  # noqa: C901
                     "budget_id": budget,
                     "raw_pofs": len(budget_pofs),
                     "records": len(records),
-                "artifacts": {
-                    name: (
-                        [str(path) for path in paths]
-                        if isinstance(paths, (list, tuple))
-                        else str(paths)
-                    )
-                    for name, paths in artifacts.items()
-                },
+                    "artifacts": {
+                        name: (
+                            [str(path) for path in paths]
+                            if isinstance(paths, (list, tuple))
+                            else str(paths)
+                        )
+                        for name, paths in artifacts.items()
+                    },
                 }
             )
             save_table_state("running")

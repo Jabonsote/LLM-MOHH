@@ -26,6 +26,8 @@ SMS_EMOA_CAPABILITIES = MoeaCapabilities(
     min_objectives=2,
     supports_checkpoints=True,
 )
+
+
 def _build_smsemoa(
     config: PymooRunConfig,
     sampling: Sampling,
@@ -57,6 +59,7 @@ def smsemoa_adapter(
         crossover,
         mutation,
         sampling if sampling is not None else PermutationRandomSampling(),
+        batch_evaluation=True,
     )
 
 

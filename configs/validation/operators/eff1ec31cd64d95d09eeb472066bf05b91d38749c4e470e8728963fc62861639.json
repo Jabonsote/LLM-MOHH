@@ -1,0 +1,8 @@
+{
+  "schema": "ge-permutation-composition-1",
+  "primitive_set_id": "mohh-default-permutation-primitives-1",
+  "phenotype": [
+    "cx",
+    "pmx"
+  ]
+}

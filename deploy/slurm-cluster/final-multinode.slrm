@@ -22,7 +22,7 @@
 #   SHARD_DIR     shard directory (default $OUTPUT/shards)
 #   ARTIFACT_DIRS space-separated GE/LLaMEA run dirs (or catalog labels)
 #   MERGE         1 = merge the shards after the step (default 0)
-#   RESUME        1 = reuse completed shard outputs under OUTPUT (default 0)
+#   RESUME        1 = reuse completed cells under OUTPUT (default 1)
 #   MERGED_OUT    benchmark tree (default $OUTPUT/benchmark)
 #   MOHH_WORKERS  override the per-node worker count (default: node cores - reserve)
 #
@@ -77,7 +77,8 @@ CONFIG="${CONFIG:-}"
 SHARD_DIR="${SHARD_DIR:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
-RESUME="${RESUME:-0}"
+RESUME="${RESUME:-1}"
+MAX_CELL_RESTARTS="${MAX_CELL_RESTARTS:-3}"
 MERGED_OUT="${MERGED_OUT:-}"
 MERGED_OUT_EXPLICIT=0
 [ -n "$MERGED_OUT" ] && MERGED_OUT_EXPLICIT=1
@@ -90,6 +91,7 @@ FINAL_INSTANCES="${FINAL_INSTANCES:-}"
 FINAL_REPS="${FINAL_REPS:-}"
 
 [ -n "$OUTPUT" ] || mohh_die "define OUTPUT=<result root> (e.g. OUTPUT=results/final-eval)"
+[[ "$MAX_CELL_RESTARTS" =~ ^[0-9]+$ ]] || mohh_die "MAX_CELL_RESTARTS must be a non-negative integer"
 SHARD_DIR="${SHARD_DIR:-$OUTPUT/shards}"
 MERGED_OUT="${MERGED_OUT:-$OUTPUT/benchmark}"
 
@@ -321,8 +323,40 @@ cpus_per_task=$((cpus / TASKS_PER_NODE))
 [ "$cpus_per_task" -ge 1 ] || mohh_die "TASKS_PER_NODE exceeds allocated CPUs"
 step=(--ntasks="$WORKERS_TOTAL" --ntasks-per-node="$TASKS_PER_NODE" --cpus-per-task="$cpus_per_task" --export=ALL --label)
 
-mohh_log "launching $WORKERS_TOTAL dynamic shard worker(s): srun ${step[*]} bash $SELF --node"
-srun "${step[@]}" bash "$SELF" --node
+restart_count=0
+while :; do
+    rm -rf "$OUTPUT/.cell-claims"
+    mkdir -p "$OUTPUT/.cell-claims"
+    mohh_log "launching $WORKERS_TOTAL dynamic shard worker(s): srun ${step[*]} bash $SELF --node"
+    if srun "${step[@]}" bash "$SELF" --node; then
+        step_status=0
+    else
+        step_status=$?
+        mohh_log "worker wave exited with status $step_status; checking persisted cells"
+    fi
+
+    if [ -n "$CONFIG" ]; then
+        resume_counts="$(python scripts/analysis/final_completed_cell_ids.py \
+            "$CONFIG" "$OUTPUT" --out "$COMPLETED_CELL_IDS")"
+        completed_cells="${resume_counts%%/*}"
+        expected_cells="${resume_counts#*/}"
+        if [ "$completed_cells" = "$expected_cells" ]; then
+            break
+        fi
+        if [ "$restart_count" -ge "$MAX_CELL_RESTARTS" ]; then
+            mohh_die "final coverage remains $resume_counts after $restart_count retries; rerun the same command to resume only missing cells"
+        fi
+        restart_count=$((restart_count + 1))
+        RESUME=1
+        export MOHH_FINAL_PROGRESS_REUSED="$completed_cells"
+        rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
+        mohh_log "retrying incomplete wave $restart_count/$MAX_CELL_RESTARTS; reusable cells $resume_counts"
+    elif [ "$step_status" -ne 0 ]; then
+        mohh_die "final worker wave exited with status $step_status"
+    else
+        break
+    fi
+done
 
 if [ "$MERGE" = "1" ]; then
     if [ -e "$MERGED_OUT/raw/final-observations.json" ]; then
@@ -334,12 +368,8 @@ if [ "$MERGE" = "1" ]; then
     fi
     MERGE_AUDIT="$OUTPUT/merge-audit/merge-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
-    merge_args=()
-    if [ "$BUILD_FINAL" = "1" ]; then
-        merge_args+=(--allow-incomplete)
-    fi
     python scripts/analysis/merge_final_shards.py "$OUTPUT" \
-        --out "$MERGED_OUT" --audit-dir "$MERGE_AUDIT" "${merge_args[@]}"
+        --out "$MERGED_OUT" --audit-dir "$MERGE_AUDIT"
     export MOHH_FINAL_AUDIT_DIR="$MERGE_AUDIT"
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
     ANALYSIS_OUT="$OUTPUT/analysis"

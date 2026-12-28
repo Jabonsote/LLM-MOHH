@@ -1,0 +1,6 @@
+{
+  "schema": "llamea-permutation-source-1",
+  "source": "def crossover(parent_a, parent_b, random_seed):\n    return parent_a.copy(), parent_b.copy()",
+  "source_sha256": "ce99303e41d5c467370cf320aad4fb472cdfe681201a89416faa8ca4839d3e7a",
+  "function_name": "crossover"
+}

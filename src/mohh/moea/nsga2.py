@@ -67,6 +67,7 @@ def nsga2_adapter(
         crossover=crossover,
         mutation=mutation,
         sampling=sampling if sampling is not None else PermutationRandomSampling(),
+        batch_evaluation=True,
     )
 
 

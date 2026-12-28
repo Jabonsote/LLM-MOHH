@@ -64,10 +64,11 @@ def run_configured_final_evaluation(
         return _execute_final_cells(
             run, config, design, candidates, moea_registry, resume_state, specs
         )
-    except Exception as error:
+    except BaseException as error:
         try:
             run.publish_status(
-                "failed", {"error_type": type(error).__name__, "message": str(error)}
+                "interrupted" if isinstance(error, KeyboardInterrupt) else "failed",
+                {"error_type": type(error).__name__, "message": str(error)},
             )
         except OSError as status_error:
             error.add_note(f"Could not persist failure status: {status_error}")

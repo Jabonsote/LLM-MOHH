@@ -49,6 +49,34 @@ def test_nsga2_uses_generic_adapter_and_common_result() -> None:
     assert all(sorted(solution.tolist()) == [0, 1, 2] for solution in result.solutions)
 
 
+def test_nsga2_batch_mqap_evaluation_matches_elementwise_result() -> None:
+    config = NSGA2Config(population_size=6, generations=3)
+    batch = nsga2_adapter(
+        config,
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+    elementwise = nsga2_adapter(
+        config,
+        PermutationCrossover(permutation_pair("cx")),
+        NoMutation(),
+    )
+    elementwise.batch_evaluation = False
+
+    expected = elementwise.run(mqap(), seed=91)
+    actual = batch.run(mqap(), seed=91)
+
+    np.testing.assert_array_equal(
+        actual.initial_population, expected.initial_population
+    )
+    np.testing.assert_array_equal(
+        actual.initial_objectives, expected.initial_objectives
+    )
+    np.testing.assert_array_equal(actual.solutions, expected.solutions)
+    np.testing.assert_array_equal(actual.front, expected.front)
+    assert actual.evaluations == expected.evaluations
+
+
 def test_nsga2_records_budget_checkpoints() -> None:
     adapter = nsga2_adapter(
         NSGA2Config(

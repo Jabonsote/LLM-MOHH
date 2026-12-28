@@ -19,7 +19,8 @@
 #   TASKS_PER_NODE  concurrent shard workers per node (default: all node cores)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 1)
-#   RESUME          1 = reuse completed shard outputs under OUTPUT (default 0)
+#   RESUME          1 = reuse completed cells under OUTPUT (default 1)
+#   MAX_CELL_RESTARTS retry incomplete/failed worker waves (default 3)
 #   FINAL_METHOD    ge or llm (default ge)
 #   BUILD_FINAL     1 = build the final config automatically (default 1)
 #   FINAL_INSTANCES final instance count when building automatically (default 48)
@@ -62,7 +63,8 @@ CONFIG="${CONFIG:-}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 SEARCH_OUTPUT="${SEARCH_OUTPUT:-}"
 MERGE="${MERGE:-1}"
-RESUME="${RESUME:-0}"
+RESUME="${RESUME:-1}"
+MAX_CELL_RESTARTS="${MAX_CELL_RESTARTS:-3}"
 BUILD_FINAL="${BUILD_FINAL:-1}"
 FINAL_INSTANCES="${FINAL_INSTANCES:-48}"
 FINAL_REPS="${FINAL_REPS:-31}"
@@ -204,7 +206,8 @@ submit_final() {
     [ -z "$CONFIG" ] || [ -f "$CONFIG" ] || mohh_die "configuration not found before sbatch: $CONFIG"
     [ -f "$JOB_SCRIPT" ] || mohh_die "job script not found: $JOB_SCRIPT"
 
-    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,RESUME=$RESUME,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT,CELL_SHARDING=$CELL_SHARDING"
+    [[ "$MAX_CELL_RESTARTS" =~ ^[0-9]+$ ]] || mohh_die "MAX_CELL_RESTARTS must be a non-negative integer"
+    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,RESUME=$RESUME,MAX_CELL_RESTARTS=$MAX_CELL_RESTARTS,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT,CELL_SHARDING=$CELL_SHARDING"
     [ -n "$CONFIG" ] && export_vars+=",CONFIG=$CONFIG"
     [ -n "$SHARD_DIR" ] && export_vars+=",SHARD_DIR=$SHARD_DIR"
     [ -n "$MERGED_OUT" ] && export_vars+=",MERGED_OUT=$MERGED_OUT"
