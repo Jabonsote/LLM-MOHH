@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 from pymoo.algorithms.moo.rvea import RVEA  # type: ignore[import-untyped]
 from pymoo.core.crossover import Crossover  # type: ignore[import-untyped]
+from pymoo.core.duplicate import NoDuplicateElimination  # type: ignore[import-untyped]
 from pymoo.core.mutation import Mutation  # type: ignore[import-untyped]
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 from pymoo.operators.sampling.rnd import PermutationRandomSampling  # type: ignore[import-untyped]
@@ -42,6 +43,29 @@ RVEA_CAPABILITIES = MoeaCapabilities(
 )
 
 
+class _RVEAWithDuplicateFallback(RVEA):
+    """Keep generation budgets reachable when unique offspring run out."""
+
+    def _infill(self):
+        offspring = super()._infill()
+        if offspring is not None:
+            return offspring
+
+        self.termination.force_termination = False
+        duplicate_elimination = self.mating.eliminate_duplicates
+        self.mating.eliminate_duplicates = NoDuplicateElimination()
+        try:
+            return self.mating.do(
+                self.problem,
+                self.pop,
+                self.n_offsprings,
+                algorithm=self,
+                random_state=self.random_state,
+            )
+        finally:
+            self.mating.eliminate_duplicates = duplicate_elimination
+
+
 def _build_rvea(
     config: PymooRunConfig,
     sampling: Sampling,
@@ -53,7 +77,7 @@ def _build_rvea(
     options = {}
     if config.population_size is not None:
         options["pop_size"] = config.population_size
-    return RVEA(
+    return _RVEAWithDuplicateFallback(
         ref_dirs=directions,
         alpha=typed.alpha,
         adapt_freq=typed.adapt_freq,
