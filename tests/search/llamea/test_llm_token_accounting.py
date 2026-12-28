@@ -1,7 +1,12 @@
 """Token accounting tests for Ollama, Strata, and OpenAI-compatible providers."""
 
 import json
+from collections import Counter
 
+from mohh.experiments.llamea_experiment_search import (
+    _evaluation_retry_payload,
+    _llm_usage_payload,
+)
 from mohh.experiments.llamea_generation import build_provider_factories
 from mohh.infrastructure.llm_contracts import LlmRequest
 from mohh.infrastructure.llm_ledger import JsonlLlmLedger
@@ -9,6 +14,55 @@ from mohh.infrastructure.llm_ollama import OllamaProvider
 from mohh.infrastructure.llm_openai_compatible import OpenAICompatibleProvider
 from mohh.infrastructure.llm_recording import DurableRecordingProvider
 from mohh.search.llamea import LlmGenerationConfig
+
+
+def test_search_summary_reports_llm_latency_and_truncation_budget():
+    payload = _llm_usage_payload(
+        {"r1": {"prompt": "p", "parameters": {"max_tokens": 128}}},
+        [
+            {"request_id": "r1", "latency_ms": 100},
+            {
+                "request_id": "r1",
+                "latency_ms": 300,
+                "error": {"code": "LLM_TRUNCATED"},
+            },
+            {"request_id": "r1", "latency_ms": 200},
+        ],
+        Counter({"LLM_TRUNCATED": 1}),
+    )
+
+    assert payload["latency_ms_p50"] == 200
+    assert payload["latency_ms_p90"] == 300
+    assert payload["latency_ms_max"] == 300
+    assert payload["prompt_tokens_estimated"]["n"] == 1
+    assert payload["truncated_attempts"] == 1
+    assert payload["truncated_attempts_by_output_budget"] == {"128": 1}
+    assert payload["truncated_attempts_without_reported_usage"] == 1
+    assert payload["cost_reports"] == 0
+
+
+def test_evaluation_summary_excludes_queue_batch_time_from_cell_latency():
+    payload = _evaluation_retry_payload(
+        [
+            {"status": "completed", "elapsed_seconds": 2.0},
+            {"status": "failed", "elapsed_seconds": 5.0},
+            {
+                "status": "failed",
+                "elapsed_seconds": 60.0,
+                "elapsed_scope": "queue_batch",
+                "error": "OSError",
+            },
+        ],
+        [],
+    )
+
+    assert payload["cell_durations_seconds"] == {
+        "n": 2,
+        "p50": 2.0,
+        "p90": 5.0,
+        "max": 5.0,
+    }
+    assert payload["failures_by_cause"] == {"OSError": 1}
 
 
 class _Response:

@@ -73,8 +73,10 @@ def test_pickle_queue_keeps_first_worker_error_for_diagnosis(tmp_path):
 
     assert captured.value.cause_type == "OSError"
     assert captured.value.task_index == 0
-    assert pickle.loads((queue / "failed" / "000000.pkl").read_bytes()) == (
-        "OSError: shared filesystem unavailable"
-    )
+    failure = pickle.loads((queue / "failed" / "000000.pkl").read_bytes())
+    assert failure["error_type"] == "OSError"
+    assert failure["message"] == "shared filesystem unavailable"
+    assert isinstance(failure["worker_host"], str)
+    assert isinstance(failure["worker_pid"], int)
     assert not (queue / "failed" / "000001.pkl").exists()
     assert not (queue / "pending" / "000001.pkl").exists()

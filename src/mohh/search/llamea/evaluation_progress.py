@@ -29,6 +29,7 @@ def record_progress_event(
     status: str,
     objective_evaluations: int | None = None,
     elapsed_seconds: float | None = None,
+    elapsed_scope: str = "cell",
     total_cell_seconds: float | None = None,
     adapter_setup_seconds: float | None = None,
     solve_seconds: float | None = None,
@@ -41,6 +42,11 @@ def record_progress_event(
     retry_number: int | None = None,
     candidate_ids: tuple[str, ...] = (),
     retry_stage: str = "evaluation",
+    error_detail: str | None = None,
+    worker_task_index: int | None = None,
+    failure_origin_task_index: int | None = None,
+    failure_worker_host: str | None = None,
+    failure_worker_pid: int | None = None,
 ) -> None:
     """Append one atomic progress event without affecting evaluation state."""
     record_progress_events(
@@ -52,11 +58,13 @@ def record_progress_event(
                 "status": status,
                 "objective_evaluations": objective_evaluations,
                 "elapsed_seconds": elapsed_seconds,
+                "elapsed_scope": elapsed_scope,
                 "total_cell_seconds": total_cell_seconds,
                 "adapter_setup_seconds": adapter_setup_seconds,
                 "solve_seconds": solve_seconds,
                 "seed": seed,
                 "error": error,
+                "error_detail": error_detail,
                 "cache_hit": cache_hit,
                 "evaluator_id": evaluator_id,
                 "repetition": repetition,
@@ -64,6 +72,10 @@ def record_progress_event(
                 "retry_number": retry_number,
                 "candidate_ids": candidate_ids,
                 "retry_stage": retry_stage,
+                "worker_task_index": worker_task_index,
+                "failure_origin_task_index": failure_origin_task_index,
+                "failure_worker_host": failure_worker_host,
+                "failure_worker_pid": failure_worker_pid,
             },
         ),
     )
@@ -97,9 +109,11 @@ def record_progress_events(
             "status": status,
             "objective_evaluations": fields.get("objective_evaluations"),
             "elapsed_seconds": fields.get("elapsed_seconds"),
+            "elapsed_scope": fields.get("elapsed_scope", "cell"),
             "adapter_setup_seconds": fields.get("adapter_setup_seconds"),
             "solve_seconds": fields.get("solve_seconds"),
             "error": fields.get("error"),
+            "error_detail": fields.get("error_detail"),
             "cache_hit": fields.get("cache_hit", False),
             "evaluator_id": fields.get("evaluator_id"),
             "repetition": fields.get("repetition"),
@@ -114,6 +128,10 @@ def record_progress_events(
             "group_id": fields.get("group_id"),
             "cpu_seconds": fields.get("cpu_seconds"),
             "worker_host": socket.gethostname(),
+            "worker_task_index": fields.get("worker_task_index"),
+            "failure_origin_task_index": fields.get("failure_origin_task_index"),
+            "failure_worker_host": fields.get("failure_worker_host"),
+            "failure_worker_pid": fields.get("failure_worker_pid"),
             "serialization_seconds": fields.get("serialization_seconds"),
             "artifact_write_seconds": fields.get("artifact_write_seconds"),
             "total_cell_seconds": fields.get("total_cell_seconds"),
@@ -274,6 +292,12 @@ class ProgressProjection:
                     "serialization_seconds": None,
                     "artifact_write_seconds": None,
                     "total_cell_seconds": None,
+                    "error": None,
+                    "error_detail": None,
+                    "worker_task_index": None,
+                    "failure_origin_task_index": None,
+                    "failure_worker_host": None,
+                    "failure_worker_pid": None,
                     "updated_at": None,
                 },
             )
@@ -360,7 +384,9 @@ def _snapshot_path(events_path: Path) -> Path:
     return events_path.with_suffix(".json")
 
 
-def _apply_event(cell: dict[str, Any], event: Mapping[str, Any]) -> None:
+def _apply_event(  # noqa: C901 - projects one event into a cell
+    cell: dict[str, Any], event: Mapping[str, Any]
+) -> None:
     status = str(event.get("status", ""))
     if status == "started":
         cell["attempts"] += 1
@@ -374,6 +400,17 @@ def _apply_event(cell: dict[str, Any], event: Mapping[str, Any]) -> None:
     elif status == "failed":
         cell["failures"] += 1
         cell["status"] = "failed"
+        for field in (
+            "error",
+            "error_detail",
+            "elapsed_scope",
+            "worker_task_index",
+            "failure_origin_task_index",
+            "failure_worker_host",
+            "failure_worker_pid",
+        ):
+            if event.get(field) is not None:
+                cell[field] = event[field]
     evaluations = event.get("objective_evaluations")
     if isinstance(evaluations, int):
         cell["objective_evaluations"] += evaluations

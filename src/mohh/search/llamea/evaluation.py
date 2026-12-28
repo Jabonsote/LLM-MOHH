@@ -3,6 +3,7 @@
 import multiprocessing
 import os
 import pickle
+import time
 import uuid
 from collections.abc import Mapping
 from concurrent.futures import Executor, ProcessPoolExecutor
@@ -512,6 +513,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     }
                 )
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
+        queue_started = time.perf_counter()
         create(queue, tasks)
         try:
             outcomes: list[tuple[str, str, MoeaResult]] = wait(queue, len(tasks))
@@ -531,6 +533,22 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                             if failed_task is None or index == failed_task
                             else "CircuitBreaker:" + cause_type
                         ),
+                        "error_detail": (
+                            str(error)[:500]
+                            if failed_task is None or index == failed_task
+                            else (
+                                f"aborted after worker task {failed_task} failed: "
+                                f"{cause_type}"
+                            )
+                        ),
+                        "elapsed_seconds": time.perf_counter() - queue_started,
+                        "elapsed_scope": "queue_batch",
+                        "evaluator_id": task["moea_name"],
+                        "seed": task["seed"],
+                        "worker_task_index": index,
+                        "failure_origin_task_index": failed_task,
+                        "failure_worker_host": getattr(error, "worker_host", None),
+                        "failure_worker_pid": getattr(error, "worker_pid", None),
                     }
                     for index, task in enumerate(tasks)
                     if f"{index:06d}.pkl" not in done

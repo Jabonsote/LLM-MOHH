@@ -772,11 +772,13 @@ def _read_progress_log(path: Path) -> list[dict[str, object]]:
     return events
 
 
-def _llm_usage_payload(
+def _llm_usage_payload(  # noqa: C901 - aggregates related ledger metrics once
     requests: dict[str, dict[str, object]],
     attempts: list[dict[str, object]],
     errors: Counter[str],
 ) -> dict[str, object]:
+    import math
+
     from mohh.search.llamea.prompt import token_count
 
     token_budgets: Counter[str] = Counter()
@@ -786,14 +788,61 @@ def _llm_usage_payload(
             parameters.get("max_tokens"), int
         ):
             token_budgets[str(parameters["max_tokens"])] += 1
+    truncated_budgets: Counter[str] = Counter()
+    for attempt in attempts:
+        error = attempt.get("error")
+        if not isinstance(error, dict) or error.get("code") != "LLM_TRUNCATED":
+            continue
+        request = requests.get(str(attempt.get("request_id")), {})
+        parameters = request.get("parameters")
+        if isinstance(parameters, dict):
+            budget = parameters.get("max_tokens", parameters.get("num_predict"))
+            if type(budget) is int:
+                truncated_budgets[str(budget)] += 1
+    prompt_tokens = sorted(
+        token_count(prompt)
+        for request in requests.values()
+        if isinstance((prompt := request.get("prompt")), str)
+    )
+    cost_totals: Counter[str] = Counter()
+    cost_reports = 0
+    for attempt in attempts:
+        cost = attempt.get("cost")
+        if not isinstance(cost, dict):
+            continue
+        amount = cost.get("amount")
+        currency = cost.get("currency")
+        basis = cost.get("basis")
+        if (
+            isinstance(amount, (int, float))
+            and not isinstance(amount, bool)
+            and isinstance(currency, str)
+            and isinstance(basis, str)
+        ):
+            cost_totals[f"{currency}:{basis}"] += amount
+            cost_reports += 1
+    latencies = sorted(
+        value
+        for item in attempts
+        if isinstance((value := item.get("latency_ms")), (int, float))
+        and not isinstance(value, bool)
+    )
+
+    def percentile(fraction: float) -> float | None:
+        if not latencies:
+            return None
+        return latencies[max(0, math.ceil(fraction * len(latencies)) - 1)]
+
     return {
         "requests": len(requests),
         "provider_attempts": len(attempts),
-        "input_tokens_estimated": sum(
-            token_count(prompt)
-            for request in requests.values()
-            if isinstance((prompt := request.get("prompt")), str)
-        ),
+        "input_tokens_estimated": sum(prompt_tokens),
+        "prompt_tokens_estimated": {
+            "n": len(prompt_tokens),
+            "p50": _nearest_rank(prompt_tokens, 0.50),
+            "p90": _nearest_rank(prompt_tokens, 0.90),
+            "max": max(prompt_tokens) if prompt_tokens else None,
+        },
         "estimated_prompt_requests": sum(
             isinstance(request.get("prompt"), str) for request in requests.values()
         ),
@@ -811,6 +860,24 @@ def _llm_usage_payload(
             item.get("output_tokens") is not None for item in attempts
         ),
         "latency_ms_reported": _numeric_total(attempts, "latency_ms"),
+        "latency_ms_p50": percentile(0.50),
+        "latency_ms_p90": percentile(0.90),
+        "latency_ms_max": max(latencies) if latencies else None,
+        "truncated_attempts": sum(
+            isinstance(item.get("error"), dict)
+            and item["error"].get("code") == "LLM_TRUNCATED"
+            for item in attempts
+        ),
+        "truncated_attempts_by_output_budget": dict(sorted(truncated_budgets.items())),
+        "truncated_attempts_without_reported_usage": sum(
+            isinstance(item.get("error"), dict)
+            and item["error"].get("code") == "LLM_TRUNCATED"
+            and item.get("input_tokens") is None
+            and item.get("output_tokens") is None
+            for item in attempts
+        ),
+        "cost_reports": cost_reports,
+        "cost_totals_by_currency_and_basis": dict(sorted(cost_totals.items())),
         "errors_by_code": dict(sorted(errors.items())),
         "max_tokens_by_request": dict(sorted(token_budgets.items())),
     }
@@ -843,9 +910,29 @@ def _evaluation_retry_payload(
 ) -> dict[str, object]:
     from collections import Counter
 
+    durations = sorted(
+        value
+        for event in events
+        if event.get("status") in ("completed", "failed")
+        and event.get("elapsed_scope", "cell") == "cell"
+        and isinstance((value := event.get("elapsed_seconds")), (int, float))
+        and not isinstance(value, bool)
+    )
+    by_error = Counter(
+        str(event["error"])
+        for event in events
+        if event.get("status") == "failed" and event.get("error")
+    )
     return {
         "cell_attempts": sum(event.get("status") == "started" for event in events),
         "cell_failures": sum(event.get("status") == "failed" for event in events),
+        "cell_durations_seconds": {
+            "n": len(durations),
+            "p50": _nearest_rank(durations, 0.50),
+            "p90": _nearest_rank(durations, 0.90),
+            "max": max(durations) if durations else None,
+        },
+        "failures_by_cause": dict(sorted(by_error.items())),
         "retry_events": retries,
         "retries_by_stage": dict(
             sorted(
@@ -855,3 +942,11 @@ def _evaluation_retry_payload(
             )
         ),
     }
+
+
+def _nearest_rank(values: list[float], fraction: float) -> float | None:
+    import math
+
+    if not values:
+        return None
+    return values[max(0, math.ceil(fraction * len(values)) - 1)]

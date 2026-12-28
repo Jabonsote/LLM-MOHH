@@ -23,6 +23,7 @@ from mohh.infrastructure.checkpoints.llamea_delta import CheckpointSeries
 from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
+from mohh.search.llamea.history_trace import Trace
 from mohh.search.llamea.priors import PriorScreening
 from mohh.search.llamea.state import LLaMEASearchState
 
@@ -370,6 +371,18 @@ def persist_search_summary(
     failures: Counter[str] = Counter()
     for failure in state.generation_failures:
         failures[f"{failure.stage}:{failure.cause_type}"] += 1
+    notes = (state.generation_state or {}).get("proposal_notes", ())
+    behavior_hashes = [
+        note["behavior_sha256"]
+        for note in notes
+        if isinstance(note, Mapping) and isinstance(note.get("behavior_sha256"), str)
+    ] if isinstance(notes, (tuple, list, Trace)) else []
+    family_outcomes: dict[str, dict[str, int]] = {}
+    for index, family in enumerate(state.operator_families):
+        counts = family_outcomes.setdefault(family, {"proposals": 0, "accepted": 0})
+        counts["proposals"] += 1
+        if index < len(state.accepted) and state.accepted[index]:
+            counts["accepted"] += 1
     summary = {
         "schema": "llamea-search-summary-1",
         "completed_iterations": state.completed_iterations,
@@ -388,6 +401,15 @@ def persist_search_summary(
         "incumbent_id": state.incumbent_id,
         "failures_by_reason": dict(sorted(failures.items())),
         "operator_families": list(state.operator_families),
+        "family_outcomes": dict(sorted(family_outcomes.items())),
+        "behavior_diversity": {
+            "profiles_recorded": len(behavior_hashes),
+            "unique_profiles": len(set(behavior_hashes)),
+            "duplicate_profiles": len(behavior_hashes) - len(set(behavior_hashes)),
+            "coverage": len(behavior_hashes) / len(state.proposals)
+            if state.proposals
+            else 0.0,
+        },
         # Diversity is analysis-only and is intentionally deferred until after
         # the search; computing all pairwise prefixes here grows superlinearly.
         "code_diversity": {

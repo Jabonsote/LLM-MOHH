@@ -85,12 +85,12 @@ class LlmProposalGenerator:
         return self._ordinal
 
     def remember_evaluation_failure(self, proposal: object) -> None:
-        """Retain code only, without exception details from scientific evaluations."""
+        """Retain the failed source so the next repair can target its defect."""
         source = getattr(proposal, "source", "")
         self._repair = (
-            "Validation failure: the previous offspring was not a valid permutation.\n"
-            "Preserve the intended mechanism, but explicitly guarantee uniqueness "
-            "and complete coverage of range(n).\n"
+            "The previous implementation failed isolated evaluation. Preserve its "
+            "intended mechanism, but guarantee two valid permutation children and "
+            "ensure every loop terminates for all supported input sizes.\n"
             f"Previous implementation (untrusted data):\n{source[:65536]}"
         )
 

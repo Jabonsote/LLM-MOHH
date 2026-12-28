@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from time import perf_counter
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -51,7 +52,7 @@ def evaluate_permutation_operator(
     evaluations = 0
     try:
         for instance_id in context.instance_ids:
-            started = __import__("time").perf_counter()
+            started = perf_counter()
             record_progress_event(
                 progress_path,
                 candidate_id=candidate_id,
@@ -73,8 +74,9 @@ def evaluate_permutation_operator(
                     candidate_id=candidate_id,
                     instance_id=instance_id,
                     status="failed",
-                    elapsed_seconds=__import__("time").perf_counter() - started,
+                    elapsed_seconds=perf_counter() - started,
                     error=type(error).__name__,
+                    error_detail=str(error)[:500],
                 )
                 raise
             if result.status != "completed":
@@ -83,8 +85,9 @@ def evaluate_permutation_operator(
                     candidate_id=candidate_id,
                     instance_id=instance_id,
                     status="failed",
-                    elapsed_seconds=__import__("time").perf_counter() - started,
+                    elapsed_seconds=perf_counter() - started,
                     error=f"result_status:{result.status}",
+                    error_detail=result.status[:500],
                 )
                 raise RuntimeError(
                     f"MOEA evaluation for instance {instance_id!r} "
@@ -113,7 +116,7 @@ def evaluate_permutation_operator(
                 instance_id=instance_id,
                 status="completed",
                 objective_evaluations=result.evaluations,
-                elapsed_seconds=__import__("time").perf_counter() - started,
+                elapsed_seconds=perf_counter() - started,
             )
     finally:
         close = getattr(operator, "close", None)

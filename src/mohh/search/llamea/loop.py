@@ -179,7 +179,11 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         except LLaMEAEvaluationError as error:
             circuit_breaker = error.cause_type == "CircuitBreaker"
             operator_failure = error.cause_type == "SandboxedOperatorError" or (
-                error.cause_type == "SandboxUnavailable" and error.retryable is False
+                error.cause_type == "SandboxTimeout"
+                or (
+                    error.cause_type == "SandboxUnavailable"
+                    and error.retryable is False
+                )
             )
             infrastructure_failure = (
                 error.cause_type
@@ -190,7 +194,6 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                     "BrokenPipeError",
                     "ConnectionResetError",
                     "ConnectionRefusedError",
-                    "SandboxTimeout",
                 }
                 and error.retryable is True
             )
@@ -305,7 +308,7 @@ def _score_with_retries(
                 "SandboxTimeout",
             }:
                 raise
-            if error.retryable is False:
+            if error.retryable is False or error.cause_type == "SandboxTimeout":
                 raise
             attempt += 1
             if retries is not None and attempt > retries:

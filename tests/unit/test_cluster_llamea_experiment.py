@@ -39,7 +39,7 @@ def _artifact(source: str) -> PermutationSourceArtifact:
 def _state(completed: int = 1) -> LLaMEASearchState[PermutationSourceArtifact]:
     initial = _artifact(SOURCE_A)
     proposal = _artifact(SOURCE_B)
-    fingerprints = (initial.artifact_sha256, proposal.artifact_sha256)[: completed + 1]
+    fingerprints = (initial.artifact_sha256,) + (proposal.artifact_sha256,) * completed
     # The proposal was rejected, so the incumbent remains the initial
     # candidate and its score is the last score in the trace.
     return LLaMEASearchState(
@@ -52,7 +52,7 @@ def _state(completed: int = 1) -> LLaMEASearchState[PermutationSourceArtifact]:
         incumbent_id="llamea:initial",
         incumbent_score=1.5 if completed else 1.0,
         candidate_fingerprints=fingerprints,
-        scores=(1.0, 1.5)[: completed + 1],
+        scores=(1.0,) + (1.5,) * completed,
         accepted=(False,) * completed,
         proposals=(proposal,) * completed,
         feedback=(FeedbackArtifact("disabled", None, {}),) * completed,
@@ -224,6 +224,34 @@ def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
     assert payload["timeline"][0]["incumbent_rank"] == 1.5
     assert payload["timeline"][0]["proposal_rank"] == 1.5
     assert payload["timeline"][0]["ranking_delta"] == 0
+
+
+def test_search_summary_reports_behavioral_and_family_diversity(tmp_path) -> None:
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=1)
+    state = replace(
+        _state(completed=2),
+        generation_state={
+            "proposal_notes": (
+                {"behavior_sha256": "same"},
+                {"behavior_sha256": "same"},
+            )
+        },
+    )
+    persist_search_summary(run, state, target_iterations=50)
+
+    record = next(
+        item
+        for item in run.verify_artifacts()
+        if item["path"].endswith("search-summary-000002.json")
+    )
+    payload = __import__("json").loads((run.directory / record["path"]).read_text())
+    assert payload["behavior_diversity"] == {
+        "profiles_recorded": 2,
+        "unique_profiles": 1,
+        "duplicate_profiles": 1,
+        "coverage": 1.0,
+    }
+    assert payload["family_outcomes"]["cycle"] == {"proposals": 2, "accepted": 0}
 
 
 def test_persist_state_sources_mirrors_best_py(tmp_path) -> None:

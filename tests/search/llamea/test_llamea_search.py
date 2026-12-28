@@ -210,7 +210,7 @@ def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():
 
 def test_sandbox_timeout_is_recorded_and_search_continues_with_next_proposal():
     calls = 0
-    proposals = iter((3.0, 2.0))
+    proposals = iter((3.0, 2.0, 1.0))
 
     def generate(*_):
         return next(proposals)
@@ -237,10 +237,10 @@ def test_sandbox_timeout_is_recorded_and_search_continues_with_next_proposal():
     )
 
     assert result.iterations == 1
-    assert result.proposals == (2.0,)
+    assert result.proposals == (1.0,)
     assert result.accepted == (True,)
     assert calls == 3
-    assert result.generation_failures[0].stage == "evaluation"
+    assert result.generation_failures[0].stage == "validation"
     assert result.generation_failures[0].cause_type == "SandboxTimeout"
 
 
@@ -1709,16 +1709,21 @@ def test_operator_repair_failure_is_not_recorded_as_llm_response():
                 return (4.0,)
             self.calls += 1
             if self.calls == 1:
-                raise SandboxUnavailable("operator runtime failure", retryable=False)
+                raise SandboxUnavailable("isolated execution timed out")
             return (4.0, 3.0)
 
     class Generator:
         def __init__(self):
             self.calls = 0
+            self.repair_feedback = []
 
         def __call__(self, *_):
             self.calls += 1
             return 3.0
+
+        def generate_with_feedback(self, _candidate, _iteration, feedback):
+            self.repair_feedback.append(feedback)
+            return self(_candidate, _iteration)
 
         def remember_evaluation_failure(self, _proposal):
             pass
@@ -1728,15 +1733,20 @@ def test_operator_repair_failure_is_not_recorded_as_llm_response():
         4.0,
         LLaMEAConfig(iterations=1, generation_retries=1),
         generate=generator,
+        generate_with_feedback=generator.generate_with_feedback,
         evaluate_cohort=RecoveringOperator(),
         candidate_fingerprint=repr,
     )
 
     assert result.iterations == 1
+    assert generator.calls == 2
     failure = result.generation_failures[0]
-    assert failure.cause_type == "SandboxUnavailable"
+    assert failure.cause_type == "SandboxTimeout"
     assert failure.request_id is None
     assert not failure.response_received
+    assert len(generator.repair_feedback) == 2
+    assert generator.repair_feedback[-1].repair_stage == "validation"
+    assert generator.repair_feedback[-1].repair_cause_type == "SandboxTimeout"
 
 
 def test_invalid_generated_proposal_is_checkpointed_and_retried_without_score(tmp_path):

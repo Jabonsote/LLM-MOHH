@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import pickle
 import shutil
+import socket
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -18,9 +19,25 @@ ABORT = "ABORT"
 class WorkerFailure(RuntimeError):
     """Preserve the type reported by the remote handler."""
 
-    def __init__(self, message: str, task_index: int):
-        super().__init__(message)
-        self.cause_type = message.partition(":")[0]
+    def __init__(self, message: str | dict[str, object], task_index: int):
+        if isinstance(message, dict):
+            cause_type = message.get("error_type")
+            detail = message.get("message")
+            host = message.get("worker_host")
+            pid = message.get("worker_pid")
+            if not isinstance(cause_type, str) or not isinstance(detail, str):
+                raise ValueError("invalid structured worker failure")
+            self.worker_host = host if isinstance(host, str) else None
+            self.worker_pid = pid if type(pid) is int else None
+            self.detail = detail[:500]
+            super().__init__(f"{cause_type}: {self.detail}")
+            self.cause_type = cause_type
+        else:
+            self.worker_host = None
+            self.worker_pid = None
+            self.detail = message.partition(":")[1].strip()[:500]
+            super().__init__(message)
+            self.cause_type = message.partition(":")[0]
         self.task_index = task_index
 
 
@@ -81,7 +98,15 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C
             _write(root / "done" / task_path.name, result)
             ran += 1
         except Exception as error:  # noqa: BLE001
-            _write(root / "failed" / task_path.name, f"{type(error).__name__}: {error}")
+            _write(
+                root / "failed" / task_path.name,
+                {
+                    "error_type": type(error).__name__,
+                    "message": str(error)[:500],
+                    "worker_host": socket.gethostname(),
+                    "worker_pid": os.getpid(),
+                },
+            )
             (root / ABORT).touch(exist_ok=True)
             shutil.rmtree(claim, ignore_errors=True)
             return ran

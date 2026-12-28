@@ -117,6 +117,36 @@ def test_progress_batch_preserves_event_order_and_fields(tmp_path):
     assert rows[1]["objective_evaluations"] == 7
 
 
+def test_progress_failure_fields_keep_worker_cause_and_batch_timing(tmp_path):
+    events = tmp_path / "evaluation-progress.jsonl"
+    record_progress_event(
+        events,
+        candidate_id="proposal",
+        instance_id="instance-2",
+        evaluator_id="moead",
+        status="failed",
+        error="CircuitBreaker:OSError",
+        error_detail="aborted after worker task 3 failed: OSError",
+        elapsed_seconds=12.0,
+        elapsed_scope="queue_batch",
+        worker_task_index=8,
+        failure_origin_task_index=3,
+        failure_worker_host="node-a",
+        failure_worker_pid=42,
+    )
+
+    row = json.loads(events.read_text())
+    assert row["error_detail"] == "aborted after worker task 3 failed: OSError"
+    assert row["elapsed_scope"] == "queue_batch"
+    assert row["worker_task_index"] == 8
+    assert row["failure_origin_task_index"] == 3
+    assert row["failure_worker_host"] == "node-a"
+    assert row["failure_worker_pid"] == 42
+    cell = progress_snapshot([row])["cells"][0]
+    assert cell["error"] == "CircuitBreaker:OSError"
+    assert cell["failure_origin_task_index"] == 3
+
+
 def test_progress_batch_completes_short_writes(tmp_path, monkeypatch):
     events = tmp_path / "evaluation-progress.jsonl"
     original_write = evaluation_progress.os.write

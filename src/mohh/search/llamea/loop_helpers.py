@@ -177,8 +177,12 @@ def _restore_repair_context(
     for failure in reversed(failures):
         if (
             failure.iteration == iteration
-            and failure.response_received
             and failure.stage in ("validation", "parsing")
+            and (
+                failure.response_received
+                or failure.cause_type
+                in {"SandboxedOperatorError", "SandboxTimeout", "SandboxUnavailable"}
+            )
         ):
             return add_repair_context(
                 artifact,
