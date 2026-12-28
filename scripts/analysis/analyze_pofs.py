@@ -14,6 +14,7 @@ from mohh.analysis.pof.benchmark_raw import (
     write_candidate_comparison_report,
 )
 from mohh.analysis.pof.io import read_pof_directory
+from mohh.analysis.pof.scenarios import scenario_key
 
 
 def _write_progress(path: Path | None, text: str) -> None:
@@ -38,6 +39,14 @@ def main() -> None:  # noqa: C901
         type=Path,
         default=None,
         help="Accepted for launcher compatibility; budgets come from POF metadata.",
+    )
+    parser.add_argument(
+        "--repetitions",
+        choices=("all", "common"),
+        default="all",
+        help=(
+            "Use all declared repetitions or the complete subset shared by every group."
+        ),
     )
     args = parser.parse_args()
     progress_path = (
@@ -100,6 +109,35 @@ def main() -> None:  # noqa: C901
             expected_repetitions = tuple(
                 int(item["repetition"]) for item in payload.get("repetitions", ())
             ) or expected_repetitions
+        if args.repetitions == "common":
+            groups: dict[tuple[object, ...], set[int]] = {}
+            for pof in pofs:
+                metadata = pof.metadata
+                assert metadata is not None
+                key = (
+                    scenario_key(pof),
+                    metadata.moea,
+                    metadata.candidate_id,
+                    metadata.configuration_id,
+                    metadata.budget_id,
+                )
+                groups.setdefault(key, set()).add(int(metadata.run_id))
+            common = set(expected_repetitions)
+            for observed in groups.values():
+                common.intersection_update(observed)
+            expected_repetitions = tuple(
+                repetition
+                for repetition in expected_repetitions
+                if repetition in common
+            )
+            if not expected_repetitions:
+                raise ValueError("raw POFs have no complete common repetitions")
+            pofs = [
+                pof
+                for pof in pofs
+                if pof.metadata is not None
+                and int(pof.metadata.run_id) in common
+            ]
 
         budgets = sorted({str(pof.metadata.budget_id) for pof in pofs if pof.metadata})
         table_state.update(
@@ -107,6 +145,7 @@ def main() -> None:  # noqa: C901
             pof_root=str(args.pof_root),
             output=str(args.out),
             raw_pofs=len(pofs),
+            expected_repetitions=list(expected_repetitions),
             budgets_total=len(budgets),
             budgets_completed=[],
         )
@@ -139,8 +178,14 @@ def main() -> None:  # noqa: C901
                     "budget_id": budget,
                     "raw_pofs": len(budget_pofs),
                     "records": len(records),
-                    "artifacts": {name: [str(path) for path in paths]
-                                  for name, paths in artifacts.items()},
+                "artifacts": {
+                    name: (
+                        [str(path) for path in paths]
+                        if isinstance(paths, (list, tuple))
+                        else str(paths)
+                    )
+                    for name, paths in artifacts.items()
+                },
                 }
             )
             save_table_state("running")
@@ -148,6 +193,7 @@ def main() -> None:  # noqa: C901
                 progress_path,
                 f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets {index} / {len(budgets)}\n"
                 f"Completed {budget}\nRaw POFs {len(budget_pofs):,}\n"
+                f"Repetitions {len(expected_repetitions)}\n"
                 f"Indicators HV/Riesz written for this budget",
             )
         save_table_state("complete")
@@ -155,7 +201,9 @@ def main() -> None:  # noqa: C901
             progress_path,
             f"MOHH | BENCHMARK TABLES | COMPLETE\n"
             f"Budgets {len(budgets)} / {len(budgets)}\n"
-            f"Raw POFs {len(pofs):,}\nIndicators HV/Riesz written",
+            f"Raw POFs {len(pofs):,}\n"
+            f"Repetitions {len(expected_repetitions)}\n"
+            f"Indicators HV/Riesz written",
         )
     except BaseException as error:
         save_table_state("failed", f"{type(error).__name__}: {error}")

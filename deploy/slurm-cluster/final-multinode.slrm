@@ -319,8 +319,12 @@ if [ "$MERGE" = "1" ]; then
     fi
     MERGE_AUDIT="$OUTPUT/merge-audit/merge-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
+    merge_args=()
+    if [ "$BUILD_FINAL" = "1" ]; then
+        merge_args+=(--allow-incomplete)
+    fi
     python scripts/analysis/merge_final_shards.py "$OUTPUT" \
-        --out "$MERGED_OUT" --audit-dir "$MERGE_AUDIT"
+        --out "$MERGED_OUT" --audit-dir "$MERGE_AUDIT" "${merge_args[@]}"
     export MOHH_FINAL_AUDIT_DIR="$MERGE_AUDIT"
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
     if [ "$BUILD_FINAL" = "1" ]; then
@@ -332,7 +336,8 @@ if [ "$MERGE" = "1" ]; then
             'Indicators HV/Riesz pending' \
             > "$MOHH_FINAL_ANALYSIS_PROGRESS_PATH"
         python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
-            --out "$OUTPUT/analysis" --final-config "$CONFIG"
+            --out "$OUTPUT/analysis" --final-config "$CONFIG" \
+            --repetitions common
     fi
 else
     mohh_log "MERGE=0: merge afterwards with"

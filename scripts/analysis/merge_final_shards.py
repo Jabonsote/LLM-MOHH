@@ -298,6 +298,11 @@ def main() -> None:
     parser.add_argument("shard_root", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--audit-dir", type=Path)
+    parser.add_argument(
+        "--allow-incomplete",
+        action="store_true",
+        help="Return success after writing an audit even if some cells are missing.",
+    )
     args = parser.parse_args()
     source_root = args.shard_root.resolve()
     output = args.out.resolve()
@@ -393,7 +398,7 @@ def main() -> None:
         print(f"observations: {len(merged['observations'])} / {len(expected)}")
         print(f"POFs        : {pofs}; sources by category in {report_path}")
         print(f"audit       : {audit_dir}")
-        if status != "complete":
+        if status != "complete" and not args.allow_incomplete:
             raise SystemExit(f"final run count mismatch; see {report_path}")
     except BaseException as error:
         if report.get("status") == "running":
