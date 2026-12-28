@@ -159,7 +159,39 @@ def validate_search_checkpoint(
     incumbent_score: float,
 ) -> None:
     """Check that evaluator history agrees with the LLaMEA search boundary."""
-    if restored.fingerprints != dict(candidate_fingerprints):
+    expected = dict(candidate_fingerprints)
+    prior_ids = {
+        candidate_id
+        for candidate_id in restored.fingerprints
+        if candidate_id.startswith("llamea:prior:")
+    }
+    if prior_ids:
+        numbered_priors = {
+            candidate_id
+            for candidate_id in prior_ids
+            if candidate_id.removeprefix("llamea:prior:").isdigit()
+            and len(candidate_id.removeprefix("llamea:prior:")) == 4
+        }
+        expected_prior_ids = {
+            "llamea:prior:initial",
+            *(
+                f"llamea:prior:{index:04}"
+                for index in range(1, len(numbered_priors) + 1)
+            ),
+        }
+        if prior_ids != expected_prior_ids or restored.fingerprints.get(
+            "llamea:prior:initial"
+        ) != expected.get("llamea:initial"):
+            raise ValueError(
+                "LLaMEA checkpoint evaluator prior fingerprints are inconsistent"
+            )
+        expected.update(
+            {
+                candidate_id: restored.fingerprints[candidate_id]
+                for candidate_id in prior_ids
+            }
+        )
+    if restored.fingerprints != expected:
         raise ValueError("LLaMEA checkpoint evaluator fingerprints are inconsistent")
     if restored.active_cohort != active_cohort:
         raise ValueError("LLaMEA checkpoint evaluator cohort is inconsistent")

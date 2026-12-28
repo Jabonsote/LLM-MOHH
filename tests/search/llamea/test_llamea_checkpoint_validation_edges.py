@@ -1,6 +1,7 @@
 """Edge contracts for LLaMEA checkpoint identity validation."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,6 +14,7 @@ from mohh.search.llamea.checkpoint_validation import (
     expected_evaluator_state,
     validate_resume_identity,
 )
+from mohh.search.llamea.evaluation_state import validate_search_checkpoint
 from mohh.search.llamea.models import LLaMEAConfig
 from mohh.search.llamea.state import ProposalGenerationFailure
 from mohh.search.llamea.transitions import initial_state
@@ -143,6 +145,60 @@ def test_prior_acceptances_select_latest_incumbent_and_current_proposal():
     }
     assert cohort == ("llamea:proposal:1", "llamea:proposal:3")
     _assert_unchanged(state, before)
+
+
+def test_evaluator_checkpoint_keeps_strong_prior_fingerprints_on_resume():
+    state = _initial_checkpoint()
+    expected, cohort = expected_evaluator_state(state, repr)
+    fingerprints = {
+        **expected,
+        "llamea:prior:initial": expected["llamea:initial"],
+        "llamea:prior:0001": "prior-cx",
+        "llamea:prior:0002": "prior-pmx",
+    }
+    restored = SimpleNamespace(
+        fingerprints=fingerprints,
+        active_cohort=cohort,
+        ranking_snapshot=SimpleNamespace(
+            candidate_ids=set(fingerprints),
+            fitness={state.incumbent_id: state.incumbent_score},
+        ),
+    )
+
+    validate_search_checkpoint(
+        restored,
+        expected,
+        cohort,
+        state.incumbent_id,
+        state.incumbent_score,
+    )
+
+
+def test_evaluator_checkpoint_rejects_incomplete_prior_identity_sequence():
+    state = _initial_checkpoint()
+    expected, cohort = expected_evaluator_state(state, repr)
+    fingerprints = {
+        **expected,
+        "llamea:prior:initial": expected["llamea:initial"],
+        "llamea:prior:0002": "prior-pmx",
+    }
+    restored = SimpleNamespace(
+        fingerprints=fingerprints,
+        active_cohort=cohort,
+        ranking_snapshot=SimpleNamespace(
+            candidate_ids=set(fingerprints),
+            fitness={state.incumbent_id: state.incumbent_score},
+        ),
+    )
+
+    with pytest.raises(ValueError, match="prior fingerprints"):
+        validate_search_checkpoint(
+            restored,
+            expected,
+            cohort,
+            state.incumbent_id,
+            state.incumbent_score,
+        )
 
 
 @pytest.mark.parametrize(
