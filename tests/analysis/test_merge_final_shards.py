@@ -8,6 +8,7 @@ from mohh.core.pof_format import pof_metadata
 from mohh.evaluation.final_observation import FinalObservation
 from mohh.experiments._final_observation_payloads import raw_observations_payload
 from scripts.analysis.merge_final_shards import (
+    _completed_run_count,
     _merge_observations,
     _run_directories,
     _write_run_pofs,
@@ -99,3 +100,15 @@ def test_merge_keeps_original_result_when_a_complete_cell_was_rerun(tmp_path):
     merged, _ = _merge_observations(saved_runs)
 
     assert merged["observations"][0]["front"] == [[1.0, 2.0]]
+
+
+def test_merge_run_count_excludes_a_cell_missing_one_budget():
+    expected = {
+        ("ge", "instance-1", "moead", 0, "b1"),
+        ("ge", "instance-1", "moead", 0, "b2"),
+        ("cx", "instance-1", "rvea", 0, "b1"),
+        ("cx", "instance-1", "rvea", 0, "b2"),
+    }
+    actual = expected - {("cx", "instance-1", "rvea", 0, "b2")}
+
+    assert _completed_run_count(actual, expected) == 1

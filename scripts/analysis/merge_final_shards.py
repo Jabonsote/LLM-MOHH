@@ -66,6 +66,18 @@ def _cell(observation: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(observation[field] for field in CELL_FIELDS)
 
 
+def _completed_run_count(
+    actual: set[tuple[Any, ...]], expected: set[tuple[Any, ...]]
+) -> int:
+    budgets = {cell[4] for cell in expected}
+    observed: dict[tuple[Any, ...], set[Any]] = {}
+    for cell in actual:
+        observed.setdefault(cell[:4], set()).add(cell[4])
+    return sum(
+        observed.get(cell, set()) == budgets for cell in {item[:4] for item in expected}
+    )
+
+
 def _merge_observations(runs: list[Path]) -> tuple[dict[str, Any], int]:
     latest: dict[str, tuple[dict[str, Any], int]] = {}
     for run in runs:
@@ -166,7 +178,7 @@ def main() -> None:
     raw.write_bytes(json_bytes(merged))
     pofs = _write_run_pofs(merged["observations"], args.out)
     actual = {_cell(item) for item in merged["observations"]}
-    actual_runs = len({cell[:4] for cell in actual})
+    actual_runs = _completed_run_count(actual, expected)
     expected_runs = len({cell[:4] for cell in expected})
     print(f"saved MOEA runs: {actual_runs} / {expected_runs}")
     print(f"saved observations: {count} / {len(expected)}")
