@@ -1509,6 +1509,33 @@ def test_circuit_breaker_skips_failed_proposal_without_generation_retry_budget()
     assert result.generation_failures[0].cause_type == "CircuitBreaker"
 
 
+def test_worker_failure_retries_then_moves_to_next_proposal():
+    proposals = iter([3.0, 2.0])
+
+    def evaluate(cohort):
+        if len(cohort) == 1:
+            return (4.0,)
+        if cohort[1].candidate == 3.0:
+            raise LLaMEAEvaluationError(
+                tuple(item.candidate_id for item in cohort),
+                "OSError",
+                retryable=True,
+            )
+        return (4.0, 2.0)
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=1, evaluation_retries=0),
+        generate=lambda _candidate, _iteration: next(proposals),
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 1
+    assert result.proposals == (2.0,)
+    assert [failure.cause_type for failure in result.generation_failures] == ["OSError"]
+
+
 def test_evaluation_retry_restores_stateful_evaluator_before_retry():
     class StatefulEvaluator:
         def __init__(self):

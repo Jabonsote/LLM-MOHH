@@ -182,7 +182,17 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 error.cause_type == "SandboxUnavailable" and error.retryable is False
             )
             infrastructure_failure = (
-                error.cause_type == "SandboxTimeout" and error.retryable is True
+                error.cause_type
+                in {
+                    "OSError",
+                    "TimeoutError",
+                    "ConnectionError",
+                    "BrokenPipeError",
+                    "ConnectionResetError",
+                    "ConnectionRefusedError",
+                    "SandboxTimeout",
+                }
+                and error.retryable is True
             )
             if not circuit_breaker and (
                 config.generation_retries == 0
