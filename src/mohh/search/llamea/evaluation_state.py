@@ -179,9 +179,7 @@ def validate_search_checkpoint(
                 for index in range(1, len(numbered_priors) + 1)
             ),
         }
-        if prior_ids != expected_prior_ids or restored.fingerprints.get(
-            "llamea:prior:initial"
-        ) != expected.get("llamea:initial"):
+        if prior_ids != expected_prior_ids:
             raise ValueError(
                 "LLaMEA checkpoint evaluator prior fingerprints are inconsistent"
             )

@@ -152,7 +152,7 @@ def test_evaluator_checkpoint_keeps_strong_prior_fingerprints_on_resume():
     expected, cohort = expected_evaluator_state(state, repr)
     fingerprints = {
         **expected,
-        "llamea:prior:initial": expected["llamea:initial"],
+        "llamea:prior:initial": "screened-initial-prior",
         "llamea:prior:0001": "prior-cx",
         "llamea:prior:0002": "prior-pmx",
     }
@@ -179,7 +179,7 @@ def test_evaluator_checkpoint_rejects_incomplete_prior_identity_sequence():
     expected, cohort = expected_evaluator_state(state, repr)
     fingerprints = {
         **expected,
-        "llamea:prior:initial": expected["llamea:initial"],
+        "llamea:prior:initial": "screened-initial-prior",
         "llamea:prior:0002": "prior-pmx",
     }
     restored = SimpleNamespace(
