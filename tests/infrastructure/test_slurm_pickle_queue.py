@@ -1,10 +1,18 @@
 """Concurrency contract for the SLURM shared-filesystem evaluation queue."""
 
+import pickle
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from time import sleep
 
-from mohh.cluster.experimental.distributed.pickle_queue import consume, create, wait
+import pytest
+
+from mohh.cluster.experimental.distributed.pickle_queue import (
+    WorkerFailure,
+    consume,
+    create,
+    wait,
+)
 
 
 def test_pickle_queue_claims_each_task_once(tmp_path):
@@ -47,3 +55,26 @@ def test_pickle_queue_aborts_remaining_tasks_after_first_failure(tmp_path):
     ]
     assert not list((queue / "done").glob("*.pkl"))
     assert (queue / "ABORT").exists()
+
+
+def test_pickle_queue_keeps_first_worker_error_for_diagnosis(tmp_path):
+    queue = tmp_path / "queue"
+    create(queue, ["bad", "good"])
+
+    def handler(value: str) -> str:
+        if value == "bad":
+            raise OSError("shared filesystem unavailable")
+        return value
+
+    consume(queue, handler)
+
+    with pytest.raises(WorkerFailure) as captured:
+        wait(queue, 2, timeout=0.1)
+
+    assert captured.value.cause_type == "OSError"
+    assert captured.value.task_index == 0
+    assert pickle.loads((queue / "failed" / "000000.pkl").read_bytes()) == (
+        "OSError: shared filesystem unavailable"
+    )
+    assert not (queue / "failed" / "000001.pkl").exists()
+    assert not (queue / "pending" / "000001.pkl").exists()

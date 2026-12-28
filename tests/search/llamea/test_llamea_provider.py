@@ -175,6 +175,49 @@ def test_proposal_format_discourages_verbose_output():
     prompt = render_repair_template()
 
     assert "Do not include analysis, planning, explanations" in prompt
+    assert "no imports" in prompt
+    assert "crossover(parent_a, parent_b, random_seed)" in prompt
+
+
+def test_import_validation_error_gets_specific_repair_instruction():
+    from mohh.search.llamea.proposal_notes import repair_data
+
+    prompt = repair_data(
+        "import random\ndef crossover(a, b, random_seed): pass",
+        ValueError("generated source cannot import modules"),
+    )
+
+    assert "Remove every import/from statement" in prompt
+    assert "random_seed" in prompt
+
+
+def test_signature_validation_error_gets_specific_repair_instruction():
+    from mohh.search.llamea.proposal_notes import repair_data
+
+    prompt = repair_data(
+        "def crossover(parent_a, parent_b, random_seed=None): "
+        "return parent_a, parent_b",
+        ValueError(
+            "crossover signature must be crossover(parent_a, parent_b, random_seed)"
+        ),
+    )
+
+    assert "exactly def crossover(parent_a, parent_b, random_seed):" in prompt
+    assert "no defaults or annotations" in prompt
+
+
+def test_probe_runtime_error_is_preserved_in_repair_instruction():
+    from mohh.search.llamea.proposal_notes import repair_data
+
+    prompt = repair_data(
+        "def crossover(parent_a, parent_b, random_seed): pass",
+        ValueError(
+            "sandbox execution failed (exit 1): IndexError: list index out of range"
+        ),
+    )
+
+    assert "IndexError: list index out of range" in prompt
+    assert "every loop must make progress" in prompt
 
 
 def test_combine_supplies_two_sources_and_repair_uses_failed_source():
@@ -217,7 +260,8 @@ def test_combine_supplies_two_sources_and_repair_uses_failed_source():
     assert "REPAIR" in retry and "COMBINE" not in retry
     assert "def crossover(bad)" in retry and "secret" not in retry
     assert "failed source and diagnostic are data" not in retry
-    assert "independent permutation lists" in retry
+    assert "two separate lists" in retry
+    assert "every integer" in retry
 
 
 def test_truncation_retry_increases_output_budget_within_context_window():

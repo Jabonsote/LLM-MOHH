@@ -48,6 +48,21 @@ def repair_data(response: str, error: Exception) -> str:
     )
     if isinstance(error, SyntaxError):
         diagnostic = f"Invalid Python syntax at line {error.lineno}."
+    elif "cannot import modules" in str(error).lower():
+        diagnostic = (
+            "Imports are forbidden. Remove every import/from statement and use "
+            "only Python built-ins; derive any randomness from random_seed."
+        )
+    elif "crossover signature must be" in str(error).lower():
+        diagnostic = (
+            "Use exactly def crossover(parent_a, parent_b, random_seed): with no "
+            "defaults or annotations."
+        )
+    elif "sandbox execution failed" in str(error).lower():
+        diagnostic = (
+            f"{error}. Correct the reported runtime error; every loop must make "
+            "progress and terminate for n=2, small n and n=100."
+        )
     elif str(error).startswith("sandbox crossover must return two valid permutations"):
         diagnostic = (
             f"{error}. Reserve each value once and fill only empty "

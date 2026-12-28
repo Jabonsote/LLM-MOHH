@@ -517,6 +517,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             outcomes: list[tuple[str, str, MoeaResult]] = wait(queue, len(tasks))
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             done = {path.name for path in (queue / "done").glob("*.pkl")}
+            cause_type = getattr(error, "cause_type", type(error).__name__)
+            failed_task = getattr(error, "task_index", None)
             record_progress_events(
                 self._progress_path,
                 (
@@ -524,7 +526,11 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                         "candidate_id": task["candidate_id"],
                         "instance_id": task["instance_id"],
                         "status": "failed",
-                        "error": "CircuitBreaker:" + type(error).__name__,
+                        "error": (
+                            cause_type
+                            if failed_task is None or index == failed_task
+                            else "CircuitBreaker:" + cause_type
+                        ),
                     }
                     for index, task in enumerate(tasks)
                     if f"{index:06d}.pkl" not in done
@@ -532,8 +538,16 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             )
             raise LLaMEAEvaluationError(
                 tuple(item.candidate_id for item in pending),
-                "CircuitBreaker",
-                retryable=False,
+                cause_type,
+                retryable=cause_type
+                in {
+                    "OSError",
+                    "TimeoutError",
+                    "ConnectionError",
+                    "BrokenPipeError",
+                    "ConnectionResetError",
+                    "ConnectionRefusedError",
+                },
             ) from error
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending

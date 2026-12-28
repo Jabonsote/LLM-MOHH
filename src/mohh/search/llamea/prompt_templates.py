@@ -202,9 +202,12 @@ def render_repair_template() -> str:
     return (
         "REPAIR OUTPUT\n"
         "Return exactly the four required headers and the complete crossover "
-        "function. Return two independent permutation lists and do not include "
-        "analysis, planning or any text outside them.\n\n"
-        + _FORMAT
+        "function with signature crossover(parent_a, parent_b, random_seed). "
+        "Return two separate lists, each of length n containing every integer "
+        "from 0 through n-1 exactly once. Use Python built-ins only: "
+        "no imports, annotations, defaults, global state, I/O or external access. "
+        "Do not include analysis, planning or text outside the four headers and "
+        "code block.\n\n" + _FORMAT
     )
 
 

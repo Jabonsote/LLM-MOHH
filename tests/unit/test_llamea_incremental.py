@@ -136,7 +136,9 @@ def test_behavior_feedback_becomes_an_actionable_constraint():
 
     assert "RECENT BEHAVIORAL EVIDENCE" in prompt
     assert "make parent B affect child 1" in prompt
-    assert prompt.index("RECENT BEHAVIORAL EVIDENCE") < prompt.index("STOCHASTIC DESIGN")
+    assert prompt.index("RECENT BEHAVIORAL EVIDENCE") < prompt.index(
+        "STOCHASTIC DESIGN"
+    )
 
 
 def test_lineage_keeps_rejected_transition_and_filters_unrelated_sources():
@@ -464,6 +466,34 @@ def test_behavior_profile_batches_baseline_and_parent_sensitivity(monkeypatch):
     assert calls == [4, 12, 12, 4, 4, 4, 4]
 
 
+def test_behavior_profile_keeps_bounded_sandbox_stderr(monkeypatch):
+    import mohh.experiments.llamea_behavior as behavior
+    from mohh.infrastructure.permutation_source_artifact import (
+        PermutationSourceArtifact,
+    )
+    from mohh.infrastructure.sandboxed_permutation import SandboxedOperatorError
+    from mohh.search.llamea.errors import ProbeFailure
+
+    class BrokenOperator:
+        def __init__(self, *_args):
+            pass
+
+        def cross_batch(self, *_args):
+            raise SandboxedOperatorError(1, b"IndexError: bad position")
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(behavior, "SandboxedPermutationCrossover", BrokenOperator)
+    candidate = PermutationSourceArtifact.create(
+        "def crossover(parent_a, parent_b, random_seed):\n"
+        "    return parent_a, parent_b\n"
+    )
+
+    with pytest.raises(ProbeFailure, match="IndexError: bad position"):
+        behavior.behavior_profile(candidate, object(), object())
+
+
 def test_attempts_are_consumed_once_even_with_retries(tmp_path):
     from mohh.experiments.llamea_experiment_search import _recent_llm_attempts
 
@@ -602,7 +632,9 @@ def test_global_final_progress_repairs_reused_count_after_worker_startup(
     assert "Remaining   1" in text
 
 
-def test_global_final_progress_publishes_heartbeat_and_active_task(tmp_path, monkeypatch):
+def test_global_final_progress_publishes_heartbeat_and_active_task(
+    tmp_path, monkeypatch
+):
     from mohh.experiments import _final_progress as module
 
     monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))
@@ -633,7 +665,9 @@ def test_global_final_progress_reports_active_tasks_per_shard(tmp_path, monkeypa
     assert "Shard 1    Active 1   Task shard-1-task" in text
 
 
-def test_global_final_progress_counts_completed_cells_by_instance(tmp_path, monkeypatch):
+def test_global_final_progress_counts_completed_cells_by_instance(
+    tmp_path, monkeypatch
+):
     from mohh.experiments import _final_progress as module
 
     monkeypatch.setenv("MOHH_FINAL_PROGRESS_PATH", str(tmp_path / "progress.txt"))

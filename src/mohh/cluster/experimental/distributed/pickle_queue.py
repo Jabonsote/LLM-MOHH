@@ -18,9 +18,10 @@ ABORT = "ABORT"
 class WorkerFailure(RuntimeError):
     """Preserve the type reported by the remote handler."""
 
-    def __init__(self, message: str):
+    def __init__(self, message: str, task_index: int):
         super().__init__(message)
         self.cause_type = message.partition(":")[0]
+        self.task_index = task_index
 
 
 def _write(path: Path, value: object) -> None:
@@ -94,13 +95,12 @@ def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[T]:
         failed = list((root / "failed").glob("*.pkl"))
         if failed:
             (root / ABORT).touch(exist_ok=True)
+            failed.sort()
             for pending in (root / "pending").glob("*.pkl"):
-                _write(
-                    root / "failed" / pending.name,
-                    "CircuitBreaker: proposal aborted after first task failure",
-                )
                 pending.unlink()
-            raise WorkerFailure(pickle.loads(failed[0].read_bytes()))
+            raise WorkerFailure(
+                pickle.loads(failed[0].read_bytes()), int(failed[0].stem)
+            )
         done = sorted((root / "done").glob("*.pkl"))
         if len(done) == expected:
             return [pickle.loads(path.read_bytes()) for path in done]

@@ -73,7 +73,11 @@ def behavior_profile(
         # Keep historical fingerprints stable and reuse the open sandbox.
         _check_larger_inputs(operator, rng)
     except SandboxedOperatorError as error:
-        raise ProbeFailure("ProbeExecutionError", "sandbox execution failed") from error
+        stderr = error.stderr.decode("utf-8", errors="replace").strip()[-500:]
+        detail = f" (exit {error.returncode}): {stderr}" if stderr else ""
+        raise ProbeFailure(
+            "ProbeExecutionError", f"sandbox execution failed{detail}"
+        ) from error
     except ValueError as error:
         if "sandbox crossover must return two valid permutations" in str(error):
             raise ProbeFailure("InvalidOffspring", str(error)) from error
