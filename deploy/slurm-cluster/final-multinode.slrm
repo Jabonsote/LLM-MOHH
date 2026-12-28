@@ -128,37 +128,6 @@ shard_path() {
     printf '%s/final-shard-%02d.json' "$SHARD_DIR" "$1"
 }
 
-shard_complete() {
-    local shard_output="$1"
-    [ "$RESUME" = "1" ] || return 1
-    python - "$shard_output" <<'PY'
-from pathlib import Path
-import json
-import sys
-
-root = Path(sys.argv[1])
-best = 0
-for observations in root.rglob("raw/final-observations.json"):
-    run = observations.parent.parent
-    statuses = sorted(run.glob("status-*.json"))
-    if not statuses:
-        continue
-    try:
-        if json.loads(statuses[-1].read_text()).get("status") != "completed":
-            continue
-        rows = json.loads(observations.read_text()).get("observations", ())
-        cells = {
-            (row["candidate_id"], row["instance_id"],
-             row["evaluator_moea_id"], row["repetition"])
-            for row in rows
-        }
-        best = max(best, len(cells))
-    except (KeyError, OSError, TypeError, ValueError):
-        continue
-print(best)
-PY
-}
-
 # --- Common setup (batch script and every node process) ---------------------
 
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
@@ -302,6 +271,15 @@ if [ -n "$CONFIG" ]; then
     export MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS="$GLOBAL_EVALUATOR_TOTALS"
     export MOHH_FINAL_PROGRESS_WORKERS="$WORKERS_TOTAL"
     RESUMED_CELLS=0
+    COMPLETED_CELL_IDS="$OUTPUT/.completed-cell-ids"
+    : > "$COMPLETED_CELL_IDS"
+    if [ "$RESUME" = "1" ]; then
+        resume_counts="$(python scripts/analysis/final_completed_cell_ids.py \
+            "$CONFIG" "$OUTPUT" --out "$COMPLETED_CELL_IDS")"
+        RESUMED_CELLS="${resume_counts%%/*}"
+        mohh_log "reusable cells: $resume_counts"
+    fi
+    export MOHH_FINAL_COMPLETED_CELL_IDS="$COMPLETED_CELL_IDS"
     rm -f "$OUTPUT/progress.txt" "$OUTPUT/.progress-state.json" "$OUTPUT/.progress.lock"
     if [ "$CELL_SHARDING" = "1" ]; then
         mohh_log "partitioning final cells across $WORKERS_TOTAL Slurm workers"
@@ -309,15 +287,6 @@ if [ -n "$CONFIG" ]; then
     else
         mohh_log "splitting $CONFIG into $SHARD_COUNT balanced instance shards"
         python scripts/analysis/final_shards.py "$CONFIG" --shards "$SHARD_COUNT" --out-dir "$SHARD_DIR"
-    fi
-    if [ "$RESUME" = "1" ]; then
-        for ((index = 0; index < SHARD_COUNT; index++)); do
-            shard_output="$OUTPUT/shard-$(printf '%02d' "$index")"
-            count="$(shard_complete "$shard_output")"
-            if [ "$count" -gt 0 ] 2>/dev/null; then
-                RESUMED_CELLS=$((RESUMED_CELLS + count))
-            fi
-        done
     fi
     export MOHH_FINAL_PROGRESS_REUSED="$RESUMED_CELLS"
 fi

@@ -34,7 +34,7 @@ from mohh.experiments.final_observation_reader import observations_from_payload
 from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
-from mohh.experiments.final_run_setup import ResolvedFinalDesign
+from mohh.experiments.final_run_setup import ResolvedFinalDesign, execution_id
 from mohh.experiments.final_run_setup_contracts import ResolvedFinalEvaluator
 from mohh.experiments.store import ExperimentRun
 from mohh.moea.registry import MoeaRegistry
@@ -184,20 +184,39 @@ def _execute(  # noqa: C901
         with pool_type(max_workers=min(workers, pending_cells)) as pool:
             def iter_tasks():
                 ordinal = 0
+                completed_path = os.environ.get(
+                    "MOHH_FINAL_COMPLETED_CELL_IDS", ""
+                ).strip()
+                completed_ids = (
+                    set(Path(completed_path).read_text(encoding="ascii").splitlines())
+                    if completed_path
+                    else set()
+                )
                 for cell in pending:
                     for repetition in config.repetitions:
                         key = final_cell_key(
                             cell.candidate, cell.evaluator, cell.instance_id, repetition
                         )
+                        cell_ordinal = ordinal
+                        ordinal += 1
                         if key in plan.completed_cell_keys:
+                            continue
+                        run_id = execution_id(
+                            cell.candidate.candidate_id,
+                            cell.evaluator.configuration_id,
+                            cell.instance_id,
+                            repetition.repetition,
+                            repetition.seed,
+                        )
+                        if run_id in completed_ids:
                             continue
                         queue = os.environ.get("MOHH_FINAL_CELL_QUEUE", "").strip()
                         assigned = (
                             bool(queue)
                             or cell_shard is None
-                            or ordinal % cell_shard[1] == cell_shard[0]
+                            or cell_ordinal % cell_shard[1] == cell_shard[0]
                         )
-                        if assigned and _claim_cell(ordinal):
+                        if assigned and _claim_cell(cell_ordinal):
                             task = build_task(
                                 plan,
                                 cell.candidate,
@@ -211,7 +230,6 @@ def _execute(  # noqa: C901
                             )
                             if task is not None:
                                 yield cell, task
-                        ordinal += 1
 
             task_iter = iter_tasks()
             futures = {}

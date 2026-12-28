@@ -1,24 +1,101 @@
 import json
+import os
 from pathlib import Path
 
-from scripts.analysis.merge_final_shards import _run_directories
+import numpy as np
+
+from mohh.core.pof_format import pof_metadata
+from mohh.evaluation.final_observation import FinalObservation
+from mohh.experiments._final_observation_payloads import raw_observations_payload
+from scripts.analysis.merge_final_shards import (
+    _merge_observations,
+    _run_directories,
+    _write_run_pofs,
+)
 
 
-def _write_run(path: Path, count: int, status: str) -> None:
+def _write_run(path: Path, schema: str = "final-observations-8") -> None:
     raw = path / "raw"
     raw.mkdir(parents=True)
     (raw / "final-observations.json").write_text(
-        json.dumps({"schema": "test", "observations": [{}] * count}),
+        json.dumps({"schema": schema, "initial_arrays": {}, "observations": []}),
         encoding="utf-8",
     )
-    (path / "status-0000.json").write_text(
-        json.dumps({"status": status}), encoding="utf-8"
+
+
+def test_merge_keeps_each_saved_run_for_resume(tmp_path):
+    shard = tmp_path / "shard-00" / "experiment" / "runs"
+    _write_run(shard / "seed-0")
+    _write_run(shard / "seed-0-run-02")
+
+    assert _run_directories(tmp_path) == [shard / "seed-0", shard / "seed-0-run-02"]
+
+
+def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
+    observations = [
+        {
+            "method": method,
+            "budget_id": "budget-1",
+            "instance_id": "instance-1",
+            "candidate_id": candidate,
+            "evaluator_moea_id": "nsga2",
+            "evaluation_configuration_id": "configuration-1",
+            "repetition": 0,
+            "population_size": 4,
+            "front": [[1.0, 2.0], [2.0, 1.0]],
+        }
+        for method, candidate in (("ge", "ge-best"), ("cx", "cx"), ("pmx", "pmx"))
+    ]
+
+    assert _write_run_pofs(observations, tmp_path) == 3
+    pof = next((tmp_path / "results").rglob("*.pof"))
+    metadata = pof_metadata(pof.read_bytes())
+    assert metadata is not None
+    assert (metadata.candidate_id, metadata.moea, metadata.frame_id) == (
+        "ge-best",
+        "nsga2",
+        "ge_vs_classics",
     )
 
 
-def test_merge_selects_largest_run_per_shard(tmp_path):
-    shard = tmp_path / "shard-00" / "experiment" / "runs"
-    _write_run(shard / "seed-0", 2, "failed")
-    _write_run(shard / "seed-0-run-02", 3, "failed")
+def test_merge_keeps_original_result_when_a_complete_cell_was_rerun(tmp_path):
+    saved_runs = []
+    for name, front in (("original", [[1.0, 2.0]]), ("rerun", [[2.0, 1.0]])):
+        run = tmp_path / name / "experiment" / "runs" / "seed-0"
+        raw = run / "raw" / "final-observations.json"
+        raw.parent.mkdir(parents=True)
+        observation = FinalObservation(
+            candidate_id="ge",
+            method="ge",
+            instance_id="instance-1",
+            instance_sha256="a" * 64,
+            dataset_split="test",
+            repetition=0,
+            run_id="stable-cell-id",
+            seed=0,
+            evaluator_moea_id="moead",
+            budget_id="b1",
+            requested_generations=1,
+            objective_evaluations=4,
+            completed_generations=1,
+            population_size=4,
+            front=np.asarray(front),
+            initial_population=np.asarray([[0, 1, 2, 3]]),
+            initial_objectives=np.asarray([[4.0, 5.0]]),
+            evaluation_configuration_id="eval-1",
+            operator_artifact_id="artifact-1",
+            generator_moea_id="moead",
+            representative="Best",
+            mutation_id="none",
+            crossover_probability=1.0,
+            mutation_probability=0.0,
+        )
+        raw.write_bytes(
+            json.dumps(raw_observations_payload((observation,))).encode()
+        )
+        saved_runs.append(run)
+    os.utime(saved_runs[0], ns=(1_000_000_000, 1_000_000_000))
 
-    assert _run_directories(tmp_path) == [shard / "seed-0-run-02"]
+    merged, _ = _merge_observations(saved_runs)
+
+    assert merged["observations"][0]["front"] == [[1.0, 2.0]]
