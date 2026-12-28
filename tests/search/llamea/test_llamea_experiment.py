@@ -588,6 +588,16 @@ def test_ranking_feedback_is_included_only_after_a_comparable_iteration(tmp_path
     assert persisted["feedback"][1]["policy"] == "ranking"
     assert persisted["feedback"][1]["context_id"] == result.feedback[1].context_id
     assert persisted["feedback"][1]["values"] == dict(result.feedback[1].values)
+    best_iteration = max(
+        (index for index, accepted in enumerate(result.accepted, 1) if accepted),
+        default=0,
+    )
+    assert persisted["best_iteration"] == best_iteration
+    assert persisted["best_score"] == result.scores[best_iteration]
+    assert (
+        persisted["best_score_scope"]
+        == "incumbent_proposal_cohort_at_last_acceptance"
+    )
     checkpoints = sorted((run_directory / "checkpoints").glob("*.json"))
     assert len(checkpoints) >= 3
 

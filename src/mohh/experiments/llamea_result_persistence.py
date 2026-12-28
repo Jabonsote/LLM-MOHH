@@ -24,6 +24,11 @@ def persist_result(
         raise ValueError("invalid proposal notes")
     _persist_individuals(run, result)
     selection = _historical_selection_payload(result)
+    best_iteration = max(
+        (index for index, accepted in enumerate(result.accepted, 1) if accepted),
+        default=0,
+    )
+    best_score = result.scores[best_iteration]
     if selection is not None:
         _persist_tournament_operators(run, result)
         run.write_artifact("results", "final-selection.json", json_bytes(selection))
@@ -49,8 +54,9 @@ def persist_result(
                     (i for i, accepted in enumerate(result.accepted, 1) if accepted),
                     default=0,
                 ),
-                "best_score": min(result.scores),
-                "best_iteration": result.scores.index(min(result.scores)),
+                "best_score": best_score,
+                "best_iteration": best_iteration,
+                "best_score_scope": "incumbent_proposal_cohort_at_last_acceptance",
                 "score_scope": "local_cohort",
                 "incumbent_sha256": result.incumbent.artifact_sha256,
                 "proposals": [item.artifact_sha256 for item in result.proposals],

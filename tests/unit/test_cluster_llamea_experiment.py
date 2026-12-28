@@ -213,6 +213,10 @@ def test_persist_search_summary_writes_diversity_and_timeline(tmp_path) -> None:
     assert payload["completed_iterations"] == 1
     assert payload["incumbent_iteration"] == 0
     assert payload["score_scope"] == "local_cohort"
+    assert (
+        payload["best_score_scope"]
+        == "incumbent_proposal_cohort_at_last_acceptance"
+    )
     assert payload["improvements"] == 0
     assert payload["operator_families"] == ["cycle"]
     assert payload["code_diversity"]["unique_codes"] == 2

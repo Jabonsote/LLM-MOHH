@@ -379,6 +379,7 @@ def persist_search_summary(
         "improvements": sum(1 for accepted in state.accepted if accepted),
         "best_score": state.best_score,
         "best_iteration": state.best_iteration,
+        "best_score_scope": "incumbent_proposal_cohort_at_last_acceptance",
         "incumbent_iteration": max(
             (i for i, accepted in enumerate(state.accepted, 1) if accepted),
             default=0,

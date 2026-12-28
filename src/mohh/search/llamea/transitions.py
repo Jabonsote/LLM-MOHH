@@ -91,12 +91,8 @@ def advance_state(
         state.generation_failures,
         state.proposal_strategy_seed,
         state.operator_families,
-        min(state.best_score, score),
-        (
-            state.completed_iterations + 1
-            if score < state.best_score
-            else state.best_iteration
-        ),
+        score if accepted else state.best_score,
+        state.completed_iterations + 1 if accepted else state.best_iteration,
     )
 
 

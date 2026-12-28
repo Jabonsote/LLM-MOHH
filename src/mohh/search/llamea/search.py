@@ -1,6 +1,7 @@
 """Provider-independent (1+1) LLaMEA search orchestration."""
 
 from collections.abc import Callable
+from dataclasses import replace
 
 from mohh.search.llamea._proposal_attempts import notify_checkpoint
 from mohh.search.llamea.contracts import (
@@ -78,6 +79,15 @@ def run_llamea(
         generator_callback,
         resume_state,
         strategy_seed,
+    )
+    last_accepted = max(
+        (index for index, accepted in enumerate(state.accepted, 1) if accepted),
+        default=0,
+    )
+    state = replace(
+        state,
+        best_score=state.scores[last_accepted],
+        best_iteration=last_accepted,
     )
     notify_checkpoint(checkpoint_observer, state)
     stop_at = min(

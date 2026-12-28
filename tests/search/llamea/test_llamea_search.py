@@ -103,7 +103,7 @@ def test_novelty_failure_uses_generation_retry_budget(budget, retries):
     assert result.incumbent is replacement
 
 
-def test_best_iteration_tracks_strict_objective_improvement_not_equal_acceptance():
+def test_best_iteration_tracks_last_accepted_incumbent_including_equal_acceptance():
     proposals = iter((1.0, 1.0))
     result = run_llamea(
         2.0,
@@ -116,7 +116,67 @@ def test_best_iteration_tracks_strict_objective_improvement_not_equal_acceptance
     assert result.incumbent_id == "llamea:proposal:2"
     assert result.checkpoint_state is not None
     assert result.checkpoint_state.best_score == 1.0
-    assert result.checkpoint_state.best_iteration == 1
+    assert result.checkpoint_state.best_iteration == 2
+
+
+def test_patience_tracks_last_accepted_local_cohort_not_minimum_across_cohorts():
+    # Scores are local cohort ranks and may rise after a valid acceptance.
+    cohorts = iter(((10.0, 1.0), (5.0, 4.0), (8.0, 7.0), (9.0, 6.0)))
+    generated = iter((1.0, 2.0, 3.0, 4.0))
+
+    result_ready = [False]
+
+    def evaluate(cohort):
+        if len(cohort) == 1 and not result_ready[0]:
+            result_ready[0] = True
+            return (10.0,)
+        return next(cohorts)
+
+    result = run_llamea(
+        10.0,
+        LLaMEAConfig(iterations=4, patience=1),
+        generate=lambda *_: next(generated),
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+
+    assert result.iterations == 4
+    assert result.accepted == (True, True, True, True)
+    assert result.checkpoint_state is not None
+    assert result.checkpoint_state.best_score == 6.0
+    assert result.checkpoint_state.best_iteration == 4
+
+
+def test_resume_rebuilds_patience_boundary_from_accepted_trace():
+    first = run_llamea(
+        10.0,
+        LLaMEAConfig(iterations=3),
+        generate=lambda *_: 5.0,
+        evaluate_cohort=lambda cohort: tuple(float(item.candidate) for item in cohort),
+        candidate_fingerprint=repr,
+        max_new_iterations=1,
+    )
+    stale_state = replace(
+        first.checkpoint_state,
+        best_score=1.0,
+        best_iteration=0,
+    )
+
+    resumed = run_llamea(
+        10.0,
+        LLaMEAConfig(iterations=3, patience=1),
+        generate=lambda *_: 4.0,
+        evaluate_cohort=lambda cohort: tuple(float(item.candidate) for item in cohort),
+        candidate_fingerprint=repr,
+        resume_state=stale_state,
+        max_new_iterations=1,
+    )
+
+    assert resumed.iterations == 2
+    assert resumed.accepted == (True, True)
+    assert resumed.checkpoint_state is not None
+    assert resumed.checkpoint_state.best_score == 4.0
+    assert resumed.checkpoint_state.best_iteration == 2
 
 
 def test_sandbox_infrastructure_failures_retry_same_proposal_then_abort():

@@ -45,7 +45,9 @@ class LLaMEASearchState(Generic[Candidate]):
     generation_failures: tuple[ProposalGenerationFailure, ...] = ()
     proposal_strategy_seed: int | None = None
     operator_families: tuple[str, ...] = ()
+    # Local cohort score recorded when the incumbent last changed.
     best_score: float = float("inf")
+    # Iteration of the last accepted incumbent, used by patience.
     best_iteration: int = 0
 
     def current_failures(self, iteration: int) -> tuple[ProposalGenerationFailure, ...]:
