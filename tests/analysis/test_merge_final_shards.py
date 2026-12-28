@@ -10,6 +10,7 @@ from mohh.experiments._final_observation_payloads import raw_observations_payloa
 from scripts.analysis.merge_final_shards import (
     _completed_run_count,
     _merge_observations,
+    _run_coverage,
     _run_directories,
     _write_run_pofs,
 )
@@ -36,6 +37,7 @@ def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
     observations = [
         {
             "method": method,
+            "run_id": f"run-{candidate}",
             "budget_id": "budget-1",
             "instance_id": "instance-1",
             "candidate_id": candidate,
@@ -47,9 +49,24 @@ def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
         }
         for method, candidate in (("ge", "ge-best"), ("cx", "cx"), ("pmx", "pmx"))
     ]
+    source = tmp_path / "shard-00" / "experiment" / "runs" / "seed-0"
+    source.mkdir(parents=True)
+    output = tmp_path / "merged"
+    ledger = tmp_path / "audit" / "pof-sources.jsonl"
+    ledger.parent.mkdir()
 
-    assert _write_run_pofs(observations, tmp_path) == 3
-    pof = next((tmp_path / "results").rglob("*.pof"))
+    written, counts = _write_run_pofs(
+        observations,
+        output,
+        {item["run_id"]: source for item in observations},
+        tmp_path,
+        ledger,
+    )
+
+    assert written == 3
+    assert counts["candidate"] == {"ge-best": 1, "cx": 1, "pmx": 1}
+    assert len(ledger.read_text().splitlines()) == 3
+    pof = next((output / "results").rglob("*.pof"))
     metadata = pof_metadata(pof.read_bytes())
     assert metadata is not None
     assert (metadata.candidate_id, metadata.moea, metadata.frame_id) == (
@@ -97,9 +114,11 @@ def test_merge_keeps_original_result_when_a_complete_cell_was_rerun(tmp_path):
         saved_runs.append(run)
     os.utime(saved_runs[0], ns=(1_000_000_000, 1_000_000_000))
 
-    merged, _ = _merge_observations(saved_runs)
+    merged, _, duplicates = _merge_observations(saved_runs)
 
     assert merged["observations"][0]["front"] == [[1.0, 2.0]]
+    assert len(duplicates) == 1
+    assert len(duplicates[0]["ignored_sources"]) == 1
 
 
 def test_merge_run_count_excludes_a_cell_missing_one_budget():
@@ -112,3 +131,6 @@ def test_merge_run_count_excludes_a_cell_missing_one_budget():
     actual = expected - {("cx", "instance-1", "rvea", 0, "b2")}
 
     assert _completed_run_count(actual, expected) == 1
+    partial, missing = _run_coverage(actual, expected)
+    assert len(partial) == 1
+    assert missing == []

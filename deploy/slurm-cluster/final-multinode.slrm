@@ -317,8 +317,11 @@ if [ "$MERGE" = "1" ]; then
     if [ -e "$MERGED_OUT/raw/final-observations.json" ]; then
         mohh_die "$MERGED_OUT already holds a merged run; merge_final_shards.py would read it back as a shard (duplicate cells). Remove it or set MERGED_OUT=<new dir>."
     fi
+    MERGE_AUDIT="$OUTPUT/merge-audit/merge-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
-    python scripts/analysis/merge_final_shards.py "$OUTPUT" --out "$MERGED_OUT"
+    python scripts/analysis/merge_final_shards.py "$OUTPUT" \
+        --out "$MERGED_OUT" --audit-dir "$MERGE_AUDIT"
+    export MOHH_FINAL_AUDIT_DIR="$MERGE_AUDIT"
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
     if [ "$BUILD_FINAL" = "1" ]; then
         mohh_log "analyzing merged POFs"

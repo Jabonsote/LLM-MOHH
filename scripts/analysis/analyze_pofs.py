@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 from mohh.analysis.pof.benchmark_raw import (
@@ -22,7 +23,7 @@ def _write_progress(path: Path | None, text: str) -> None:
     path.write_text(text + "\n", encoding="utf-8")
 
 
-def main() -> None:
+def main() -> None:  # noqa: C901
     parser = argparse.ArgumentParser(
         description="Analyze raw POF repetitions with MOEA Benchmark HV."
     )
@@ -44,58 +45,121 @@ def main() -> None:
         if os.environ.get("MOHH_FINAL_ANALYSIS_PROGRESS_PATH")
         else None
     )
-
-    pofs = [
-        pof
-        for pof in read_pof_directory(args.pof_root)
-        if pof.metadata is not None
-        and pof.metadata.coordinate_space == "raw"
-        and pof.metadata.artifact_kind == "run"
-    ]
-    if not pofs:
-        raise ValueError("no metadata-bearing raw run POFs found")
-
-    expected_repetitions = tuple(range(31))
-    if args.final_config is not None:
-        payload = json.loads(args.final_config.read_text(encoding="utf-8"))
-        expected_repetitions = tuple(
-            int(item["repetition"]) for item in payload.get("repetitions", ())
-        ) or expected_repetitions
-
-    budgets = sorted({str(pof.metadata.budget_id) for pof in pofs if pof.metadata})
-    _write_progress(
-        progress_path,
-        f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets 0 / {len(budgets)}\n"
-        f"Raw POFs {len(pofs):,}\nIndicators pending",
+    audit_root = (
+        Path(os.environ["MOHH_FINAL_AUDIT_DIR"])
+        if os.environ.get("MOHH_FINAL_AUDIT_DIR")
+        else None
     )
-    for index, budget in enumerate(budgets, start=1):
-        budget_pofs = [
+    table_dir = None
+    table_report = None
+    table_state: dict[str, object] = {}
+    if audit_root is not None:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        table_dir = audit_root / "tables" / f"tables-{stamp}-{os.getpid()}"
+        table_dir.mkdir(parents=True, exist_ok=False)
+        table_report = table_dir / "tables-report.json"
+
+    def save_table_state(status: str, error: str | None = None) -> None:
+        if table_report is None:
+            return
+        table_state.update(
+            status=status,
+            updated_at=datetime.now(timezone.utc).isoformat(),
+        )
+        if error is not None:
+            table_state["error"] = error
+        table_report.write_text(
+            json.dumps(table_state, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+
+    if table_report is not None:
+        table_state.update(
+            schema="final-tables-report-1",
+            started_at=datetime.now(timezone.utc).isoformat(),
+            pof_root=str(args.pof_root),
+            output=str(args.out),
+            budgets_completed=[],
+        )
+        save_table_state("running")
+    _write_progress(progress_path, "MOHH | BENCHMARK TABLES | LOADING POFs")
+    try:
+        pofs = [
             pof
-            for pof in pofs
-            if pof.metadata and str(pof.metadata.budget_id) == budget
+            for pof in read_pof_directory(args.pof_root)
+            if pof.metadata is not None
+            and pof.metadata.coordinate_space == "raw"
+            and pof.metadata.artifact_kind == "run"
         ]
-        records, references = evaluate_raw(
-            budget_pofs, expected_repetitions=expected_repetitions, workers=0
+        if not pofs:
+            raise ValueError("no metadata-bearing raw run POFs found")
+
+        expected_repetitions = tuple(range(31))
+        if args.final_config is not None:
+            payload = json.loads(args.final_config.read_text(encoding="utf-8"))
+            expected_repetitions = tuple(
+                int(item["repetition"]) for item in payload.get("repetitions", ())
+            ) or expected_repetitions
+
+        budgets = sorted({str(pof.metadata.budget_id) for pof in pofs if pof.metadata})
+        table_state.update(
+            started_at=datetime.now(timezone.utc).isoformat(),
+            pof_root=str(args.pof_root),
+            output=str(args.out),
+            raw_pofs=len(pofs),
+            budgets_total=len(budgets),
+            budgets_completed=[],
         )
-        artifacts = write_candidate_comparison_report(
-            records,
-            references,
-            args.out / "budgets" / budget,
-            expected_repetitions=expected_repetitions,
-        )
-        print(f"budget={budget}: analyzed {len(records)} raw run POFs")
-        for name, paths in artifacts.items():
-            print(f"  {name}: {paths}")
+        save_table_state("running")
         _write_progress(
             progress_path,
-            f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets {index} / {len(budgets)}\n"
-            f"Completed {budget}\nIndicators HV/Riesz written for this budget",
+            f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets 0 / {len(budgets)}\n"
+            f"Raw POFs {len(pofs):,}\nIndicators pending",
         )
-    _write_progress(
-        progress_path,
-        f"MOHH | BENCHMARK TABLES | COMPLETE\nBudgets {len(budgets)} / {len(budgets)}\n"
-        f"Raw POFs {len(pofs):,}\nIndicators HV/Riesz written",
-    )
+        for index, budget in enumerate(budgets, start=1):
+            budget_pofs = [
+                pof
+                for pof in pofs
+                if pof.metadata and str(pof.metadata.budget_id) == budget
+            ]
+            records, references = evaluate_raw(
+                budget_pofs, expected_repetitions=expected_repetitions, workers=0
+            )
+            artifacts = write_candidate_comparison_report(
+                records,
+                references,
+                args.out / "budgets" / budget,
+                expected_repetitions=expected_repetitions,
+            )
+            print(f"budget={budget}: analyzed {len(records)} raw run POFs")
+            for name, paths in artifacts.items():
+                print(f"  {name}: {paths}")
+            table_state["budgets_completed"].append(
+                {
+                    "budget_id": budget,
+                    "raw_pofs": len(budget_pofs),
+                    "records": len(records),
+                    "artifacts": {name: [str(path) for path in paths]
+                                  for name, paths in artifacts.items()},
+                }
+            )
+            save_table_state("running")
+            _write_progress(
+                progress_path,
+                f"MOHH | BENCHMARK TABLES | RUNNING\nBudgets {index} / {len(budgets)}\n"
+                f"Completed {budget}\nRaw POFs {len(budget_pofs):,}\n"
+                f"Indicators HV/Riesz written for this budget",
+            )
+        save_table_state("complete")
+        _write_progress(
+            progress_path,
+            f"MOHH | BENCHMARK TABLES | COMPLETE\n"
+            f"Budgets {len(budgets)} / {len(budgets)}\n"
+            f"Raw POFs {len(pofs):,}\nIndicators HV/Riesz written",
+        )
+    except BaseException as error:
+        save_table_state("failed", f"{type(error).__name__}: {error}")
+        raise
 
 
 if __name__ == "__main__":

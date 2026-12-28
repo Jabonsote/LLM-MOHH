@@ -169,6 +169,10 @@ def _execute(  # noqa: C901
     on_task,
 ) -> None:
     workers = resolve_workers(config.workers)
+    if not os.environ.get("MOHH_FINAL_PROGRESS_PATH"):
+        resume_reused = int(os.environ.get("MOHH_FINAL_PROGRESS_REUSED", "0"))
+        pending_cells = max(0, pending_cells - resume_reused)
+        reused += resume_reused
     progress = FinalProgress(run.directory, pending_cells, reused, workers)
     if not pending_cells:
         progress.publish("COMPLETE")
