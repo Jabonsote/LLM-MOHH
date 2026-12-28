@@ -76,6 +76,42 @@ def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
     )
 
 
+def test_final_pof_uses_configured_population_size(tmp_path):
+    observations = [
+        {
+            "method": method,
+            "run_id": f"run-{candidate}",
+            "budget_id": "budget-1",
+            "instance_id": "instance-1",
+            "candidate_id": candidate,
+            "evaluator_moea_id": "rvea",
+            "evaluation_configuration_id": "configuration-1",
+            "repetition": 0,
+            "population_size": 4,
+            "front": [[1.0, 2.0], [2.0, 1.0]],
+        }
+        for method, candidate in (("ge", "ge"), ("cx", "cx"), ("pmx", "pmx"))
+    ]
+    source = tmp_path / "shard-00" / "experiment" / "runs" / "seed-0"
+    source.mkdir(parents=True)
+    output = tmp_path / "merged"
+    ledger = tmp_path / "audit" / "pof-sources.jsonl"
+    ledger.parent.mkdir()
+
+    _write_run_pofs(
+        observations,
+        output,
+        {item["run_id"]: source for item in observations},
+        tmp_path,
+        ledger,
+        {"configuration-1": 105},
+    )
+
+    metadata = pof_metadata(next((output / "results").rglob("*.pof")).read_bytes())
+    assert metadata is not None
+    assert metadata.population_size == 105
+
+
 def test_merge_keeps_original_result_when_a_complete_cell_was_rerun(tmp_path):
     saved_runs = []
     for name, front in (("original", [[1.0, 2.0]]), ("rerun", [[2.0, 1.0]])):

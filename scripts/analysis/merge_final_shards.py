@@ -173,12 +173,34 @@ def _expected_cells(root: Path) -> set[tuple[Any, ...]]:
     return expected
 
 
+def _configured_population_sizes(root: Path) -> dict[str, int]:
+    sizes: dict[str, int] = {}
+    for config_path in root.rglob("configuration.json"):
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        for evaluator in config.get("evaluators", ()):
+            settings = evaluator.get("resolved_settings", {})
+            parameters = settings.get("parameters", {})
+            population_size = parameters.get("population_size")
+            configuration_id = evaluator.get("evaluation_configuration_id")
+            if type(population_size) is not int or not isinstance(
+                configuration_id, str
+            ):
+                continue
+            previous = sizes.setdefault(configuration_id, population_size)
+            if previous != population_size:
+                raise SystemExit(
+                    f"conflicting configured population sizes for {configuration_id}"
+                )
+    return sizes
+
+
 def _write_run_pofs(
     observations: list[dict[str, Any]],
     out: Path,
     sources: dict[str, Path],
     source_root: Path,
     source_manifest: Path,
+    configured_population_sizes: dict[str, int] | None = None,
     progress: Callable[[str], None] | None = None,
 ) -> tuple[int, dict[str, dict[str, int]]]:
     written = 0
@@ -191,7 +213,14 @@ def _write_run_pofs(
     )
     counts = {
         name: Counter()
-        for name in ("budget", "frame", "candidate", "moea", "source")
+        for name in (
+            "budget",
+            "frame",
+            "candidate",
+            "moea",
+            "population_size",
+            "source",
+        )
     }
     with source_manifest.open("x", encoding="utf-8") as ledger:
         for observation in observations:
@@ -207,7 +236,12 @@ def _write_run_pofs(
                 metadata = PofMetadata(
                     mop=observation["instance_id"],
                     n_obj=len(observation["front"][0]),
-                    population_size=observation["population_size"],
+                    population_size=(
+                        configured_population_sizes or {}
+                    ).get(
+                        observation["evaluation_configuration_id"],
+                        observation["population_size"],
+                    ),
                     moea=observation["evaluator_moea_id"],
                     run_id=str(observation["repetition"]),
                     frame_id=frame_id,
@@ -247,6 +281,10 @@ def _write_run_pofs(
                     ("frame", frame_id),
                     ("candidate", observation["candidate_id"]),
                     ("moea", observation["evaluator_moea_id"]),
+                    (
+                        "population_size",
+                        metadata.population_size,
+                    ),
                     ("source", str(source.relative_to(source_root))),
                 ):
                     counts[key][value] += 1
@@ -315,7 +353,13 @@ def main() -> None:
             f"Writing raw POFs for {len(merged['observations']):,} saved observations"
         )
         pofs, pof_counts = _write_run_pofs(
-            merged["observations"], output, sources, source_root, ledger_path, progress
+            merged["observations"],
+            output,
+            sources,
+            source_root,
+            ledger_path,
+            _configured_population_sizes(source_root),
+            progress,
         )
         status = "complete" if actual == expected else "incomplete"
         report.update(
