@@ -74,9 +74,7 @@ def validate_test_configuration_identity(item: Any) -> None:
             and item.representative in REPRESENTATIVES
         )
     elif item.method == "llamea":
-        method_provenance = (
-            item.generator_moea_id is not None and item.generator_model_id is not None
-        )
+        method_provenance = item.generator_model_id is not None
     if not complete or not method_provenance:
         raise ValueError("test evaluation requires complete operator provenance")
 

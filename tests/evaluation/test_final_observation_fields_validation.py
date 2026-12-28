@@ -65,6 +65,44 @@ def test_identity_rejects_invalid_fields(field, value, message):
         replace(_base(), **{field: value})
 
 
+def test_test_llm_operator_needs_model_provenance_not_generator_moea():
+    item = replace(
+        _base(),
+        candidate_id="gpt-oss-evaluation",
+        method="llamea",
+        dataset_split="test",
+        evaluation_configuration_id="nsga2-null-mutation",
+        generator_model_id="openai/gpt-oss-20b",
+        operator_artifact_id="operator-artifact",
+        mutation_id="none",
+        crossover_probability=1.0,
+        mutation_probability=0.0,
+        paired_initial_population=True,
+        initial_population=np.array([[0, 1]]),
+        initial_objectives=np.array([[1.0, 2.0]]),
+    )
+
+    assert item.generator_moea_id is None
+
+
+def test_test_llm_operator_still_requires_model_provenance():
+    with pytest.raises(ValueError, match="complete operator provenance"):
+        replace(
+            _base(),
+            candidate_id="gpt-oss-evaluation",
+            method="llamea",
+            dataset_split="test",
+            evaluation_configuration_id="nsga2-null-mutation",
+            operator_artifact_id="operator-artifact",
+            mutation_id="none",
+            crossover_probability=1.0,
+            mutation_probability=0.0,
+            paired_initial_population=True,
+            initial_population=np.array([[0, 1]]),
+            initial_objectives=np.array([[1.0, 2.0]]),
+        )
+
+
 @pytest.mark.parametrize(
     ("field", "value", "message"),
     [
