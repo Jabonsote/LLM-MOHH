@@ -79,6 +79,8 @@ ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 MERGE="${MERGE:-0}"
 RESUME="${RESUME:-0}"
 MERGED_OUT="${MERGED_OUT:-}"
+MERGED_OUT_EXPLICIT=0
+[ -n "$MERGED_OUT" ] && MERGED_OUT_EXPLICIT=1
 BUILD_FINAL="${BUILD_FINAL:-}"
 TASKS_PER_NODE="${TASKS_PER_NODE:-$(node_cpus)}"
 SHARD_COUNT="${SHARD_COUNT:-}"
@@ -315,7 +317,11 @@ srun "${step[@]}" bash "$SELF" --node
 
 if [ "$MERGE" = "1" ]; then
     if [ -e "$MERGED_OUT/raw/final-observations.json" ]; then
-        mohh_die "$MERGED_OUT already holds a merged run; merge_final_shards.py would read it back as a shard (duplicate cells). Remove it or set MERGED_OUT=<new dir>."
+        if [ "$MERGED_OUT_EXPLICIT" = "1" ]; then
+            mohh_die "$MERGED_OUT already holds a merged run; choose a new MERGED_OUT to preserve it and avoid reading it back as a shard."
+        fi
+        MERGED_OUT="$OUTPUT/benchmark-retry-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
+        mohh_log "existing merged output preserved; retry merge target: $MERGED_OUT"
     fi
     MERGE_AUDIT="$OUTPUT/merge-audit/merge-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     mohh_log "merging shards under $OUTPUT into $MERGED_OUT"
@@ -327,18 +333,20 @@ if [ "$MERGE" = "1" ]; then
         --out "$MERGED_OUT" --audit-dir "$MERGE_AUDIT" "${merge_args[@]}"
     export MOHH_FINAL_AUDIT_DIR="$MERGE_AUDIT"
     mohh_log "merged: $MERGED_OUT (analyze with scripts/analysis/analyze_pofs.py)"
-    if [ "$BUILD_FINAL" = "1" ]; then
-        mohh_log "analyzing merged POFs"
-        export MOHH_FINAL_ANALYSIS_PROGRESS_PATH="$OUTPUT/progress.txt"
-        printf '%s\n' \
-            'MOHH | BENCHMARK TABLES | STARTING' \
-            "Output $OUTPUT/analysis" \
-            'Indicators HV/Riesz pending' \
-            > "$MOHH_FINAL_ANALYSIS_PROGRESS_PATH"
-        python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
-            --out "$OUTPUT/analysis" --final-config "$CONFIG" \
-            --repetitions common
+    ANALYSIS_OUT="$OUTPUT/analysis"
+    if [ -e "$ANALYSIS_OUT" ]; then
+        ANALYSIS_OUT="$OUTPUT/analysis-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     fi
+    mohh_log "analyzing merged POFs into $ANALYSIS_OUT"
+    export MOHH_FINAL_ANALYSIS_PROGRESS_PATH="$OUTPUT/progress.txt"
+    printf '%s\n' \
+        'MOHH | BENCHMARK TABLES | STARTING' \
+        "Output $ANALYSIS_OUT" \
+        'Indicators HV/Riesz pending' \
+        > "$MOHH_FINAL_ANALYSIS_PROGRESS_PATH"
+    python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
+        --out "$ANALYSIS_OUT" --final-config "$CONFIG" \
+        --repetitions common
 else
     mohh_log "MERGE=0: merge afterwards with"
     mohh_log "  python scripts/analysis/merge_final_shards.py $OUTPUT --out $MERGED_OUT"
