@@ -60,6 +60,28 @@ def test_progress_snapshot_counts_attempts_failures_and_cache_hits(tmp_path):
     assert write_progress_snapshot(events).is_file()
 
 
+def test_started_and_completed_events_share_the_same_cell_key(tmp_path):
+    events = tmp_path / "evaluation-progress.jsonl"
+    for status in ("started", "completed"):
+        record_progress_event(
+            events,
+            candidate_id="proposal",
+            instance_id="instance-1",
+            evaluator_id="parallel_moead",
+            seed=42,
+            status=status,
+        )
+
+    snapshot = progress_snapshot(
+        json.loads(line) for line in events.read_text().splitlines()
+    )
+
+    assert snapshot["totals"]["cells"] == 1
+    assert snapshot["totals"]["completed"] == 1
+    assert snapshot["totals"]["running"] == 0
+    assert snapshot["operators"]["proposal"]["instances"] == 1
+
+
 def test_progress_counts_cohort_retries_without_creating_fake_cells(tmp_path):
     events = tmp_path / "evaluation-progress.jsonl"
     record_progress_event(

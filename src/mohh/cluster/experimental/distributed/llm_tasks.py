@@ -42,6 +42,8 @@ def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
         candidate_id=task["candidate_id"],
         instance_id=task["instance_id"],
         status="started",
+        evaluator_id=task["moea_name"],
+        seed=task["seed"],
     )
     try:
         result = execute_moea(
@@ -60,6 +62,8 @@ def evaluate_task(task: Mapping[str, Any]) -> tuple[str, str, object]:
             status="failed",
             elapsed_seconds=time.perf_counter() - started,
             error=type(error).__name__,
+            evaluator_id=task["moea_name"],
+            seed=task["seed"],
         )
         raise
     else:
