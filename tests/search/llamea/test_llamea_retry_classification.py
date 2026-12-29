@@ -15,9 +15,13 @@ def test_transport_and_sandbox_failures_do_not_consume_generation_budget():
             ProposalGenerationFailure(
                 0, 3, "provider", "ValueError", "request-0", True, True
             ),
+            ProposalGenerationFailure(
+                0, 4, "evaluation", "ValueError", None, False, True
+            ),
         )
     )
 
     failures = _proposal_generation_failures(state, 0)
 
     assert [failure.cause_type for failure in failures] == ["ValueError"]
+    assert failures[0].stage == "provider"

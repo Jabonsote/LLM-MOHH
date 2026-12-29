@@ -42,8 +42,10 @@ def _proposal_generation_failures(
     return tuple(
         failure
         for failure in state.current_failures(iteration)
-        if failure.cause_type
-        not in {
+        if not (
+            failure.stage == "evaluation" and failure.cause_type == "ValueError"
+        )
+        and failure.cause_type not in {
             "CircuitBreaker",
             "BrokenPipeError",
             "ConnectionError",

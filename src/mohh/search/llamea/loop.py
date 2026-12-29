@@ -189,6 +189,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                     error.cause_type == "SandboxUnavailable"
                     and error.retryable is False
                 )
+                or error.cause_type == "ValueError"
             )
             infrastructure_failure = (
                 error.cause_type
@@ -215,7 +216,9 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             state = record_generation_failure(
                 state,
                 evaluate,
-                "evaluation" if infrastructure_failure else "validation",
+                "evaluation"
+                if infrastructure_failure or error.cause_type == "ValueError"
+                else "validation",
                 error.cause_type,
                 generator,
                 None,
