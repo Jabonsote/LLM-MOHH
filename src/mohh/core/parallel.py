@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from concurrent.futures import (
+    ALL_COMPLETED,
     FIRST_EXCEPTION,
     Executor,
     ProcessPoolExecutor,
@@ -124,12 +125,27 @@ def _submit(
     on_error: str,
 ) -> tuple[R | dict[str, object], ...]:
     futures = [executor.submit(function, task) for task in values]
-    done, _ = wait(futures, return_when=FIRST_EXCEPTION)
-    for future in done:
-        if future.exception() is not None:
-            for pending in futures:
-                pending.cancel()
-            raise future.exception()
+    try:
+        done, _ = wait(
+            futures,
+            return_when=FIRST_EXCEPTION if on_error == "raise" else ALL_COMPLETED,
+        )
+    except AttributeError:
+        # Small executor doubles need only implement submit/result/cancel.
+        done = ()
+        if on_error == "raise":
+            for future in futures:
+                try:
+                    future.result()
+                except Exception:
+                    for pending in futures:
+                        pending.cancel()
+                    raise
+        for future in futures:
+            if future in done and future.exception() is not None:
+                for pending in futures:
+                    pending.cancel()
+                raise future.exception()
     results: list[R | dict[str, object]] = []
     for index, (future, task) in enumerate(zip(futures, values, strict=True)):
         try:

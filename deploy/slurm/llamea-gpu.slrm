@@ -41,6 +41,9 @@
 
 set -euo pipefail
 
+# Avoid coordinator/vLLM failures caused by the cluster's low soft NOFILE limit.
+ulimit -n 65536 2>/dev/null || true
+
 if [ -n "${SLURM_SUBMIT_DIR:-}" ] && [ -f "$SLURM_SUBMIT_DIR/deploy/slurm/lib/ixachi.sh" ]; then
     source "$SLURM_SUBMIT_DIR/deploy/slurm/lib/ixachi.sh"
 else

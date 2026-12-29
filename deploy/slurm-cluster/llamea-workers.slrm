@@ -18,6 +18,8 @@
 
 set -euo pipefail
 
+ulimit -n 65536 2>/dev/null || true
+
 ROOT="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 source "$ROOT/deploy/slurm-cluster/lib/ixachi.sh"
 QUEUE_ROOT="${QUEUE_ROOT:?define QUEUE_ROOT=<shared LUSTRE queue directory>}"

@@ -426,6 +426,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 function, task_values, executor=executor, threads=False
             )
         except Exception as error:
+            self._discard_executor()
             record_progress_events(
                 self._progress_path,
                 (
@@ -471,7 +472,11 @@ class PermutationCohortEvaluator(Generic[Candidate]):
     ) -> tuple[EvaluationResult, ...] | None:
         """Shard one LLaMEA cohort by instance, keeping one search owner."""
         from mohh.cluster.experimental.distributed.llm_tasks import problem_payload
-        from mohh.cluster.experimental.distributed.pickle_queue import create, wait
+        from mohh.cluster.experimental.distributed.pickle_queue import (
+            cleanup_completed,
+            create,
+            wait,
+        )
         from mohh.infrastructure.permutation_source_artifact import (
             PermutationSourceArtifact,
         )
@@ -522,6 +527,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             outcomes: list[tuple[str, str, MoeaResult]] = wait(
                 queue, len(tasks), idle_timeout=max(180.0, 2 * policy.max_seconds)
             )
+            cleanup_completed(queue)
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             done = {path.name for path in (queue / "done").glob("*.pkl")}
             cause_type = getattr(error, "cause_type", type(error).__name__)
@@ -599,11 +605,13 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             function = _evaluate_task
             tasks = tuple((subject, spec) for subject in pending)
         executor = self._process_executor(spec)
-        return (
-            None
-            if executor is None
-            else parallel_map(function, tasks, executor=executor)
-        )
+        if executor is None:
+            return None
+        try:
+            return parallel_map(function, tasks, executor=executor)
+        except Exception:
+            self._discard_executor()
+            raise
 
     def _process_executor(self, spec: _WorkerSpec) -> Executor | None:
         """Reuse one process pool for all cohorts in this search."""
@@ -627,6 +635,13 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._executor_spec = None
         if executor is not None:
             executor.shutdown(wait=True, cancel_futures=False)
+
+    def _discard_executor(self) -> None:
+        """Drop a broken pool before the next cohort reuses it."""
+        executor, self._executor = self._executor, None
+        self._executor_spec = None
+        if executor is not None:
+            executor.shutdown(wait=False, cancel_futures=True)
 
     def _worker_spec_inputs(self) -> _WorkerSpec | None:
         """Worker inputs when the runner can be rebuilt from its configuration."""

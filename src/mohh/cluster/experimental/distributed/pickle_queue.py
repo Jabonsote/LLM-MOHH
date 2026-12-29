@@ -58,6 +58,21 @@ def create(root: str | Path, tasks: Sequence[T]) -> None:
     (root / "READY").touch()
 
 
+def cleanup_completed(root: str | Path, timeout: float = 10.0) -> bool:
+    """Remove a successful queue after its worker has stopped consuming it."""
+    root = Path(root)
+    deadline = time.monotonic() + timeout
+    while True:
+        claims = (root / "claims").exists() and any((root / "claims").iterdir())
+        if not claims and (root / "STOPPED").exists():
+            break
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    shutil.rmtree(root, ignore_errors=True)
+    return not root.exists()
+
+
 def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C901
     root = Path(root)
     while not (root / "READY").exists():
