@@ -65,7 +65,7 @@ def test_cluster_schedule_prior_and_repair(monkeypatch):
     settings = LlmGenerationConfig.from_mapping(config["generation"])
     search = config["search"]
     assert settings.max_requests is None
-    assert search["generation_retries"] is None
+    assert search["generation_retries"] == 3
     assert dict(settings.parameters)["max_tokens"] == 8192
     assert "reasoning_effort" not in dict(settings.parameters)
     provider = MockProvider(LlmResponse("result", settings.model))

@@ -3,7 +3,7 @@
   "search": {
     "iterations": 1550,
     "accept_equal": false,
-    "generation_retries": null,
+    "generation_retries": 3,
     "evaluation_retries": 3,
     "workers": 0,
     "diversity": true,
