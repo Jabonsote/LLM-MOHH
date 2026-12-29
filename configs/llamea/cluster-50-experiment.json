@@ -8,9 +8,9 @@
     "workers": 0,
     "diversity": true,
     "family_targeting": false,
-    "operator_memory": 3,
+    "operator_memory": 6,
     "prior_every": 10,
-    "prompt_history": 3,
+    "prompt_history": 5,
     "summary_every": 10,
     "prompt_template": "cluster",
     "operator_policy": "cluster"
