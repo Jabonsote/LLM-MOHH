@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -75,9 +76,19 @@ def prepare_llamea_run(
         effective_provenance,
         output_root,
     )
-    run = ExperimentStore(output_root).create_run(
-        resolved_configuration, effective_provenance, config.seed
-    )
+    in_place = os.environ.get("RESUME_IN_PLACE") == "1"
+    if in_place and source_run is not None:
+        experiment_root = source_run.directory.parent.parent.resolve()
+        if output_root.resolve() != experiment_root:
+            raise ValueError(
+                "in-place LLaMEA resume must target the source experiment folder"
+            )
+        run = source_run
+        source_run = None
+    else:
+        run = ExperimentStore(output_root).create_run(
+            resolved_configuration, effective_provenance, config.seed
+        )
     return LLaMEARunSetup(
         initial_source,
         prior_sources,

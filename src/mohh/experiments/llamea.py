@@ -170,6 +170,8 @@ def _copy_resume_progress(
 ) -> None:
     if source is None:
         return
+    if source.directory == destination.directory:
+        return
     source_progress = source.directory / "evaluation-progress.jsonl"
     if source_progress.is_file():
         copyfile(source_progress, destination.directory / source_progress.name)
@@ -179,6 +181,8 @@ def _copy_resume_ledger(
     source: ExperimentRun | None, destination: ExperimentRun, ledger_path_value: Path
 ) -> None:
     if source is None:
+        return
+    if source.directory == destination.directory:
         return
     source_ledger = source.directory / "llm" / ledger_path_value.name
     if source_ledger.is_file():
