@@ -201,11 +201,25 @@ mohh_log "validating LLaMEA configuration"
 mohh search llamea validate "$CONFIG"
 
 mohh_log "running LLaMEA search"
-if [ -n "${RESUME_FROM:-}" ]; then
-    mohh search llamea resume "$RESUME_FROM" --configuration "$CONFIG" --output-dir "$OUTPUT"
-else
-    mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
-fi
+run_search() {
+    if [ -n "${RESUME_FROM:-}" ]; then
+        mohh search llamea resume "$RESUME_FROM" --configuration "$CONFIG" --output-dir "$OUTPUT"
+    else
+        mohh search llamea run "$CONFIG" --output-dir "$OUTPUT"
+    fi
+}
+run_search &
+SEARCH_PID=$!
+while kill -0 "$SEARCH_PID" 2>/dev/null; do
+    if ! kill -0 "$VLLM_PID" 2>/dev/null; then
+        mohh_log "vLLM exited during LLaMEA search; stopping coordinator for checkpoint resume"
+        kill -TERM "$SEARCH_PID" 2>/dev/null || true
+        wait "$SEARCH_PID" 2>/dev/null || true
+        exit 1
+    fi
+    sleep 30
+done
+wait "$SEARCH_PID"
 
 mohh_write_provenance "$OUTPUT/provenance"
 

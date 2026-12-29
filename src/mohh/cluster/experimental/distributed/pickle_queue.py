@@ -78,12 +78,15 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C
     while not (root / "READY").exists():
         time.sleep(0.1)
     ran = 0
-    total = len(list((root / "pending").glob("*.pkl")))
+    task_paths = sorted((root / "pending").glob("*.pkl"))
+    total = len(task_paths)
+    cursor = 0
     while True:
         if (root / ABORT).exists():
             return ran
         claimed = None
-        for task_path in sorted((root / "pending").glob("*.pkl")):
+        for index in range(cursor, total):
+            task_path = task_paths[index]
             if (root / "done" / task_path.name).exists() or (
                 root / "failed" / task_path.name
             ).exists():
@@ -94,6 +97,7 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C
             except FileExistsError:
                 continue
             claimed = (task_path, claim)
+            cursor = index + 1
             break
         if claimed is None:
             if (root / ABORT).exists():
