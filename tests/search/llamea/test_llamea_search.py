@@ -255,6 +255,15 @@ def test_distributed_sandbox_timeout_is_classified_as_retryable_timeout():
     )
 
 
+def test_distributed_sandbox_valueerror_is_classified_as_operator_failure():
+    assert (
+        classify_operator_failure(
+            RuntimeError("ValueError: sandbox crossover result is not a literal")
+        )
+        == "SandboxedOperatorError"
+    )
+
+
 def test_invalid_sandbox_permutation_retries_the_proposal():
     calls = 0
 

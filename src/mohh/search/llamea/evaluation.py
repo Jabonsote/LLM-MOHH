@@ -40,7 +40,10 @@ from mohh.search.llamea._evaluation_cohort_validation import validated_candidate
 from mohh.search.llamea._evaluation_publish import publish_cohort
 from mohh.search.llamea._evaluation_runner import evaluate_subject
 from mohh.search.llamea._evaluation_types import Candidate, OperatorParser
-from mohh.search.llamea.errors import LLaMEAEvaluationError
+from mohh.search.llamea.errors import (
+    LLaMEAEvaluationError,
+    classify_operator_failure,
+)
 from mohh.search.llamea.evaluation_cache import (
     EvaluationCacheConfig,
     PersistentEvaluationCache,
@@ -522,6 +525,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             done = {path.name for path in (queue / "done").glob("*.pkl")}
             cause_type = getattr(error, "cause_type", type(error).__name__)
+            if cause_type == "ValueError":
+                cause_type = classify_operator_failure(error)
             failed_task = getattr(error, "task_index", None)
             record_progress_events(
                 self._progress_path,
