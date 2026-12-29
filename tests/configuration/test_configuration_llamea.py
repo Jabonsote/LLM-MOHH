@@ -51,6 +51,17 @@ def test_llamea_configuration_round_trips_effective_settings():
     assert LLaMEAExperimentConfig.from_mapping(config.to_mapping()) == config
 
 
+def test_llamea_configuration_accepts_saved_provenance_metadata():
+    values = _config()
+    values.update(
+        initial_source_sha256="a" * 64,
+        strong_prior_source_sha256=["b" * 64],
+        llm_ledger_policy="run-local",
+    )
+    config = LLaMEAExperimentConfig.from_mapping(values)
+    assert config.search.iterations == 2
+
+
 def test_prompt_ablation_options_round_trip_without_changing_defaults():
     baseline = LLaMEAExperimentConfig.from_mapping(_config())
     assert baseline.search.variation_prompts == "baseline"

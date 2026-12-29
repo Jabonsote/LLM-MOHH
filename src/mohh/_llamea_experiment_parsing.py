@@ -31,6 +31,11 @@ EXPECTED_FIELDS = {
     "sandbox",
 }
 OPTIONAL_FIELDS = {"strong_priors", "dataset", "profile"}
+RESOLVED_PROVENANCE_FIELDS = {
+    "initial_source_sha256",
+    "strong_prior_source_sha256",
+    "llm_ledger_policy",
+}
 SCHEMA = "llamea-experiment-1"
 
 
@@ -38,8 +43,10 @@ def validate_experiment_fields(value: Mapping[str, Any]) -> None:
     """Reject unknown fields and unsupported schema versions."""
     if not isinstance(value, Mapping):
         raise ValueError("LLaMEA experiment configuration must be an object")
+    allowed = EXPECTED_FIELDS | OPTIONAL_FIELDS | RESOLVED_PROVENANCE_FIELDS
     if (
-        set(value) - OPTIONAL_FIELDS != EXPECTED_FIELDS
+        set(value) - allowed
+        or not EXPECTED_FIELDS <= set(value)
         or value.get("schema_version") != SCHEMA
     ):
         raise ValueError("LLaMEA experiment configuration schema is invalid")
