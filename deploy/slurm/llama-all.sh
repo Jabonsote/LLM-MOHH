@@ -29,6 +29,7 @@
 #                          replicate per node with different seeds, and
 #                          shard the final evaluation across nodes)
 #   WAIT=1                 wait for the job and tail its log
+#   RESUME_IN_PLACE=1      reuse OUTPUT instead of creating a timestamped copy
 #   HF_DOWNLOAD_WORKERS    parallel download threads (default 8)
 #
 set -euo pipefail
@@ -56,8 +57,16 @@ CONFIG="${CONFIG:-configs/llamea/cluster-50-experiment.json}"
 OUTPUT="${OUTPUT:-results/llm-search}"
 if [ -n "${RESUME_FROM:-}" ]; then
     [ -f "$RESUME_FROM/run.json" ] || { echo "Missing resume run.json" >&2; exit 1; }
+    case "$CONFIG" in
+        /tmp/*|/var/tmp/*)
+            echo "ERROR: CONFIG must be on shared project storage, not $CONFIG" >&2
+            exit 1
+            ;;
+    esac
     export RESUME_FROM
-    OUTPUT="$OUTPUT-resume-$(date +%Y%m%d-%H%M%S)"
+    if [ "${RESUME_IN_PLACE:-0}" != "1" ]; then
+        OUTPUT="$OUTPUT-resume-$(date +%Y%m%d-%H%M%S)"
+    fi
 fi
 CPUS="${CPUS:-52}"
 MEM="${MEM:-96G}"
