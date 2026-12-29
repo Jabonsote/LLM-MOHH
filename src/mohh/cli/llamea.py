@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import signal
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 
 def run_llamea_command(args: argparse.Namespace) -> None:
     """Validate a configuration or delegate its execution to the use case."""
+    signal.signal(signal.SIGTERM, _interrupt_on_sigterm)
     config, configuration_directory = load_llamea_experiment_config(args.configuration)
     artifact = _load_initial_artifact(config, configuration_directory)
     if args.llamea_action == "validate":
@@ -59,6 +61,10 @@ def run_llamea_command(args: argparse.Namespace) -> None:
     if args.llamea_action == "resume":
         summary["resumed_from"] = str(args.run_dir)
     print(json.dumps(summary, sort_keys=True))
+
+
+def _interrupt_on_sigterm(_signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt("LLaMEA search received SIGTERM")
 
 
 def _load_initial_artifact(
