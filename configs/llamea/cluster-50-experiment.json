@@ -8,9 +8,9 @@
     "workers": 0,
     "diversity": true,
     "family_targeting": false,
-    "operator_memory": 12,
+    "operator_memory": 3,
     "prior_every": 10,
-    "prompt_history": 8,
+    "prompt_history": 3,
     "summary_every": 10,
     "prompt_template": "cluster",
     "operator_policy": "cluster"
@@ -22,7 +22,7 @@
       "temperature": 0.8,
       "max_tokens": 16384
     },
-    "context_window": 32768,
+    "context_window": 16384,
     "temperature_end": 0.3,
     "max_requests": null
   },
