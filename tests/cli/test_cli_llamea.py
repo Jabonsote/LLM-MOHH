@@ -9,6 +9,7 @@ import pytest
 
 from mohh.cli.main import main
 from mohh.cli.parser import build_parser
+from mohh.cli.llamea import _materialize_resume_configuration
 
 
 def _configuration() -> dict[str, object]:
@@ -250,3 +251,29 @@ def test_resume_reuses_configuration_and_reports_source_run(
     assert observed["output_root"] == output
     assert observed["resume_from"] == source_run
     assert result["resumed_from"] == str(source_run)
+
+
+def test_resume_materializes_sources_from_checkpoint(tmp_path):
+    source_config = tmp_path / "saved.json"
+    source_config.write_text(
+        json.dumps(
+            {
+                "initial_source": "sources/initial.py",
+                "strong_priors": ["sources/prior.py"],
+                "initial_source_sha256": "a" * 64,
+                "strong_prior_source_sha256": ["b" * 64],
+            }
+        ),
+        encoding="utf-8",
+    )
+    run = tmp_path / "experiment" / "runs" / "seed-42"
+    artifacts = run / "operators" / "generation-0000"
+    artifacts.mkdir(parents=True)
+    (artifacts / ("a" * 64 + ".py")).write_text("initial", encoding="utf-8")
+    (artifacts / ("b" * 64 + ".py")).write_text("prior", encoding="utf-8")
+
+    materialized = _materialize_resume_configuration(source_config, run)
+
+    assert materialized.parent == run.parent.parent / "resume-sources"
+    assert (materialized.parent / "sources/initial.py").read_text() == "initial"
+    assert (materialized.parent / "sources/prior.py").read_text() == "prior"

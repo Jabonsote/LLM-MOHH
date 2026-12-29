@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import signal
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,12 @@ from mohh.infrastructure.sandbox_backends import sandbox_from_environment
 def run_llamea_command(args: argparse.Namespace) -> None:
     """Validate a configuration or delegate its execution to the use case."""
     signal.signal(signal.SIGTERM, _interrupt_on_sigterm)
-    config, configuration_directory = load_llamea_experiment_config(args.configuration)
+    configuration_path = args.configuration
+    if args.llamea_action == "resume":
+        configuration_path = _materialize_resume_configuration(
+            args.configuration, args.run_dir
+        )
+    config, configuration_directory = load_llamea_experiment_config(configuration_path)
     artifact = _load_initial_artifact(config, configuration_directory)
     if args.llamea_action == "validate":
         print(json.dumps(_validation_summary(config, artifact), sort_keys=True))
@@ -61,6 +67,43 @@ def run_llamea_command(args: argparse.Namespace) -> None:
     if args.llamea_action == "resume":
         summary["resumed_from"] = str(args.run_dir)
     print(json.dumps(summary, sort_keys=True))
+
+
+def _materialize_resume_configuration(path: Path, run_dir: Path) -> Path:
+    """Recover source files from a persisted run when its config is detached."""
+    value = json.loads(path.read_text(encoding="utf-8"))
+    source_entries = [("initial_source", value.get("initial_source_sha256"))]
+    source_entries += [
+        (f"strong_prior_{index}", digest)
+        for index, digest in enumerate(value.get("strong_prior_source_sha256", ()))
+    ]
+    source_root = path.parent
+    if (
+        (source_root / value.get("initial_source", "")).is_file()
+        and all(
+            (source_root / relative).is_file()
+            for relative in value.get("strong_priors", ())
+        )
+    ):
+        return path
+    artifact_root = run_dir / "operators" / "generation-0000"
+    materialized = run_dir.parent.parent / "resume-sources"
+    sources = materialized / "sources"
+    sources.mkdir(parents=True, exist_ok=True)
+    for index, relative in enumerate(
+        [value["initial_source"], *value.get("strong_priors", ())]
+    ):
+        digest = source_entries[index][1]
+        if not isinstance(digest, str):
+            raise ValueError("resume configuration lacks source artifact hashes")
+        source = artifact_root / f"{digest}.py"
+        target = sources / Path(relative).name
+        if not source.is_file():
+            raise ValueError(f"resume source artifact is missing: {source}")
+        shutil.copyfile(source, target)
+    target_config = materialized / "configuration.json"
+    shutil.copyfile(path, target_config)
+    return target_config
 
 
 def _interrupt_on_sigterm(_signum: int, _frame: object) -> None:
