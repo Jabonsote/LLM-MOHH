@@ -135,9 +135,7 @@ class DockerSession:
             events = self._selector.select(self._policy.max_seconds)
             if not events:
                 self.close()
-                raise SandboxUnavailable(
-                    "isolated execution timed out"
-                )
+                raise SandboxUnavailable("isolated execution timed out")
             line = process.stdout.readline(self._policy.max_output_bytes + 1)
             if len(line) > self._policy.max_output_bytes:
                 self.close()
@@ -164,10 +162,22 @@ class DockerSession:
             except OSError:
                 pass
         process = getattr(self, "_process", None)
-        if process is None or process.poll() is not None:
+        if process is None:
             return
-        process.kill()
-        process.wait()
+        try:
+            if process.poll() is None:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+                process.wait()
+        finally:
+            for stream in (process.stdin, process.stdout, process.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except OSError:
+                        pass
 
     def _read_stderr(self) -> bytes:
         try:

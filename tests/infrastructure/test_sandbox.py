@@ -1,6 +1,9 @@
 """Safety boundary tests for generated code execution."""
 
+import selectors
 import subprocess
+import sys
+import threading
 
 import pytest
 
@@ -12,6 +15,8 @@ from mohh.infrastructure import (
     SandboxUnavailable,
     probe_sandbox,
 )
+from mohh.infrastructure.docker_sandbox import DockerSession
+from mohh.infrastructure.sandbox import BubblewrapSession
 
 
 def test_default_sandbox_rejects_untrusted_source():
@@ -154,3 +159,34 @@ def test_child_limits_output_file_size(monkeypatch):
     sandbox_module._set_limits(SandboxPolicy(max_output_bytes=64))
     assert sandbox_module.RLIMIT_FSIZE in {resource for resource, _ in limits}
     assert limits[-1][1] == (64, 64)
+
+
+@pytest.mark.parametrize("session_type", [BubblewrapSession, DockerSession])
+@pytest.mark.parametrize("already_exited", [False, True])
+def test_session_close_releases_parent_pipe_descriptors(session_type, already_exited):
+    command = [
+        sys.executable,
+        "-c",
+        "pass" if already_exited else "import time; time.sleep(30)",
+    ]
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    if already_exited:
+        process.wait(timeout=5)
+
+    session = session_type.__new__(session_type)
+    session._process = process
+    session._selector = selectors.DefaultSelector()
+    if session_type is BubblewrapSession:
+        session._lock = threading.RLock()
+
+    session.close()
+
+    assert process.poll() is not None
+    assert process.stdin is not None and process.stdin.closed
+    assert process.stdout is not None and process.stdout.closed
+    assert process.stderr is not None and process.stderr.closed
