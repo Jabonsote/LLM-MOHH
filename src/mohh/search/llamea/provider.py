@@ -19,6 +19,7 @@ from mohh.search.llamea.prompt import (
     render_with_feedback,
     token_count,
 )
+from mohh.search.llamea.prompt_templates import render_repair_template
 from mohh.search.llamea.proposal_notes import annotations, mechanism, repair_data
 from mohh.search.llamea.strategy import ProposalStrategyContext
 
@@ -219,6 +220,16 @@ class LlmProposalGenerator:
         setup = self._setup
         if setup.max_requests is not None and self._ordinal >= setup.max_requests:
             raise RuntimeError("LLM request budget exhausted")
+        # Repeated truncation of the same repair needs a fresh construction.
+        if repair and truncation_retries >= 2:
+            prompt = (
+                "Rebuild the operator from scratch using a simple bounded "
+                "construction. Never retry a mapping indefinitely. "
+                "Parents are permutations of range(n), n >= 2. Use both "
+                "without mutating them and derive randomness from random_seed.\n"
+                + render_repair_template()
+            )
+            repair = False
         parameters = setup.parameters
         if self._temperature_end is not None:
             settings = dict(parameters)

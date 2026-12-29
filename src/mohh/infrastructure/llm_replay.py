@@ -13,7 +13,14 @@ from mohh.infrastructure.llm_usage import LlmError
 class LlmProviderError(RuntimeError):
     """A provider response reported an execution error."""
 
-    def __init__(self, error: LlmError, *, response_received: bool = False):
+    def __init__(
+        self,
+        error: LlmError,
+        *,
+        response_received: bool = False,
+        response: LlmResponse | None = None,
+    ):
+        self.response = response
         super().__init__(f"{error.code}: {error.message}")
         self.error = error
         self.response_received = response_received

@@ -177,3 +177,24 @@ def test_gpt_oss_requires_explicit_completion(monkeypatch):
     monkeypatch.setattr(provider, "_complete_request", lambda request: payload)
     with pytest.raises(LlmProviderError, match="finish"):
         provider.complete(LlmRequest("prompt", "openai/gpt-oss-20b", "test-2"))
+
+
+def test_durable_truncation_keeps_usage(monkeypatch, tmp_path):
+    from mohh.infrastructure.llm_recording import (
+        DurableRecordingProvider,
+        JsonlLlmLedger,
+    )
+
+    provider = OpenAICompatibleProvider("http://localhost:8000")
+    payload = {
+        "choices": [{"finish_reason": "length"}],
+        "usage": {"prompt_tokens": 42, "completion_tokens": 8192},
+    }
+    monkeypatch.setattr(provider, "_complete_request", lambda request: payload)
+    path = tmp_path / "events.jsonl"
+    recorder = DurableRecordingProvider(provider, JsonlLlmLedger(path))
+    with pytest.raises(LlmProviderError):
+        recorder.complete(LlmRequest("prompt", "openai/gpt-oss-20b", "test-1"))
+    attempt = json.loads(path.read_text().splitlines()[-2])["payload"]
+    assert (attempt["input_tokens"], attempt["output_tokens"]) == (42, 8192)
+    assert attempt["latency_ms"] >= 0

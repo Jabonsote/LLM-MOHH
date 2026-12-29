@@ -1,5 +1,6 @@
 """Isolated synthetic checks independent of search instances and RNG."""
 
+from dataclasses import replace
 from hashlib import sha256
 
 import numpy as np
@@ -28,7 +29,9 @@ def behavior_profile(
     policy: SandboxPolicy,
 ) -> tuple[str, str]:
     """Return a stable probe fingerprint and a short qualitative observation."""
-    operator = SandboxedPermutationCrossover(candidate.source, sandbox, policy)
+    # Synthetic batches contain at most 12 matings, unlike a full MOEA run.
+    probe_policy = replace(policy, max_seconds=min(5.0, policy.max_seconds))
+    operator = SandboxedPermutationCrossover(candidate.source, sandbox, probe_policy)
     rng = np.random.default_rng(0)
     digest = sha256(b"llamea-behavior-v2")
     novel_offspring = False

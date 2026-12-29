@@ -91,6 +91,10 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C
             time.sleep(0.2)
             continue
         task_path, claim = claimed
+        # Another worker may have finished between our scan and mkdir.
+        if (root / "done" / task_path.name).exists():
+            claim.rmdir()
+            continue
         try:
             if (root / ABORT).exists():
                 return ran
@@ -113,9 +117,17 @@ def consume(root: str | Path, handler: Callable[[T], object]) -> int:  # noqa: C
         shutil.rmtree(claim, ignore_errors=True)
 
 
-def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[T]:
+def wait(
+    root: str | Path,
+    expected: int,
+    timeout: float = 86400.0,
+    *,
+    idle_timeout: float | None = None,
+) -> list[T]:
     root = Path(root)
-    deadline = time.monotonic() + timeout
+    last_progress = time.monotonic()
+    deadline = last_progress + timeout
+    completed = 0
     while True:
         failed = list((root / "failed").glob("*.pkl"))
         if failed:
@@ -129,6 +141,13 @@ def wait(root: str | Path, expected: int, timeout: float = 86400.0) -> list[T]:
         done = sorted((root / "done").glob("*.pkl"))
         if len(done) == expected:
             return [pickle.loads(path.read_bytes()) for path in done]
-        if time.monotonic() >= deadline:
+        now = time.monotonic()
+        if len(done) > completed:
+            completed = len(done)
+            last_progress = now
+        if now >= deadline or (
+            idle_timeout is not None and now - last_progress >= idle_timeout
+        ):
+            (root / ABORT).touch(exist_ok=True)
             raise TimeoutError(f"distributed queue timed out: {root}")
         time.sleep(0.2)

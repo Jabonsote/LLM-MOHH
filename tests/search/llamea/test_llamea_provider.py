@@ -66,7 +66,8 @@ def test_cluster_schedule_prior_and_repair(monkeypatch):
     search = config["search"]
     assert settings.max_requests is None
     assert search["generation_retries"] is None
-    assert dict(settings.parameters)["max_tokens"] == 16384
+    assert dict(settings.parameters)["max_tokens"] == 8192
+    assert dict(settings.parameters)["reasoning_effort"] == "low"
     provider = MockProvider(LlmResponse("result", settings.model))
     prior = PermutationSourceArtifact.create(
         (path.parent / config["strong_priors"][0]).read_text()
@@ -1064,3 +1065,19 @@ def test_provider_generator_rejects_invalid_request_budget(value):
             lambda text: text,
             max_requests=value,
         )
+
+
+def test_two_truncated_repairs_restart_construction():
+    provider = MockProvider(LlmResponse("complete operator", "mock"))
+    generator = LlmProposalGenerator(provider, "mock", str, str)
+    feedback = FeedbackArtifact(
+        "disabled",
+        None,
+        {},
+        repair_stage="validation",
+        repair_cause_type="InvalidOffspring",
+        truncated=True,
+        truncation_retries=2,
+    )
+    generator.generate_with_feedback("candidate", 0, feedback)
+    assert "from scratch" in provider.request_records[0].prompt

@@ -2193,3 +2193,34 @@ def test_incremental_retry_and_rejection_reconstruct_full_state(tmp_path):
         path = tmp_path / f"checkpoint-{i:06d}.json"
         path.write_bytes(series.boundary(full["identity"], state, float, final=False))
         assert read_series(path) == full
+
+
+def test_worker_outage_reuses_generated_operator(monkeypatch):
+    import mohh.search.llamea.loop as loop_module
+
+    pauses = []
+    monkeypatch.setattr(loop_module, "sleep", pauses.append)
+    generated = []
+    calls = []
+
+    def evaluate(cohort):
+        if len(cohort) == 1:
+            return (4.0,)
+        calls.append(cohort[1].candidate)
+        if len(calls) == 1:
+            raise LLaMEAEvaluationError(
+                tuple(item.candidate_id for item in cohort), "OSError", retryable=True
+            )
+        return (4.0, 2.0)
+
+    result = run_llamea(
+        4.0,
+        LLaMEAConfig(iterations=1, generation_retries=None, evaluation_retries=0),
+        generate=lambda *_: generated.append(2.0) or 2.0,
+        evaluate_cohort=evaluate,
+        candidate_fingerprint=repr,
+    )
+    assert result.iterations == 1
+    assert generated == [2.0]
+    assert calls == [2.0, 2.0]
+    assert pauses == [10]

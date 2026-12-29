@@ -11,21 +11,26 @@ from mohh.cluster.experimental.distributed.llm_tasks import evaluate_task
 from mohh.cluster.experimental.distributed.pickle_queue import consume
 
 
+def _ready_queues(root: Path, stopped: set[Path]) -> list[Path]:
+    queues = []
+    for path in root.iterdir():
+        if path in stopped or not path.name.startswith("llm-"):
+            continue
+        if (path / "STOPPED").exists():
+            stopped.add(path)
+        elif (path / "READY").exists():
+            queues.append(path)
+    return sorted(queues)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     args = parser.parse_args()
     args.root.mkdir(parents=True, exist_ok=True)
+    stopped: set[Path] = set()
     while not (args.root / "STOP").exists():
-        queues = sorted(
-            path
-            for path in args.root.iterdir()
-            if (
-                path.is_dir()
-                and (path / "READY").exists()
-                and not (path / "STOPPED").exists()
-            )
-        )
+        queues = _ready_queues(args.root, stopped)
         if not queues:
             time.sleep(0.5)
             continue
@@ -65,6 +70,7 @@ def main() -> int:
                     flush=True,
                 )
             (queue / "STOPPED").touch()
+            stopped.add(queue)
     return 0
 
 

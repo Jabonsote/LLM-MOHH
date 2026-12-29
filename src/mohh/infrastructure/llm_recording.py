@@ -104,7 +104,16 @@ class DurableRecordingProvider(RecordingProvider):
             else:
                 error_name = type(error).__name__
                 safe_error = LlmError("PROVIDER_EXCEPTION", error_name)
-            self.record_attempt(request, _failed_response(request, safe_error), "error")
+            failed = _failed_response(request, safe_error)
+            reported = getattr(error, "response", None)
+            if isinstance(reported, LlmResponse):
+                failed = replace(
+                    failed,
+                    latency_ms=reported.latency_ms,
+                    input_tokens=reported.input_tokens,
+                    output_tokens=reported.output_tokens,
+                )
+            self.record_attempt(request, failed, "error")
             raise
         recorded_response = _sanitize_response_error(response)
         status = "error" if response.error is not None else "completed"

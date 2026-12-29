@@ -76,6 +76,7 @@ class OpenAICompatibleProvider(RecordingProvider):
             raise LlmProviderError(
                 response.error or LlmError("LLM_ENDPOINT", str(detail)),
                 response_received=payload is not None or isinstance(error, HTTPError),
+                response=response,
             ) from error
         self.record_attempt(request, response, "completed")
         return response

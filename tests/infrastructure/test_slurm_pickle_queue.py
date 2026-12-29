@@ -80,3 +80,11 @@ def test_pickle_queue_keeps_first_worker_error_for_diagnosis(tmp_path):
     assert isinstance(failure["worker_pid"], int)
     assert not (queue / "failed" / "000001.pkl").exists()
     assert not (queue / "pending" / "000001.pkl").exists()
+
+
+def test_idle_timeout_stops_abandoned_queue(tmp_path):
+    queue = tmp_path / "queue"
+    create(queue, [1])
+    with pytest.raises(TimeoutError):
+        wait(queue, 1, idle_timeout=0)
+    assert consume(queue, lambda item: item) == 0

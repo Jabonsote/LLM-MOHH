@@ -87,6 +87,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
         c.prior_source for c in contexts[:iteration] if c.prior_source is not None
     )
     memory = DesignMemory(config.operator_memory)
+    pending_retry = None
     while iteration < stop_at:
         if config.patience and iteration - state.best_iteration >= config.patience:
             break
@@ -153,25 +154,29 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                         -config.operator_memory :
                     ],
                 )
-        state, proposal, artifact = generate_proposal_with_retries(
-            state,
-            evaluate,
-            iteration,
-            artifact,
-            config,
-            generate,
-            generate_with_feedback,
-            generate_with_context,
-            context,
-            observer,
-            is_duplicate=(
-                lambda candidate: (
-                    _repeated_source(state, candidate, config.novelty_threshold)
-                    if config.novelty_threshold
-                    else False
-                )
-            ),
-        )
+        if pending_retry is not None:
+            proposal, artifact = pending_retry
+            pending_retry = None
+        else:
+            state, proposal, artifact = generate_proposal_with_retries(
+                state,
+                evaluate,
+                iteration,
+                artifact,
+                config,
+                generate,
+                generate_with_feedback,
+                generate_with_context,
+                context,
+                observer,
+                is_duplicate=(
+                    lambda candidate: (
+                        _repeated_source(state, candidate, config.novelty_threshold)
+                        if config.novelty_threshold
+                        else False
+                    )
+                ),
+            )
         try:
             scores = _score_with_retries(
                 state, proposal, fingerprint, evaluate, config.evaluation_retries
@@ -205,7 +210,7 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
             generator = generate_with_context or generate_with_feedback or generate
             owner = getattr(generator, "__self__", generator)
             remember_failure = getattr(owner, "remember_evaluation_failure", None)
-            if callable(remember_failure):
+            if callable(remember_failure) and not infrastructure_failure:
                 remember_failure(proposal)
             state = record_generation_failure(
                 state,
@@ -218,6 +223,13 @@ def run_iterations(  # noqa: C901 - one loop owns the search state transitions
                 True,
             )
             notify_checkpoint(observer, state)
+            if infrastructure_failure and config.generation_retries is None:
+                # Stop repeated outages from consuming a stream of LLM calls.
+                outages = sum(
+                    f.stage == "evaluation" for f in state.current_failures(iteration)
+                )
+                pending_retry = (proposal, artifact)
+                sleep(min(60, 10 * outages))
             # Evaluation failures do not complete an iteration.  Retry the
             # same proposal identity/iteration so checkpoint identities stay
             # aligned with the accepted trace.
@@ -316,5 +328,4 @@ def _score_with_retries(
             recorder = getattr(evaluate, "record_evaluation_retry", None)
             if callable(recorder):
                 recorder(error.candidate_ids, attempt, error.cause_type)
-            if retries is None:
-                sleep(min(60.0, float(2 ** min(attempt - 1, 6))))
+            sleep(min(60.0, float(2 ** min(attempt - 1, 6))))
