@@ -20,7 +20,6 @@
     "model": "openai/gpt-oss-20b",
     "parameters": {
       "temperature": 0.8,
-      "reasoning_effort": "low",
       "max_tokens": 8192
     },
     "context_window": 16384,

@@ -67,7 +67,7 @@ def test_cluster_schedule_prior_and_repair(monkeypatch):
     assert settings.max_requests is None
     assert search["generation_retries"] is None
     assert dict(settings.parameters)["max_tokens"] == 8192
-    assert dict(settings.parameters)["reasoning_effort"] == "low"
+    assert "reasoning_effort" not in dict(settings.parameters)
     provider = MockProvider(LlmResponse("result", settings.model))
     prior = PermutationSourceArtifact.create(
         (path.parent / config["strong_priors"][0]).read_text()
