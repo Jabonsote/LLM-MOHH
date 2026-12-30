@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -86,7 +87,7 @@ def load_interrupted_llamea_run(
         raise ValueError("LLaMEA resume configuration does not match the source run")
     if _read_json(directory.parent.parent / "provenance.json") != provenance:
         raise ValueError("LLaMEA resume provenance does not match the source run")
-    latest = _latest_status(run)
+    latest = _resume_status(run)
     if latest["status"] not in {"failed", "interrupted"}:
         if (run.directory / "events" / "strong-prior-screening.json").is_file():
             raise ValueError("completed LLaMEA prior screenings cannot be resumed")
@@ -97,6 +98,20 @@ def load_interrupted_llamea_run(
     if stage != "search":
         raise ValueError("LLaMEA run did not stop during screening or search")
     return run, _load_search_checkpoint(run, records)
+
+
+def _resume_status(run: ExperimentRun) -> dict[str, Any]:
+    latest = _latest_status(run)
+    if (
+        latest["status"] != "running"
+        or os.environ.get("MOHH_ALLOW_STALE_RESUME") != "1"
+    ):
+        return latest
+    return {
+        **latest,
+        "status": "interrupted",
+        "details": {**latest["details"], "experiment_stage": "search"},
+    }
 
 
 def load_cluster_continuation(

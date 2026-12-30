@@ -202,6 +202,7 @@ if [ -z "${RESUME_FROM:-}" ]; then
     mohh search llamea validate "$CONFIG"
 else
     mohh_log "resuming from persisted run; resume will materialize and validate its configuration"
+    export MOHH_ALLOW_STALE_RESUME=1
 fi
 
 mohh_log "running LLaMEA search"
