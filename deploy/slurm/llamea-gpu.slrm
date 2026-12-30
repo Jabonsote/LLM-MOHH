@@ -197,8 +197,12 @@ then
     exit 1
 fi
 
-mohh_log "validating LLaMEA configuration"
-mohh search llamea validate "$CONFIG"
+if [ -z "${RESUME_FROM:-}" ]; then
+    mohh_log "validating LLaMEA configuration"
+    mohh search llamea validate "$CONFIG"
+else
+    mohh_log "resuming from persisted run; resume will materialize and validate its configuration"
+fi
 
 mohh_log "running LLaMEA search"
 run_search() {
