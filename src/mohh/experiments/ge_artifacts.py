@@ -58,6 +58,33 @@ def prepare_run(
         output / "config.resolved.json", json.dumps(resolved, indent=2) + "\n"
     )
     write_new_text(output / "provenance.json", json.dumps(provenance, indent=2) + "\n")
+    fields = {
+        "phase": "starting",
+        "generation": 0,
+        "target": getattr(config.search, "generations", "-"),
+        "generation_percent": "0.0",
+        "population": getattr(config.search, "population_size", "-"),
+        "best_id": "-",
+        "best_score": "-",
+        "best_rank": "-",
+        "ranking_indicator": "hypervolume",
+        "evaluation_progress": "0 / - cells",
+        "evaluation_percent": "0.0",
+        "evaluation_remaining": "-",
+        "cohort_size": "0",
+        "hv_zero_summary": "-",
+        "degenerate_summary": "-",
+        "ranking_scope": "current_cohort_only",
+        "reference_multiplier": str(MORALES_REFERENCE_MULTIPLIER),
+        "reference_source": "cohort",
+        "best_phenotype": "-",
+    }
+    write_status_line(output / "progress.status.txt", fields)
+    write_human_progress(output, fields, kind="ge")
+    replace_text(
+        output / "progress.txt",
+        (output / "progress.view.txt").read_text(encoding="utf-8"),
+    )
     return resolved, provenance, experiment_id
 
 
