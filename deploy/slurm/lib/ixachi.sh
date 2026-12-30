@@ -40,14 +40,17 @@ mohh_progress_watch() {
 mohh_monitor_watch() {
     local jobs_csv="$1"
     shift
-    local steps="" job path progress=""
+    local steps="" job path progress="" job_info=""
     IFS=',' read -r -a jobs <<< "$jobs_csv"
-    for job in "${jobs[@]}"; do steps+="${job}.batch,"; done
+    for job in "${jobs[@]}"; do
+        steps+="${job}.0,${job}.batch,"
+        job_info+="scontrol show job $job | grep -E 'JobId=|AllocTRES=|Gres='; "
+    done
     steps="${steps%,}"
     for path in "$@"; do
         progress+="echo ==== $path; tail -n 20 \"$path\" 2>/dev/null || echo waiting-for-progress; "
     done
-    mohh_log "monitor   : watch -n 4 'squeue -j $jobs_csv; echo; sstat -j $steps --format=JobID,AveCPU,MaxRSS,TRESUsageInTot 2>/dev/null; echo; scontrol show job $jobs_csv | grep -E \"JobId=|AllocTRES=|Gres=\"; echo; $progress'"
+    mohh_log "monitor   : watch -n 4 'squeue -j $jobs_csv; echo; sstat -j $steps --format=JobID,AveCPU,MaxRSS,TRESUsageInTot 2>/dev/null; echo; $job_info echo; $progress'"
 }
 
 mohh_banner() {
