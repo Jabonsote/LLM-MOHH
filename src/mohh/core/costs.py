@@ -79,9 +79,10 @@ class CostSample:
 
 @dataclass
 class CostTracker:
-    """Accumulate cost samples and mirror them to ``progress.txt``."""
+    """Accumulate cost samples and mirror them to a configurable progress file."""
 
     run_directory: Path | None = None
+    progress_filename: str = "progress.txt"
     cpu_count: int = field(default_factory=lambda: os.cpu_count() or 1)
     _started_wall: float = field(default_factory=time.time)
     _started_cpu: float = field(default_factory=time.process_time)
@@ -97,7 +98,7 @@ class CostTracker:
         self._last_cpu = self._started_cpu
         if self.run_directory is not None:
             self.run_directory.mkdir(parents=True, exist_ok=True)
-            self._progress_path = Path(self.run_directory) / "progress.txt"
+            self._progress_path = Path(self.run_directory) / self.progress_filename
 
     @property
     def samples(self) -> tuple[CostSample, ...]:

@@ -3,7 +3,8 @@
 from dataclasses import replace
 from pathlib import Path
 
-from mohh.experiments.ge_artifacts import _write_ge_progress_status
+from mohh.experiments import ge_artifacts
+from mohh.experiments.ge_artifacts import _record_ge_cost, _write_ge_progress_status
 from mohh.grammar.mapping_support import MappingResult
 from mohh.search.ge.configuration import GESearchConfig
 from mohh.search.ge.core import Individual
@@ -95,6 +96,7 @@ def test_ge_status_includes_phenotype_hash_and_nadir_diagnostics(
     _write_ge_progress_status(tmp_path, _snapshot(), evaluations=42)
     fields = _read_status(tmp_path)
     view = (tmp_path / "progress.view.txt").read_text(encoding="utf-8")
+    assert (tmp_path / "progress.txt").read_text(encoding="utf-8") == view
     assert fields["best_genome"] == "1,2,3"
     assert fields["best_phenotype"] == "move_right,x"
     assert len(fields["best_operator_sha256"]) == 64
@@ -119,3 +121,14 @@ def test_ge_status_when_state_missing(tmp_path: Path) -> None:
     assert fields["best_phenotype"] == "move_right,x"
     assert fields["reference_source"] == "cohort"
     assert "archive_nadir" not in fields
+
+
+def test_ge_progress_survives_cost_tracker_failure(tmp_path: Path, monkeypatch) -> None:
+    class BrokenTracker:
+        def record(self, *args, **kwargs):
+            raise RuntimeError("telemetry unavailable")
+
+    monkeypatch.setitem(ge_artifacts._GE_COSTS, str(tmp_path.resolve()), BrokenTracker())
+    _record_ge_cost(tmp_path, _snapshot())
+    assert (tmp_path / "progress.txt").exists()
+    assert "generation   : 1 / 30" in (tmp_path / "progress.txt").read_text()

@@ -12,7 +12,12 @@ import numpy as np
 from mohh.configuration.ge import GEExperimentConfig
 from mohh.core.fronts import nadir
 from mohh.core.provenance import package_provenance
-from mohh.core.storage import write_new_bytes, write_new_text, write_status_line
+from mohh.core.storage import (
+    replace_text,
+    write_new_bytes,
+    write_new_text,
+    write_status_line,
+)
 from mohh.evaluation.contracts import EvaluationResult
 from mohh.experiments.ge_operator_artifacts import publish_ge_operator_artifacts
 from mohh.experiments.ge_verification import artifact_hash
@@ -139,7 +144,7 @@ def _record_candidate_cost(
     key = str(directory.resolve())
     tracker = _GE_COSTS.get(key)
     if tracker is None:
-        tracker = CostTracker(directory)
+        tracker = CostTracker(directory, progress_filename="progress.costs.txt")
         _GE_COSTS[key] = tracker
     tracker.record(
         0,
@@ -164,23 +169,23 @@ _GE_COSTS: dict[str, Any] = {}
 
 
 def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
-    """Append one cost/progress line per GE generation (best-effort)."""
+    """Append costs and always publish the human-readable GE progress."""
+    evaluations = 0
+    cohort_entries = int(getattr(snapshot, "evaluations", 0) or 0)
+    state = getattr(snapshot, "evaluation_state", None)
+    if isinstance(state, Mapping):
+        evaluations = int(state.get("evaluation_count", 0))
+    else:
+        evaluations = cohort_entries
+    population = getattr(snapshot, "population", ()) or ()
     try:
         from mohh.core.costs import CostTracker
 
         key = str(directory.resolve())
         tracker = _GE_COSTS.get(key)
         if tracker is None:
-            tracker = CostTracker(directory)
+            tracker = CostTracker(directory, progress_filename="progress.costs.txt")
             _GE_COSTS[key] = tracker
-        cohort_entries = int(getattr(snapshot, "evaluations", 0) or 0)
-        state = getattr(snapshot, "evaluation_state", None)
-        evaluations = (
-            int(state.get("evaluation_count", 0))
-            if isinstance(state, Mapping)
-            else cohort_entries
-        )
-        population = getattr(snapshot, "population", ()) or ()
         best_id = getattr(population[0], "candidate_id", "") if population else ""
         tracker.record(
             int(snapshot.generation),
@@ -202,9 +207,14 @@ def _record_ge_cost(directory: Path, snapshot: GEGenerationSnapshot) -> None:
             population=len(population),
             best=best_id or "-",
         )
-        _write_ge_progress_status(directory, snapshot, evaluations)
     except Exception:  # noqa: BLE001 - observability must never fail a search
-        return
+        pass
+    finally:
+        # A telemetry failure must not hide the checkpoint monitor.
+        try:
+            _write_ge_progress_status(directory, snapshot, evaluations)
+        except Exception:  # noqa: BLE001 - observability must never fail a search
+            pass
 
 
 def _ge_diagnostic_fields(state: Mapping[str, object] | None) -> dict[str, str]:
@@ -352,6 +362,9 @@ def _write_ge_progress_status(
         fields,
     )
     write_human_progress(directory, fields, kind="ge")
+    # GE's public monitor is progress.txt; keep cost samples separately.
+    view = (directory / "progress.view.txt").read_text(encoding="utf-8")
+    replace_text(directory / "progress.txt", view)
 
 
 def publish_run(directory: Path, payload: dict[str, Any]) -> Path:
