@@ -67,7 +67,12 @@ def evaluate_permutation_operator(
                 else run_moea
             )
             try:
-                result = selected_runner(operator, instances[instance_id], seed)
+                run_candidate = getattr(selected_runner, "run_candidate", None)
+                result = (
+                    run_candidate(operator, instances[instance_id], seed, candidate_id)
+                    if callable(run_candidate)
+                    else selected_runner(operator, instances[instance_id], seed)
+                )
             except Exception as error:
                 record_progress_event(
                     progress_path,

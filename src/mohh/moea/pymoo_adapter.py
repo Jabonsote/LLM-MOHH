@@ -14,7 +14,10 @@ from pymoo.optimize import minimize  # type: ignore[import-untyped]
 from mohh.adapters.pymoo_problem import BatchMQAP, PymooProblem
 from mohh.moea.checkpoints import EvaluationBudgetRecorder, MoeaCheckpoint
 from mohh.moea.contracts import MoeaResult, validate_seed
-from mohh.moea.initial_population import record_initial_evaluation
+from mohh.moea.initial_population import (
+    FixedPopulationSampling,
+    record_initial_evaluation,
+)
 from mohh.moea.pymoo_contracts import (
     AlgorithmFactory,
     MoeaCapabilities,
@@ -58,7 +61,7 @@ class PymooMoeaAdapter:
         self.resolve = resolve
         self.batch_evaluation = batch_evaluation
 
-    def run(self, problem: Problem, seed: int) -> MoeaResult:
+    def run(self, problem: Problem, seed: int, initial_population=None) -> MoeaResult:
         """Run the configured pymoo algorithm and translate its result.
 
         Validates the seed and the problem against the declared capabilities,
@@ -74,7 +77,20 @@ class PymooMoeaAdapter:
             if self.batch_evaluation and isinstance(problem, MQAP)
             else PymooProblem(problem)
         )
-        algorithm = self.factory(config, self.sampling, self.crossover, self.mutation)
+        sampling = (
+            FixedPopulationSampling(initial_population)
+            if initial_population is not None
+            else self.sampling
+        )
+        initial_objectives = (
+            np.asarray(
+                pymoo_problem.evaluate(initial_population, return_values_of="F"),
+                dtype=np.float64,
+            )
+            if initial_population is not None
+            else None
+        )
+        algorithm = self.factory(config, sampling, self.crossover, self.mutation)
         record_initial_evaluation(algorithm)
         adapter_setup_ns = perf_counter_ns() - setup_started
         solve_started = perf_counter_ns()
@@ -104,6 +120,8 @@ class PymooMoeaAdapter:
             adapter_setup_ns,
             pymoo_run_ns,
             () if checkpoint_recorder is None else checkpoint_recorder.results(),
+            initial_population,
+            initial_objectives,
         )
 
 
@@ -123,6 +141,8 @@ def _translate_result(
     adapter_setup_ns: int | None = None,
     pymoo_run_ns: int | None = None,
     checkpoints: tuple[MoeaCheckpoint, ...] = (),
+    initial_population: np.ndarray | None = None,
+    initial_objectives: np.ndarray | None = None,
 ) -> MoeaResult:
     """Translate pymoo's final state into the domain result contract."""
     if result.F is None or result.X is None:
@@ -142,11 +162,20 @@ def _translate_result(
         population_size=population_size,
         seed=seed,
         status="completed",
-        initial_population=(None if recorder is None else recorder.solutions),
-        initial_objectives=(None if recorder is None else recorder.objectives),
+        initial_population=(
+            np.asarray(initial_population)
+            if initial_population is not None
+            else (None if recorder is None else recorder.solutions)
+        ),
+        initial_objectives=(
+            initial_objectives
+            if initial_population is not None
+            else (None if recorder is None else recorder.objectives)
+        ),
         adapter_setup_ns=adapter_setup_ns,
         pymoo_run_ns=pymoo_run_ns,
         checkpoints=checkpoints,
+        final_population=np.asarray(result.algorithm.pop.get("X")),
     )
 
 

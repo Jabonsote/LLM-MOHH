@@ -4,6 +4,7 @@ import os
 
 from mohh.adapters.pymoo_crossover import PermutationCrossover
 from mohh.configuration.models import ComponentConfig
+from mohh.moea.age2 import AGEMOEA2_CAPABILITIES, agemoea2_adapter
 from mohh.moea.contracts import Moea
 from mohh.moea.moead_contract import (
     MoeadRunConfig,
@@ -54,6 +55,7 @@ def default_moea_registry() -> MoeaRegistry:
             )
         )
         .register(MoeaRegistration("nsga2", NSGA2_CAPABILITIES, nsga2_adapter))
+        .register(MoeaRegistration("agemoea2", AGEMOEA2_CAPABILITIES, agemoea2_adapter))
         .register(
             MoeaRegistration("nsga3", NSGA3_CAPABILITIES, nsga3_adapter, NSGA3Config)
         )

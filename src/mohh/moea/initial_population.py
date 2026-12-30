@@ -62,7 +62,10 @@ class FixedPopulationSampling(Sampling):  # type: ignore[misc]
 
     def _do(self, problem: Any, n_samples: int, *args: Any, **kwargs: Any) -> Any:
         if n_samples != len(self._population):
-            raise ValueError("evaluator requested a different initial population size")
+            raise ValueError(
+                "evaluator requested a different initial population size "
+                f"(requested={n_samples}, supplied={len(self._population)})"
+            )
         if self._population.shape[1] != problem.n_var:
             raise ValueError("fixed initial population width does not match problem")
         if self._validated_n_var != problem.n_var:

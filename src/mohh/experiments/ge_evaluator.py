@@ -19,6 +19,7 @@ from mohh.moea.registry import MoeaRegistry
 from mohh.operators.primitives import PrimitiveRegistry
 from mohh.problems.contracts import Problem
 from mohh.search.ge import HistoricalPermutationEvaluator
+from mohh.search.ge.random_block_runner import RandomBlockMoeaRunner
 from mohh.search.ge.rotating_evaluator import RotatingHistoricalPermutationEvaluator
 
 
@@ -95,7 +96,18 @@ def _prepared_rotating_evaluator(
         )
         for problem in instances.values():
             selected_registry.capabilities(component.name).validate(problem)
-    active = runners[strategy.cycle[0].name]
+    block_runner = (
+        RandomBlockMoeaRunner(
+            strategy,
+            registry=selected_registry,
+            population_plan=population_plan,
+            search_split=search_split,
+            experiment_seed=seed,
+            repetition=repetition,
+        )
+        if strategy.name == "random_moea_blocks_robust"
+        else None
+    )
     evaluator = RotatingHistoricalPermutationEvaluator(
         instances,
         context,
@@ -105,5 +117,6 @@ def _prepared_rotating_evaluator(
         on_candidate=on_candidate,
         progress_path=progress_path,
         strategy=strategy,
+        block_runner=block_runner,
     )
-    return active, evaluator
+    return block_runner, evaluator

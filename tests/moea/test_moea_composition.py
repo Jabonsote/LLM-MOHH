@@ -25,6 +25,7 @@ def test_default_registry_composes_independent_adapters():
         "moead",
         "parallel_moead",
         "nsga2",
+        "agemoea2",
         "nsga3",
         "smsemoa",
         "rvea",

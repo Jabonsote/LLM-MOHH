@@ -66,6 +66,10 @@ class ConfiguredMoeaRunner:
         """Dataset split bound to the optional population plan."""
         return self._search_split
 
+    @property
+    def config(self) -> ComponentConfig:
+        return self._config
+
     def for_instance(self, instance_id: str, problem: Problem) -> Any:
         """Bind the correct fixed sampler when called from shared evaluation."""
         if self._population_plan is None:
@@ -112,12 +116,22 @@ class ConfiguredMoeaRunner:
             self._validated_instance_signature = signature
 
     def __call__(
-        self, operator: PairOperator, problem: Problem, seed: int
+        self,
+        operator: PairOperator,
+        problem: Problem,
+        seed: int,
+        initial_population=None,
     ) -> MoeaResult:
         if self._population_plan is not None:
             raise ValueError("planned MOEA runner must be selected for an instance")
         return execute_moea(
-            self._config, self._registry, self._sampling, operator, problem, seed
+            self._config,
+            self._registry,
+            self._sampling,
+            operator,
+            problem,
+            seed,
+            initial_population,
         )
 
 

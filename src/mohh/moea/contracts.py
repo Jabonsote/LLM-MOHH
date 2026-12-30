@@ -35,8 +35,9 @@ class MoeaResult:
     adapter_setup_ns: int | None = None
     pymoo_run_ns: int | None = None
     checkpoints: tuple[MoeaCheckpoint, ...] = ()
+    final_population: NDArray[Any] | None = None
 
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> None:  # noqa: C901 - contract validation is intentionally centralized
         """Protect numerical results from mutation after publication."""
         front = immutable_copy(self.front, dtype=np.float64)
         solutions = immutable_copy(self.solutions)
@@ -91,12 +92,29 @@ class MoeaResult:
         object.__setattr__(self, "solutions", solutions)
         object.__setattr__(self, "initial_population", initial)
         object.__setattr__(self, "initial_objectives", initial_objectives)
+        final_population = _copy_final_population(
+            self.final_population, self.population_size
+        )
+        if final_population is not None:
+            object.__setattr__(self, "final_population", final_population)
+
+
+def _copy_final_population(
+    population: NDArray[Any] | None, population_size: int
+) -> NDArray[Any] | None:
+    if population is None:
+        return None
+    final_population = immutable_copy(population)
+    if final_population.ndim != 2 or len(final_population) != population_size:
+        raise ValueError("final population must match the configured population size")
+    validate_solutions(final_population)
+    return final_population
 
 
 class Moea(Protocol):
     """Minimal execution contract shared by MOEA adapters."""
 
-    def run(self, problem: Problem, seed: int) -> MoeaResult:
+    def run(self, problem: Problem, seed: int, initial_population=None) -> MoeaResult:
         """Execute the algorithm and return a typed scientific result."""
 
 

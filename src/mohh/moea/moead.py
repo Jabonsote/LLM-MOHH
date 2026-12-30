@@ -16,7 +16,10 @@ from pymoo.parallelization.starmap import StarmapParallelization  # type: ignore
 
 from mohh.moea.checkpoints import EvaluationBudgetRecorder
 from mohh.moea.contracts import MoeaResult, validate_seed
-from mohh.moea.initial_population import record_initial_evaluation
+from mohh.moea.initial_population import (
+    FixedPopulationSampling,
+    record_initial_evaluation,
+)
 from mohh.moea.moead_config import MoeadConfig
 from mohh.moea.reference_directions import (
     effective_reference_directions,
@@ -44,7 +47,9 @@ class MoeadAdapter:
         self.algorithm_class = algorithm_class
         self.parallel_processes = parallel_processes
 
-    def run(self, problem: Any, config: MoeadConfig, seed: int) -> MoeaResult:
+    def run(
+        self, problem: Any, config: MoeadConfig, seed: int, initial_population=None
+    ) -> MoeaResult:
         """Run MOEA/D and translate the pymoo result into the domain contract.
 
         Reference directions are derived from ``config``; ``ValueError`` is
@@ -70,12 +75,25 @@ class MoeadAdapter:
                 "neighbors cannot exceed the number of reference directions "
                 f"({len(directions)})"
             )
+        sampling = (
+            FixedPopulationSampling(initial_population)
+            if initial_population is not None
+            else self.sampling
+        )
+        initial_objectives = (
+            np.asarray(
+                [problem.evaluate(row) for row in initial_population],
+                dtype=np.float64,
+            )
+            if initial_population is not None
+            else None
+        )
         algorithm = self.algorithm_class(
             ref_dirs=directions,
             n_neighbors=config.neighbors,
             prob_neighbor_mating=config.prob_neighbor_mating,
             decomposition=ASF(),
-            sampling=self.sampling,
+            sampling=sampling,
             crossover=self.crossover,
             mutation=self.mutation,
         )
@@ -113,11 +131,20 @@ class MoeadAdapter:
             population_size=int(len(result.algorithm.pop)),
             seed=seed,
             status="completed",
-            initial_population=recorder.solutions,
-            initial_objectives=recorder.objectives,
+            initial_population=(
+                np.asarray(initial_population)
+                if initial_population is not None
+                else recorder.solutions
+            ),
+            initial_objectives=(
+                initial_objectives
+                if initial_population is not None
+                else recorder.objectives
+            ),
             adapter_setup_ns=adapter_setup_ns,
             pymoo_run_ns=pymoo_run_ns,
             checkpoints=(
                 () if checkpoint_recorder is None else checkpoint_recorder.results()
             ),
+            final_population=np.asarray(result.algorithm.pop.get("X")),
         )

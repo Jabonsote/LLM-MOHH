@@ -31,6 +31,7 @@ class RotatingHistoricalPermutationEvaluator:
         | None = None,
         progress_path: str | Path | None = None,
         strategy: MoeaStrategyConfig,
+        block_runner: object | None = None,
     ) -> None:
         self._strategy = strategy
         self._generation = 0
@@ -46,6 +47,17 @@ class RotatingHistoricalPermutationEvaluator:
             )
             for name, runner in runners.items()
         }
+        self._block_evaluator = None
+        if block_runner is not None:
+            self._block_evaluator = HistoricalPermutationEvaluator(
+                instances,
+                context,
+                block_runner,
+                registry,
+                workers,
+                on_candidate=on_candidate,
+                progress_path=progress_path,
+            )
         if set(self._evaluators) != {item.name for item in strategy.cycle}:
             raise ValueError("rotating evaluator runners do not match the strategy")
         self._report: dict[str, object] | None = None
@@ -59,6 +71,10 @@ class RotatingHistoricalPermutationEvaluator:
         return self._evaluators[self.active_name]
 
     @property
+    def _working_evaluator(self) -> HistoricalPermutationEvaluator:
+        return self._block_evaluator or self.active_evaluator
+
+    @property
     def population_plan_id(self) -> str | None:
         return getattr(self.active_evaluator, "_population_plan_id", None)
 
@@ -68,17 +84,17 @@ class RotatingHistoricalPermutationEvaluator:
         self._generation = generation
 
     def __call__(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
-        return self.active_evaluator(population)
+        return self._working_evaluator(population)
 
     def refresh(self, population: tuple[Individual, ...]) -> tuple[float, ...]:
-        return self.active_evaluator.refresh(population)
+        return self._working_evaluator.refresh(population)
 
     def refresh_progress_snapshot(self) -> Path | None:
-        return self.active_evaluator.refresh_progress_snapshot()
+        return self._working_evaluator.refresh_progress_snapshot()
 
     @property
     def evaluation_count(self) -> int:
-        return sum(item.evaluation_count for item in self._evaluators.values())
+        return self._working_evaluator.evaluation_count
 
     @property
     def objective_evaluations(self) -> int:
@@ -86,21 +102,21 @@ class RotatingHistoricalPermutationEvaluator:
 
     @property
     def ranking_snapshot(self) -> RankingSnapshot | None:
-        return self.active_evaluator.ranking_snapshot
+        return self._working_evaluator.ranking_snapshot
 
     def rank_all_candidates(self) -> RankingSnapshot:
-        return self.active_evaluator.rank_all_candidates()
+        return self._working_evaluator.rank_all_candidates()
 
     def rank_candidates(self, candidate_ids: tuple[str, ...]) -> RankingSnapshot:
-        return self.active_evaluator.rank_candidates(candidate_ids)
+        return self._working_evaluator.rank_candidates(candidate_ids)
 
     @property
     def candidate_instance_results(self) -> Mapping[str, object]:
-        return self.active_evaluator.candidate_instance_results
+        return self._working_evaluator.candidate_instance_results
 
     @property
     def initial_populations(self) -> Mapping[str, object]:
-        return self.active_evaluator.initial_populations
+        return self._working_evaluator.initial_populations
 
     @property
     def strategy_report(self) -> Mapping[str, object] | None:
@@ -149,6 +165,11 @@ class RotatingHistoricalPermutationEvaluator:
             "selection": "minimum_mean_rank_across_moeas",
             "global": {"ranks": robust_ranks, "fitness": mean_rank},
             "by_moea": by_moea,
+            "orders": dict(
+                getattr(getattr(self._block_evaluator, "_run_moea", None), "orders", {})
+            )
+            if self._block_evaluator is not None
+            else {},
         }
         updated = tuple(
             replace(item, fitness=mean_rank[item.candidate_id]) for item in population
@@ -159,20 +180,31 @@ class RotatingHistoricalPermutationEvaluator:
         )
 
     def snapshot_state(self) -> Mapping[str, object]:
-        states = {
-            name: evaluator.snapshot_state()
-            for name, evaluator in self._evaluators.items()
-            if evaluator.evaluation_count > 0
-        }
+        states = (
+            {"blocks": self._block_evaluator.snapshot_state()}
+            if self._block_evaluator is not None
+            else {
+                name: evaluator.snapshot_state()
+                for name, evaluator in self._evaluators.items()
+                if evaluator.evaluation_count > 0
+            }
+        )
         return {
-            "schema": "ge-rotating-moea-evaluator-v1",
+            "schema": (
+                "ge-rotating-moea-evaluator-v2"
+                if self._block_evaluator is not None
+                else "ge-rotating-moea-evaluator-v1"
+            ),
             "strategy": self._strategy.to_mapping(),
             "generation": self._generation,
             "states": states,
         }
 
     def restore_state(self, state: Mapping[str, object]) -> None:
-        if state.get("schema") != "ge-rotating-moea-evaluator-v1":
+        if state.get("schema") not in {
+            "ge-rotating-moea-evaluator-v1",
+            "ge-rotating-moea-evaluator-v2",
+        }:
             raise ValueError("rotating evaluator checkpoint schema does not match")
         if state.get("strategy") != self._strategy.to_mapping():
             raise ValueError("rotating evaluator strategy does not match")
@@ -184,10 +216,16 @@ class RotatingHistoricalPermutationEvaluator:
             or not isinstance(states, Mapping)
         ):
             raise ValueError("rotating evaluator checkpoint is invalid")
-        for name, saved in states.items():
-            if name not in self._evaluators or not isinstance(saved, Mapping):
-                raise ValueError(
-                    "rotating evaluator checkpoint contains an unknown MOEA"
-                )
-            self._evaluators[name].restore_state(saved)
+        if state.get("schema") == "ge-rotating-moea-evaluator-v2":
+            saved = states.get("blocks")
+            if self._block_evaluator is None or not isinstance(saved, Mapping):
+                raise ValueError("rotating evaluator checkpoint lacks block state")
+            self._block_evaluator.restore_state(saved)
+        else:
+            for name, saved in states.items():
+                if name not in self._evaluators or not isinstance(saved, Mapping):
+                    raise ValueError(
+                        "rotating evaluator checkpoint contains an unknown MOEA"
+                    )
+                self._evaluators[name].restore_state(saved)
         self._generation = generation

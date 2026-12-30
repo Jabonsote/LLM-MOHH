@@ -2123,6 +2123,7 @@ name = "llm-mohh"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "numba" },
     { name = "numpy" },
     { name = "pymoo" },
     { name = "rfc8785" },
@@ -2155,6 +2156,7 @@ dev = [
 requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'llamea'", specifier = ">=0.24" },
     { name = "huggingface-hub", marker = "extra == 'models'", specifier = ">=0.24" },
+    { name = "numba", specifier = ">=0.60,<1" },
     { name = "numpy", specifier = ">=2,<2.3" },
     { name = "pymoo", specifier = ">=0.6.2,<0.7" },
     { name = "rfc8785", specifier = ">=0.1.4,<1" },

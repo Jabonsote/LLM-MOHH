@@ -29,10 +29,20 @@ class BoundMoeaRunner:
         self._expected_population = expected_population
 
     def __call__(
-        self, operator: PairOperator, problem: Problem, seed: int
+        self,
+        operator: PairOperator,
+        problem: Problem,
+        seed: int,
+        initial_population=None,
     ) -> MoeaResult:
         result = execute_moea(
-            self._config, self._registry, self._sampling, operator, problem, seed
+            self._config,
+            self._registry,
+            self._sampling,
+            operator,
+            problem,
+            seed,
+            initial_population,
         )
         observed = result.initial_population
         if observed is None or not np.array_equal(observed, self._expected_population):
@@ -47,6 +57,7 @@ def execute_moea(
     operator: PairOperator,
     problem: Problem,
     seed: int,
+    initial_population=None,
 ) -> MoeaResult:
     """Build the configured adapter and execute one problem instance."""
     parameters = config.parameters or {}
@@ -61,4 +72,8 @@ def execute_moea(
         mutation,
         sampling,
     )
-    return adapter.run(problem, seed)
+    return (
+        adapter.run(problem, seed)
+        if initial_population is None
+        else adapter.run(problem, seed, initial_population)
+    )

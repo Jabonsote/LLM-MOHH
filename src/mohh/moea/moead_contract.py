@@ -104,7 +104,7 @@ class MoeadContractAdapter:
             parallel_processes=parallel_processes,
         )
 
-    def run(self, problem: Problem, seed: int) -> MoeaResult:
+    def run(self, problem: Problem, seed: int, initial_population=None) -> MoeaResult:
         config = MoeadConfig(
             partitions=self.config.partitions,
             population_size=self.config.population_size,
@@ -119,8 +119,12 @@ class MoeadContractAdapter:
             and self._adapter.algorithm_class is ParallelMOEAD
             and self._adapter.parallel_processes == 1
         ):
-            return self._adapter.run(BatchMQAP(problem), config, seed)
-        return self._adapter.run(PymooProblem(problem), config, seed)
+            return self._adapter.run(
+                BatchMQAP(problem), config, seed, initial_population
+            )
+        return self._adapter.run(
+            PymooProblem(problem), config, seed, initial_population
+        )
 
 
 def moead_adapter(

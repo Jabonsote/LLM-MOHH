@@ -44,6 +44,7 @@ def test_ge_production_search_accepts_each_fixed_moea(name):
     values = _mapping()
     values.pop("profile")
     values["moea"] = {"name": "moead", "parameters": {}}
+    values["moea"] = {"name": "moead", "parameters": {}}
     values["moea"] = {"name": name, "parameters": {}}
 
     config = GEExperimentConfig.from_mapping(values)
@@ -90,6 +91,24 @@ def test_rotating_strategy_rejects_duplicate_moeas():
 
     with pytest.raises(ValueError, match="duplicates"):
         GEExperimentConfig.from_mapping(values)
+
+
+def test_random_block_strategy_accepts_a_configured_cycle():
+    values = _mapping()
+    values.pop("profile")
+    values["moea"] = {"name": "moead", "parameters": {}}
+    values["moea_strategy"] = {
+        "name": "random_moea_blocks_robust",
+        "cycle": [
+            {"name": "moead"},
+            {"name": "nsga3"},
+            {"name": "agemoea2"},
+        ],
+    }
+    config = GEExperimentConfig.from_mapping(values)
+    assert config.moea_strategy is not None
+    assert config.moea_strategy.name == "random_moea_blocks_robust"
+    assert config.moea_strategy.block_generations == 100
 
 
 def test_smoke_profile_survives_dataclass_replacement_and_resolution():

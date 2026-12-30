@@ -34,7 +34,7 @@ SEARCH_MOEA_PARAMETERS: MappingProxyType[str, object] = MappingProxyType(
 #: equivalent pymoo batch implementation without changing GE or final runs.
 SEARCH_MOEA_NAME = "moead"
 SEARCH_MOEA_NAMES = frozenset(
-    ("moead", "parallel_moead", "nsga3", "smsemoa")
+    ("moead", "parallel_moead", "nsga3", "smsemoa", "agemoea2")
 )
 SEARCH_GENERATIONS = 300
 
@@ -94,11 +94,12 @@ def validate_search_moea(moea: ComponentConfig) -> None:
     parameters = dict(normalize_search_moea(moea).parameters or {})
     if parameters["generations"] != SEARCH_GENERATIONS:
         raise ValueError(f"search MOEA generations must be {SEARCH_GENERATIONS}")
+    if (
+        parameters.get("mutation_enabled", False) is not False
+        or parameters.get("mutation_probability", 0.0) != 0.0
+    ):
+        raise ValueError("search MOEA mutation must be disabled")
     if moea.name in {"moead", "parallel_moead"}:
-        if parameters["mutation_enabled"] is not False or parameters[
-            "mutation_probability"
-        ] != 0.0:
-            raise ValueError("search MOEA mutation must be disabled")
         if not is_canonical_search_moea(ComponentConfig(moea.name, parameters)):
             raise ValueError(
                 "MOEA/D search requires the canonical energy/neighborhood profile"
