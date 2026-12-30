@@ -566,7 +566,7 @@ class LLaMEACheckpointWriter:
                     target_iterations=self._target_iterations,
                     latest_ranks=self._latest_ranks(),
                 )
-        self._run.write_artifact(
+        self._run.artifacts.replace(
             "results",
             "retry-and-token-summary.json",
             json_bytes(
@@ -579,7 +579,7 @@ class LLaMEACheckpointWriter:
             ),
         )
         if self._usage:
-            self._run.write_artifact(
+            self._run.artifacts.replace(
                 "results", "strategy-usage.json", json_bytes(self._usage)
             )
 
