@@ -33,6 +33,7 @@ def load_interrupted_prior_screening(
     run = ExperimentRun(directory.parent.parent.name, directory.name, directory)
     if run.experiment_id != _experiment_id(configuration, provenance):
         raise ValueError("LLaMEA resume configuration does not match the source run")
+    _reindex_ledger(run, directory)
     records = run.verify()
     if _read_json(directory.parent.parent / "configuration.json") != configuration:
         raise ValueError("LLaMEA resume configuration does not match the source run")
@@ -82,6 +83,7 @@ def load_interrupted_llamea_run(
     run = ExperimentRun(directory.parent.parent.name, directory.name, directory)
     if run.experiment_id != _experiment_id(configuration, provenance):
         raise ValueError("LLaMEA resume configuration does not match the source run")
+    _reindex_ledger(run, directory)
     records = run.verify()
     if _read_json(directory.parent.parent / "configuration.json") != configuration:
         raise ValueError("LLaMEA resume configuration does not match the source run")
@@ -311,3 +313,9 @@ def _read_json(path: Path) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"LLaMEA resume artifact must be an object: {path.name}")
     return value
+
+
+def _reindex_ledger(run: ExperimentRun, directory: Path) -> None:
+    ledger = directory / "llm" / "events.jsonl"
+    if ledger.is_file():
+        run.artifacts.replace("llm", ledger.name, ledger.read_bytes())
