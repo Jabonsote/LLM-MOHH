@@ -5,7 +5,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from pymoo.decomposition.asf import ASF
 
 from mohh.moea import MoeadRunConfig
@@ -81,6 +80,15 @@ def test_default_moead_run_config_is_canonical():
     assert config.prob_neighbor_mating == 0.9
     assert config.mutation_enabled is False
     assert config.mutation_probability == 0.0
+
+
+def test_canonical_search_defaults_to_vectorized_parallel_moead():
+    from mohh.configuration.search_moea_profile import canonical_search_moea
+
+    config = canonical_search_moea()
+
+    assert config.name == "parallel_moead"
+    assert config.parameters["parallel_processes"] == 1
 
 
 def test_parallel_moead_is_accepted_as_the_cluster_search_profile():

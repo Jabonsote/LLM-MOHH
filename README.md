@@ -382,7 +382,9 @@ approximation otherwise.
 
 ## 5. MOEAs
 
-`moead` is the default search MOEA. The registry (`moea/composition.py`,
+`parallel_moead` is the default GE search MOEA. It uses pymoo's batch-update
+`ParallelMOEAD` with vectorized MQAP evaluation and one process; `moead` remains
+available as an explicit sequential baseline. The registry (`moea/composition.py`,
 `moea/registry.py`) allows compatible pymoo algorithms to be registered without
 changing the search core.
 
@@ -399,7 +401,8 @@ GE also has an opt-in robust rotation. It keeps one independent historical
 ledger per MOEA, cycles the list by outer generation, then evaluates the final
 population under every listed MOEA and selects the operator with the best mean
 rank. The per-MOEA and global rankings are persisted in the result payload.
-The default remains fixed MOEA/D; omit `moea_strategy` for the normal run.
+The default remains the fixed parallel MOEA/D profile; omit `moea_strategy` for
+the normal run.
 
 ```json
 "moea": {"name": "moead", "parameters": {}},

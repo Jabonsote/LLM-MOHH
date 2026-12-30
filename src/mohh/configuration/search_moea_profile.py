@@ -27,12 +27,13 @@ SEARCH_MOEA_PARAMETERS: MappingProxyType[str, object] = MappingProxyType(
         "prob_neighbor_mating": 0.9,
         "mutation_enabled": False,
         "mutation_probability": 0.0,
+        "parallel_processes": 1,
     }
 )
 
-#: Standard inner MOEA name. LLaMEA's cluster profile may opt into the
-#: equivalent pymoo batch implementation without changing GE or final runs.
-SEARCH_MOEA_NAME = "moead"
+#: Default GE inner MOEA: pymoo's batch-update ParallelMOEAD with vectorized
+#: MQAP evaluation. ``moead`` remains an explicit sequential baseline.
+SEARCH_MOEA_NAME = "parallel_moead"
 SEARCH_MOEA_NAMES = frozenset(
     ("moead", "parallel_moead", "nsga3", "agemoea2")
 )
@@ -83,7 +84,10 @@ def is_canonical_search_moea(moea: ComponentConfig) -> bool:
     except Exception:  # noqa: BLE001 - unresolvable config is not canonical
         return False
     canonical = SEARCH_MOEA_PARAMETERS
-    return all(effective.get(key) == value for key, value in canonical.items())
+    # Process count is an execution setting, not part of the scientific
+    # MOEA/D profile; it may be tuned without changing the profile contract.
+    keys = (key for key in canonical if key != "parallel_processes")
+    return all(effective.get(key) == canonical[key] for key in keys)
 
 
 def validate_search_moea(moea: ComponentConfig) -> None:

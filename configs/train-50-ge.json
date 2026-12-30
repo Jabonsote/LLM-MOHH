@@ -469,7 +469,7 @@
     }
   ],
   "moea": {
-    "name": "moead",
+    "name": "parallel_moead",
     "parameters": {
       "population_size": 105,
       "generations": 300,
@@ -477,7 +477,8 @@
       "neighbors": 10,
       "prob_neighbor_mating": 0.9,
       "mutation_enabled": false,
-      "mutation_probability": 0.0
+      "mutation_probability": 0.0,
+      "parallel_processes": 1
     }
   },
   "evaluation": {
