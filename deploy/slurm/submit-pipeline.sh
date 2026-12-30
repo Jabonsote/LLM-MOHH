@@ -215,7 +215,7 @@ submit_llm() {
         --mem="$LLM_MEM" \
         ${GPU_NODE:+--nodelist="$GPU_NODE"} \
         ${GPU_EXCLUDE:+--exclude="$GPU_EXCLUDE"} \
-        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE))",FINAL_EVAL=0 \
+        --export=ALL,CONFIG="$CONFIG_LLM",OUTPUT="$output",QUEUE_ROOT="$queue_root",MOHH_SEED="$seed",MOHH_WORKERS="$((LLM_NODES * LLM_TASKS_PER_NODE))",MOHH_ALLOW_STALE_RESUME="${MOHH_ALLOW_STALE_RESUME:-0}",FINAL_EVAL=0 \
         --time="$TIME_LLM" \
         "$HERE/llamea-gpu.slrm"
     if [ "$DRY_RUN" = "1" ]; then
