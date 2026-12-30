@@ -28,12 +28,15 @@ from mohh.cluster.experimental.distributed import (
     write_json,
 )
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.moea_strategy import MoeaStrategyConfig
 from mohh.evaluation import EvaluationContext
 from mohh.experiments.moea_runner import build_configured_moea_runner
 from mohh.grammar import map_genome, parse_bnf
+from mohh.moea.composition import default_moea_registry
 from mohh.problems.mqap import MQAP
 from mohh.search.ge import Individual
 from mohh.search.ge._evaluator_candidates import pending_results
+from mohh.search.ge.random_block_runner import RandomBlockMoeaRunner
 
 GRAMMAR = parse_bnf("<start> ::= <op>\n<op> ::= cx | ox")
 MOEA = ComponentConfig("moead", {"partitions": 1, "neighbors": 2, "generations": 1})
@@ -97,6 +100,29 @@ def test_distributed_results_equal_local_sequential_results(tmp_path: Path) -> N
     )
 
     _assert_same_results(distributed, _local())
+
+
+def test_random_moea_blocks_use_the_distributed_queue(tmp_path: Path) -> None:
+    strategy = MoeaStrategyConfig.from_mapping(
+        {
+            "name": "random_moea_blocks_robust",
+            "block_generations": 1,
+            "cycle": [{"name": "moead"}, {"name": "nsga3"}],
+        }
+    )
+    runner = RandomBlockMoeaRunner(
+        strategy, registry=default_moea_registry(), experiment_seed=7
+    )
+    distributed = evaluate_population_distributed(
+        _population()[:1],
+        _instances(),
+        _context(),
+        MOEA,
+        tmp_path / "queue",
+        runner=runner,
+    )
+    assert len(distributed) == 1
+    assert set(distributed[0].fronts) == set(_instances())
 
 
 def test_two_workers_share_one_queue_and_preserve_order(tmp_path: Path) -> None:

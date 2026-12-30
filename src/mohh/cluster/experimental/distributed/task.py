@@ -43,6 +43,8 @@ class MoeaTask:
     seed: int
     moea_name: str
     moea_parameters: Mapping[str, object]
+    runner_kind: str = "standard"
+    runner_parameters: Mapping[str, object] | None = None
 
     def payload(self) -> dict[str, Any]:
         """JSON-safe document every worker reads."""
@@ -54,6 +56,10 @@ class MoeaTask:
             "phenotype": list(self.phenotype),
             "seed": self.seed,
             "moea": moea,
+            "runner": {
+                "kind": self.runner_kind,
+                "parameters": dict(self.runner_parameters or {}),
+            },
         }
 
     def result_payload(self, result: MoeaResult) -> dict[str, Any]:
@@ -76,12 +82,17 @@ def task_from_payload(payload: Mapping[str, Any]) -> MoeaTask:
     if payload.get("schema") != SCHEMA:
         raise ValueError("unsupported distributed task schema")
     moea = payload["moea"]
+    runner = payload.get("runner", {})
+    if not isinstance(runner, Mapping):
+        raise ValueError("distributed task runner must be an object")
     return MoeaTask(
         **{name: payload[name] for name in IDENTITY},
         phenotype=tuple(payload["phenotype"]),
         seed=payload["seed"],
         moea_name=moea["name"],
         moea_parameters=dict(moea["parameters"]),
+        runner_kind=str(runner.get("kind", "standard")),
+        runner_parameters=dict(runner.get("parameters", {})),
     )
 
 

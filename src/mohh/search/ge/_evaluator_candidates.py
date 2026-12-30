@@ -66,8 +66,15 @@ def pending_results(
     _record_cell_events(identities, context, progress_path, "started")
     resolved = resolve_workers(workers)
     spec = _runner_spec(run_moea)
+    distributed_runner = (
+        spec is not None
+        or (
+            run_moea.__class__.__name__ == "RandomBlockMoeaRunner"
+            and getattr(run_moea, "_population_plan", None) is None
+        )
+    )
     queue_root = os.environ.get("MOHH_SLURM_QUEUE_ROOT")
-    if queue_root and spec is not None:
+    if queue_root and distributed_runner:
         from mohh.cluster.experimental.distributed.backend import (
             evaluate_population_distributed,
         )
@@ -77,13 +84,19 @@ def pending_results(
         # owner of the evolutionary state; SLURM workers execute only the
         # candidate/instance MOEA calls and results are reassembled here.
         generation_queue = Path(queue_root) / f"batch-{uuid.uuid4().hex}"
+        queue_moea = (
+            ComponentConfig(spec[0], spec[1])
+            if spec is not None
+            else getattr(run_moea, "_block_configs")[0]
+        )
         try:
             results = evaluate_population_distributed(
                 tuple(item for item, _ in pending),
                 instances,
                 context,
-                ComponentConfig(spec[0], spec[1]),
+                queue_moea,
                 generation_queue,
+                runner=run_moea,
             )
         except Exception as error:
             _record_cell_events(

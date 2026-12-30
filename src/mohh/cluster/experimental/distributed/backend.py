@@ -33,6 +33,7 @@ from mohh.cluster.experimental.distributed.task import (
     task_identity,
 )
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.moea_strategy import MoeaStrategyConfig
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.experiments.moea_execution import execute_moea
 from mohh.grammar import interpret_permutation
@@ -56,9 +57,25 @@ def build_tasks(
     instances: Mapping[str, Problem],
     context: EvaluationContext,
     moea: ComponentConfig,
+    runner: object | None = None,
 ) -> tuple[MoeaTask, ...]:
     """One task per (candidate, instance) with the local path's exact inputs."""
     tasks: list[MoeaTask] = []
+    runner_kind = "standard"
+    runner_parameters: dict[str, object] = {}
+    if runner is not None and runner.__class__.__name__ == "RandomBlockMoeaRunner":
+        strategy = getattr(runner, "_strategy", None)
+        if not isinstance(strategy, MoeaStrategyConfig):
+            raise ValueError("random MOEA runner has no valid strategy")
+        if getattr(runner, "_population_plan", None) is not None:
+            raise ValueError(
+                "distributed random MOEA blocks do not support a population plan"
+            )
+        runner_kind = "random_moea_blocks"
+        runner_parameters = {
+            "strategy": strategy.to_mapping(),
+            "experiment_seed": getattr(runner, "_experiment_seed", None),
+        }
     for item in population:
         phenotype = item.mapping.phenotype
         if phenotype is None:
@@ -75,6 +92,8 @@ def build_tasks(
                     context.seed_for_instance(instance_id),
                     moea.name,
                     dict(moea.parameters or {}),
+                    runner_kind,
+                    runner_parameters,
                 )
             )
     return tuple(tasks)
@@ -101,6 +120,25 @@ def run_coordinator(
 
 def execute_task(task: MoeaTask, instances: Mapping[str, Problem]) -> MoeaResult:
     """Rebuild operator, problem and MOEA inside a worker process."""
+    if task.runner_kind == "random_moea_blocks":
+        from mohh.search.ge.random_block_runner import RandomBlockMoeaRunner
+
+        parameters = dict(task.runner_parameters or {})
+        strategy = MoeaStrategyConfig.from_mapping(parameters["strategy"])
+        runner = RandomBlockMoeaRunner(
+            strategy,
+            registry=default_moea_registry(),
+            experiment_seed=parameters.get("experiment_seed"),
+        )
+        return runner.run_candidate(
+            interpret_permutation(task.phenotype).implementation,
+            instances[task.instance_id],
+            task.seed,
+            task.candidate_id,
+            task.instance_id,
+        )
+    if task.runner_kind != "standard":
+        raise ValueError(f"unsupported distributed runner: {task.runner_kind!r}")
     return execute_moea(
         ComponentConfig(task.moea_name, task.moea_parameters),
         default_moea_registry(),
@@ -114,6 +152,7 @@ def execute_task(task: MoeaTask, instances: Mapping[str, Problem]) -> MoeaResult
 def run_worker(
     queue_dir: str | Path,
     *,
+    runner: object | None = None,
     stale_after: float = DEFAULT_STALE_AFTER,
     timeout: float = DEFAULT_TIMEOUT,
 ) -> int:
@@ -163,12 +202,13 @@ def evaluate_population_distributed(
     moea: ComponentConfig,
     queue_dir: str | Path,
     *,
+    runner: object | None = None,
     expected: int | None = None,
     poll_interval: float = 0.2,
     timeout: float = DEFAULT_TIMEOUT,
 ) -> list[EvaluationResult]:
     """Materialize, wait for and reassemble one distributed generation."""
-    tasks = build_tasks(population, instances, context, moea)
+    tasks = build_tasks(population, instances, context, moea, runner)
     QueueDir(queue_dir).create(_meta(context, population, instances, moea), tasks)
     # Direct callers (local tests and local diagnostics) do not have SLURM
     # workers. In the cluster path MOHH_SLURM_QUEUE_ROOT is set and external
