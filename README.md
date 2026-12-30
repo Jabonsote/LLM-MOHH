@@ -380,9 +380,10 @@ approximation otherwise.
 `moea/registry.py`) allows compatible pymoo algorithms to be registered without
 changing the search core.
 
-GE and LLaMEA use one fixed inner MOEA per search by default. Production search accepts `moead`, `parallel_moead`, `nsga3` and
-`smsemoa`, and `agemoea2`; every search uses 300 generations, mutation off and a default
-population of 105. Change only the component name to select another strategy:
+GE and LLaMEA use one fixed inner MOEA per search by default. Production
+search accepts `moead`, `parallel_moead`, `nsga3` and `agemoea2`; every search
+uses 300 generations, mutation off and a default population of 105. Change
+only the component name to select another fixed MOEA:
 
 ```json
 "moea": {"name": "nsga3", "parameters": {}}
@@ -401,16 +402,15 @@ The default remains fixed MOEA/D; omit `moea_strategy` for the normal run.
   "cycle": [
     {"name": "moead", "parameters": {}},
     {"name": "nsga3", "parameters": {}},
-    {"name": "smsemoa", "parameters": {}}
+    {"name": "agemoea2", "parameters": {}}
   ]
 }
 ```
 
 `cycle[generation % len(cycle)]` determines the MOEA for each outer GE
-generation. A future strategy only needs to implement the evaluator boundary
-(`set_generation`, `snapshot_state`, `restore_state`, and the normal callable
-contract); GE's variation and checkpoint loop remain unchanged. LLaMEA stays
-on the fixed component today and can adopt this same strategy object later.
+generation. This strategy uses the configured MOEA for that generation; it
+does not carry a population between different algorithms. LLaMEA stays on the
+fixed component today.
 
 ### Random MOEA blocks (experimental)
 
@@ -431,10 +431,12 @@ this block strategy is opt-in and currently applies to GE:
 }
 ```
 
-The cycle can be edited directly to design another registered strategy
-without changing the GE loop. At the end, every finalist is evaluated with
-each MOEA; the global selection uses its mean rank, while per-MOEA rankings
-are retained. Mutation is forced off for all search MOEAs.
+The cycle can be edited directly to test another combination of approved
+search MOEAs without changing the GE loop. Each operator receives its own
+reproducible random order, carries the final population from one block to the
+next, and is evaluated with every listed MOEA at the end. Global selection
+uses mean rank; per-MOEA rankings are retained. Mutation is forced off for all
+search MOEAs.
 
 For a GE job, add that block to a copy of `configs/train-50-ge.json` and run:
 
@@ -450,9 +452,17 @@ experimental GE rotation yet:
 bash deploy/slurm/submit-pipeline.sh llm
 ```
 
-NSGA-III resolves the same pymoo Riesz-energy directions at runtime, with one
-direction per configured population member. The ranking, seeds, instances and
-operator evaluation protocol are unchanged. `nsga2` and `rvea` remain final-
+Search algorithm summary:
+
+- `moead`: canonical MOEA/D with Riesz-energy directions, ASF decomposition,
+  10 neighbors and 0.9 neighbor mating probability.
+- `parallel_moead`: the parallel MOEA/D adapter with the same scientific
+  parameters; use it only when explicitly configured.
+- `nsga3`: pymoo NSGA-III with the shared Riesz-energy reference directions.
+- `agemoea2`: pymoo AGE-MOEA2, enabled as the lower-cost replacement for
+  SMS-EMOA in search strategies.
+
+`smsemoa`, `nsga2` and `rvea` remain final-
 evaluation algorithms and are intentionally not enabled for production search.
 
 The final evaluation uses the same population size and nominal budgets for all

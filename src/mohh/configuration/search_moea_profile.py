@@ -34,7 +34,7 @@ SEARCH_MOEA_PARAMETERS: MappingProxyType[str, object] = MappingProxyType(
 #: equivalent pymoo batch implementation without changing GE or final runs.
 SEARCH_MOEA_NAME = "moead"
 SEARCH_MOEA_NAMES = frozenset(
-    ("moead", "parallel_moead", "nsga3", "smsemoa", "agemoea2")
+    ("moead", "parallel_moead", "nsga3", "agemoea2")
 )
 SEARCH_GENERATIONS = 300
 

@@ -71,7 +71,6 @@ def _population_plan(decisions=None, *, split="train", seed=42, repetition=0):
     [
         ("moead", {"partitions": 1, "neighbors": 2, "generations": 1}),
         ("nsga2", {"population_size": 3, "generations": 1}),
-        ("smsemoa", {"population_size": 3, "generations": 1}),
     ],
 )
 def test_configured_ge_runs_registered_moeas(moea_name, parameters):

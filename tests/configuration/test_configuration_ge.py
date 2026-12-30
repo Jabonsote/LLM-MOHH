@@ -39,7 +39,7 @@ def test_ge_configuration_resolves_immutable_components():
     assert config.search.reject_duplicate_phenotypes is True
 
 
-@pytest.mark.parametrize("name", ["nsga3", "smsemoa"])
+@pytest.mark.parametrize("name", ["nsga3", "agemoea2"])
 def test_ge_production_search_accepts_each_fixed_moea(name):
     values = _mapping()
     values.pop("profile")
@@ -54,6 +54,15 @@ def test_ge_production_search_accepts_each_fixed_moea(name):
     assert config.moea.parameters["generations"] == 300
 
 
+def test_ge_search_rejects_expensive_smsemoa():
+    values = _mapping()
+    values.pop("profile")
+    values["moea"] = {"name": "smsemoa", "parameters": {}}
+
+    with pytest.raises(ValueError, match="search MOEA must be one of"):
+        GEExperimentConfig.from_mapping(values)
+
+
 def test_ge_accepts_extensible_rotating_moea_strategy():
     values = _mapping()
     values.pop("profile")
@@ -63,7 +72,7 @@ def test_ge_accepts_extensible_rotating_moea_strategy():
         "cycle": [
             {"name": "moead", "parameters": {}},
             {"name": "nsga3", "parameters": {}},
-            {"name": "smsemoa", "parameters": {}},
+            {"name": "agemoea2", "parameters": {}},
         ],
     }
 
@@ -73,7 +82,7 @@ def test_ge_accepts_extensible_rotating_moea_strategy():
     assert [item.name for item in config.moea_strategy.cycle] == [
         "moead",
         "nsga3",
-        "smsemoa",
+        "agemoea2",
     ]
     assert config.moea_strategy.for_generation(4).name == "nsga3"
     assert config.resolved("a" * 64)["moea_strategy"]["name"] == (

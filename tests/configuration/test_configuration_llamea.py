@@ -51,7 +51,7 @@ def test_llamea_configuration_round_trips_effective_settings():
     assert LLaMEAExperimentConfig.from_mapping(config.to_mapping()) == config
 
 
-@pytest.mark.parametrize("name", ["nsga3", "smsemoa"])
+@pytest.mark.parametrize("name", ["nsga3", "agemoea2"])
 def test_llamea_production_search_accepts_each_fixed_moea(name):
     values = _config()
     values.pop("profile")
