@@ -27,6 +27,8 @@ def expected_cells(
     for candidate in config.candidates:
         for evaluator in design.evaluators:
             for instance_id in config.instance_ids:
+                if not evaluator.definition.applies_to(instance_id):
+                    continue
                 for repetition in config.repetitions:
                     key = (
                         candidate.candidate_id,

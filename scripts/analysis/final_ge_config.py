@@ -12,7 +12,9 @@ final-evaluation profile (``mohh.moea.profile``): the five solvers
 MOEA/D, NSGA-II, SMS-EMOA, RVEA and NSGA-III at population 105 with 500
 generations, mutation off and crossover probability 1.0; 31 repetitions
 with seeds 0..30; budgets 10500/31500/52500 (checkpoint generations
-100/300/500 at population 105). ``--repetitions``/``--first-seed`` override
+100/300/500 at population 105). SMS-EMOA is excluded only from the four
+scaled n=100 hard instances (K=4,5,8,10); it remains enabled for all other
+test instances. ``--repetitions``/``--first-seed`` override
 the canonical repetition count/start but default to the canonical values.
 
 Usage:
@@ -99,13 +101,14 @@ def main() -> None:
     args = parser.parse_args()
 
     artifact = _best_operator(args.ge_run_dir, args.representative)
+    instance_ids = _manifest_instance_ids(
+        Path(args.dataset_root) / args.manifest, args.instances
+    )
     config = {
         "dataset_root": args.dataset_root,
         "manifest_path": args.manifest,
         "dataset_split": "test",
-        "instance_ids": _manifest_instance_ids(
-            Path(args.dataset_root) / args.manifest, args.instances
-        ),
+        "instance_ids": instance_ids,
         "candidates": [
             {
                 "candidate_id": "ge",
@@ -134,7 +137,7 @@ def main() -> None:
                 "operator_artifact_id": "trusted-classical-ox-v1",
             },
         ],
-        "evaluators": canonical_final_evaluators(),
+        "evaluators": canonical_final_evaluators(instance_ids),
         "repetitions": canonical_final_repetitions(
             first_seed=args.first_seed, repetitions=args.repetitions
         ),

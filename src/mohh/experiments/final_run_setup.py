@@ -72,6 +72,7 @@ def _resolved_configuration(
                 "evaluator_moea_id": item.definition.evaluator_moea_id,
                 "evaluation_configuration_id": item.configuration_id,
                 "resolved_settings": item.planned.resolved_settings,
+                "exclude_instance_ids": list(item.definition.excluded_instance_ids),
             }
             for item in evaluators
         ],

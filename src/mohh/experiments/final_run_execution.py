@@ -147,6 +147,8 @@ def _pending_cells(
     for candidate, operator in candidates:
         for evaluator in design.evaluators:
             for instance_id, (problem, digest) in design.instances.items():
+                if not evaluator.definition.applies_to(instance_id):
+                    continue
                 yield _PendingCell(
                     candidate,
                     None if specs[candidate.candidate_id] is not None else operator,
@@ -319,10 +321,14 @@ def evaluate_final_cells(
         str(run.directory / "evaluation-progress.jsonl"),
     )
     budget_ids = {item.evaluations: item.budget_id for item in config.budgets}
-    evaluator_total = len(candidates) * len(design.instances) * len(config.repetitions)
-    os.environ["MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS"] = ";".join(
-        f"{item.definition.evaluator_moea_id}={evaluator_total}"
+    evaluator_totals = {
+        item.definition.evaluator_moea_id: len(candidates)
+        * sum(item.definition.applies_to(instance) for instance in design.instances)
+        * len(config.repetitions)
         for item in design.evaluators
+    }
+    os.environ["MOHH_FINAL_PROGRESS_EVALUATOR_TOTALS"] = ";".join(
+        f"{name}={total}" for name, total in evaluator_totals.items()
     )
     missing_checkpoints: list[dict[str, object]] = []
     pending = _pending_cells(
@@ -366,10 +372,7 @@ def evaluate_final_cells(
         config,
         run,
         len(completed_cell_keys),
-        len(candidates)
-        * len(design.evaluators)
-        * len(design.instances)
-        * len(config.repetitions)
+        sum(evaluator_totals.values())
         - len(completed_cell_keys),
         bool(specs) and all(item is not None for item in specs),
         persist_task,

@@ -178,6 +178,7 @@ def _expected_cells(root: Path) -> set[tuple[Any, ...]]:
             for candidate in config["candidates"]
             for instance in config["instance_ids"]
             for evaluator in config["evaluators"]
+            if instance not in evaluator.get("exclude_instance_ids", ())
             for repetition in config["repetitions"]
             for budget in config["budgets"]
         )

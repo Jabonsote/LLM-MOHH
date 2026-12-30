@@ -144,6 +144,7 @@ FINAL_MUTATION_ID = "none"
 FINAL_MUTATION_PROBABILITY = 0.0
 FINAL_CROSSOVER_PROBABILITY = 1.0
 FINAL_CLASSICAL_METHODS: tuple[str, ...] = ("cx", "pmx", "ox")
+FINAL_HARD_GENERATED_PREFIX = "generated:scaled_n100_uni_k"
 FINAL_FRAME_IDS: tuple[str, ...] = (
     "ge_vs_classics",
     "llamea_vs_classics",
@@ -184,7 +185,9 @@ def _final_evaluator_parameters(solver: str) -> dict[str, Any]:
     return parameters
 
 
-def canonical_final_evaluators() -> list[dict[str, Any]]:
+def canonical_final_evaluators(
+    instance_ids: tuple[str, ...] | list[str] | None = None,
+) -> list[dict[str, Any]]:
     """Return the five canonical final-evaluation evaluator dicts.
 
     Each dict matches the exact schema the strict final parser accepts
@@ -195,16 +198,24 @@ def canonical_final_evaluators() -> list[dict[str, Any]]:
     every call so callers may serialize or tweak them without mutating the
     immutable profile constants.
     """
-    return [
-        {
+    hard_instances = {
+        instance_id
+        for instance_id in (instance_ids or ())
+        if str(instance_id).startswith(FINAL_HARD_GENERATED_PREFIX)
+    }
+    evaluators = []
+    for solver in FINAL_SOLVERS:
+        evaluator = {
             "evaluator_moea_id": solver,
             "parameters": _final_evaluator_parameters(solver),
             "mutation_id": FINAL_MUTATION_ID,
             "mutation_probability": FINAL_MUTATION_PROBABILITY,
             "crossover_probability": FINAL_CROSSOVER_PROBABILITY,
         }
-        for solver in FINAL_SOLVERS
-    ]
+        if solver == "smsemoa" and hard_instances:
+            evaluator["exclude_instance_ids"] = sorted(hard_instances)
+        evaluators.append(evaluator)
+    return evaluators
 
 
 def canonical_final_budgets_payload() -> list[dict[str, Any]]:

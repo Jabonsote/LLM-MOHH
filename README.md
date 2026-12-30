@@ -70,7 +70,13 @@ data/mqap/
 - **Generated test**: 11 instances with `K = 2` and 11 with `K = 3`,
   using Latin hypercube sampling of `n` over `[10, 100]` and `rho` over
   `[-1, 1]`, mixing the `uni` and `rl` generator families as in training;
-  plus one `n = 100`, `rho = 0` base instance expanded to `K = 4, 5`.
+  plus one `n = 100`, `rho = 0` base instance expanded to `K = 4, 5, 8, 10`.
+
+For final evaluation, SMS-EMOA is intentionally excluded only from these four
+scaled hard instances because of its cost; it remains enabled for every KC and
+generated 2/3-objective instance. Other final MOEAs are unchanged. A custom
+per-evaluator exclusion can be declared with `exclude_instance_ids` in the
+evaluator entry; omitted means all instances.
 
 The final test split combines both sources: `kc/original` and
 `generated/test`; the manifest is built dynamically from the files in both
@@ -466,7 +472,7 @@ Search algorithm summary:
 evaluation algorithms and are intentionally not enabled for production search.
 
 The final evaluation uses the same population size and nominal budgets for all
-five MOEAs. Every run uses population `105`, `500` generations, mutation off,
+five MOEAs where a solver is applicable. Every run uses population `105`, `500` generations, mutation off,
 and crossover probability `1.0`. The checkpoints correspond to `10,500`,
 `31,500` and `52,500` objective evaluations, reached at generations `100`,
 `300` and `500`.
@@ -478,6 +484,12 @@ and crossover probability `1.0`. The checkpoints correspond to `10,500`,
 | `nsga3` | 105 | 500 generations, the same Riesz Energy directions as MOEA/D, mutation off |
 | `smsemoa` | 105 | 500 generations, mutation off |
 | `rvea` | 105 | 500 generations, the same Riesz Energy directions as MOEA/D, `alpha = 2.0`, `adapt_freq = 0.1`, mutation off |
+
+SMS-EMOA is the only intentional exception: the generated hard instances
+`scaled_n100_uni_k4`, `k5`, `k8` and `k10` omit it because of its cost. It is
+still evaluated on all KC and generated K=2/K=3 instances. Any evaluator can
+be restricted manually by adding `"exclude_instance_ids": [...]` to its JSON
+entry; without that field it applies to every declared instance.
 
 MOEA/D, NSGA-III and RVEA use the Riesz Energy reference directions with
 cardinality 105. The direction matrix is resolved at runtime because its

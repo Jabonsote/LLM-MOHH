@@ -156,6 +156,27 @@ def test_canonical_evaluators_match_parser_schema_and_values():
     assert "reference_directions" not in by_id["rvea"]["parameters"]
 
 
+def test_sms_emoa_can_be_excluded_only_from_scaled_hard_instances():
+    instances = [
+        "generated:lhs_k3_uni_01_n46_rho+0.1126",
+        "generated:scaled_n100_uni_k4_rho+0.0000",
+        "generated:scaled_n100_uni_k10_rho+0.0000",
+    ]
+    evaluators = canonical_final_evaluators(instances)
+    sms = next(item for item in evaluators if item["evaluator_moea_id"] == "smsemoa")
+    assert sms["exclude_instance_ids"] == sorted(instances[1:])
+    assert all(
+        "exclude_instance_ids" not in item
+        for item in evaluators
+        if item["evaluator_moea_id"] != "smsemoa"
+    )
+    config = _final_config_mapping()
+    config["instance_ids"] = instances
+    config["evaluators"] = evaluators
+    parsed = parse_final_run_config(config)
+    assert parsed.evaluators[-1].applies_to(instances[0])
+
+
 def test_canonical_budgets_checkpoint_at_generations_100_300_500():
     payload = canonical_final_budgets_payload()
     assert [item["evaluations"] for item in payload] == [10500, 31500, 52500]

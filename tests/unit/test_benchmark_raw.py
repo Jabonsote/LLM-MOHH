@@ -40,7 +40,7 @@ def _pof(run: int, *, space: str = "raw") -> PofFile:
     return PofFile(Path(f"run-{run}.pof"), 2, 2, points, metadata)
 
 
-def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
+def test_raw_protocol_allows_missing_runs_for_na_cells() -> None:
     pofs = [_pof(run) for run in EXPECTED_REPETITIONS]
     prepared = validate_raw_inputs(pofs)
     assert [item.path for item in prepared] == [item.path for item in pofs]
@@ -48,8 +48,7 @@ def test_raw_protocol_requires_exactly_31_raw_runs() -> None:
         np.array_equal(left.points, right.points)
         for left, right in zip(prepared, pofs, strict=True)
     )
-    with pytest.raises(ValueError, match="exactly 31"):
-        validate_raw_inputs(pofs[:-1])
+    assert len(validate_raw_inputs(pofs[:-1])) == 30
     with pytest.raises(ValueError, match="coordinate_space"):
         validate_raw_inputs([_pof(0, space="normalized")])
 

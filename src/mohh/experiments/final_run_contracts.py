@@ -30,6 +30,10 @@ class FinalRunEvaluator:
     mutation_id: str
     mutation_probability: float
     crossover_probability: float
+    excluded_instance_ids: tuple[str, ...] = ()
+
+    def applies_to(self, instance_id: str) -> bool:
+        return instance_id not in self.excluded_instance_ids
 
 
 @dataclass(frozen=True)

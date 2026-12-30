@@ -6,7 +6,8 @@ plus the classic CX/PMX/OX candidates, under the canonical immutable
 final profile (5 solvers, population 105, 500 generations, budgets
 10500/31500/52500, 31 repetitions seeds 0..30, mutation off, crossover
 probability 1.0) -- the same profile the GE generator uses, so both
-searches are measured by exactly the same evaluation. Writes the
+searches are measured by exactly the same evaluation. SMS-EMOA is excluded
+only from the four scaled n=100 hard instances (K=4,5,8,10). Writes the
 config next to the run so the evaluation can be reproduced with:
 
     mohh evaluate final run <output_dir>/final-eval.json \
@@ -128,7 +129,7 @@ def main() -> None:
                 "operator_artifact_id": "trusted-classical-ox-v1",
             },
         ],
-        "evaluators": canonical_final_evaluators(),
+        "evaluators": canonical_final_evaluators(instance_ids),
         "repetitions": canonical_final_repetitions(
             first_seed=args.first_seed, repetitions=args.repetitions
         ),

@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import csv
 import json
-from concurrent.futures import ProcessPoolExecutor
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Protocol, cast
@@ -115,13 +115,13 @@ def validate_raw_inputs(  # noqa: C901
         raise ValueError("raw benchmark input is empty")
     for key, repetitions in groups.items():
         observed = set(repetitions)
-        if observed != expected:
-            missing = sorted(expected - observed)
-            extra = sorted(observed - expected)
+        extra = sorted(observed - expected)
+        if extra:
             raise ValueError(
-                f"expected exactly {len(expected)} repetitions for {key}; "
-                f"missing={missing}, extra={extra}"
+                f"repetitions outside the requested set for {key}; extra={extra}"
             )
+        # Missing runs remain absent so report renderers can emit N/A instead
+        # of aborting an otherwise valid partial comparison.
     return prepared
 
 

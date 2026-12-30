@@ -129,7 +129,22 @@ def test_latex_rendering_keeps_the_reference_marks() -> None:
     assert "\\cellcolor[gray]{0.8}" in latex  # rank 2
     assert "\\multirow{1}" in latex
     assert "\\caption{cap}" in latex and "\\label{lab}" in latex
-    assert "\\begin{tabular}{|c|c|c|c|c|c|}" in latex
+    assert "\\begin{tabular}{|c|c|c|c|c|}" in latex
+    assert "{\\bf N}" not in latex
+    assert "Candidate" not in latex
+    assert "Configuration" not in latex
+
+
+def test_latex_marks_missing_moea_as_na() -> None:
+    table = performance_table(
+        [
+            *HV_RUNS[:2],
+            IndicatorRun("P2", 2, 10, "C", "HV", (0.2, 0.3)),
+        ],
+        "HV",
+    )
+    latex = render_latex(table, "cap", "lab")
+    assert "N/A" in latex
 
 
 def test_csv_and_markdown_renderings() -> None:

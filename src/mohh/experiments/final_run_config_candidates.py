@@ -8,6 +8,7 @@ from mohh.core.identity import config_id
 from mohh.experiments.final_run_config_fields import (
     object_list,
     optional_string,
+    optional_string_list,
     probability,
     require_exact_keys,
     require_unique,
@@ -33,6 +34,7 @@ _EVALUATOR_KEYS = {
     "mutation_probability",
     "crossover_probability",
 }
+_EVALUATOR_OPTIONAL = {"exclude_instance_ids"}
 
 
 def parse_candidates(value: Any) -> tuple[FinalRunCandidate, ...]:
@@ -98,7 +100,7 @@ def parse_evaluators(value: Any) -> tuple[FinalRunEvaluator, ...]:
     seen = set()
     for index, entry in enumerate(entries):
         label = f"evaluators[{index}]"
-        require_exact_keys(entry, _EVALUATOR_KEYS, set(), label)
+        require_exact_keys(entry, _EVALUATOR_KEYS, _EVALUATOR_OPTIONAL, label)
         identifier = required_string(entry, "evaluator_moea_id", label)
         parameters = freeze_object(entry["parameters"], f"{label}.parameters")
         mutation = required_string(entry, "mutation_id", label)
@@ -108,6 +110,9 @@ def parse_evaluators(value: Any) -> tuple[FinalRunEvaluator, ...]:
         if mutation == "none" and mutation_probability != 0:
             raise ValueError(f"{label}.mutation_probability must be 0 for no mutation")
         crossover_probability = probability(entry, "crossover_probability", label)
+        excluded = optional_string_list(
+            entry.get("exclude_instance_ids"), f"{label}.exclude_instance_ids"
+        )
         if identifier == "moead" and crossover_probability != 1.0:
             raise ValueError(f"{label}.crossover_probability must be 1.0 for MOEA/D")
         combination = (
@@ -127,6 +132,7 @@ def parse_evaluators(value: Any) -> tuple[FinalRunEvaluator, ...]:
                 mutation,
                 mutation_probability,
                 crossover_probability,
+                excluded,
             )
         )
     return tuple(result)

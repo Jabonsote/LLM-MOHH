@@ -448,21 +448,18 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
     Requires ``\\usepackage{multirow}``, ``\\usepackage{colortbl}`` and the
     ``\\specialcell`` definition used by the reference document.
     """
-    scoped = _has_scope(table)
-    scope_columns = 2 if scoped else 0
-    ncols = 3 + scope_columns + len(table.moeas)
-    scope_header = " & {\\bf Candidate} & {\\bf Configuration}" if scoped else ""
+    # Candidate/configuration are provenance, not treatments in this view;
+    # population N is fixed by the final profile and is omitted from LaTeX.
+    ncols = 2 + len(table.moeas)
     lines = [
         f"% Tabla de desempeno: {CATALOGO[table.indicador].nombre} "
         f"(sentido: {table.sentido})",
         "\\begin{table}",
-        "\\begin{tabular}{|c|c|c|"
-        + "c|" * scope_columns
+        "\\begin{tabular}{|c|c|"
         + "c|" * len(table.moeas)
         + "}",
         "\\hline",
-        "{\\bf MOP} & {\\bf m} & {\\bf N}"
-        + scope_header
+        "{\\bf MOP} & {\\bf m}"
         + "".join(" & {\\bf " + _esc(moea) + "}" for moea in table.moeas)
         + " \\\\",
         "\\hline",
@@ -479,15 +476,11 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
         for index, row in enumerate(rows):
             if index == 0:
                 prefix = (
-                    f"\\multirow{{{size}}}{{*}}{{{_esc(mop)}}}"
-                    f" & \\multirow{{{size}}}{{*}}{{{m}}} & {row.N}"
+                    f"\\multirow{{{size}}}{{*}}{{{_esc(_display_mop(mop))}}}"
+                    f" & \\multirow{{{size}}}{{*}}{{{m}}}"
                 )
-                if scoped:
-                    prefix += f" & {_esc(candidate)} & {_esc(configuration)}"
             else:
-                prefix = f"& & {row.N}"
-                if scoped:
-                    prefix += " & &"
+                prefix = "& &"
             cells = "".join(_cell_latex(row.cells.get(moea)) for moea in table.moeas)
             lines.append(f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}")
         lines.append("\\hline")
@@ -500,6 +493,14 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
         "\\end{table}",
     ]
     return "\n".join(lines)
+
+
+def _display_mop(value: str) -> str:
+    """Collapse an accidental repeated KC namespace for display only."""
+    text = str(value)
+    while text.casefold().startswith("kc:kc:"):
+        text = text[3:]
+    return text
 
 
 def render_csv(table: PerformanceTable) -> str:

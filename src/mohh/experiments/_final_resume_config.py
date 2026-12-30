@@ -29,7 +29,9 @@ EVALUATOR_FIELDS = {
     "evaluator_moea_id",
     "evaluation_configuration_id",
     "resolved_settings",
+    "exclude_instance_ids",
 }
+LEGACY_EVALUATOR_FIELDS = EVALUATOR_FIELDS - {"exclude_instance_ids"}
 
 SETTINGS_FIELDS = {
     "evaluator_moea_id",
@@ -60,7 +62,10 @@ def config_from_resolved(value: dict[str, Any]) -> FinalRunConfig:
 
 
 def _resolve_evaluator(item: object) -> dict[str, Any]:
-    if not isinstance(item, dict) or set(item) != EVALUATOR_FIELDS:
+    if not isinstance(item, dict) or set(item) not in (
+        LEGACY_EVALUATOR_FIELDS,
+        EVALUATOR_FIELDS,
+    ):
         raise ValueError("partial run evaluator configuration is invalid")
     identifier = item["evaluator_moea_id"]
     settings = item["resolved_settings"]
@@ -81,4 +86,5 @@ def _resolve_evaluator(item: object) -> dict[str, Any]:
         "mutation_id": settings["mutation_id"],
         "mutation_probability": settings["mutation_probability"],
         "crossover_probability": settings["crossover_probability"],
+        "exclude_instance_ids": item.get("exclude_instance_ids", []),
     }

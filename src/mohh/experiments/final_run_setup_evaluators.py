@@ -60,6 +60,8 @@ def build_final_plan(
         for evaluator in evaluators:
             variation = evaluator.definition
             for instance_id in config.instance_ids:
+                if not variation.applies_to(instance_id):
+                    continue
                 for repetition in config.repetitions:
                     for budget in config.budgets:
                         cells.append(

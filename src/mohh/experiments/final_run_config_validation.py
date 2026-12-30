@@ -67,13 +67,22 @@ def parse_final_run_config(value: Mapping[str, Any]) -> FinalRunConfig:
     workers = value.get("workers", 0)
     if type(workers) is not int or workers < 0:
         raise ValueError("workers must be a non-negative integer")
+    evaluators = parse_evaluators(value["evaluators"])
+    available_instances = set(instance_ids)
+    for index, evaluator in enumerate(evaluators):
+        unknown = set(evaluator.excluded_instance_ids) - available_instances
+        if unknown:
+            raise ValueError(
+                f"evaluators[{index}].exclude_instance_ids contains unknown "
+                f"instances: {sorted(unknown)}"
+            )
     return FinalRunConfig(
         dataset_root=required_string(value, "dataset_root", "configuration"),
         manifest_path=required_string(value, "manifest_path", "configuration"),
         dataset_split=split,
         instance_ids=instance_ids,
         candidates=parse_candidates(value["candidates"]),
-        evaluators=parse_evaluators(value["evaluators"]),
+        evaluators=evaluators,
         repetitions=parse_repetitions(value["repetitions"]),
         budgets=parse_budgets(value["budgets"]),
         sampling_configuration_id=sampling_id,

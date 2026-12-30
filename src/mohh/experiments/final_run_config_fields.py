@@ -53,6 +53,19 @@ def string_list(value: Any, label: str) -> tuple[str, ...]:
     return values
 
 
+def optional_string_list(value: Any, label: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ValueError(f"{label} must be a list of nonempty strings")
+    values = tuple(value)
+    if any(not isinstance(item, str) or not item.strip() for item in values):
+        raise ValueError(f"{label} must contain only nonempty strings")
+    if len(set(values)) != len(values):
+        raise ValueError(f"{label} must be unique")
+    return values
+
+
 def nonnegative_int(value: Any, label: str) -> int:
     if type(value) is not int or value < 0:
         raise ValueError(f"{label} must be a nonnegative integer")

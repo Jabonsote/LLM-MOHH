@@ -31,8 +31,13 @@ def completed_cell_ids(config_path: Path, output_root: Path) -> tuple[set[str], 
     config = _resolved_configuration(config_path)
     expected_count = (
         len(config["candidates"])
-        * len(config["evaluators"])
-        * len(config["instance_ids"])
+        * sum(
+            sum(
+                instance not in evaluator.get("exclude_instance_ids", ())
+                for instance in config["instance_ids"]
+            )
+            for evaluator in config["evaluators"]
+        )
         * len(config["repetitions"])
     )
     budgets = {item["budget_id"] for item in config["budgets"]}
@@ -50,6 +55,7 @@ def completed_cell_ids(config_path: Path, output_root: Path) -> tuple[set[str], 
         for candidate in config["candidates"]
         for evaluator in config["evaluators"]
         for instance in desired_instances
+        if instance not in evaluator.get("exclude_instance_ids", ())
         for repetition in config["repetitions"]
     }
     observed = _observed_budgets(output_root, expected)
