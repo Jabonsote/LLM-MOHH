@@ -281,7 +281,7 @@ def _validate_status_history(run: ExperimentRun) -> None:
     )
     stale_retry_history = (
         os.environ.get("MOHH_ALLOW_STALE_RESUME") == "1"
-        and latest["status"] == "running"
+        and latest["status"] in {"running", "failed", "interrupted"}
         and statuses[0]["status"] == "created"
         and all(
             item["status"] in {"running", "failed", "interrupted"}
