@@ -267,11 +267,21 @@ def _validate_status_history(run: ExperimentRun) -> None:
             raise ValueError("LLaMEA resume status history is invalid")
         statuses.append(status)
     latest = statuses[-1]
-    if (
-        statuses[0]["status"] != "created"
-        or not statuses[1:-1]
-        or any(item["status"] != "running" for item in statuses[1:-1])
-    ):
+    valid_history = (
+        statuses[0]["status"] == "created"
+        and bool(statuses[1:-1])
+        and all(item["status"] == "running" for item in statuses[1:-1])
+    )
+    stale_retry_history = (
+        os.environ.get("MOHH_ALLOW_STALE_RESUME") == "1"
+        and latest["status"] == "running"
+        and statuses[0]["status"] == "created"
+        and all(
+            item["status"] in {"running", "failed", "interrupted"}
+            for item in statuses[1:]
+        )
+    )
+    if not valid_history and not stale_retry_history:
         raise ValueError("only failed LLaMEA screening or search runs can be resumed")
     if (
         latest["status"] == "completed"
