@@ -58,13 +58,26 @@ def create(root: str | Path, tasks: Sequence[T]) -> None:
     (root / "READY").touch()
 
 
-def cleanup_completed(root: str | Path, timeout: float = 10.0) -> bool:
+def cleanup_completed(
+    root: str | Path,
+    timeout: float = 10.0,
+    *,
+    expected_consumers: int | None = None,
+) -> bool:
     """Remove a successful queue after its worker has stopped consuming it."""
     root = Path(root)
     deadline = time.monotonic() + timeout
     while True:
         claims = (root / "claims").exists() and any((root / "claims").iterdir())
-        if not claims and (root / "STOPPED").exists():
+        stopped = root / "stopped"
+        consumers_stopped = (
+            (root / "STOPPED").exists()
+            if expected_consumers is None
+            else stopped.exists()
+            and sum(marker.is_file() for marker in stopped.iterdir())
+            >= expected_consumers
+        )
+        if not claims and consumers_stopped:
             break
         if time.monotonic() >= deadline:
             return False

@@ -527,7 +527,9 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             outcomes: list[tuple[str, str, MoeaResult]] = wait(
                 queue, len(tasks), idle_timeout=max(180.0, 2 * policy.max_seconds)
             )
-            cleanup_completed(queue)
+            worker_count = os.environ.get("MOHH_WORKERS", "")
+            expected_consumers = int(worker_count) if worker_count.isdecimal() else None
+            cleanup_completed(queue, expected_consumers=expected_consumers)
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             done = {path.name for path in (queue / "done").glob("*.pkl")}
             cause_type = getattr(error, "cause_type", type(error).__name__)
