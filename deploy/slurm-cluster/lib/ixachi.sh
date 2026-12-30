@@ -30,6 +30,13 @@ mohh_die() {
     exit 1
 }
 
+mohh_progress_watch() {
+    local path="$1"
+    case "$path" in /*) ;; *) path="${SLURM_SUBMIT_DIR:-$PWD}/$path" ;; esac
+    mohh_log "progress  : $path"
+    mohh_log "watch     : watch -n 4 'cat \"$path\" 2>/dev/null || echo waiting-for-first-checkpoint'"
+}
+
 mohh_banner() {
     # Print the job's identity and the resources SLURM actually granted, so
     # the log proves what was requested and what was received.

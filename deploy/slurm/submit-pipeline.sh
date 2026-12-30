@@ -161,6 +161,7 @@ submit_ge() {
         --time="$TIME_GE" \
         "$HERE/../slurm-cluster/ge-multinode.slrm"
     mohh_log "GE single distributed run submitted: $output"
+    mohh_progress_watch "$output/progress.txt"
 }
 
 # --- LLaMEA search (GPU, vLLM served on the same node) ---------------------
@@ -220,6 +221,7 @@ submit_llm() {
     mohh_log "  worker job: $worker_job"
     mohh_log "  coordinator job: $coordinator_job"
     mohh_log "  shared queue: $queue_root"
+    mohh_progress_watch "$output/progress.txt"
 }
 
 # --- Final evaluation ------------------------------------------------------
@@ -265,6 +267,7 @@ submit_final() {
         --time="$TIME_FINAL" \
         "$HERE/final-evaluation.slrm"
     mohh_log "after the array finishes:"
+    mohh_progress_watch "$FINAL_OUTPUT/progress.txt"
     mohh_log "  python scripts/analysis/merge_final_shards.py $FINAL_OUTPUT --out $FINAL_OUTPUT/benchmark"
     mohh_log "  python scripts/analysis/analyze_pofs.py $FINAL_OUTPUT/benchmark --out $FINAL_OUTPUT/analysis"
 }
@@ -283,6 +286,7 @@ submit_dependent_final() {
         --export="ALL,OUTPUT=$output,BUILD_FINAL=$build,SEARCH_OUTPUT=$search_output,ARTIFACT_DIRS=$artifacts,FINAL_INSTANCES=$FINAL_INSTANCES,FINAL_REPS=$FINAL_REPS,FINAL_SEED=$FINAL_SEED,MERGE=1" \
         --time="$TIME_FINAL" \
         "$HERE/../slurm-cluster/final-multinode.slrm"
+    mohh_progress_watch "$output/progress.txt"
 }
 
 # --- Dispatch --------------------------------------------------------------

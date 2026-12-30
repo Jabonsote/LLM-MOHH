@@ -136,6 +136,7 @@ submit_ge() {
         --time="$TIME_GE" \
         "$HERE/ge-multinode.slrm"
     monitor_commands "$output" mohh-ge-multi
+    mohh_progress_watch "$output/progress.txt"
 }
 
 # --- Independent replicas (one node each) ----------------------------------
@@ -161,6 +162,8 @@ submit_replica() {
         --time="$TIME_GE" \
         "$HERE/ge-node.slrm"
     monitor_commands "$output" mohh-ge-replica
+    mohh_log "progress  : $MOHH/$output/seed-*/progress.txt"
+    mohh_log "watch     : watch -n 4 'for p in $MOHH/$output/seed-*/progress.txt; do echo ==== \$p; cat \"\$p\"; done'"
 }
 
 # --- Dispatch --------------------------------------------------------------

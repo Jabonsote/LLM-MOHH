@@ -247,6 +247,7 @@ submit_final() {
     mohh_log "  squeue -j $job"
     mohh_log "  sacct -j $job --format=JobID,State,Elapsed,AllocNodes,AllocCPUS"
     mohh_log "  tail -f \$(ls -t logs/mohh-final-multinode-*.out | head -1)"
+    mohh_progress_watch "$OUTPUT/progress.txt"
 }
 
 case "$MODE" in
