@@ -406,6 +406,8 @@ def test_configured_experiment_screens_priors_together_before_search(tmp_path):
         replace(_config(), strong_priors=("priors/alternate.py",)),
         provider,
     )
+
+
     run_directory = _run_directory(tmp_path / "experiments")
     screening = json.loads(
         (run_directory / "events/strong-prior-screening.json").read_text()
@@ -432,6 +434,25 @@ def test_configured_experiment_screens_priors_together_before_search(tmp_path):
     assert evaluator_state is not None
     historical_ids = evaluator_state["candidate_fingerprints"]
     assert prior_ids <= set(historical_ids)
+
+
+def test_llamea_checkpoint_writer_continues_existing_sequence(tmp_path):
+    from mohh.experiments.llamea_experiment_search import LLaMEACheckpointWriter
+    from mohh.experiments.store import ExperimentRun
+
+    run_directory = tmp_path / "run"
+    (run_directory / "checkpoints").mkdir(parents=True)
+    (run_directory / "checkpoints/checkpoint-000482.json").write_text("{}")
+    run = ExperimentRun("experiment", "run", run_directory)
+
+    writer = LLaMEACheckpointWriter(
+        run,
+        target_iterations=10,
+        generator=object(),
+        ledger_path=run_directory / "llm/events.jsonl",
+    )
+
+    assert writer._sequence == 483
 
 
 def test_failed_prior_screening_restarts_full_cohort_and_preserves_source(

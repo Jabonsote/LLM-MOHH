@@ -498,6 +498,16 @@ def _recent_llm_attempts(
     return attempts, offset
 
 
+def _next_checkpoint_sequence(directory: Path) -> int:
+    """Continue after immutable checkpoints already present in a resumed run."""
+    sequences = []
+    for path in directory.glob("checkpoint-*.json"):
+        value = path.stem.removeprefix("checkpoint-")
+        if value.isdecimal():
+            sequences.append(int(value))
+    return max(sequences, default=-1) + 1
+
+
 class LLaMEACheckpointWriter:
     """Persist each completed LLaMEA boundary with a stable sequence number."""
 
@@ -519,7 +529,7 @@ class LLaMEACheckpointWriter:
         from mohh.infrastructure.checkpoints.llamea_delta import CheckpointSeries
 
         self._series = CheckpointSeries()
-        self._sequence = 0
+        self._sequence = _next_checkpoint_sequence(run.directory / "checkpoints")
         self._summarized: set[int] = set()
         self._costs = CostTracker(run.directory)
         self._ledger_offset = 0
