@@ -39,6 +39,19 @@ def test_ge_configuration_resolves_immutable_components():
     assert config.search.reject_duplicate_phenotypes is True
 
 
+@pytest.mark.parametrize("name", ["nsga3", "smsemoa"])
+def test_ge_production_search_accepts_each_fixed_moea(name):
+    values = _mapping()
+    values.pop("profile")
+    values["moea"] = {"name": name, "parameters": {}}
+
+    config = GEExperimentConfig.from_mapping(values)
+
+    assert config.moea.name == name
+    assert config.moea.parameters["population_size"] == 105
+    assert config.moea.parameters["generations"] == 300
+
+
 def test_smoke_profile_survives_dataclass_replacement_and_resolution():
     config = GEExperimentConfig.from_mapping(_mapping())
     replaced = replace(config, seed=99)

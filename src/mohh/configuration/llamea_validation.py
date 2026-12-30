@@ -55,6 +55,8 @@ def validate_execution(
 def validate_moea_exercises_operator(moea: ComponentConfig) -> None:
     """Require a second generation so the generated operator is actually used."""
     generations = (moea.parameters or {}).get("generations")
+    if generations is None:
+        return
     if type(generations) is not int or generations < 2:
         raise ValueError(
             "LLaMEA MOEA generations must be at least 2 so the generated "

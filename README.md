@@ -380,6 +380,20 @@ approximation otherwise.
 `moea/registry.py`) allows compatible pymoo algorithms to be registered without
 changing the search core.
 
+GE and LLaMEA use one fixed inner MOEA per search (no generation-by-generation
+rotation). Production search accepts `moead`, `parallel_moead`, `nsga3` and
+`smsemoa`; every search uses 300 generations, mutation off and a default
+population of 105. Change only the component name to select another strategy:
+
+```json
+"moea": {"name": "nsga3", "parameters": {}}
+```
+
+NSGA-III resolves the same pymoo Riesz-energy directions at runtime, with one
+direction per configured population member. The ranking, seeds, instances and
+operator evaluation protocol are unchanged. `nsga2` and `rvea` remain final-
+evaluation algorithms and are intentionally not enabled for production search.
+
 The final evaluation uses the same population size and nominal budgets for all
 five MOEAs. Every run uses population `105`, `500` generations, mutation off,
 and crossover probability `1.0`. The checkpoints correspond to `10,500`,

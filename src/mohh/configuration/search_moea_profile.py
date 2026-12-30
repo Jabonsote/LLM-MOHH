@@ -1,17 +1,13 @@
-"""Canonical inner-MOEA profile for operator searches (GE and LLaMEA).
+"""Fixed inner-MOEA profiles for operator searches (GE and LLaMEA).
 
-One independent MOEA/D execution per train instance per candidate operator,
-always with the same parameters -- the global search profile, immutable by
-design (the same idea as the old ``mo_params`` dict of the working cluster
-project):
+One independent selected-MOEA execution per train instance per candidate
+operator. The selected algorithm stays fixed for the complete search and
+shares the 300-generation budget; MOEA/D keeps its additional canonical
+neighborhood and energy-direction settings.
 
-    MO_MODEL = MOEAD, population 105, generations 300, crossover-only
-    (mutation disabled), Riesz-energy reference directions.
-
-Both search methods (GE and LLaMEA) resolve their inner MOEA through
-:func:`canonical_search_moea`, so a search config can never silently drift
-to a different inner algorithm or budget. Final evaluation is a separate
-protocol (500 generations) and does not use this profile.
+Both search methods select one inner MOEA for the whole run. The algorithm is
+configurable, but the search budget stays fixed so operator rankings remain
+comparable. Final evaluation is a separate protocol.
 """
 
 from __future__ import annotations
@@ -37,7 +33,24 @@ SEARCH_MOEA_PARAMETERS: MappingProxyType[str, object] = MappingProxyType(
 #: Standard inner MOEA name. LLaMEA's cluster profile may opt into the
 #: equivalent pymoo batch implementation without changing GE or final runs.
 SEARCH_MOEA_NAME = "moead"
-SEARCH_MOEA_NAMES = frozenset(("moead", "parallel_moead"))
+SEARCH_MOEA_NAMES = frozenset(
+    ("moead", "parallel_moead", "nsga3", "smsemoa")
+)
+SEARCH_GENERATIONS = 300
+
+
+def normalize_search_moea(moea: ComponentConfig) -> ComponentConfig:
+    """Fill the fixed search defaults without changing explicit MOEA options."""
+    defaults = {"population_size": 105, "generations": SEARCH_GENERATIONS}
+    if moea.name in {"moead", "parallel_moead"}:
+        defaults.update(
+            direction_method="energy",
+            neighbors=10,
+            prob_neighbor_mating=0.9,
+            mutation_enabled=False,
+            mutation_probability=0.0,
+        )
+    return ComponentConfig(moea.name, {**defaults, **dict(moea.parameters or {})})
 
 
 def canonical_search_moea() -> ComponentConfig:
@@ -71,6 +84,32 @@ def is_canonical_search_moea(moea: ComponentConfig) -> bool:
         return False
     canonical = SEARCH_MOEA_PARAMETERS
     return all(effective.get(key) == value for key, value in canonical.items())
+
+
+def validate_search_moea(moea: ComponentConfig) -> None:
+    """Validate a production search MOEA and the shared search budget."""
+    if moea.name not in SEARCH_MOEA_NAMES:
+        available = ", ".join(sorted(SEARCH_MOEA_NAMES))
+        raise ValueError(f"search MOEA must be one of: {available}")
+    parameters = dict(normalize_search_moea(moea).parameters or {})
+    if parameters["generations"] != SEARCH_GENERATIONS:
+        raise ValueError(f"search MOEA generations must be {SEARCH_GENERATIONS}")
+    if moea.name in {"moead", "parallel_moead"}:
+        if parameters["mutation_enabled"] is not False or parameters[
+            "mutation_probability"
+        ] != 0.0:
+            raise ValueError("search MOEA mutation must be disabled")
+        if not is_canonical_search_moea(ComponentConfig(moea.name, parameters)):
+            raise ValueError(
+                "MOEA/D search requires the canonical energy/neighborhood profile"
+            )
+        return
+    from mohh.moea.composition import default_moea_registry
+
+    try:
+        default_moea_registry().resolve_config(moea.name, parameters)
+    except ValueError as error:
+        raise ValueError(f"invalid search MOEA configuration: {error}") from error
 
 
 #: Explicit marker for smoke/test configurations: the canonical profile is

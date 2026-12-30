@@ -51,6 +51,19 @@ def test_llamea_configuration_round_trips_effective_settings():
     assert LLaMEAExperimentConfig.from_mapping(config.to_mapping()) == config
 
 
+@pytest.mark.parametrize("name", ["nsga3", "smsemoa"])
+def test_llamea_production_search_accepts_each_fixed_moea(name):
+    values = _config()
+    values.pop("profile")
+    values["moea"] = {"name": name, "parameters": {}}
+
+    config = LLaMEAExperimentConfig.from_mapping(values)
+
+    assert config.moea.name == name
+    assert config.moea.parameters["population_size"] == 105
+    assert config.moea.parameters["generations"] == 300
+
+
 def test_llamea_configuration_accepts_saved_provenance_metadata():
     values = _config()
     values.update(

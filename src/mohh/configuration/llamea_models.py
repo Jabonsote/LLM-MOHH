@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -40,10 +40,11 @@ from mohh.configuration.llamea_validation import (
 )
 from mohh.configuration.models import ComponentConfig
 from mohh.configuration.search_moea_profile import (
-    is_canonical_search_moea,
+    is_smoke_profile as _is_smoke_profile,
 )
 from mohh.configuration.search_moea_profile import (
-    is_smoke_profile as _is_smoke_profile,
+    normalize_search_moea,
+    validate_search_moea,
 )
 from mohh.data.dataset_sampling import DatasetSelection, select_instances
 from mohh.infrastructure.sandbox import SandboxPolicy
@@ -113,12 +114,9 @@ class LLaMEAExperimentConfig:
             except ValueError as error:
                 raise ValueError("MOHH_SEED must be an integer") from error
             object.__setattr__(config, "seed", seed)
-        if not is_canonical_search_moea(config.moea) and not _is_smoke_profile(value):
-            raise ValueError(
-                "LLaMEA searches must use the canonical inner MOEA/D profile "
-                "(population 105, generations 300, Riesz-energy, no mutation); "
-                "see mohh.configuration.search_moea_profile"
-            )
+        if not _is_smoke_profile(value):
+            validate_search_moea(config.moea)
+            config = replace(config, moea=normalize_search_moea(config.moea))
         return config
 
     def read_initial_source(self, configuration_directory: Path) -> bytes:

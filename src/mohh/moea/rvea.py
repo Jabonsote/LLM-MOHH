@@ -95,7 +95,9 @@ def _resolve_rvea(config: PymooRunConfig, problem: Problem) -> PymooRunConfig:
     if typed.reference_directions:
         return config
     directions = effective_reference_directions(
-        "energy", problem.n_obj, population_size=MOEAD_POPULATION_SIZE
+        "energy",
+        problem.n_obj,
+        population_size=typed.population_size or MOEAD_POPULATION_SIZE,
     )
     return replace(typed, reference_directions=tuple(map(tuple, directions.tolist())))
 

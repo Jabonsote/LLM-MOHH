@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING, Any
 
 from mohh.configuration.models import ComponentConfig
 from mohh.configuration.search_moea_profile import (
-    is_canonical_search_moea,
     is_smoke_profile,
+    normalize_search_moea,
+    validate_search_moea,
 )
 from mohh.core.identity import config_id
 from mohh.data.dataset_sampling import DatasetSelection, select_instances
@@ -64,13 +65,9 @@ class GEExperimentConfig:
                 "(two-point crossover, uniform integer mutation); "
                 "see mohh.search.ge.morales_variation"
             )
-        if not is_canonical_search_moea(moea) and not is_smoke_profile(value):
-            raise ValueError(
-                "GE searches must use the canonical inner MOEA/D profile "
-                "(population 105, generations 300, Riesz-energy, no mutation); "
-                "see mohh.configuration.search_moea_profile, or mark the "
-                'config explicitly with "profile": "smoke" for tests'
-            )
+        if not is_smoke_profile(value):
+            validate_search_moea(moea)
+            moea = normalize_search_moea(moea)
         profile = value.get("profile", "production")
         config = cls(
             grammar,
