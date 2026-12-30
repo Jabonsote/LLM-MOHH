@@ -103,6 +103,7 @@ FINAL_OUTPUT="${FINAL_OUTPUT:-results/final-eval}"
 ARTIFACT_DIRS="${ARTIFACT_DIRS:-}"
 
 SUBMITTED=()
+MONITOR_PATHS=()
 LOG_FILE="logs/submissions-$(date '+%Y%m%d-%H%M%S').log"
 
 record() {
@@ -162,6 +163,7 @@ submit_ge() {
         "$HERE/../slurm-cluster/ge-multinode.slrm"
     mohh_log "GE single distributed run submitted: $output"
     mohh_progress_watch "$output/progress.txt"
+    MONITOR_PATHS+=("$MOHH/$output/progress.txt")
 }
 
 # --- LLaMEA search (GPU, vLLM served on the same node) ---------------------
@@ -222,6 +224,7 @@ submit_llm() {
     mohh_log "  coordinator job: $coordinator_job"
     mohh_log "  shared queue: $queue_root"
     mohh_progress_watch "$output/progress.txt"
+    MONITOR_PATHS+=("$MOHH/$output/progress.txt")
 }
 
 # --- Final evaluation ------------------------------------------------------
@@ -268,6 +271,7 @@ submit_final() {
         "$HERE/final-evaluation.slrm"
     mohh_log "after the array finishes:"
     mohh_progress_watch "$FINAL_OUTPUT/progress.txt"
+    MONITOR_PATHS+=("$MOHH/$FINAL_OUTPUT/progress.txt")
     mohh_log "  python scripts/analysis/merge_final_shards.py $FINAL_OUTPUT --out $FINAL_OUTPUT/benchmark"
     mohh_log "  python scripts/analysis/analyze_pofs.py $FINAL_OUTPUT/benchmark --out $FINAL_OUTPUT/analysis"
 }
@@ -287,6 +291,7 @@ submit_dependent_final() {
         --time="$TIME_FINAL" \
         "$HERE/../slurm-cluster/final-multinode.slrm"
     mohh_progress_watch "$output/progress.txt"
+    MONITOR_PATHS+=("$MOHH/$output/progress.txt")
 }
 
 # --- Dispatch --------------------------------------------------------------
@@ -352,6 +357,7 @@ esac
 if [ "$DRY_RUN" != "1" ] && [ ${#SUBMITTED[@]} -gt 0 ]; then
     mohh_log "submitted ${#SUBMITTED[@]} job(s): ${SUBMITTED[*]}"
     mohh_log "submission log: $LOG_FILE"
+    mohh_monitor_watch "$(IFS=,; echo "${SUBMITTED[*]}")" "${MONITOR_PATHS[@]}"
     if [ "$WAIT" = "1" ]; then
         for job in "${SUBMITTED[@]}"; do
             mohh_log "waiting for job $job"

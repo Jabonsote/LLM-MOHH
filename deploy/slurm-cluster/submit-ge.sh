@@ -51,6 +51,7 @@ PARTITION="${PARTITION:-ixachi}"
 TIME_GE="${TIME_GE:-3-00:00:00}"
 SEED="${SEED:-}"
 DRY_RUN="${DRY_RUN:-0}"
+LAST_JOB=""
 
 LOG_FILE="logs/submissions-$(date '+%Y%m%d-%H%M%S').log"
 
@@ -71,6 +72,7 @@ submit() {
     fi
     local job
     job="$("${command[@]}")"
+    LAST_JOB="$job"
     record "$description: job $job"
 }
 
@@ -136,7 +138,7 @@ submit_ge() {
         --time="$TIME_GE" \
         "$HERE/ge-multinode.slrm"
     monitor_commands "$output" mohh-ge-multi
-    mohh_progress_watch "$output/progress.txt"
+    mohh_monitor_watch "$LAST_JOB" "$MOHH/$output/progress.txt"
 }
 
 # --- Independent replicas (one node each) ----------------------------------

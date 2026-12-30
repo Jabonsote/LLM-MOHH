@@ -37,6 +37,19 @@ mohh_progress_watch() {
     mohh_log "watch     : watch -n 4 'cat \"$path\" 2>/dev/null || echo waiting-for-first-checkpoint'"
 }
 
+mohh_monitor_watch() {
+    local jobs_csv="$1"
+    shift
+    local steps="" job path progress=""
+    IFS=',' read -r -a jobs <<< "$jobs_csv"
+    for job in "${jobs[@]}"; do steps+="${job}.batch,"; done
+    steps="${steps%,}"
+    for path in "$@"; do
+        progress+="echo ==== $path; tail -n 20 \"$path\" 2>/dev/null || echo waiting-for-progress; "
+    done
+    mohh_log "monitor   : watch -n 4 'squeue -j $jobs_csv; echo; sstat -j $steps --format=JobID,AveCPU,MaxRSS,TRESUsageInTot 2>/dev/null; echo; scontrol show job $jobs_csv | grep -E \"JobId=|AllocTRES=|Gres=\"; echo; $progress'"
+}
+
 mohh_banner() {
     # Print the job's identity and the resources SLURM actually granted, so
     # the log proves what was requested and what was received.
