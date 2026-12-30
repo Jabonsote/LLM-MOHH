@@ -1605,6 +1605,39 @@ def test_worker_failure_retries_then_moves_to_next_proposal():
     assert [failure.cause_type for failure in result.generation_failures] == ["OSError"]
 
 
+def test_repeated_worker_failure_exhausts_generation_budget(monkeypatch):
+    import mohh.search.llamea.loop as loop_module
+
+    monkeypatch.setattr(loop_module, "sleep", lambda _seconds: None)
+    generated = []
+    evaluations = 0
+
+    def evaluate(cohort):
+        nonlocal evaluations
+        if len(cohort) == 1:
+            return (4.0,)
+        evaluations += 1
+        raise LLaMEAEvaluationError(
+            tuple(item.candidate_id for item in cohort),
+            "OSError",
+            retryable=True,
+        )
+
+    with pytest.raises(RuntimeError, match="generation retry budget is exhausted"):
+        run_llamea(
+            4.0,
+            LLaMEAConfig(
+                iterations=1, generation_retries=2, evaluation_retries=0
+            ),
+            generate=lambda *_: generated.append(3.0) or 3.0,
+            evaluate_cohort=evaluate,
+            candidate_fingerprint=repr,
+        )
+
+    assert evaluations == 3
+    assert generated == [3.0, 3.0, 3.0]
+
+
 def test_evaluation_retry_restores_stateful_evaluator_before_retry():
     class StatefulEvaluator:
         def __init__(self):

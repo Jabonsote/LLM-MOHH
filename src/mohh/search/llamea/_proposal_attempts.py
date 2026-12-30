@@ -38,25 +38,32 @@ def ensure_retry_budget(
 def _proposal_generation_failures(
     state: LLaMEASearchState[Candidate], iteration: int
 ) -> tuple[ProposalGenerationFailure, ...]:
-    """Keep execution/transport faults separate from malformed LLM responses."""
+    """Count every failed attempt so infrastructure faults cannot loop forever."""
+    infrastructure = {
+        "BrokenPipeError",
+        "ConnectionError",
+        "ConnectionRefusedError",
+        "ConnectionResetError",
+        "OSError",
+        "TimeoutError",
+    }
+    repairable_runtime = {
+        "CircuitBreaker",
+        "SandboxedOperatorError",
+        "SandboxUnavailable",
+        "SandboxTimeout",
+    }
     return tuple(
         failure
         for failure in state.current_failures(iteration)
-        if not (
-            failure.stage == "evaluation" and failure.cause_type == "ValueError"
+        if (
+            failure.stage == "evaluation"
+            and failure.cause_type in infrastructure
         )
-        and failure.cause_type not in {
-            "CircuitBreaker",
-            "BrokenPipeError",
-            "ConnectionError",
-            "ConnectionRefusedError",
-            "ConnectionResetError",
-            "OSError",
-            "SandboxedOperatorError",
-            "SandboxUnavailable",
-            "SandboxTimeout",
-            "TimeoutError",
-        }
+        or (
+            failure.stage != "evaluation"
+            and failure.cause_type not in repairable_runtime
+        )
     )
 
 
