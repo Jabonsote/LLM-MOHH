@@ -295,7 +295,7 @@ def run_search(
             }
         )
         first_seen.setdefault(digest, index)
-    run.write_artifact(
+    run.artifacts.replace(
         "results",
         "behavior-fingerprints.json",
         json_bytes({"schema": "llamea-behavior-v2", "proposals": diagnostics}),

@@ -438,7 +438,7 @@ def persist_search_summary(
             for index, accepted in enumerate(state.accepted)
         ],
     }
-    run.write_artifact(
+    run.artifacts.replace(
         "analysis",
         f"search-summary-{state.completed_iterations:06d}.json",
         json_bytes(summary),
