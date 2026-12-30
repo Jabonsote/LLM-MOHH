@@ -42,9 +42,13 @@ def resume_ge_run(source: Path, output: Path) -> GESearchExperimentResult:
     context = EvaluationContext(
         config.context_id,
         tuple(run.instances),
-        config.moea.name,
+        config.moea_strategy.name if config.moea_strategy else config.moea.name,
         config.seed,
-        moea_budget_id(config.moea),
+        (
+            f"strategy:{config.moea_strategy.name}"
+            if config.moea_strategy
+            else moea_budget_id(config.moea)
+        ),
     )
     identity = CheckpointIdentity(run.experiment_id, "ge-search-7")
     result, checkpoint = _resume_search(run, output, context, identity)
@@ -125,6 +129,7 @@ def _resume_search(
                 publish_checkpoint(output, identity, item)
             ),
             on_cohort=observe_cohort,
+            moea_strategy=run.config.moea_strategy,
         )
     except Exception as error:
         record_failure(output, "resume", error)

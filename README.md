@@ -380,14 +380,37 @@ approximation otherwise.
 `moea/registry.py`) allows compatible pymoo algorithms to be registered without
 changing the search core.
 
-GE and LLaMEA use one fixed inner MOEA per search (no generation-by-generation
-rotation). Production search accepts `moead`, `parallel_moead`, `nsga3` and
+GE and LLaMEA use one fixed inner MOEA per search by default. Production search accepts `moead`, `parallel_moead`, `nsga3` and
 `smsemoa`; every search uses 300 generations, mutation off and a default
 population of 105. Change only the component name to select another strategy:
 
 ```json
 "moea": {"name": "nsga3", "parameters": {}}
 ```
+
+GE also has an opt-in robust rotation. It keeps one independent historical
+ledger per MOEA, cycles the list by outer generation, then evaluates the final
+population under every listed MOEA and selects the operator with the best mean
+rank. The per-MOEA and global rankings are persisted in the result payload.
+The default remains fixed MOEA/D; omit `moea_strategy` for the normal run.
+
+```json
+"moea": {"name": "moead", "parameters": {}},
+"moea_strategy": {
+  "name": "rotating_moea_robust",
+  "cycle": [
+    {"name": "moead", "parameters": {}},
+    {"name": "nsga3", "parameters": {}},
+    {"name": "smsemoa", "parameters": {}}
+  ]
+}
+```
+
+`cycle[generation % len(cycle)]` determines the MOEA for each outer GE
+generation. A future strategy only needs to implement the evaluator boundary
+(`set_generation`, `snapshot_state`, `restore_state`, and the normal callable
+contract); GE's variation and checkpoint loop remain unchanged. LLaMEA stays
+on the fixed component today and can adopt this same strategy object later.
 
 NSGA-III resolves the same pymoo Riesz-energy directions at runtime, with one
 direction per configured population member. The ranking, seeds, instances and

@@ -21,7 +21,7 @@ def parse_configuration(
     DatasetSelection,
 ]:
     required = {"grammar", "search", "instances", "moea", "evaluation"}
-    allowed = required | {"seed", "dataset", "profile"}
+    allowed = required | {"seed", "dataset", "profile", "moea_strategy"}
     if not isinstance(value, Mapping) or set(value) - allowed:
         raise ValueError("GE configuration fields are invalid")
     if required - set(value):

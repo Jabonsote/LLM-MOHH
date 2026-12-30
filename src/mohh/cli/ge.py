@@ -95,9 +95,13 @@ def _run_search(
     context = EvaluationContext(
         config.context_id,
         tuple(instances),
-        config.moea.name,
+        config.moea_strategy.name if config.moea_strategy else config.moea.name,
         config.seed,
-        moea_budget_id(config.moea),
+        (
+            f"strategy:{config.moea_strategy.name}"
+            if config.moea_strategy
+            else moea_budget_id(config.moea)
+        ),
     )
     archive = GEExternalArchive(
         output / "archive",
@@ -167,6 +171,7 @@ def _run_search(
             on_cohort=observe_cohort,
             progress_path=output / "evaluation-progress.jsonl",
             mapping_observer=observe_mapping,
+            moea_strategy=config.moea_strategy,
         )
     finally:
         try:
@@ -200,6 +205,9 @@ def _validation_summary(
             for key, problem in instances.items()
         ],
         "moea": config.moea.name,
+        "moea_strategy": (
+            None if config.moea_strategy is None else config.moea_strategy.to_mapping()
+        ),
         "seed": config.seed,
         "context_id": config.context_id,
     }

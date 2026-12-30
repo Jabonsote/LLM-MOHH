@@ -28,7 +28,7 @@ def verify_run(directory: Path) -> bool:
         extra_fields = set(document) - _RUN_FIELDS
         if (
             not _RUN_FIELDS <= set(document)
-            or extra_fields not in (set(), {"historical_selection"})
+            or not extra_fields.issubset(_OPTIONAL_RUN_FIELDS)
             or schema
             not in {
                 "ge-run-1",
@@ -45,6 +45,10 @@ def verify_run(directory: Path) -> bool:
             return False
         if "historical_selection" in document and not _valid_historical_selection(
             document["historical_selection"], document["result"]
+        ):
+            return False
+        if "moea_strategy_report" in document and not _valid_strategy_report(
+            document["moea_strategy_report"]
         ):
             return False
         return _verify_references(directory, document)
@@ -135,6 +139,31 @@ def _valid_historical_selection(value: object, result: object) -> bool:
     })
 
 
+def _valid_strategy_report(value: object) -> bool:
+    """Validate the optional rotating-strategy audit without redoing science."""
+    if not isinstance(value, dict):
+        return False
+    required = {
+        "schema",
+        "strategy",
+        "final_generation",
+        "selection",
+        "global",
+        "by_moea",
+    }
+    return (
+        set(value) == required
+        and value["schema"] == "ge-rotating-moea-robust-1"
+        and isinstance(value["strategy"], dict)
+        and type(value["final_generation"]) is int
+        and value["final_generation"] >= 0
+        and value["selection"] == "minimum_mean_rank_across_moeas"
+        and isinstance(value["global"], dict)
+        and isinstance(value["by_moea"], dict)
+        and bool(value["by_moea"])
+    )
+
+
 _RUN_FIELDS = {
     "schema",
     "experiment_id",
@@ -145,3 +174,4 @@ _RUN_FIELDS = {
     "checkpoint",
     "content_sha256",
 }
+_OPTIONAL_RUN_FIELDS = {"historical_selection", "moea_strategy_report"}

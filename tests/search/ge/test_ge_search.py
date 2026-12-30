@@ -62,6 +62,27 @@ def test_ge_runs_generations_with_reproducible_evaluation_count():
     assert first.middle == first.population[3]
 
 
+def test_ge_notifies_generation_aware_evaluators_before_each_batch():
+    grammar = parse_bnf("<start> ::= cx | pmx")
+    generations = []
+
+    class GenerationAware:
+        def set_generation(self, generation):
+            generations.append(generation)
+
+        def __call__(self, population):
+            return tuple(float(index) for index, _ in enumerate(population))
+
+    run_ge(
+        grammar,
+        _search_config(population_size=2, genome_length=2, generations=3),
+        seed=9,
+        evaluate=GenerationAware(),
+    )
+
+    assert generations == [0, 1, 2, 3]
+
+
 def test_ge_morales_operator_distribution_profile_is_opt_in_and_reproducible():
     grammar = parse_bnf(
         "<start> ::= <a><b><c>\n<a> ::= a | A\n<b> ::= b | B\n<c> ::= c | C\n"

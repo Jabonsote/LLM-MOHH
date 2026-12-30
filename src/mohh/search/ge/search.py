@@ -14,6 +14,12 @@ from mohh.search.ge.models import GESearchConfig, GESearchResult, GEVariationEve
 from mohh.search.ge.offspring_generation import generate_offspring
 
 
+def _set_generation(evaluate: Evaluator, generation: int) -> None:
+    setter = getattr(evaluate, "set_generation", None)
+    if callable(setter):
+        setter(generation)
+
+
 def run_ge(
     grammar: Grammar,
     config: GESearchConfig,
@@ -39,6 +45,7 @@ def run_ge(
         variation_profile=config.variation_profile,
         mapping_observer=mapping_observer,
     )
+    _set_generation(evaluate, 0)
     population, evaluations = _evaluate(population, evaluate)
     if on_cohort is not None:
         on_cohort(0, population)
@@ -96,6 +103,7 @@ def _continue_ge(
     grammar_fingerprint = fingerprint_grammar(grammar)
     events = list(previous_events)
     for generation in range(start_generation, config.generations):
+        _set_generation(evaluate, generation + 1)
         parents, children = generate_offspring(
             grammar,
             population,

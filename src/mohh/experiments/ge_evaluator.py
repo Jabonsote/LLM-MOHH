@@ -6,6 +6,7 @@ from pathlib import Path
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.moea_strategy import MoeaStrategyConfig
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.experiments.ge_composition import validate_ge_composition
@@ -18,6 +19,7 @@ from mohh.moea.registry import MoeaRegistry
 from mohh.operators.primitives import PrimitiveRegistry
 from mohh.problems.contracts import Problem
 from mohh.search.ge import HistoricalPermutationEvaluator
+from mohh.search.ge.rotating_evaluator import RotatingHistoricalPermutationEvaluator
 
 
 def _prepared_evaluator(
@@ -60,3 +62,48 @@ def _prepared_evaluator(
         progress_path=progress_path,
     )
     return run_moea, evaluator
+
+
+def _prepared_rotating_evaluator(
+    instances: Mapping[str, Problem],
+    context: EvaluationContext,
+    strategy: MoeaStrategyConfig,
+    *,
+    seed: int,
+    registry: MoeaRegistry | None,
+    primitives: PrimitiveRegistry | None,
+    sampling: Sampling | None,
+    population_plan: InitialPopulationPlan | None,
+    search_split: str | None,
+    repetition: int | None,
+    workers: int = 0,
+    on_candidate: Callable[[object, EvaluationResult, float | None], None]
+    | None = None,
+    progress_path: str | Path | None = None,
+) -> tuple[ConfiguredMoeaRunner, RotatingHistoricalPermutationEvaluator]:
+    selected_registry = registry or default_moea_registry()
+    runners = {}
+    for component in strategy.cycle:
+        runners[component.name] = build_configured_moea_runner(
+            component,
+            registry=selected_registry,
+            sampling=sampling,
+            population_plan=population_plan,
+            search_split=search_split,
+            experiment_seed=seed,
+            repetition=repetition,
+        )
+        for problem in instances.values():
+            selected_registry.capabilities(component.name).validate(problem)
+    active = runners[strategy.cycle[0].name]
+    evaluator = RotatingHistoricalPermutationEvaluator(
+        instances,
+        context,
+        runners,
+        registry=primitives,
+        workers=workers,
+        on_candidate=on_candidate,
+        progress_path=progress_path,
+        strategy=strategy,
+    )
+    return active, evaluator

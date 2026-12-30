@@ -26,6 +26,7 @@ class GESearchExperimentResult:
     historical_representatives: (
         Mapping[str, tuple[str, GEPermutationArtifact]] | None
     ) = None
+    moea_strategy_report: Mapping[str, object] | None = None
 
 
 def _experiment_result(

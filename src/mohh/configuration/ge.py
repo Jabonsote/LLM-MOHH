@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.moea_strategy import MoeaStrategyConfig
 from mohh.configuration.search_moea_profile import (
     is_smoke_profile,
     normalize_search_moea,
@@ -32,6 +33,7 @@ class GEExperimentConfig:
     instances: tuple[GEInstanceConfig, ...]
     moea: ComponentConfig
     context_id: str
+    moea_strategy: MoeaStrategyConfig | None = None
     seed: int = 42
     dataset_selection: DatasetSelection = DatasetSelection()
     # Explicitly persisted so dataclasses.replace() cannot lose the smoke
@@ -45,6 +47,10 @@ class GEExperimentConfig:
             raise ValueError("instances must be a nonempty tuple")
         if self.profile not in {"production", "smoke"}:
             raise ValueError("GE profile must be production or smoke")
+        if self.moea_strategy is not None and not isinstance(
+            self.moea_strategy, MoeaStrategyConfig
+        ):
+            raise ValueError("MOEA strategy must be a MoeaStrategyConfig")
 
     @property
     def selected_instances(self) -> tuple[GEInstanceConfig, ...]:
@@ -58,6 +64,12 @@ class GEExperimentConfig:
         grammar, search, instances, moea, context_id, seed, selection = (
             parse_configuration(value)
         )
+        strategy_value = value.get("moea_strategy")
+        strategy = (
+            None
+            if strategy_value is None
+            else MoeaStrategyConfig.from_mapping(strategy_value)
+        )
         morales = "morales-operator-distributions-v1"
         if search.variation_profile != morales and not is_smoke_profile(value):
             raise ValueError(
@@ -68,6 +80,13 @@ class GEExperimentConfig:
         if not is_smoke_profile(value):
             validate_search_moea(moea)
             moea = normalize_search_moea(moea)
+            if strategy is not None:
+                # Strategy components have the same fixed scientific budget as
+                # the default search MOEA; validation is performed by the model.
+                strategy = MoeaStrategyConfig(
+                    strategy.name,
+                    tuple(normalize_search_moea(item) for item in strategy.cycle),
+                )
         profile = value.get("profile", "production")
         config = cls(
             grammar,
@@ -75,6 +94,7 @@ class GEExperimentConfig:
             tuple(GEInstanceConfig(*instance) for instance in instances),
             moea,
             context_id,
+            strategy,
             seed,
             selection,
             profile,
@@ -100,6 +120,7 @@ class GEExperimentConfig:
                     for item in instances
                 ],
                 "moea": value.get("moea"),
+                "moea_strategy": value.get("moea_strategy"),
                 "evaluation": value.get("evaluation"),
                 "seed": value.get("seed"),
                 "profile": value.get("profile", "production"),
@@ -141,6 +162,8 @@ class GEExperimentConfig:
             "seed": self.seed,
             **({"profile": "smoke"} if self.profile == "smoke" else {}),
         }
+        if self.moea_strategy is not None:
+            resolved["moea_strategy"] = self.moea_strategy.to_mapping()
         if self.moea.name == "moead":
             resolved["moead_profile"] = moead_profile_payload()
             resolved["canonical_final_experiment_seeds"] = list(FINAL_EXPERIMENT_SEEDS)

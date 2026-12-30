@@ -43,6 +43,7 @@ def test_ge_configuration_resolves_immutable_components():
 def test_ge_production_search_accepts_each_fixed_moea(name):
     values = _mapping()
     values.pop("profile")
+    values["moea"] = {"name": "moead", "parameters": {}}
     values["moea"] = {"name": name, "parameters": {}}
 
     config = GEExperimentConfig.from_mapping(values)
@@ -50,6 +51,45 @@ def test_ge_production_search_accepts_each_fixed_moea(name):
     assert config.moea.name == name
     assert config.moea.parameters["population_size"] == 105
     assert config.moea.parameters["generations"] == 300
+
+
+def test_ge_accepts_extensible_rotating_moea_strategy():
+    values = _mapping()
+    values.pop("profile")
+    values["moea"] = {"name": "moead", "parameters": {}}
+    values["moea_strategy"] = {
+        "name": "rotating_moea_robust",
+        "cycle": [
+            {"name": "moead", "parameters": {}},
+            {"name": "nsga3", "parameters": {}},
+            {"name": "smsemoa", "parameters": {}},
+        ],
+    }
+
+    config = GEExperimentConfig.from_mapping(values)
+
+    assert config.moea_strategy is not None
+    assert [item.name for item in config.moea_strategy.cycle] == [
+        "moead",
+        "nsga3",
+        "smsemoa",
+    ]
+    assert config.moea_strategy.for_generation(4).name == "nsga3"
+    assert config.resolved("a" * 64)["moea_strategy"]["name"] == (
+        "rotating_moea_robust"
+    )
+
+
+def test_rotating_strategy_rejects_duplicate_moeas():
+    values = _mapping()
+    values.pop("profile")
+    values["moea_strategy"] = {
+        "name": "rotating_moea_robust",
+        "cycle": [{"name": "moead"}, {"name": "moead"}],
+    }
+
+    with pytest.raises(ValueError, match="duplicates"):
+        GEExperimentConfig.from_mapping(values)
 
 
 def test_smoke_profile_survives_dataclass_replacement_and_resolution():

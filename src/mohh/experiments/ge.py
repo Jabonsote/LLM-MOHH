@@ -8,15 +8,20 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
 from mohh.configuration.models import ComponentConfig
+from mohh.configuration.moea_strategy import MoeaStrategyConfig
 from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
 from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 from mohh.experiments.ge_composition import moea_budget_id
-from mohh.experiments.ge_evaluator import _prepared_evaluator
+from mohh.experiments.ge_evaluator import (
+    _prepared_evaluator,
+    _prepared_rotating_evaluator,
+)
 from mohh.experiments.ge_result import GESearchExperimentResult, _experiment_result
 from mohh.grammar import Grammar
 from mohh.grammar.observability import MappingEvent
@@ -57,23 +62,43 @@ def run_configured_ge(
     | None = None,
     progress_path: str | Path | None = None,
     mapping_observer: Callable[[MappingEvent], None] | None = None,
+    moea_strategy: MoeaStrategyConfig | None = None,
 ) -> GESearchExperimentResult:
     """Run GE using configured MOEA adapters and the historical rank ledger."""
-    run_moea, evaluator = _prepared_evaluator(
-        instances,
-        context,
-        moea,
-        seed=seed,
-        registry=registry,
-        primitives=primitives,
-        sampling=sampling,
-        population_plan=population_plan,
-        search_split=search_split,
-        repetition=repetition,
-        workers=search.workers,
-        on_candidate=on_candidate,
-        progress_path=progress_path,
+    prepared = (
+        _prepared_rotating_evaluator(
+            instances,
+            context,
+            moea_strategy,
+            seed=seed,
+            registry=registry,
+            primitives=primitives,
+            sampling=sampling,
+            population_plan=population_plan,
+            search_split=search_split,
+            repetition=repetition,
+            workers=search.workers,
+            on_candidate=on_candidate,
+            progress_path=progress_path,
+        )
+        if moea_strategy is not None
+        else _prepared_evaluator(
+            instances,
+            context,
+            moea,
+            seed=seed,
+            registry=registry,
+            primitives=primitives,
+            sampling=sampling,
+            population_plan=population_plan,
+            search_split=search_split,
+            repetition=repetition,
+            workers=search.workers,
+            on_candidate=on_candidate,
+            progress_path=progress_path,
+        )
     )
+    run_moea, evaluator = prepared
 
     def generation_observer(snapshot: GEGenerationSnapshot) -> None:
         if on_generation is not None:
@@ -96,6 +121,19 @@ def run_configured_ge(
         ),
         mapping_observer=mapping_observer,
     )
+    report = None
+    if moea_strategy is not None:
+        population, ranking = evaluator.finalize_robust(result.population)
+        result = replace(result, population=population)
+        report = evaluator.strategy_report
+        experiment = _experiment_result(result, evaluator, run_moea)
+        return replace(
+            experiment,
+            selection_ranking=ranking,
+            historical_selection_ranking=None,
+            historical_representatives=None,
+            moea_strategy_report=report,
+        )
     return _experiment_result(result, evaluator, run_moea)
 
 
@@ -123,23 +161,25 @@ def resume_configured_ge(
     | None = None,
     progress_path: str | Path | None = None,
     mapping_observer: Callable[[MappingEvent], None] | None = None,
+    moea_strategy: MoeaStrategyConfig | None = None,
 ) -> GESearchExperimentResult:
     """Resume persisted GE state through the same configured evaluator."""
-    run_moea, evaluator = _prepared_evaluator(
-        instances,
-        context,
-        moea,
-        seed=seed,
-        registry=registry,
-        primitives=primitives,
-        sampling=sampling,
-        population_plan=population_plan,
-        search_split=search_split,
-        repetition=repetition,
-        workers=search.workers,
-        on_candidate=on_candidate,
-        progress_path=progress_path,
+    prepared = (
+        _prepared_rotating_evaluator(
+            instances, context, moea_strategy, seed=seed, registry=registry,
+            primitives=primitives, sampling=sampling, population_plan=population_plan,
+            search_split=search_split, repetition=repetition, workers=search.workers,
+            on_candidate=on_candidate, progress_path=progress_path,
+        )
+        if moea_strategy is not None
+        else _prepared_evaluator(
+            instances, context, moea, seed=seed, registry=registry,
+            primitives=primitives, sampling=sampling, population_plan=population_plan,
+            search_split=search_split, repetition=repetition, workers=search.workers,
+            on_candidate=on_candidate, progress_path=progress_path,
+        )
     )
+    run_moea, evaluator = prepared
 
     def resume_generation_observer(snapshot: GEGenerationSnapshot) -> None:
         if on_generation is not None:
@@ -163,4 +203,15 @@ def resume_configured_ge(
         ),
         mapping_observer=mapping_observer,
     )
+    if moea_strategy is not None:
+        population, ranking = evaluator.finalize_robust(result.population)
+        result = replace(result, population=population)
+        experiment = _experiment_result(result, evaluator, run_moea, resumed=True)
+        return replace(
+            experiment,
+            selection_ranking=ranking,
+            historical_selection_ranking=None,
+            historical_representatives=None,
+            moea_strategy_report=evaluator.strategy_report,
+        )
     return _experiment_result(result, evaluator, run_moea, resumed=True)

@@ -54,7 +54,7 @@ def result_payload(
             (item[0], item[1]) for item in (historical or {}).values()
         )
     ]
-    return {
+    payload = {
         "experiment_id": experiment_id,
         "configuration": config,
         "provenance": provenance,
@@ -90,6 +90,9 @@ def result_payload(
             "historical_population": historical_population,
         },
     }
+    if experiment.moea_strategy_report is not None:
+        payload["moea_strategy_report"] = experiment.moea_strategy_report
+    return payload
 
 
 def _historical_selection_payload(
