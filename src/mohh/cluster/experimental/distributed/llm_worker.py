@@ -69,9 +69,9 @@ def main() -> int:
                     f"{', '.join(new_failures)}",
                     flush=True,
                 )
-            stopped = queue / "stopped"
-            stopped.mkdir(exist_ok=True)
-            (stopped / os.environ.get("SLURM_PROCID", str(os.getpid()))).touch()
+            stopped_dir = queue / "stopped"
+            stopped_dir.mkdir(exist_ok=True)
+            (stopped_dir / os.environ.get("SLURM_PROCID", str(os.getpid()))).touch()
             (queue / "STOPPED").touch()
             stopped.add(queue)
     return 0
