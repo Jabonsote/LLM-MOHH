@@ -174,7 +174,11 @@ submit_llm() {
     [ "$GPU_NODE" != "graphos1" ] || mohh_die "graphos1 is disabled for LLaMEA GPU jobs"
     local seed output queue_root worker_job coordinator_job
     seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
-    output="$LLM_OUTPUT/seed-$seed"
+    if [ "${RESUME_IN_PLACE:-0}" = "1" ] && [ -n "${RESUME_FROM:-}" ]; then
+        output="$LLM_OUTPUT"
+    else
+        output="$LLM_OUTPUT/seed-$seed"
+    fi
     queue_root="$output/queue-${seed}-$(date '+%Y%m%d-%H%M%S')"
     if [ "$DRY_RUN" != "1" ]; then
         mkdir -p "$queue_root"
