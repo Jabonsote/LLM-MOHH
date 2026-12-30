@@ -449,7 +449,8 @@ def persist_llm_ledger(run: ExperimentRun, ledger_path: Path | None) -> None:
     """Index the durable provider ledger in the experiment artifact store."""
     if ledger_path is None or not ledger_path.is_file():
         return
-    run.write_artifact("llm", ledger_path.name, ledger_path.read_bytes())
+    # The provider ledger is append-only during an in-place resume.
+    run.artifacts.replace("llm", ledger_path.name, ledger_path.read_bytes())
 
 
 def _as_artifact(candidate: object) -> PermutationSourceArtifact:
