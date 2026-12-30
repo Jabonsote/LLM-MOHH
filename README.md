@@ -381,7 +381,7 @@ approximation otherwise.
 changing the search core.
 
 GE and LLaMEA use one fixed inner MOEA per search by default. Production search accepts `moead`, `parallel_moead`, `nsga3` and
-`smsemoa`; every search uses 300 generations, mutation off and a default
+`smsemoa`, and `agemoea2`; every search uses 300 generations, mutation off and a default
 population of 105. Change only the component name to select another strategy:
 
 ```json
@@ -411,6 +411,44 @@ generation. A future strategy only needs to implement the evaluator boundary
 (`set_generation`, `snapshot_state`, `restore_state`, and the normal callable
 contract); GE's variation and checkpoint loop remain unchanged. LLaMEA stays
 on the fixed component today and can adopt this same strategy object later.
+
+### Random MOEA blocks (experimental)
+
+To give each operator a reproducible random order of 100-generation blocks,
+use `random_moea_blocks_robust`. The default fixed strategy is still MOEA/D;
+this block strategy is opt-in and currently applies to GE:
+
+```json
+"moea": {"name": "moead", "parameters": {}},
+"moea_strategy": {
+  "name": "random_moea_blocks_robust",
+  "block_generations": 100,
+  "cycle": [
+    {"name": "moead", "parameters": {}},
+    {"name": "nsga3", "parameters": {}},
+    {"name": "agemoea2", "parameters": {}}
+  ]
+}
+```
+
+The cycle can be edited directly to design another registered strategy
+without changing the GE loop. At the end, every finalist is evaluated with
+each MOEA; the global selection uses its mean rank, while per-MOEA rankings
+are retained. Mutation is forced off for all search MOEAs.
+
+For a GE job, add that block to a copy of `configs/train-50-ge.json` and run:
+
+```bash
+bash deploy/slurm/submit-pipeline.sh ge
+```
+
+For LLaMEA, keep the normal fixed `"moea": {"name": "moead"}` block in
+`configs/llamea/cluster-50-experiment.json`; LLaMEA does not activate the
+experimental GE rotation yet:
+
+```bash
+bash deploy/slurm/submit-pipeline.sh llm
+```
 
 NSGA-III resolves the same pymoo Riesz-energy directions at runtime, with one
 direction per configured population member. The ranking, seeds, instances and
