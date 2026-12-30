@@ -901,7 +901,7 @@ part of the execution surface documented here.
   quality indicators (HV and Riesz) and indicator tables.
 - [Chips-n-Salsa](https://github.com/cicirello/Chips-n-Salsa): official
   permutation operators ported into the operator registry.
-- [Knowles and Corne, 2000](https://doi.org/10.1162/106365601750190398):
+- [Knowles and Corne, 2000](https://doi.org/10.1007/3-540-36970-8_21):
   KC mQAP instances.
 
 The repository keeps the reference evaluation logic while providing separate
