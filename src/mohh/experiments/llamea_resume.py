@@ -278,6 +278,11 @@ def _validate_status_history(run: ExperimentRun) -> None:
         and (run.directory / "events" / "strong-prior-screening.json").is_file()
     ):
         raise ValueError("completed LLaMEA prior screenings cannot be resumed")
+    if (
+        latest["status"] == "running"
+        and os.environ.get("MOHH_ALLOW_STALE_RESUME") == "1"
+    ):
+        return
     if latest["status"] not in {"failed", "interrupted"}:
         raise ValueError("only failed LLaMEA screening or search runs can be resumed")
     if latest["details"].get("experiment_stage") not in {"prior-screening", "search"}:
