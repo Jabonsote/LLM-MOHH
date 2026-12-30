@@ -90,11 +90,16 @@ def load_interrupted_llamea_run(
     if _read_json(directory.parent.parent / "provenance.json") != provenance:
         raise ValueError("LLaMEA resume provenance does not match the source run")
     latest = _resume_status(run)
-    if latest["status"] not in {"failed", "interrupted"}:
+    stale_search = (
+        os.environ.get("MOHH_ALLOW_STALE_RESUME") == "1"
+        and latest["status"] == "running"
+        and _has_search_checkpoint(run)
+    )
+    if latest["status"] not in {"failed", "interrupted"} and not stale_search:
         if (run.directory / "events" / "strong-prior-screening.json").is_file():
             raise ValueError("completed LLaMEA prior screenings cannot be resumed")
         raise ValueError("only interrupted LLaMEA runs can be resumed")
-    stage = latest["details"].get("experiment_stage")
+    stage = "search" if stale_search else latest["details"].get("experiment_stage")
     if stage == "prior-screening":
         return load_interrupted_prior_screening(source, configuration, provenance), None
     if stage != "search":
