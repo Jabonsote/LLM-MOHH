@@ -624,16 +624,39 @@ class LLaMEACheckpointWriter:
         if callable(refresh):
             refresh()
         progress_totals = getattr(self._evaluator, "progress_totals", {})
+        completed = state.completed_iterations
         content = checkpoint_bytes(
             self._run.experiment_id,
             state,
             self._series,
-            final=state.completed_iterations == self._target_iterations,
+            final=completed == self._target_iterations,
         )
         checkpoint_name = f"checkpoint-{self._sequence:06d}.json"
         self._sequence += 1
         self._run.write_artifact("checkpoints", checkpoint_name, content)
-        completed = getattr(state, "completed_iterations")
+        generation_state = state.generation_state or {}
+        try:
+            self._run.artifacts.replace(
+                "checkpoints",
+                f"{checkpoint_name}.meta.json",
+                json_bytes(
+                    {
+                        "schema": "llamea-checkpoint-metadata-1",
+                        "checkpoint": checkpoint_name,
+                        "search_generation": completed,
+                        "operator_count": len(state.proposals),
+                        "request_ordinal": generation_state.get("ordinal"),
+                        "operator_sha256": (
+                            state.proposals[-1].source_sha256
+                            if state.proposals
+                            else state.initial_candidate.source_sha256
+                        ),
+                    }
+                ),
+            )
+        except OSError:
+            # A diagnostic sidecar must never invalidate the already-written checkpoint.
+            pass
         if (
             self._summary_every
             and completed not in self._summarized
