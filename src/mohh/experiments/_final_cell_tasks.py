@@ -61,60 +61,6 @@ class _CellOutcome:
 
 
 @dataclass(frozen=True)
-class _CellRepetition:
-    repetition: FinalRunRepetition
-    attempt_number: int
-    sample: NDArray[np.int64]
-    group_id: str
-    sampling_seed: int
-
-
-@dataclass(frozen=True)
-class _CellGroup:
-    """One candidate/evaluator/instance with all independent repetitions."""
-
-    candidate: FinalRunCandidate
-    operator: PairOperator | None
-    evaluator: ResolvedFinalEvaluator
-    instance_id: str
-    problem: Problem
-    digest: str
-    repetitions: tuple[_CellRepetition, ...]
-    dataset_split: str
-    budget_id: str
-    sampling_configuration_id: str
-    paired_initial_population: bool
-    registry: MoeaRegistry | None
-    progress_path: str | None
-    operator_spec: FinalOperatorSpec | None = None
-
-    def task(self, item: _CellRepetition) -> _CellTask:
-        return _CellTask(
-            self.candidate,
-            self.operator,
-            self.evaluator,
-            self.instance_id,
-            self.problem,
-            self.digest,
-            item.repetition,
-            item.attempt_number,
-            item.sample,
-            item.group_id,
-            item.sampling_seed,
-            self.dataset_split,
-            self.budget_id,
-            self.sampling_configuration_id,
-            self.paired_initial_population,
-            self.registry,
-            self.progress_path,
-            self.operator_spec,
-        )
-
-    def tasks(self) -> tuple[_CellTask, ...]:
-        return tuple(self.task(item) for item in self.repetitions)
-
-
-@dataclass(frozen=True)
 class _CellPlan:
     """Everything one pending cell needs, besides the shared run context."""
 
@@ -124,27 +70,6 @@ class _CellPlan:
     completed_cell_keys: frozenset[FinalCellKey]
     next_attempt_numbers: Mapping[FinalCellKey, int] | None
     progress_path: str | None = None
-
-
-def _sampling(
-    plan: _CellPlan,
-    evaluator: ResolvedFinalEvaluator,
-    instance_id: str,
-    problem: Problem,
-    repetition: FinalRunRepetition,
-) -> tuple[NDArray[np.int64], str, int]:
-    """Initial population of one cell with its group and sampling seed."""
-    return initial_population(
-        plan.config,
-        plan.cache,
-        evaluator.definition,
-        evaluator.algorithm,
-        evaluator.configuration_id,
-        instance_id,
-        problem,
-        repetition.repetition,
-        repetition.seed,
-    )
 
 
 def build_task(
@@ -162,8 +87,16 @@ def build_task(
     cell_key = final_cell_key(candidate, evaluator, instance_id, repetition)
     if cell_key in plan.completed_cell_keys:
         return None
-    sample, group_id, sampling_seed = _sampling(
-        plan, evaluator, instance_id, problem, repetition
+    sample, group_id, sampling_seed = initial_population(
+        plan.config,
+        plan.cache,
+        evaluator.definition,
+        evaluator.algorithm,
+        evaluator.configuration_id,
+        instance_id,
+        problem,
+        repetition.repetition,
+        repetition.seed,
     )
     return _CellTask(
         candidate,
@@ -177,54 +110,6 @@ def build_task(
         sample,
         group_id,
         sampling_seed,
-        plan.config.dataset_split,
-        plan.config.budgets[0].budget_id,
-        plan.config.sampling_configuration_id,
-        plan.config.paired_initial_population,
-        plan.registry,
-        plan.progress_path,
-        operator_spec,
-    )
-
-
-def build_group(
-    plan: _CellPlan,
-    candidate: FinalRunCandidate,
-    operator: PairOperator | None,
-    evaluator: ResolvedFinalEvaluator,
-    instance_id: str,
-    problem: Problem,
-    digest: str,
-    operator_spec: FinalOperatorSpec | None = None,
-) -> _CellGroup | None:
-    """Build one transport unit for all pending repetitions of a cell family."""
-    repetitions: list[_CellRepetition] = []
-    for repetition in plan.config.repetitions:
-        cell_key = final_cell_key(candidate, evaluator, instance_id, repetition)
-        if cell_key in plan.completed_cell_keys:
-            continue
-        sample, group_id, sampling_seed = _sampling(
-            plan, evaluator, instance_id, problem, repetition
-        )
-        repetitions.append(
-            _CellRepetition(
-                repetition,
-                resolve_attempt_number(cell_key, plan.next_attempt_numbers),
-                sample,
-                group_id,
-                sampling_seed,
-            )
-        )
-    if not repetitions:
-        return None
-    return _CellGroup(
-        candidate,
-        operator,
-        evaluator,
-        instance_id,
-        problem,
-        digest,
-        tuple(repetitions),
         plan.config.dataset_split,
         plan.config.budgets[0].budget_id,
         plan.config.sampling_configuration_id,

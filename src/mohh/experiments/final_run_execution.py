@@ -21,7 +21,7 @@ from mohh.experiments._final_cell_evidence import (
     final_cell_key,
     missing_checkpoint_record,
 )
-from mohh.experiments._final_cell_run import run_cell
+from mohh.experiments._final_cell_run import record_cell_progress, run_cell
 from mohh.experiments._final_cell_tasks import (
     _CellOutcome,
     _CellPlan,
@@ -40,7 +40,7 @@ from mohh.experiments.store import ExperimentRun
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
-from mohh.search.llamea.evaluation_progress import record_progress_events
+from mohh.search.llamea.evaluation_progress import write_progress_snapshot
 
 __all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]
 
@@ -343,26 +343,14 @@ def evaluate_final_cells(
         observations, serialization_seconds, artifact_write_seconds = _record_outcome(
             outcome, task, run, budget_ids, missing_checkpoints
         )
-        record_progress_events(
-            task.progress_path,
-            (
-                {
-                    "candidate_id": task.candidate.candidate_id,
-                    "instance_id": task.instance_id,
-                    "evaluator_id": task.evaluator.configuration_id,
-                    "repetition": task.repetition.repetition,
-                    "budget_id": task.budget_id,
-                    "status": "persisted",
-                    "elapsed_seconds": outcome.elapsed / 1_000_000_000,
-                    "serialization_seconds": serialization_seconds,
-                    "artifact_write_seconds": artifact_write_seconds,
-                    "total_cell_seconds": (
-                        outcome.elapsed / 1_000_000_000
-                        + serialization_seconds
-                        + artifact_write_seconds
-                    ),
-                },
-            ),
+        elapsed = outcome.elapsed / 1_000_000_000
+        record_cell_progress(
+            task,
+            "persisted",
+            elapsed_seconds=elapsed,
+            serialization_seconds=serialization_seconds,
+            artifact_write_seconds=artifact_write_seconds,
+            total_cell_seconds=elapsed + serialization_seconds + artifact_write_seconds,
         )
         return observations, serialization_seconds, artifact_write_seconds
 
@@ -411,7 +399,6 @@ def evaluate_final_cells(
     )
     if not observations:
         observations = list(completed_observations)
-    from mohh.search.llamea.evaluation_progress import write_progress_snapshot
 
     write_progress_snapshot(run.directory / "evaluation-progress.jsonl")
     return FinalCellBatch(tuple(observations), tuple(missing_checkpoints))

@@ -38,6 +38,22 @@ def test_configured_final_run_executes_declared_matrix_and_persists_replay(tmp_p
     assert len(result.frame_artifacts) == 8
     assert len({item.run_id for item in result.observations}) == 8
     assert len({item.initial_population_group_id for item in result.observations}) == 1
+    progress = result.run.directory / "evaluation-progress.jsonl"
+    events_by_cell = {}
+    for line in progress.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        key = (
+            event["candidate_id"],
+            event["evaluator_id"],
+            event["instance_id"],
+            event["repetition"],
+        )
+        events_by_cell.setdefault(key, []).append(event["status"])
+    assert len(events_by_cell) == 8
+    assert all(
+        statuses == ["started", "completed", "persisted"]
+        for statuses in events_by_cell.values()
+    )
     assert result.run.verify()
     with pytest.raises(ValueError, match="only a partial"):
         load_partial_final_run(result.run.directory)
