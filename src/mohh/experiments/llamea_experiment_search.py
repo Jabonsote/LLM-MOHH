@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import cast
@@ -591,7 +591,7 @@ class LLaMEACheckpointWriter:
         """Keep costs.json cumulative, including attempts from earlier boundaries."""
         _, attempts, _ = _read_llm_usage(self._ledger_path)
         thinking = [
-            int(item["thinking_tokens"])
+            cast(int, item["thinking_tokens"])
             for item in attempts
             if isinstance(item.get("thinking_tokens"), int)
             and not isinstance(item.get("thinking_tokens"), bool)
@@ -600,10 +600,10 @@ class LLaMEACheckpointWriter:
             llm_totals={
                 "llm_calls": len(attempts),
                 "llm_input_tokens": sum(
-                    int(item.get("input_tokens") or 0) for item in attempts
+                    int(cast(int, item.get("input_tokens") or 0)) for item in attempts
                 ),
                 "llm_output_tokens": sum(
-                    int(item.get("output_tokens") or 0) for item in attempts
+                    int(cast(int, item.get("output_tokens") or 0)) for item in attempts
                 ),
                 "llm_thinking_tokens": sum(thinking) if thinking else None,
             }
@@ -860,7 +860,7 @@ def _llm_usage_payload(  # noqa: C901 - aggregates related ledger metrics once
         for request in requests.values()
         if isinstance((prompt := request.get("prompt")), str)
     )
-    cost_totals: Counter[str] = Counter()
+    cost_totals: dict[str, int | float] = {}
     cost_reports = 0
     for attempt in attempts:
         cost = attempt.get("cost")
@@ -875,7 +875,8 @@ def _llm_usage_payload(  # noqa: C901 - aggregates related ledger metrics once
             and isinstance(currency, str)
             and isinstance(basis, str)
         ):
-            cost_totals[f"{currency}:{basis}"] += amount
+            key = f"{currency}:{basis}"
+            cost_totals[key] = cost_totals.get(key, 0) + amount
             cost_reports += 1
     latencies = sorted(
         value
@@ -919,15 +920,10 @@ def _llm_usage_payload(  # noqa: C901 - aggregates related ledger metrics once
         "latency_ms_p50": percentile(0.50),
         "latency_ms_p90": percentile(0.90),
         "latency_ms_max": max(latencies) if latencies else None,
-        "truncated_attempts": sum(
-            isinstance(item.get("error"), dict)
-            and item["error"].get("code") == "LLM_TRUNCATED"
-            for item in attempts
-        ),
+        "truncated_attempts": sum(_is_truncated(item) for item in attempts),
         "truncated_attempts_by_output_budget": dict(sorted(truncated_budgets.items())),
         "truncated_attempts_without_reported_usage": sum(
-            isinstance(item.get("error"), dict)
-            and item["error"].get("code") == "LLM_TRUNCATED"
+            _is_truncated(item)
             and item.get("input_tokens") is None
             and item.get("output_tokens") is None
             for item in attempts
@@ -937,6 +933,11 @@ def _llm_usage_payload(  # noqa: C901 - aggregates related ledger metrics once
         "errors_by_code": dict(sorted(errors.items())),
         "max_tokens_by_request": dict(sorted(token_budgets.items())),
     }
+
+
+def _is_truncated(item: dict[str, object]) -> bool:
+    error = item.get("error")
+    return isinstance(error, dict) and error.get("code") == "LLM_TRUNCATED"
 
 
 def _numeric_total(attempts: list[dict[str, object]], field: str) -> float:
@@ -1000,7 +1001,7 @@ def _evaluation_retry_payload(
     }
 
 
-def _nearest_rank(values: list[float], fraction: float) -> float | None:
+def _nearest_rank(values: Sequence[int | float], fraction: float) -> int | float | None:
     import math
 
     if not values:
