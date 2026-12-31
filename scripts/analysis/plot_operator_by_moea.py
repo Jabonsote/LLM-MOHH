@@ -20,7 +20,6 @@ import pandas as pd
 
 from mohh.analysis.pof.io import read_pof_directory
 
-
 INDICATORS = ("HV", "Riesz")
 
 
@@ -47,7 +46,10 @@ def _boxplots(values: pd.DataFrame, root: Path) -> list[Path]:
         colors = _colors(candidates)
         for indicator in INDICATORS:
             fig, ax = plt.subplots(figsize=(8, 5))
-            data = [group.loc[group.candidate_id == c, indicator].dropna() for c in candidates]
+            data = [
+                group.loc[group.candidate_id == c, indicator].dropna()
+                for c in candidates
+            ]
             artists = ax.boxplot(data, tick_labels=candidates, patch_artist=True)
             for artist, candidate in zip(artists["boxes"], candidates, strict=True):
                 artist.set_facecolor(colors[candidate])
@@ -73,16 +75,24 @@ def _scenario_means(values: pd.DataFrame, moea: str, indicator: str) -> pd.DataF
 def _summary_figures(values: pd.DataFrame, root: Path) -> list[Path]:
     paths: list[Path] = []
     for moea in sorted(values.moea.dropna().unique()):
-        candidates = sorted(values.loc[values.moea == moea, "candidate_id"].dropna().unique())
+        candidates = sorted(
+            values.loc[values.moea == moea, "candidate_id"].dropna().unique()
+        )
         colors = _colors(candidates)
         for indicator in INDICATORS:
             summary = _scenario_means(values, moea, indicator)
             scenarios = sorted(summary.scenario.unique())
-            matrix = summary.pivot(index="scenario", columns="candidate_id", values=indicator)
+            matrix = summary.pivot(
+                index="scenario", columns="candidate_id", values=indicator
+            )
             matrix = matrix.reindex(index=scenarios, columns=candidates)
 
-            fig, ax = plt.subplots(figsize=(max(7, len(candidates) * 1.2), max(5, len(scenarios) * 0.3)))
-            image = ax.imshow(matrix.to_numpy(dtype=float), aspect="auto", cmap="viridis")
+            fig, ax = plt.subplots(
+                figsize=(max(7, len(candidates) * 1.2), max(5, len(scenarios) * 0.3))
+            )
+            image = ax.imshow(
+                matrix.to_numpy(dtype=float), aspect="auto", cmap="viridis"
+            )
             ax.set_title(f"{indicator}: operador por escenario dentro de {moea}")
             ax.set_xlabel("Operador")
             ax.set_ylabel("Escenario")
@@ -110,8 +120,12 @@ def _summary_figures(values: pd.DataFrame, root: Path) -> list[Path]:
             paths.append(bubble)
 
         # Radar is only a visual profile; values are min-max scaled per indicator.
-        profile = values[values.moea == moea].groupby("candidate_id")[list(INDICATORS)].mean()
-        profile = (profile - profile.min()) / (profile.max() - profile.min()).replace(0, 1)
+        profile = values[values.moea == moea].groupby("candidate_id")[
+            list(INDICATORS)
+        ].mean()
+        profile = (profile - profile.min()) / (
+            profile.max() - profile.min()
+        ).replace(0, 1)
         angles = np.linspace(0, 2 * np.pi, len(INDICATORS), endpoint=False).tolist()
         angles.append(angles[0])
         fig, ax = plt.subplots(figsize=(7, 7), subplot_kw={"polar": True})
@@ -154,8 +168,11 @@ def _front_scatter_figures(
         ax.set_xlabel("Objetivo 1")
         ax.set_ylabel("Objetivo 2")
         handles, labels = ax.get_legend_handles_labels()
-        ax.legend(dict(zip(labels, handles)).values(), dict(zip(labels, handles)).keys(),
-                  fontsize="small")
+        ax.legend(
+            dict(zip(labels, handles)).values(),
+            dict(zip(labels, handles)).keys(),
+            fontsize="small",
+        )
         path = root / moea / "scatter-2d-operadores.png"
         _save(fig, path)
         paths.append(path)
@@ -214,7 +231,9 @@ def _front_figures(analysis: Path, root: Path) -> list[Path]:
 
 def _copy_cd(analysis: Path, root: Path) -> list[Path]:
     paths: list[Path] = []
-    for moea in sorted(p.name for p in (analysis / "global-ranks").iterdir() if p.is_dir()):
+    for moea in sorted(
+        p.name for p in (analysis / "global-ranks").iterdir() if p.is_dir()
+    ):
         source = analysis / "global-ranks" / moea / "hv-global-ranks-cd.png"
         if source.exists():
             target = root / moea / "critical-differences-operadores.png"
