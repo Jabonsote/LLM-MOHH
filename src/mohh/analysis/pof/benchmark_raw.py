@@ -59,6 +59,11 @@ class BenchmarkRawRecord:
     pof: PofFile
     result: IndicatorResult
 
+    @property
+    def repetition(self) -> int:
+        assert self.pof.metadata is not None
+        return int(self.pof.metadata.run_id)
+
 
 @dataclass(frozen=True)
 class BenchmarkRawMedian:
@@ -267,53 +272,42 @@ def pofs_from_final_observations(
     return pofs
 
 
-def candidate_indicator_runs(
+def _record_groups(
     records: Iterable[BenchmarkRawRecord],
-) -> dict[str, list[IndicatorRun]]:
-    """Build benchmark tables with candidate operators as treatments."""
-    # The evaluator MOEA is encoded in the report scope; candidate_id becomes
-    # the treatment column consumed by the benchmark table implementation.
-    by_scope: dict[str, list[IndicatorRun]] = defaultdict(list)
-    values: dict[tuple[str, int, int, str, str, str, str], list[float]] = defaultdict(
-        list
+) -> dict[tuple[ScenarioKey, str, str, str], list[BenchmarkRawRecord]]:
+    groups: dict[tuple[ScenarioKey, str, str, str], list[BenchmarkRawRecord]] = (
+        defaultdict(list)
     )
     for record in records:
         metadata = record.pof.metadata
-        assert metadata is not None
+        scenario = scenario_key(record.pof)
+        assert metadata is not None and scenario is not None
+        key = scenario, metadata.moea, metadata.candidate_id, metadata.configuration_id
+        groups[key].append(record)
+    return groups
+
+
+def candidate_indicator_runs(
+    records: Iterable[BenchmarkRawRecord],
+) -> dict[str, list[IndicatorRun]]:
+    """Compare candidates within each evaluator, keeping the input run order."""
+    by_scope: dict[str, list[IndicatorRun]] = defaultdict(list)
+    for key, group in sorted(_record_groups(records).items()):
+        (mop, m, population), evaluator, candidate, configuration = key
         for indicator in INDICATORS:
-            values[
-                (
-                    metadata.mop,
-                    metadata.n_obj,
-                    metadata.population_size,
-                    metadata.moea,
-                    metadata.candidate_id,
-                    metadata.configuration_id,
-                    indicator,
+            by_scope[evaluator].append(
+                IndicatorRun(
+                    mop=mop,
+                    m=m,
+                    N=population,
+                    moea=candidate,
+                    indicador=indicator,
+                    valores=tuple(
+                        float(item.result.indicator_values[indicator]) for item in group
+                    ),
+                    configuration_id=configuration,
                 )
-            ].append(float(record.result.indicator_values[indicator]))
-    for (
-        mop,
-        m,
-        population,
-        evaluator,
-        candidate,
-        configuration,
-        indicator,
-    ), raw_values in sorted(
-        values.items()
-    ):
-        by_scope[evaluator].append(
-            IndicatorRun(
-                mop=mop,
-                m=m,
-                N=population,
-                moea=candidate,
-                indicador=indicator,
-                valores=tuple(raw_values),
-                configuration_id=configuration,
             )
-        )
     return dict(by_scope)
 
 
@@ -332,7 +326,21 @@ def write_candidate_comparison_report(
     reference_path = write_raw_references(
         references, root / "references", expected_repetitions=expected_repetitions
     )
-    medians = write_raw_medians(select_raw_medians(materialized), root / "medians")
+    medians = select_raw_medians(materialized)
+    median_paths = write_raw_medians(medians, root / "medians")
+    by_evaluator: dict[str, list[BenchmarkRawRecord]] = defaultdict(list)
+    candidates: set[str] = set()
+    for record in materialized:
+        metadata = record.pof.metadata
+        assert metadata is not None
+        by_evaluator[metadata.moea].append(record)
+        candidates.add(metadata.candidate_id)
+    medians_by_evaluator: dict[str, list[BenchmarkRawMedian]] = defaultdict(list)
+    for median in medians:
+        metadata = median.pof.metadata
+        assert metadata is not None
+        medians_by_evaluator[metadata.moea].append(median)
+
     tables: dict[str, object] = {}
     ranks: dict[str, object] = {}
     figures: dict[str, object] = {}
@@ -350,21 +358,9 @@ def write_candidate_comparison_report(
         ranks[evaluator] = write_global_rank_reports(
             runs, root / "global-ranks" / evaluator
         )
-        evaluator_records = [
-            record
-            for record in materialized
-            if record.pof.metadata is not None
-            and record.pof.metadata.moea == evaluator
-        ]
-        evaluator_medians = [
-            median
-            for median in select_raw_medians(evaluator_records)
-            if median.pof.metadata is not None
-            and median.pof.metadata.moea == evaluator
-        ]
         figures[evaluator] = write_raw_figures(
-            evaluator_records,
-            evaluator_medians,
+            by_evaluator[evaluator],
+            medians_by_evaluator[evaluator],
             tables[evaluator],
             root / "figures" / evaluator,
         )
@@ -376,14 +372,8 @@ def write_candidate_comparison_report(
                 "comparison": "candidate_operator",
                 "indicators": list(INDICATORS),
                 "expected_repetitions": list(expected_repetitions),
-                "candidates": sorted(
-                    {
-                        record.pof.metadata.candidate_id
-                        for record in materialized
-                        if record.pof.metadata is not None
-                    }
-                ),
-                "evaluators": sorted(candidate_indicator_runs(materialized)),
+                "candidates": sorted(candidates),
+                "evaluators": sorted(tables),
                 "raw_pofs": True,
                 "prepared_pofs": True,
                 "median_pofs": True,
@@ -398,7 +388,7 @@ def write_candidate_comparison_report(
         "values": values,
         "prepared_pofs": prepared,
         "references": reference_path,
-        "medians": medians,
+        "medians": median_paths,
         "tables": tables,
         "global_ranks": ranks,
         "figures": figures,
@@ -411,18 +401,16 @@ def _median(records: list[BenchmarkRawRecord], indicator: str) -> BenchmarkRawMe
         records,
         key=lambda record: (
             record.result.indicator_values[indicator],
-            int(record.pof.metadata.run_id),  # type: ignore[union-attr]
+            record.repetition,
         ),
     )
     # Match moeas-BenchMarkApp: for an even sample use the lower median.
     selected = ordered[(len(ordered) - 1) // 2]
-    metadata = selected.pof.metadata
-    assert metadata is not None
     return BenchmarkRawMedian(
         indicator=indicator,
         pof=selected.pof,
         value=float(selected.result.indicator_values[indicator]),
-        repetition=int(metadata.run_id),
+        repetition=selected.repetition,
     )
 
 
@@ -430,75 +418,36 @@ def select_raw_medians(
     records: Iterable[BenchmarkRawRecord],
 ) -> tuple[BenchmarkRawMedian, ...]:
     """Select one median raw run per indicator and scope."""
-    groups: dict[tuple[str, str, str, ScenarioKey], list[BenchmarkRawRecord]] = (
-        defaultdict(list)
-    )
-    for record in records:
-        metadata = record.pof.metadata
-        assert metadata is not None
-        scenario = scenario_key(record.pof)
-        assert scenario is not None
-        key = (
-            metadata.candidate_id,
-            metadata.configuration_id,
-            metadata.moea,
-            scenario,
-        )
-        groups[key].append(record)
     return tuple(
-        median
-        for group in groups.values()
-        for median in (_median(group, indicator) for indicator in INDICATORS)
+        _median(group, indicator)
+        for group in _record_groups(records).values()
+        for indicator in INDICATORS
     )
 
 
 def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
-    """Convert raw records to the existing scoped table contract."""
-    grouped: dict[tuple[str, int, int, str, str, str, str], list[tuple[int, float]]] = (
-        defaultdict(list)
-    )
-    for record in records:
-        metadata = record.pof.metadata
-        assert metadata is not None
-        key: tuple[str, int, int, str, str, str] = (
-            metadata.mop,
-            metadata.n_obj,
-            metadata.population_size,
-            metadata.moea,
-            metadata.candidate_id,
-            metadata.configuration_id,
-        )
-        repetition = int(metadata.run_id)
+    """Compare MOEAs with runs ordered by numeric repetition, then value."""
+    runs = []
+    for key, group in sorted(_record_groups(records).items()):
+        (mop, m, population), moea, candidate, configuration = key
         for indicator in INDICATORS:
-            grouped[key + (indicator,)].append(
-                (repetition, float(record.result.indicator_values[indicator]))
+            values = sorted(
+                (item.repetition, float(item.result.indicator_values[indicator]))
+                for item in group
             )
-    by_cell: dict[tuple[str, int, int, str, str, str, str], list[float]] = defaultdict(
-        list
-    )
-    for grouped_key, values in grouped.items():
-        by_cell[grouped_key] = [value for _, value in sorted(values)]
-    return [
-        IndicatorRun(
-            mop=mop,
-            m=m,
-            N=population,
-            moea=moea,
-            indicador=indicator,
-            valores=tuple(values),
-            candidate_id=candidate,
-            configuration_id=configuration,
-        )
-        for (
-            mop,
-            m,
-            population,
-            moea,
-            candidate,
-            configuration,
-            indicator,
-        ), values in sorted(by_cell.items())
-    ]
+            runs.append(
+                IndicatorRun(
+                    mop=mop,
+                    m=m,
+                    N=population,
+                    moea=moea,
+                    indicador=indicator,
+                    valores=tuple(value for _, value in values),
+                    candidate_id=candidate,
+                    configuration_id=configuration,
+                )
+            )
+    return runs
 
 
 def write_raw_values(

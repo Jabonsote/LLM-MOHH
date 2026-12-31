@@ -151,6 +151,17 @@ def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
     assert all(len(run.valores) == 31 for run in runs)
 
 
+def test_candidate_and_moea_reports_preserve_their_repetition_orders() -> None:
+    records, _ = evaluate_raw([_pof(2), _pof(0), _pof(1)])
+    values = [record.result.hv for record in records]
+    candidate = candidate_indicator_runs(iter(records))["NSGAII"][0]
+    evaluator = indicator_runs(iter(records))[0]
+    assert (candidate.indicador, candidate.moea) == ("HV", "candidate")
+    assert candidate.valores == tuple(values)
+    assert (evaluator.indicador, evaluator.moea) == ("HV", "NSGAII")
+    assert evaluator.valores == (values[1], values[2], values[0])
+
+
 def test_candidate_tables_keep_configurations_separate() -> None:
     pofs = []
     for configuration in ("cfg-a", "cfg-b"):
