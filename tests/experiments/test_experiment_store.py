@@ -120,6 +120,16 @@ def test_store_detects_unindexed_artifacts_and_metadata_tampering(tmp_path):
         run.verify()
 
 
+def test_store_ignores_python_bytecode_caches(tmp_path):
+    run = ExperimentStore(tmp_path).create_run({}, {}, seed=4)
+    record = run.write_artifact("operators", "generation-0001/operator.py", b"pass\n")
+    cache = run.directory / "operators/generation-0001/__pycache__"
+    cache.mkdir()
+    (cache / "operator.cpython-312.pyc").write_bytes(b"cache")
+
+    assert run.verify() == (record,)
+
+
 def test_store_keeps_status_history_append_only(tmp_path):
     run = ExperimentStore(tmp_path).create_run({}, {"revision": "test"}, seed=4)
 

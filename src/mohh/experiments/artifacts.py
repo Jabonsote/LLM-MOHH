@@ -149,7 +149,7 @@ def _artifact_paths(directory: Path) -> set[str]:
         path.relative_to(directory).as_posix()
         for category in ARTIFACT_CATEGORIES
         for path in (directory / category).rglob("*")
-        if path.is_file()
+        if path.is_file() and "__pycache__" not in path.parts
     }
 
 
