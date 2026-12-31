@@ -541,6 +541,12 @@ class LLaMEACheckpointWriter:
         self._generator = generator
         self._usage: dict[str, dict[str, float]] = {}
         self._pending_attempts: list[dict[str, object]] = []
+        self._llm_totals: dict[str, int | None] = {
+            "llm_calls": 0,
+            "llm_input_tokens": 0,
+            "llm_output_tokens": 0,
+            "llm_thinking_tokens": None,
+        }
         self._last_state: LLaMEASearchState[PermutationSourceArtifact] | None = None
         self._last_objective_evaluations = 0
 
@@ -589,24 +595,8 @@ class LLaMEACheckpointWriter:
 
     def _write_cost_summary(self) -> None:
         """Keep costs.json cumulative, including attempts from earlier boundaries."""
-        _, attempts, _ = _read_llm_usage(self._ledger_path)
-        thinking = [
-            cast(int, item["thinking_tokens"])
-            for item in attempts
-            if isinstance(item.get("thinking_tokens"), int)
-            and not isinstance(item.get("thinking_tokens"), bool)
-        ]
         self._costs.write_summary(
-            llm_totals={
-                "llm_calls": len(attempts),
-                "llm_input_tokens": sum(
-                    int(cast(int, item.get("input_tokens") or 0)) for item in attempts
-                ),
-                "llm_output_tokens": sum(
-                    int(cast(int, item.get("output_tokens") or 0)) for item in attempts
-                ),
-                "llm_thinking_tokens": sum(thinking) if thinking else None,
-            }
+            llm_totals=self._llm_totals
         )
 
     def _collect_usage(self) -> None:
@@ -619,6 +609,25 @@ class LLaMEACheckpointWriter:
         self._pending_attempts.extend(attempts)
         if not attempts:
             return
+        self._llm_totals["llm_calls"] = int(self._llm_totals["llm_calls"] or 0) + len(
+            attempts
+        )
+        self._llm_totals["llm_input_tokens"] = int(
+            self._llm_totals["llm_input_tokens"] or 0
+        ) + sum(int(cast(int, item.get("input_tokens") or 0)) for item in attempts)
+        self._llm_totals["llm_output_tokens"] = int(
+            self._llm_totals["llm_output_tokens"] or 0
+        ) + sum(int(cast(int, item.get("output_tokens") or 0)) for item in attempts)
+        thinking = [
+            cast(int, item["thinking_tokens"])
+            for item in attempts
+            if isinstance(item.get("thinking_tokens"), int)
+            and not isinstance(item.get("thinking_tokens"), bool)
+        ]
+        if thinking:
+            self._llm_totals["llm_thinking_tokens"] = int(
+                self._llm_totals["llm_thinking_tokens"] or 0
+            ) + sum(thinking)
         totals = self._usage.setdefault(self._generator.last_strategy, {})
         for attempt in attempts:
             totals["requests"] = totals.get("requests", 0) + 1
