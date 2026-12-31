@@ -1,5 +1,6 @@
 """Persistent LLaMEA evaluation cache and ranking invariants."""
 
+import pickle
 from types import SimpleNamespace
 
 import numpy as np
@@ -113,3 +114,32 @@ def test_cache_does_not_replace_an_identical_content_addressed_entry(
         "mohh.search.llamea.evaluation_cache.replace_bytes", unexpected_replace
     )
     cache.put("b" * 64, result)
+
+
+def test_distributed_done_result_is_reused_for_a_retry(tmp_path):
+    from mohh.search.llamea.evaluation import permutation_cohort_evaluator
+
+    context = EvaluationContext(
+        "distributed-retry", ("instance",), "moead", 42, "budget"
+    )
+    problem = SimpleNamespace(n_var=2, n_obj=2, content_sha256="a" * 64)
+    evaluator = permutation_cohort_evaluator(
+        lambda candidate: candidate,
+        {"instance": problem},
+        context,
+        _ConfiguredRunner([]),
+    )
+    queue = tmp_path / "queue" / "done"
+    queue.mkdir(parents=True)
+    queue.joinpath("000000.pkl").write_bytes(
+        pickle.dumps(("candidate", "instance", _result([[1.0, 2.0]], 42)))
+    )
+
+    evaluator._remember_distributed_done(queue.parent)
+    assembled = evaluator._assemble_distributed(
+        (EvaluationSubject("candidate", "candidate", "fingerprint"),)
+    )
+
+    assert assembled[0].candidate_id == "candidate"
+    assert assembled[0].fronts["instance"].tolist() == [[1.0, 2.0]]
+

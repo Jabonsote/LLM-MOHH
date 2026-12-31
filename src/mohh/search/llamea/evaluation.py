@@ -281,6 +281,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._worker_spec_checked = False
         self._executor: Executor | None = None
         self._executor_spec: _WorkerSpec | None = None
+        self._distributed_partial: dict[tuple[str, str], MoeaResult] = {}
 
     def __call__(
         self, cohort: tuple[EvaluationSubject[Candidate], ...]
@@ -506,6 +507,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                 raise TypeError("candidate must be a source artifact")
             artifact = candidate.to_payload()
             for instance_id in self._context.instance_ids:
+                if (subject.candidate_id, instance_id) in self._distributed_partial:
+                    continue
                 tasks.append(
                     {
                         "candidate_id": subject.candidate_id,
@@ -520,6 +523,8 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                         "progress_path": self._progress_path,
                     }
                 )
+        if not tasks:
+            return self._assemble_distributed(pending)
         queue = Path(os.environ["MOHH_SLURM_QUEUE_ROOT"]) / f"llm-{uuid.uuid4().hex}"
         queue_started = time.perf_counter()
         create(queue, tasks)
@@ -532,6 +537,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             cleanup_completed(queue, expected_consumers=expected_consumers)
         except Exception as error:  # noqa: BLE001 - preserve retry semantics
             done = {path.name for path in (queue / "done").glob("*.pkl")}
+            self._remember_distributed_done(queue)
             cause_type = getattr(error, "cause_type", type(error).__name__)
             if cause_type == "ValueError":
                 cause_type = classify_operator_failure(error)
@@ -582,17 +588,55 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                     "ConnectionRefusedError",
                 },
             ) from error
+        self._remember_distributed_outcomes(outcomes)
+        return self._assemble_distributed(pending)
+
+    def _remember_distributed_done(self, queue: Path) -> None:
+        for path in (queue / "done").glob("*.pkl"):
+            try:
+                payload = pickle.loads(path.read_bytes())
+            except (OSError, pickle.PickleError, EOFError):
+                continue
+            if (
+                isinstance(payload, tuple)
+                and len(payload) == 3
+                and isinstance(payload[0], str)
+                and isinstance(payload[1], str)
+                and isinstance(payload[2], MoeaResult)
+            ):
+                self._distributed_partial[(payload[0], payload[1])] = payload[2]
+
+    def _remember_distributed_outcomes(
+        self, outcomes: list[tuple[str, str, MoeaResult]]
+    ) -> None:
+        for candidate_id, instance_id, result in outcomes:
+            self._distributed_partial[(candidate_id, instance_id)] = result
+
+    def _assemble_distributed(
+        self, pending: tuple[EvaluationSubject[Candidate], ...]
+    ) -> tuple[EvaluationResult, ...]:
         grouped: dict[str, list[tuple[str, MoeaResult]]] = {
             item.candidate_id: [] for item in pending
         }
-        for candidate_id, instance_id, result in outcomes:
-            grouped[candidate_id].append((instance_id, result))
-        return tuple(
+        for item in pending:
+            for instance_id in self._context.instance_ids:
+                result = self._distributed_partial.get((item.candidate_id, instance_id))
+                if result is None:
+                    raise RuntimeError(
+                        "distributed evaluation missing "
+                        f"{item.candidate_id}/{instance_id}"
+                    )
+                grouped[item.candidate_id].append((instance_id, result))
+        assembled = tuple(
             _assemble_instance_results(
                 item.candidate_id, grouped[item.candidate_id], self._context
             )
             for item in pending
         )
+        for item in pending:
+            for instance_id in self._context.instance_ids:
+                self._distributed_partial.pop((item.candidate_id, instance_id), None)
+        return assembled
 
     def _process_map(
         self,
