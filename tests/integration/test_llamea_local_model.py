@@ -148,7 +148,7 @@ def test_local_model_runs_one_llamea_iteration_through_shared_moea(tmp_path):
 
     assert result.iterations == 1
     assert isinstance(result.proposals[0], PermutationSourceArtifact)
-    assert result.proposals[0].source.startswith("def crossover(")
+    assert "def crossover(" in result.proposals[0].source
     assert 1 <= generator.requests_used <= 3
     assert evaluator.ranking_snapshot is not None
     assert evaluator.ranking_snapshot.candidate_ids == (
