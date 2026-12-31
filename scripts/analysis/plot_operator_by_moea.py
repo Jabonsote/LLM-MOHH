@@ -130,66 +130,85 @@ def _summary_figures(values: pd.DataFrame, root: Path) -> list[Path]:
     return paths
 
 
-def _front_figures(analysis: Path, root: Path) -> list[Path]:
-    paths: list[Path] = []
-    median_root = analysis / "medians" / "HV"
-    pofs = read_pof_directory(median_root)
+def _median_pofs_by_moea(analysis: Path) -> dict[str, list]:
+    pofs = read_pof_directory(analysis / "medians" / "HV")
     by_moea: dict[str, list] = {}
     for pof in pofs:
         if pof.metadata is not None:
             by_moea.setdefault(pof.metadata.moea, []).append(pof)
+    return by_moea
+
+
+def _front_scatter_figures(
+    items: list, candidates: list[str], colors: dict, root: Path, moea: str
+) -> list[Path]:
+    paths: list[Path] = []
+    two_d = [p for p in items if p.n_obj >= 2]
+    if two_d:
+        fig, ax = plt.subplots(figsize=(8, 6))
+        for pof in two_d:
+            candidate = pof.metadata.candidate_id
+            ax.scatter(pof.points[:, 0], pof.points[:, 1], s=8, alpha=0.16,
+                       color=colors[candidate], label=candidate)
+        ax.set_title(f"POFs medianos HV: operadores dentro de {moea}")
+        ax.set_xlabel("Objetivo 1")
+        ax.set_ylabel("Objetivo 2")
+        handles, labels = ax.get_legend_handles_labels()
+        ax.legend(dict(zip(labels, handles)).values(), dict(zip(labels, handles)).keys(),
+                  fontsize="small")
+        path = root / moea / "scatter-2d-operadores.png"
+        _save(fig, path)
+        paths.append(path)
+
+    three_d = [p for p in items if p.n_obj >= 3]
+    if three_d:
+        fig = plt.figure(figsize=(8, 6))
+        ax = fig.add_subplot(projection="3d")
+        for pof in three_d:
+            candidate = pof.metadata.candidate_id
+            ax.scatter(pof.points[:, 0], pof.points[:, 1], pof.points[:, 2],
+                       s=7, alpha=0.16, color=colors[candidate], label=candidate)
+        ax.set_title(f"POFs medianos HV: operadores dentro de {moea}")
+        ax.set_xlabel("Objetivo 1")
+        ax.set_ylabel("Objetivo 2")
+        ax.set_zlabel("Objetivo 3")
+        path = root / moea / "scatter-3d-operadores.png"
+        _save(fig, path)
+        paths.append(path)
+    return paths
+
+
+def _parallel_front_figure(
+    items: list, candidates: list[str], colors: dict, root: Path, moea: str
+) -> list[Path]:
+    dimensions = max((p.n_obj for p in items), default=0)
+    if dimensions < 2:
+        return []
+    fig, ax = plt.subplots(figsize=(11, 6))
+    axes = np.arange(dimensions)
+    for pof in items:
+        candidate = pof.metadata.candidate_id
+        for row in pof.points:
+            ax.plot(axes[:row.size], row, color=colors[candidate], alpha=0.08)
+    ax.set_xticks(axes, [f"Objetivo {i + 1}" for i in axes])
+    ax.set_title(f"Coordenadas paralelas: operadores dentro de {moea}")
+    ax.set_ylabel("Valor objetivo crudo")
+    handles = [plt.Line2D([], [], color=colors[c], label=c) for c in candidates]
+    ax.legend(handles=handles, fontsize="small")
+    path = root / moea / "parallel-coordinates-operadores.png"
+    _save(fig, path)
+    return [path]
+
+
+def _front_figures(analysis: Path, root: Path) -> list[Path]:
+    paths: list[Path] = []
+    by_moea = _median_pofs_by_moea(analysis)
 
     for moea, items in sorted(by_moea.items()):
         candidates = sorted({p.metadata.candidate_id for p in items if p.metadata})
         colors = _colors(candidates)
-        two_d = [p for p in items if p.n_obj >= 2]
-        if two_d:
-            fig, ax = plt.subplots(figsize=(8, 6))
-            for pof in two_d:
-                candidate = pof.metadata.candidate_id
-                ax.scatter(pof.points[:, 0], pof.points[:, 1], s=8, alpha=0.16,
-                           color=colors[candidate], label=candidate)
-            ax.set_title(f"POFs medianos HV: operadores dentro de {moea}")
-            ax.set_xlabel("Objetivo 1")
-            ax.set_ylabel("Objetivo 2")
-            handles, labels = ax.get_legend_handles_labels()
-            ax.legend(dict(zip(labels, handles)).values(), dict(zip(labels, handles)).keys(), fontsize="small")
-            path = root / moea / "scatter-2d-operadores.png"
-            _save(fig, path)
-            paths.append(path)
-
-        three_d = [p for p in items if p.n_obj >= 3]
-        if three_d:
-            fig = plt.figure(figsize=(8, 6))
-            ax = fig.add_subplot(projection="3d")
-            for pof in three_d:
-                candidate = pof.metadata.candidate_id
-                ax.scatter(pof.points[:, 0], pof.points[:, 1], pof.points[:, 2],
-                           s=7, alpha=0.16, color=colors[candidate], label=candidate)
-            ax.set_title(f"POFs medianos HV: operadores dentro de {moea}")
-            ax.set_xlabel("Objetivo 1")
-            ax.set_ylabel("Objetivo 2")
-            ax.set_zlabel("Objetivo 3")
-            path = root / moea / "scatter-3d-operadores.png"
-            _save(fig, path)
-            paths.append(path)
-
-        dimensions = max((p.n_obj for p in items), default=0)
-        if dimensions >= 2:
-            fig, ax = plt.subplots(figsize=(11, 6))
-            axes = np.arange(dimensions)
-            for pof in items:
-                candidate = pof.metadata.candidate_id
-                for row in pof.points:
-                    ax.plot(axes[:row.size], row, color=colors[candidate], alpha=0.08)
-            ax.set_xticks(axes, [f"Objetivo {i + 1}" for i in axes])
-            ax.set_title(f"Coordenadas paralelas: operadores dentro de {moea}")
-            ax.set_ylabel("Valor objetivo crudo")
-            handles = [plt.Line2D([], [], color=colors[c], label=c) for c in candidates]
-            ax.legend(handles=handles, fontsize="small")
-            path = root / moea / "parallel-coordinates-operadores.png"
-            _save(fig, path)
-            paths.append(path)
+        paths += _front_scatter_figures(items, candidates, colors, root, moea)
+        paths += _parallel_front_figure(items, candidates, colors, root, moea)
     return paths
 
 
