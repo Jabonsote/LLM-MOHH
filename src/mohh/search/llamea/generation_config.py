@@ -90,7 +90,7 @@ class LlmGenerationConfig:
         return config_id(value)
 
     def to_mapping(self) -> dict[str, Any]:
-        value = {
+        value: dict[str, Any] = {
             "provider": self.provider,
             "model": self.model,
             "parameters": dict(self.parameters),
