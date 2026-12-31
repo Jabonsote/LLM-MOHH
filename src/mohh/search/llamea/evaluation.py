@@ -305,7 +305,7 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         self._ranking_snapshot = snapshot
         return tuple(snapshot.fitness[candidate_id] for candidate_id in candidate_ids)
 
-    def _evaluate_pending(  # noqa: C901 - dispatches local/cluster paths
+    def _evaluate_pending(
         self, pending: tuple[EvaluationSubject[Candidate], ...]
     ) -> tuple[EvaluationResult, ...]:
         """Evaluate pending subjects in processes when possible, else threads.
@@ -313,6 +313,15 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         Process workers keep the same subjects, order, and per-instance seeds,
         so only the execution medium changes.
         """
+        cached, pending_uncached = self._split_cached(pending)
+        evaluated = self._evaluate_uncached(pending_uncached)
+        self._cache_results(pending_uncached, evaluated)
+        by_id = {**cached, **{result.candidate_id: result for result in evaluated}}
+        return tuple(by_id[subject.candidate_id] for subject in pending)
+
+    def _split_cached(
+        self, pending: tuple[EvaluationSubject[Candidate], ...]
+    ) -> tuple[dict[str, EvaluationResult], tuple[EvaluationSubject[Candidate], ...]]:
         cached: dict[str, EvaluationResult] = {}
         uncached: list[EvaluationSubject[Candidate]] = []
         for subject in pending:
@@ -335,46 +344,54 @@ class PermutationCohortEvaluator(Generic[Candidate]):
                         for instance_id in self._context.instance_ids
                     ),
                 )
+        return cached, tuple(uncached)
 
-        pending_uncached = tuple(uncached)
+    def _evaluate_uncached(
+        self, pending: tuple[EvaluationSubject[Candidate], ...]
+    ) -> tuple[EvaluationResult, ...]:
         evaluated: tuple[EvaluationResult, ...] = ()
-        if os.environ.get("MOHH_SLURM_QUEUE_ROOT") and pending_uncached:
-            distributed = self._distributed_map(pending_uncached)
+        if os.environ.get("MOHH_SLURM_QUEUE_ROOT") and pending:
+            distributed = self._distributed_map(pending)
             if distributed is not None:
                 evaluated = distributed
-        if not evaluated and pending_uncached:
-            instance_sharded = self._local_instance_map(pending_uncached)
+        if not evaluated and pending:
+            instance_sharded = self._local_instance_map(pending)
             if instance_sharded is not None:
                 evaluated = instance_sharded
         if (
             not evaluated
-            and pending_uncached
-            and len(pending_uncached) > 1
+            and pending
+            and len(pending) > 1
             and resolve_workers(self._workers) > 1
-            and _is_picklable(pending_uncached)
+            and _is_picklable(pending)
         ):
             spec = self._worker_spec_inputs()
             if spec is not None:
-                payloads = self._process_map(pending_uncached, spec)
+                payloads = self._process_map(pending, spec)
                 if payloads is not None:
                     evaluated = tuple(payload.restore() for payload in payloads)
-        if not evaluated and pending_uncached:
+        if not evaluated and pending:
             evaluated = tuple(
                 parallel_map(
                     self._evaluate,
-                    pending_uncached,
+                    pending,
                     workers=self._workers,
                     threads=True,
                 )
             )
+        return evaluated
+
+    def _cache_results(
+        self,
+        pending: tuple[EvaluationSubject[Candidate], ...],
+        evaluated: tuple[EvaluationResult, ...],
+    ) -> None:
         fingerprints = {
             subject.candidate_id: subject.candidate_fingerprint
-            for subject in pending_uncached
+            for subject in pending
         }
         for result in evaluated:
             self._persistent_cache.put(fingerprints[result.candidate_id], result)
-        by_id = {**cached, **{result.candidate_id: result for result in evaluated}}
-        return tuple(by_id[subject.candidate_id] for subject in pending)
 
     def _local_instance_map(
         self,
