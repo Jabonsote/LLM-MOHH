@@ -20,6 +20,8 @@ try:
 except ImportError:  # pragma: no cover - Windows has no fcntl
     fcntl = None  # type: ignore[assignment]
 
+_WORKER_HOST = socket.gethostname()
+
 
 def record_progress_event(
     path: str | Path | None,
@@ -127,7 +129,7 @@ def record_progress_events(
             "sampling_seed": fields.get("sampling_seed"),
             "group_id": fields.get("group_id"),
             "cpu_seconds": fields.get("cpu_seconds"),
-            "worker_host": socket.gethostname(),
+            "worker_host": _WORKER_HOST,
             "worker_task_index": fields.get("worker_task_index"),
             "failure_origin_task_index": fields.get("failure_origin_task_index"),
             "failure_worker_host": fields.get("failure_worker_host"),
