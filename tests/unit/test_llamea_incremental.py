@@ -472,8 +472,8 @@ def test_behavior_profile_keeps_bounded_sandbox_stderr(monkeypatch):
     from mohh.infrastructure.permutation_source_artifact import (
         PermutationSourceArtifact,
     )
-    from mohh.infrastructure.sandboxed_permutation import SandboxedOperatorError
     from mohh.infrastructure.sandbox import SandboxPolicy
+    from mohh.infrastructure.sandboxed_permutation import SandboxedOperatorError
     from mohh.search.llamea.errors import ProbeFailure
 
     class BrokenOperator:
