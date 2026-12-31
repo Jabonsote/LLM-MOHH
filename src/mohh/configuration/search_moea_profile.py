@@ -42,7 +42,10 @@ SEARCH_GENERATIONS = 300
 
 def normalize_search_moea(moea: ComponentConfig) -> ComponentConfig:
     """Fill the fixed search defaults without changing explicit MOEA options."""
-    defaults = {"population_size": 105, "generations": SEARCH_GENERATIONS}
+    defaults: dict[str, object] = {
+        "population_size": 105,
+        "generations": SEARCH_GENERATIONS,
+    }
     if moea.name in {"moead", "parallel_moead"}:
         defaults.update(
             direction_method="energy",
