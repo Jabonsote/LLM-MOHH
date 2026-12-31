@@ -375,6 +375,22 @@ def test_behavior_probe_failure_does_not_turn_into_parsing_failure(
     assert "Synthetic behavior profile unavailable" in notes[0]["behavior"]
 
 
+def test_checkpoint_metadata_sidecar_is_not_a_search_checkpoint(tmp_path):
+    from types import SimpleNamespace
+
+    from mohh.experiments.llamea_resume import _has_search_checkpoint
+
+    checkpoints = tmp_path / "checkpoints"
+    checkpoints.mkdir()
+    run = SimpleNamespace(directory=tmp_path)
+    (checkpoints / "checkpoint-000000.meta").write_text("{}")
+
+    assert not _has_search_checkpoint(run)
+
+    (checkpoints / "checkpoint-000000.json").write_text("{}")
+    assert _has_search_checkpoint(run)
+
+
 def test_terminal_failure_marks_existing_progress_views(tmp_path):
     from mohh.experiments.llamea_run_status import _mark_progress_terminal
     from mohh.experiments.store import ExperimentRun
