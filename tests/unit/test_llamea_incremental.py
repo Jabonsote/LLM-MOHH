@@ -441,6 +441,7 @@ def test_behavior_profile_batches_baseline_and_parent_sensitivity(monkeypatch):
     from mohh.infrastructure.permutation_source_artifact import (
         PermutationSourceArtifact,
     )
+    from mohh.infrastructure.sandbox import SandboxPolicy
 
     calls = []
 
@@ -461,7 +462,7 @@ def test_behavior_profile_batches_baseline_and_parent_sensitivity(monkeypatch):
         "    return parent_a, parent_b\n"
     )
 
-    behavior.behavior_profile(candidate, object(), object())
+    behavior.behavior_profile(candidate, object(), SandboxPolicy())
 
     assert calls == [4, 12, 12, 4, 4, 4, 4]
 
