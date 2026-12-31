@@ -1,6 +1,6 @@
 """Acceptance transition and repair-context helpers for the LLaMEA loop."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace as _replace
 
 from mohh.search.llamea.contracts import (
@@ -105,7 +105,9 @@ def _with_prompt_history(  # noqa: C901 - formats one bounded prompt history
     return _replace(artifact, history=history, last_error=last_error)
 
 
-def _winning_change(incumbent_id: str, notes) -> str:
+def _winning_change(
+    incumbent_id: str, notes: Sequence[Mapping[str, object]]
+) -> str:
     note = next(
         (
             item
@@ -128,7 +130,9 @@ def _winning_change(incumbent_id: str, notes) -> str:
     )
 
 
-def _recent_rejected_decisions(notes, accepted) -> tuple[str, ...]:
+def _recent_rejected_decisions(
+    notes: Sequence[Mapping[str, object]], accepted: Sequence[bool]
+) -> tuple[str, ...]:
     decisions = []
     for index, was_accepted in enumerate(accepted):
         if was_accepted or index >= len(notes) or not isinstance(notes[index], Mapping):
@@ -141,7 +145,9 @@ def _recent_rejected_decisions(notes, accepted) -> tuple[str, ...]:
     return tuple(decisions[-3:])
 
 
-def _competitive_change(artifact: FeedbackArtifact, notes) -> str:
+def _competitive_change(
+    artifact: FeedbackArtifact, notes: Sequence[Mapping[str, object]]
+) -> str:
     if artifact.accepted is not False or len(artifact.values) != 2:
         return ""
     if not artifact.incumbent_id or not artifact.proposal_id:
