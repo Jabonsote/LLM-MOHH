@@ -16,6 +16,7 @@ import csv
 import json
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Protocol, cast
@@ -507,90 +508,45 @@ def write_raw_values(
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     materialized = list(records)
-    paths: list[Path] = []
-    for indicator in INDICATORS:
-        path = root / f"{indicator}.csv"
-        with path.open("w", newline="", encoding="utf-8") as stream:
-            writer = csv.writer(stream)
-            writer.writerow(
-                [
-                    "protocol",
-                    "mop",
-                    "m",
-                    "N",
-                    "moea",
-                    "candidate_id",
-                    "configuration_id",
-                    "repetition",
-                    "pof",
-                    "value",
-                    "hv_reference",
-                    "riesz_definition",
-                ]
-            )
-            for record in materialized:
-                metadata = record.pof.metadata
-                assert metadata is not None
-                writer.writerow(
-                    [
-                        PROTOCOL_ID,
-                        metadata.mop,
-                        metadata.n_obj,
-                        metadata.population_size,
-                        metadata.moea,
-                        metadata.candidate_id,
-                        metadata.configuration_id,
-                        metadata.run_id,
-                        str(record.pof.path),
-                        record.result.indicator_values[indicator],
-                        json.dumps(_hv_reference(record).tolist()),
-                        record.result.riesz_definition,
-                    ]
-                )
-        paths.append(path)
-
-    path = root / "raw-indicator-values.csv"
-    with path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(
-            [
-                "protocol",
-                "mop",
-                "m",
-                "N",
-                "moea",
-                "candidate_id",
-                "configuration_id",
-                "repetition",
-                "pof",
-                "HV",
-                "Riesz",
-                "hv_reference",
-                "riesz_definition",
-            ]
+    names = (*INDICATORS, "raw-indicator-values")
+    paths = tuple(root / f"{name}.csv" for name in names)
+    columns = (
+        "protocol", "mop", "m", "N", "moea", "candidate_id", "configuration_id",
+        "repetition", "pof",
+    )
+    details = ("hv_reference", "riesz_definition")
+    with ExitStack() as stack:
+        streams = (
+            stack.enter_context(path.open("w", newline="", encoding="utf-8"))
+            for path in paths
         )
+        *individual, combined = map(csv.writer, streams)
+        for writer in individual:
+            writer.writerow((*columns, "value", *details))
+        combined.writerow((*columns, *INDICATORS, *details))
         for record in materialized:
             metadata = record.pof.metadata
             assert metadata is not None
-            writer.writerow(
-                [
-                    PROTOCOL_ID,
-                    metadata.mop,
-                    metadata.n_obj,
-                    metadata.population_size,
-                    metadata.moea,
-                    metadata.candidate_id,
-                    metadata.configuration_id,
-                    metadata.run_id,
-                    str(record.pof.path),
-                    record.result.indicator_values["HV"],
-                    record.result.indicator_values["Riesz"],
-                    json.dumps(_hv_reference(record).tolist()),
-                    record.result.riesz_definition,
-                ]
+            identity = (
+                PROTOCOL_ID,
+                metadata.mop,
+                metadata.n_obj,
+                metadata.population_size,
+                metadata.moea,
+                metadata.candidate_id,
+                metadata.configuration_id,
+                metadata.run_id,
+                str(record.pof.path),
             )
-    paths.append(path)
-    return tuple(paths)
+            context = (
+                json.dumps(_hv_reference(record).tolist()),
+                record.result.riesz_definition,
+            )
+            values = [record.result.indicator_values[name] for name in INDICATORS]
+            for writer, value in zip(individual, values, strict=True):
+                writer.writerow((*identity, value, *context))
+            combined.writerow((*identity, *values, *context))
+    return paths
 
 
 def write_raw_references(

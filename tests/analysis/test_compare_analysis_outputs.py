@@ -1,76 +1,56 @@
+"""Known raw fronts exercise the same numerical and CSV paths as final reports."""
+
 import csv
 import json
 from pathlib import Path
 
+import numpy as np
+import pytest
 
-def _csv_rows(path: Path) -> list[dict[str, str]]:
+from mohh.analysis.pof.benchmark_raw import evaluate_raw, write_raw_values
+from mohh.analysis.pof.io import parse_pof_bytes
+from mohh.core.pof_format import PofMetadata, pof_bytes
+
+
+def _rows(path: Path) -> list[dict[str, str]]:
     with path.open(newline="", encoding="utf-8") as stream:
         return list(csv.DictReader(stream))
 
 
-def _normalise_csv(rows: list[dict[str, str]]) -> list[dict[str, str]]:
-    return [
-        {
-            key: (Path(value).name if key == "pof" else value)
-            for key, value in row.items()
-        }
-        for row in rows
+@pytest.mark.parametrize("workers", [1, 2])
+def test_raw_indicators_share_a_reference_and_survive_csv_export(tmp_path, workers):
+    # Each POF is filtered separately. The first contains a duplicate and a
+    # dominated outlier. The other two MOEA/candidate pairs fix the maxima.
+    cases = [
+        ("moead", "cx", [[0, 4], [3, 0], [3, 0], [99, 99]]),
+        ("nsga2", "ge", [[1, 10]]),
+        ("moead", "ge", [[10, 1]]),
+        ("nsga2", "cx", [[5, 5]]),
     ]
-
-
-def _compare(left: Path, right: Path) -> list[str]:
-    left_files = {
-        path.relative_to(left)
-        for path in left.rglob("*")
-        if path.is_file() and path.suffix in {".csv", ".json"}
-    }
-    right_files = {
-        path.relative_to(right)
-        for path in right.rglob("*")
-        if path.is_file() and path.suffix in {".csv", ".json"}
-    }
-    differences = [
-        f"missing on right: {path}" for path in sorted(left_files - right_files)
-    ]
-    differences += [
-        f"extra on right: {path}" for path in sorted(right_files - left_files)
-    ]
-    for relative in sorted(left_files & right_files):
-        left_path, right_path = left / relative, right / relative
-        if relative.suffix == ".csv":
-            equal = _normalise_csv(_csv_rows(left_path)) == _normalise_csv(
-                _csv_rows(right_path)
+    pofs = []
+    for moea, candidate, points in cases:
+        metadata = PofMetadata(
+            "P1", 2, 105, moea, "0", "all", "50k", candidate, "cfg"
+        )
+        pofs.append(
+            parse_pof_bytes(
+                Path(moea) / candidate / "run-0.pof",
+                pof_bytes(np.array(points, dtype=float), metadata),
             )
-        else:
-            equal = json.loads(left_path.read_text()) == json.loads(
-                right_path.read_text()
-            )
-        if not equal:
-            differences.append(f"{relative}: values differ")
-    return differences
+        )
 
-
-def _write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
-
-
-def test_compare_ignores_only_operational_pof_path(tmp_path: Path) -> None:
-    left = tmp_path / "left"
-    right = tmp_path / "right"
-    csv = "candidate,pof,value\ncx,/one/run.pof,1.0\n"
-    _write(left / "budget/per-run-values/HV.csv", csv)
-    _write(right / "budget/per-run-values/HV.csv", csv.replace("/one/", "/two/"))
-    _write(left / "budget/manifest.json", '{"value": 1}')
-    _write(right / "budget/manifest.json", '{"value": 1}')
-
-    assert _compare(left, right) == []
-
-
-def test_compare_reports_numeric_difference(tmp_path: Path) -> None:
-    left = tmp_path / "left"
-    right = tmp_path / "right"
-    _write(left / "values.csv", "value\n1.0\n")
-    _write(right / "values.csv", "value\n2.0\n")
-
-    assert _compare(left, right) == ["values.csv: values differ"]
+    records, refs = evaluate_raw(pofs, expected_repetitions=(0,), workers=workers)
+    assert list(refs) == [("P1", 2, 105)]
+    assert refs[("P1", 2, 105)].tolist() == [11, 11]
+    assert [record.pof.n_points for record in records] == [2, 1, 1, 1]
+    hv, riesz, combined = write_raw_values(iter(records), tmp_path)
+    rows = _rows(combined)
+    assert [row["pof"] for row in rows] == [str(pof.path) for pof in pofs]
+    assert all(json.loads(row["hv_reference"]) == [11, 11] for row in rows)
+    # (11 * 7) + (8 * 4). The first pair is 5 units apart, counted twice.
+    assert [float(row["HV"]) for row in rows] == [109, 10, 10, 36]
+    assert [float(row["Riesz"]) for row in rows] == [np.log1p(2 / 125), 0, 0, 0]
+    for indicator, path in (("HV", hv), ("Riesz", riesz)):
+        assert [row["value"] for row in _rows(path)] == [
+            row[indicator] for row in rows
+        ]
