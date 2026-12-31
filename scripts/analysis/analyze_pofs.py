@@ -13,7 +13,7 @@ from mohh.analysis.pof.benchmark_raw import (
     evaluate_raw,
     write_candidate_comparison_report,
 )
-from mohh.analysis.pof.io import read_pof_directory
+from mohh.analysis.pof.io import PofFile, read_pof_directory
 from mohh.analysis.pof.scenarios import scenario_key
 
 os.environ["MPLBACKEND"] = "Agg"
@@ -146,7 +146,11 @@ def main() -> None:  # noqa: C901
                 if pof.metadata is not None and int(pof.metadata.run_id) in common
             ]
 
-        budgets = sorted({str(pof.metadata.budget_id) for pof in pofs if pof.metadata})
+        pofs_by_budget: dict[str, list[PofFile]] = {}
+        for pof in pofs:
+            if pof.metadata is not None:
+                pofs_by_budget.setdefault(str(pof.metadata.budget_id), []).append(pof)
+        budgets = sorted(pofs_by_budget)
         table_state.update(
             started_at=datetime.now(timezone.utc).isoformat(),
             pof_root=str(args.pof_root),
@@ -163,11 +167,7 @@ def main() -> None:  # noqa: C901
             f"Raw POFs {len(pofs):,}\nIndicators pending",
         )
         for index, budget in enumerate(budgets, start=1):
-            budget_pofs = [
-                pof
-                for pof in pofs
-                if pof.metadata and str(pof.metadata.budget_id) == budget
-            ]
+            budget_pofs = pofs_by_budget[budget]
             records, references = evaluate_raw(
                 budget_pofs, expected_repetitions=expected_repetitions, workers=0
             )
@@ -180,7 +180,9 @@ def main() -> None:  # noqa: C901
             print(f"budget={budget}: analyzed {len(records)} raw run POFs")
             for name, paths in artifacts.items():
                 print(f"  {name}: {paths}")
-            table_state["budgets_completed"].append(
+            completed_budgets = table_state["budgets_completed"]
+            assert isinstance(completed_budgets, list)
+            completed_budgets.append(
                 {
                     "budget_id": budget,
                     "raw_pofs": len(budget_pofs),
