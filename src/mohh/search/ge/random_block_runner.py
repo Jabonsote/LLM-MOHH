@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import replace
-from typing import Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 import numpy as np
 
 from mohh.configuration.models import ComponentConfig
 from mohh.configuration.moea_strategy import MoeaStrategyConfig
-from mohh.experiments.moea_runner import (
-    build_configured_moea_runner,
-)
 from mohh.moea.contracts import MoeaResult
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
 from mohh.problems.contracts import Problem
+
+if TYPE_CHECKING:
+    from mohh.evaluation.initial_population_plan import InitialPopulationPlan
 
 
 class RandomBlockMoeaRunner:
@@ -27,7 +27,7 @@ class RandomBlockMoeaRunner:
         strategy: MoeaStrategyConfig,
         *,
         registry: MoeaRegistry,
-        population_plan=None,
+        population_plan: InitialPopulationPlan | None = None,
         search_split: str | None = None,
         experiment_seed: int | None = None,
         repetition: int | None = None,
@@ -39,7 +39,7 @@ class RandomBlockMoeaRunner:
         self._experiment_seed = experiment_seed
         self._repetition = repetition
         self._orders: dict[str, tuple[str, ...]] = {}
-        self._initial_populations: dict[str, np.ndarray] = {}
+        self._initial_populations: dict[str, np.ndarray[Any, Any]] = {}
         self._components = tuple(strategy.cycle)
         block_configs = []
         for component in self._components:
@@ -71,6 +71,8 @@ class RandomBlockMoeaRunner:
         candidate_id: str,
         instance_id: str,
     ) -> MoeaResult:
+        from mohh.experiments.moea_runner import build_configured_moea_runner
+
         order = self._order(candidate_id, seed)
         self._orders[f"{candidate_id}:{instance_id}"] = order
         current = None
@@ -137,7 +139,7 @@ class RandomBlockMoeaRunner:
 
     def _make_initial_population(
         self, instance_id: str, problem: Problem, seed: int
-    ) -> np.ndarray:
+    ) -> np.ndarray[Any, Any]:
         digest = hashlib.sha256(
             f"initial|{instance_id}|{seed}".encode("utf-8")
         ).digest()
@@ -147,7 +149,9 @@ class RandomBlockMoeaRunner:
         )
 
 
-def _population_size(population: np.ndarray, component: ComponentConfig) -> np.ndarray:
+def _population_size(
+    population: np.ndarray[Any, Any], component: ComponentConfig
+) -> np.ndarray[Any, Any]:
     target = int((component.parameters or {}).get("population_size", 105))
     if len(population) == target:
         return population
@@ -158,12 +162,20 @@ def _population_size(population: np.ndarray, component: ComponentConfig) -> np.n
 
 
 class _BoundRandomBlocks:
-    def __init__(self, root: RandomBlockMoeaRunner, instance_id: str, problem: Problem):
+    def __init__(
+        self, root: RandomBlockMoeaRunner, instance_id: str, problem: Problem
+    ) -> None:
         self._root = root
         self._instance_id = instance_id
         self._problem = problem
 
-    def run_candidate(self, operator, problem, seed, candidate_id):
+    def run_candidate(
+        self,
+        operator: PairOperator,
+        problem: Problem,
+        seed: int,
+        candidate_id: str,
+    ) -> MoeaResult:
         if problem is not self._problem:
             raise ValueError("random MOEA block runner received a different problem")
         return self._root.run_candidate(
