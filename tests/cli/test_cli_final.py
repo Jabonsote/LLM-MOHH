@@ -143,6 +143,11 @@ def test_final_run_resolves_ge_and_llamea_artifacts_before_dispatch(
     import mohh.cli.final as cli_final
 
     config_path = _write_config(tmp_path / "final.json")
+    monkeypatch.setattr(
+        cli_final,
+        "resolve_final_design",
+        lambda *_args: pytest.fail("the runner owns final-design resolution"),
+    )
     config = json.loads(config_path.read_text(encoding="utf-8"))
     ge_artifact = GEPermutationArtifact.create(("cx", "pmx"))
     llamea_artifact = PermutationSourceArtifact.create(

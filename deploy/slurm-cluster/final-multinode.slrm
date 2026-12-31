@@ -195,10 +195,7 @@ or on the login node:
         args+=(--operator-artifact-dir "$directory")
     done
 
-    mohh_log "validating $shard"
-    mohh evaluate final validate "$shard"
-
-    mohh_log "running $shard"
+    mohh_log "running $shard (the run command validates its configuration)"
     mohh evaluate final run "$shard" --output-dir "$shard_output" "${args[@]}"
 
     mohh_write_provenance "$shard_output/provenance"

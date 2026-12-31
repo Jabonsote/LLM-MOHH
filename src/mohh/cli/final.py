@@ -39,9 +39,9 @@ def run_final_command(args: argparse.Namespace) -> None:
         else _load_config(args.configuration)
     )
     _validate_trusted_operators(config)
-    if resume_state is None:
-        resolve_final_design(config)
     if args.final_action == "validate":
+        if resume_state is None:
+            resolve_final_design(config)
         print(json.dumps(_validation_summary(config), sort_keys=True))
         return
 
