@@ -1022,8 +1022,21 @@ def test_interrupted_search_resumes_latest_checkpoint_and_preserves_attempts(
         if (event := json.loads(line))["event_type"] == "llm.request"
     ]
     lineage = json.loads((resumed_run / "events/resume-lineage.json").read_text())
+    ledger_attempts = [
+        event["payload"]
+        for line in (resumed_run / "llm/events.jsonl").read_text().splitlines()
+        if (event := json.loads(line))["event_type"] == "llm.attempt"
+    ]
+    costs = json.loads((resumed_run / "costs.json").read_text())
     assert result.iterations == 1
     assert len(result.proposals) == 1
     assert len(request_ids) == len(set(request_ids))
     assert lineage["resume_kind"] == "search"
     assert lineage["policy"] == "restore-last-complete-checkpoint"
+    assert costs["llm_calls"] == len(ledger_attempts)
+    assert costs["llm_input_tokens"] == sum(
+        int(item.get("input_tokens") or 0) for item in ledger_attempts
+    )
+    assert costs["llm_output_tokens"] == sum(
+        int(item.get("output_tokens") or 0) for item in ledger_attempts
+    )
