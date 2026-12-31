@@ -16,8 +16,8 @@
 # Sizing (the point of this script):
 #   - GE is ONE evolutionary process. Its candidate/instance MOEA evaluations
 #     are distributed over two Ixachi nodes; no independent replicas are made.
-#   - LLaMEA is ONE search process and ONE vLLM server.  Its evaluation workers
-#     use two CPU nodes through a shared LUSTRE queue; the GPU quota is not
+#   - LLaMEA is ONE search process and ONE vLLM server. Its evaluation workers
+#     use one or two CPU nodes through a shared LUSTRE queue; the GPU quota is not
 #     multiplied by the number of nodes. Replicas give independent runs.
 #   - The final evaluation is the big sweep: 31 repetitions x 5 solvers x
 #     test instances x candidates independent cells. It is split into
@@ -170,7 +170,10 @@ submit_ge() {
 
 submit_llm() {
     [ "$LLM_REPLICAS" -eq 1 ] || mohh_die "LLaMEA uses one distributed scientific run; set LLM_REPLICAS=1"
-    [ "$LLM_NODES" -eq 2 ] || mohh_die "LLaMEA single-run mode uses exactly 2 CPU nodes plus one GPU coordinator"
+    case "$LLM_NODES" in
+        1|2) ;;
+        *) mohh_die "LLaMEA uses 1 or 2 CPU worker nodes per search (default 2)" ;;
+    esac
     [ "$GPU_NODE" != "graphos1" ] || mohh_die "graphos1 is disabled for LLaMEA GPU jobs"
     local seed output queue_root worker_job coordinator_job
     seed="$(seeds "$LLM_SEEDS" "$CONFIG_LLM" 42)"
