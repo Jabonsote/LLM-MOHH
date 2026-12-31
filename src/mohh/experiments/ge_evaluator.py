@@ -81,7 +81,10 @@ def _prepared_rotating_evaluator(
     on_candidate: Callable[[object, EvaluationResult, float | None], None]
     | None = None,
     progress_path: str | Path | None = None,
-) -> tuple[ConfiguredMoeaRunner, RotatingHistoricalPermutationEvaluator]:
+) -> tuple[
+    ConfiguredMoeaRunner | RandomBlockMoeaRunner,
+    RotatingHistoricalPermutationEvaluator,
+]:
     selected_registry = registry or default_moea_registry()
     runners = {}
     for component in strategy.cycle:
@@ -119,4 +122,4 @@ def _prepared_rotating_evaluator(
         strategy=strategy,
         block_runner=block_runner,
     )
-    return block_runner, evaluator
+    return block_runner or next(iter(runners.values())), evaluator

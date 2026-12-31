@@ -10,6 +10,7 @@ __all__ = [
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 from pymoo.core.sampling import Sampling  # type: ignore[import-untyped]
 
@@ -37,6 +38,7 @@ from mohh.search.ge import (
 from mohh.search.ge.candidate_validation import is_functionally_valid
 from mohh.search.ge.core import Individual
 from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
+from mohh.search.ge.rotating_evaluator import RotatingHistoricalPermutationEvaluator
 
 
 def run_configured_ge(
@@ -112,7 +114,13 @@ def run_configured_ge(
         evaluate=evaluator,
         on_generation=generation_observer,
         on_cohort=(
-            (lambda generation, cohort: on_cohort(generation, cohort, evaluator))
+            (
+                lambda generation, cohort: on_cohort(
+                    generation,
+                    cohort,
+                    cast(HistoricalPermutationEvaluator, evaluator),
+                )
+            )
             if on_cohort is not None
             else None
         ),
@@ -123,6 +131,8 @@ def run_configured_ge(
     )
     report = None
     if moea_strategy is not None:
+        if not isinstance(evaluator, RotatingHistoricalPermutationEvaluator):
+            raise TypeError("rotating GE strategy requires rotating evaluator")
         population, ranking = evaluator.finalize_robust(result.population)
         result = replace(result, population=population)
         report = evaluator.strategy_report
@@ -134,6 +144,8 @@ def run_configured_ge(
             historical_representatives=None,
             moea_strategy_report=report,
         )
+    if not isinstance(evaluator, HistoricalPermutationEvaluator):
+        raise TypeError("fixed GE strategy requires historical evaluator")
     return _experiment_result(result, evaluator, run_moea)
 
 
@@ -194,7 +206,13 @@ def resume_configured_ge(
         evaluate=evaluator,
         on_generation=resume_generation_observer,
         on_cohort=(
-            (lambda generation, cohort: on_cohort(generation, cohort, evaluator))
+            (
+                lambda generation, cohort: on_cohort(
+                    generation,
+                    cohort,
+                    cast(HistoricalPermutationEvaluator, evaluator),
+                )
+            )
             if on_cohort is not None
             else None
         ),
@@ -204,6 +222,8 @@ def resume_configured_ge(
         mapping_observer=mapping_observer,
     )
     if moea_strategy is not None:
+        if not isinstance(evaluator, RotatingHistoricalPermutationEvaluator):
+            raise TypeError("rotating GE strategy requires rotating evaluator")
         population, ranking = evaluator.finalize_robust(result.population)
         result = replace(result, population=population)
         experiment = _experiment_result(result, evaluator, run_moea, resumed=True)
@@ -214,4 +234,6 @@ def resume_configured_ge(
             historical_representatives=None,
             moea_strategy_report=evaluator.strategy_report,
         )
+    if not isinstance(evaluator, HistoricalPermutationEvaluator):
+        raise TypeError("fixed GE strategy requires historical evaluator")
     return _experiment_result(result, evaluator, run_moea, resumed=True)

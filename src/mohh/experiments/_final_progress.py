@@ -6,13 +6,14 @@ from contextlib import suppress
 from pathlib import Path
 from threading import Lock
 from time import monotonic, time
+from typing import Any
 
 from mohh.core.storage import replace_text
 
 try:
     import fcntl
 except ImportError:  # pragma: no cover - Slurm runs on Linux
-    fcntl = None
+    fcntl = None  # type: ignore[assignment]
 
 
 class FinalProgress:
@@ -226,6 +227,7 @@ class FinalProgress:
         """Update one shared progress state under a filesystem lock."""
         if fcntl is None:
             return
+        state: dict[str, Any]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.global_lock.open("a+", encoding="utf-8") as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
@@ -354,7 +356,9 @@ class FinalProgress:
         with self.global_lock.open("a+", encoding="utf-8") as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
             try:
-                state = json.loads(self.global_state.read_text(encoding="utf-8"))
+                state: dict[str, Any] = json.loads(
+                    self.global_state.read_text(encoding="utf-8")
+                )
                 total = int(state["total"])
                 done = int(state["done"])
                 failed = int(state["failed"])

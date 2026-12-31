@@ -6,14 +6,24 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
+from typing import cast
 
 from mohh.configuration.moea_strategy import MoeaStrategyConfig
-from mohh.evaluation.contracts import EvaluationContext, EvaluationResult
+from mohh.evaluation.contracts import (
+    CandidateInstanceResult,
+    EvaluationContext,
+    EvaluationResult,
+    InitialPopulationSnapshot,
+)
+from mohh.evaluation.permutation import MoeaRunner
 from mohh.experiments.moea_runner import ConfiguredMoeaRunner
+from mohh.operators.primitives import PrimitiveRegistry
+from mohh.problems.contracts import Problem
 from mohh.ranking import RankingSnapshot
 from mohh.ranking.positions import ascending_positions
 from mohh.search.ge.core import Individual
 from mohh.search.ge.historical_evaluator import HistoricalPermutationEvaluator
+from mohh.search.ge.random_block_runner import RandomBlockMoeaRunner
 
 
 class RotatingHistoricalPermutationEvaluator:
@@ -21,17 +31,17 @@ class RotatingHistoricalPermutationEvaluator:
 
     def __init__(
         self,
-        instances: Mapping[str, object],
+        instances: Mapping[str, Problem],
         context: EvaluationContext,
         runners: Mapping[str, ConfiguredMoeaRunner],
         *,
-        registry: object | None = None,
+        registry: PrimitiveRegistry | None = None,
         workers: int = 0,
         on_candidate: Callable[[object, EvaluationResult, float | None], None]
         | None = None,
         progress_path: str | Path | None = None,
         strategy: MoeaStrategyConfig,
-        block_runner: object | None = None,
+        block_runner: RandomBlockMoeaRunner | None = None,
     ) -> None:
         self._strategy = strategy
         self._generation = 0
@@ -52,7 +62,7 @@ class RotatingHistoricalPermutationEvaluator:
             self._block_evaluator = HistoricalPermutationEvaluator(
                 instances,
                 context,
-                block_runner,
+                cast(MoeaRunner, block_runner),
                 registry,
                 workers,
                 on_candidate=on_candidate,
@@ -111,11 +121,13 @@ class RotatingHistoricalPermutationEvaluator:
         return self._working_evaluator.rank_candidates(candidate_ids)
 
     @property
-    def candidate_instance_results(self) -> Mapping[str, object]:
+    def candidate_instance_results(
+        self,
+    ) -> Mapping[str, Mapping[str, CandidateInstanceResult]]:
         return self._working_evaluator.candidate_instance_results
 
     @property
-    def initial_populations(self) -> Mapping[str, object]:
+    def initial_populations(self) -> Mapping[str, InitialPopulationSnapshot]:
         return self._working_evaluator.initial_populations
 
     @property

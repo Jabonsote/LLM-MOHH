@@ -23,11 +23,12 @@ from concurrent.futures import (
     ALL_COMPLETED,
     FIRST_EXCEPTION,
     Executor,
+    Future,
     ProcessPoolExecutor,
     ThreadPoolExecutor,
     wait,
 )
-from typing import Literal, TypeVar, overload
+from typing import Any, Literal, TypeVar, overload
 
 from mohh.core._worker_pool import (  # noqa: F401
     available_workers,
@@ -129,7 +130,7 @@ def _submit(
     return _collect_results(futures, values, on_error)
 
 
-def _wait_for_submission(futures: list[object], on_error: str) -> None:
+def _wait_for_submission(futures: list[Future[R]], on_error: str) -> None:
     """Wait for completion, preserving support for minimal executor doubles."""
     try:
         done, _ = wait(
@@ -149,7 +150,7 @@ def _wait_for_submission(futures: list[object], on_error: str) -> None:
 
 
 def _collect_results(
-    futures: list[object], values: tuple[T, ...], on_error: str
+    futures: list[Future[R]], values: tuple[T, ...], on_error: str
 ) -> tuple[R | dict[str, object], ...]:
     results: list[R | dict[str, object]] = []
     for index, (future, task) in enumerate(zip(futures, values, strict=True)):
@@ -163,7 +164,7 @@ def _collect_results(
     return tuple(results)
 
 
-def _cancel_all(futures: list[object]) -> None:
+def _cancel_all(futures: list[Future[Any]]) -> None:
     for future in futures:
         future.cancel()
 
@@ -176,4 +177,4 @@ def _failure(error: BaseException, task: object, index: int) -> dict[str, object
     }
 
 
-__all__ = ["available_workers", "parallel_map", "resolve_workers"]
+__all__ = ["available_workers", "limit_blas_threads", "parallel_map", "resolve_workers"]

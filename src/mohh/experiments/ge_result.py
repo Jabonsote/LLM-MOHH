@@ -2,15 +2,33 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Protocol
 
 from mohh.evaluation.contracts import (
     CandidateInstanceResult,
     InitialPopulationSnapshot,
 )
-from mohh.experiments.moea_runner import ConfiguredMoeaRunner
 from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.ranking import RankingSnapshot
-from mohh.search.ge import GESearchResult, HistoricalPermutationEvaluator
+from mohh.search.ge import GESearchResult
+
+
+class _PopulationPlanProvider(Protocol):
+    @property
+    def population_plan_id(self) -> str | None: ...
+
+
+class _GeEvaluator(Protocol):
+    @property
+    def ranking_snapshot(self) -> RankingSnapshot | None: ...
+
+    @property
+    def candidate_instance_results(
+        self,
+    ) -> Mapping[str, Mapping[str, CandidateInstanceResult]]: ...
+
+    @property
+    def initial_populations(self) -> Mapping[str, InitialPopulationSnapshot]: ...
 
 
 @dataclass(frozen=True)
@@ -31,8 +49,8 @@ class GESearchExperimentResult:
 
 def _experiment_result(
     result: GESearchResult,
-    evaluator: HistoricalPermutationEvaluator,
-    run_moea: ConfiguredMoeaRunner,
+    evaluator: _GeEvaluator,
+    run_moea: _PopulationPlanProvider,
     *,
     resumed: bool = False,
 ) -> GESearchExperimentResult:

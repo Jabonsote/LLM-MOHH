@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
@@ -11,9 +12,13 @@ from mohh.experiments.final_observation_reader import (
     read_final_observations,
 )
 from mohh.experiments.final_run_config import FinalRunConfig
+from mohh.experiments.final_run_execution import FinalCellKey
 from mohh.experiments.final_run_resume_contracts import (
+    CellAttempts,
+    ExpectedCells,
     FinalAttemptHistory,
     observation_key,
+    read_object,
 )
 from mohh.experiments.final_run_resume_execution import read_attempts
 from mohh.experiments.final_run_resume_plan import (
@@ -113,7 +118,11 @@ def _read_missing_budgets(
             missing.update((key, budget_id) for budget_id in budget_ids)
             continue
         latest = records[max(records)]
-        missing.update((key, budget_id) for budget_id, captured in latest.items() if not captured)
+        missing.update(
+            (key, budget_id)
+            for budget_id, captured in latest.items()
+            if not captured
+        )
     if not missing:
         raise ValueError("partial run has no missing final checkpoints")
     return missing

@@ -431,18 +431,26 @@ class PermutationCohortEvaluator(Generic[Candidate]):
             ),
         )
         try:
+            executor = self._process_executor(spec)
             if _workers_inherit_state():
-                function = _evaluate_instance_inherited
-                task_values: tuple[object, ...] = tasks
+                outcomes = parallel_map(
+                    _evaluate_instance_inherited,
+                    tasks,
+                    executor=executor,
+                    threads=False,
+                )
             else:
-                function = _evaluate_instance_task
-                task_values = tuple(
+                task_values: tuple[
+                    tuple[EvaluationSubject[Candidate], str, _WorkerSpec], ...
+                ] = tuple(
                     (subject, instance_id, spec) for subject, instance_id in tasks
                 )
-            executor = self._process_executor(spec)
-            outcomes = parallel_map(
-                function, task_values, executor=executor, threads=False
-            )
+                outcomes = parallel_map(
+                    _evaluate_instance_task,
+                    task_values,
+                    executor=executor,
+                    threads=False,
+                )
         except Exception as error:
             self._discard_executor()
             record_progress_events(
@@ -661,17 +669,14 @@ class PermutationCohortEvaluator(Generic[Candidate]):
         spec: _WorkerSpec,
     ) -> tuple[_ResultPayload, ...] | None:
         """Run pending subjects in worker processes, or ``None`` if unavailable."""
-        if _workers_inherit_state():
-            function = _evaluate_inherited
-            tasks: tuple[object, ...] = pending
-        else:
-            function = _evaluate_task
-            tasks = tuple((subject, spec) for subject in pending)
         executor = self._process_executor(spec)
         if executor is None:
             return None
         try:
-            return parallel_map(function, tasks, executor=executor)
+            if _workers_inherit_state():
+                return parallel_map(_evaluate_inherited, pending, executor=executor)
+            task_values = tuple((subject, spec) for subject in pending)
+            return parallel_map(_evaluate_task, task_values, executor=executor)
         except Exception:
             self._discard_executor()
             raise

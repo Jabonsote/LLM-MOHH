@@ -13,49 +13,9 @@
 # allocation, so the same script runs on a laptop, a standard node or a big
 # one.
 
-# --- Logging ---------------------------------------------------------------
-#
-# Every stage prints timestamped lines to stdout (captured by SLURM's -o file)
-# and errors to stderr (-e file). `bash -x` support stays available through
-# SLURM_DEBUG=1, which turns on the shell trace inside the job.
-
-mohh_log() {
-    # One timestamped line per event, flushed immediately (PYTHONUNBUFFERED
-    # covers Python; this covers the shell side).
-    printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*"
-}
-
-mohh_die() {
-    printf '[%s] ERROR: %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >&2
-    exit 1
-}
-
-mohh_progress_watch() {
-    local path="$1"
-    case "$path" in /*) ;; *) path="${SLURM_SUBMIT_DIR:-$PWD}/$path" ;; esac
-    mohh_log "progress  : $path"
-    mohh_log "watch     : watch -n 4 'cat \"$path\" 2>/dev/null || echo waiting-for-first-checkpoint'"
-}
-
-mohh_monitor_watch() {
-    local jobs_csv="$1"
-    shift
-    local steps="" job path progress="" job_info=""
-    IFS=',' read -r -a jobs <<< "$jobs_csv"
-    for job in "${jobs[@]}"; do
-        steps+="${job}.0,${job}.batch,"
-        job_info+="scontrol show job $job | grep -E 'JobId=|AllocTRES=|Gres='; "
-    done
-    steps="${steps%,}"
-    for path in "$@"; do
-        progress+="echo ==== $path; tail -n 20 \"$path\" 2>/dev/null || echo waiting-for-progress; "
-    done
-    mohh_log "monitor   : watch -n 4 'squeue -j $jobs_csv; echo; sstat -j $steps --format=JobID,AveCPU,MaxRSS,TRESUsageInTot 2>/dev/null; echo; $job_info echo; $progress'"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/_ixachi_common.sh"
 
 mohh_banner() {
-    # Print the job's identity and the resources SLURM actually granted, so
-    # the log proves what was requested and what was received.
     mohh_log "host      : $(hostname)"
     mohh_log "job       : ${SLURM_JOB_ID:-local} (${SLURM_JOB_NAME:-manual})"
     mohh_log "nodes     : ${SLURM_JOB_NODELIST:-none}"
@@ -63,10 +23,6 @@ mohh_banner() {
     mohh_log "partition : ${SLURM_JOB_PARTITION:-none}"
     mohh_log "memory    : ${SLURM_MEM_PER_NODE:-unset} MiB/node"
 }
-
-if [ "${SLURM_DEBUG:-0}" = "1" ]; then
-    set -x
-fi
 
 # --- Environment -----------------------------------------------------------
 
@@ -82,15 +38,6 @@ mohh_activate() {
         || mohh_die "environment missing at $prefix; run deploy/slurm/ixachi-setup-env.sh first"
     conda activate "$prefix"
     mohh_log "python    : $(command -v python) ($(python --version 2>&1))"
-}
-
-# One BLAS thread per worker: each worker is a process, so numpy/BLAS must not
-# spawn threads of its own or the product exceeds the assigned cores.
-mohh_single_thread_blas() {
-    export OMP_NUM_THREADS=1
-    export OPENBLAS_NUM_THREADS=1
-    export MKL_NUM_THREADS=1
-    export NUMEXPR_NUM_THREADS=1
 }
 
 # Fail early with a readable message when a job dependency is not installed
