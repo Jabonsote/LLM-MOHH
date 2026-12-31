@@ -34,21 +34,30 @@ _EVENT = re.compile(
 )
 
 
-def _run_directories(root: Path, exclude: Path | None = None) -> list[Path]:
+def _merge_inputs(
+    root: Path, exclude: Path | None = None
+) -> tuple[list[Path], list[Path]]:
+    """Discover saved runs and their configuration files in one traversal."""
     excluded = exclude.resolve() if exclude is not None else None
-    runs = {
-        path.parent.parent
-        for pattern in ("final-observations-*.json", "final-observations.json")
-        for path in root.rglob(pattern)
-        if (path.parent.parent / "run.json").is_file()
-        and (
-            excluded is None
-            or not path.parent.parent.resolve().is_relative_to(excluded)
-        )
-    }
+    runs: set[Path] = set()
+    configs = []
+    for directory, _, files in os.walk(root):
+        if "configuration.json" in files:
+            configs.append(Path(directory) / "configuration.json")
+        if not any(
+            name == "final-observations.json"
+            or (name.startswith("final-observations-") and name.endswith(".json"))
+            for name in files
+        ):
+            continue
+        run = Path(directory).parent
+        if (run / "run.json").is_file() and (
+            excluded is None or not run.resolve().is_relative_to(excluded)
+        ):
+            runs.add(run)
     if not runs:
         raise SystemExit(f"no saved final observations under {root}")
-    return sorted(runs)
+    return sorted(runs), configs
 
 
 def _observation_payloads(run: Path) -> list[dict[str, Any]]:
@@ -77,27 +86,16 @@ def _cell(observation: dict[str, Any]) -> tuple[Any, ...]:
     return tuple(observation[field] for field in CELL_FIELDS)
 
 
-def _completed_run_count(
-    actual: set[tuple[Any, ...]], expected: set[tuple[Any, ...]]
-) -> int:
-    budgets = {cell[4] for cell in expected}
-    observed: dict[tuple[Any, ...], set[Any]] = {}
-    for cell in actual:
-        observed.setdefault(cell[:4], set()).add(cell[4])
-    return sum(
-        observed.get(cell, set()) == budgets for cell in {item[:4] for item in expected}
-    )
-
-
 def _run_coverage(
     actual: set[tuple[Any, ...]], expected: set[tuple[Any, ...]]
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]]]:
     expected_budgets = {cell[4] for cell in expected}
     observed: dict[tuple[Any, ...], set[Any]] = {}
     for cell in actual:
         observed.setdefault(cell[:4], set()).add(cell[4])
     expected_runs = {cell[:4] for cell in expected}
-    partial, missing = [], []
+    partial: list[dict[str, Any]] = []
+    missing: list[dict[str, Any]] = []
     for cell in sorted(expected_runs):
         found = observed.get(cell, set())
         if found == expected_budgets:
@@ -111,7 +109,7 @@ def _run_coverage(
             "missing_budgets": sorted(expected_budgets - found),
         }
         (missing if not found else partial).append(item)
-    return partial, missing
+    return len(expected_runs), partial, missing
 
 
 def _merge_observations(
@@ -164,10 +162,19 @@ def _merge_observations(
     return raw_observations_payload(observations), sources, duplicates
 
 
-def _expected_cells(root: Path) -> set[tuple[Any, ...]]:
-    expected = set()
-    for config_path in root.rglob("configuration.json"):
-        config = json.loads(config_path.read_text(encoding="utf-8"))
+def _configured_design(
+    paths: list[Path],
+) -> tuple[set[tuple[Any, ...]], dict[str, int]]:
+    expected: set[tuple[Any, ...]] = set()
+    sizes: dict[str, int] = {}
+    seen = set()
+    for path in paths:
+        # Distributed workers often persist identical copies of the full design.
+        document = path.read_text(encoding="utf-8")
+        if document in seen:
+            continue
+        seen.add(document)
+        config = json.loads(document)
         expected.update(
             (
                 candidate["candidate_id"],
@@ -183,14 +190,7 @@ def _expected_cells(root: Path) -> set[tuple[Any, ...]]:
             for repetition in config["repetitions"]
             for budget in config["budgets"]
         )
-    return expected
-
-
-def _configured_population_sizes(root: Path) -> dict[str, int]:
-    sizes: dict[str, int] = {}
-    for config_path in root.rglob("configuration.json"):
-        config = json.loads(config_path.read_text(encoding="utf-8"))
-        for evaluator in config.get("evaluators", ()):
+        for evaluator in config["evaluators"]:
             settings = evaluator.get("resolved_settings", {})
             parameters = settings.get("parameters", {})
             population_size = parameters.get("population_size")
@@ -204,7 +204,7 @@ def _configured_population_sizes(root: Path) -> dict[str, int]:
                 raise SystemExit(
                     f"conflicting configured population sizes for {configuration_id}"
                 )
-    return sizes
+    return expected, sizes
 
 
 def _write_run_pofs(
@@ -215,7 +215,7 @@ def _write_run_pofs(
     source_manifest: Path,
     configured_population_sizes: dict[str, int] | None = None,
     progress: Callable[[str], None] | None = None,
-) -> tuple[int, dict[str, dict[str, int]]]:
+) -> tuple[int, dict[str, dict[str | int, int]]]:
     written = 0
     frame_ids = buildable_frame_ids({item["method"] for item in observations})
     totals = sum(
@@ -224,7 +224,7 @@ def _write_run_pofs(
         for frame_id in frame_ids
         if item["method"] in FRAME_METHODS[frame_id]
     )
-    counts = {
+    counts: dict[str, Counter[str | int]] = {
         name: Counter()
         for name in (
             "budget",
@@ -356,14 +356,13 @@ def main() -> None:
     save_report()
     try:
         progress("Discovering saved runs")
-        runs = _run_directories(source_root, exclude=output)
+        runs, configs = _merge_inputs(source_root, exclude=output)
         progress(f"Found {len(runs):,} run directories; loading observations")
         merged, sources, duplicates = _merge_observations(runs, progress)
-        expected = _expected_cells(source_root)
+        expected, population_sizes = _configured_design(configs)
         actual = {_cell(item) for item in merged["observations"]}
-        partial, missing = _run_coverage(actual, expected)
-        complete_runs = _completed_run_count(actual, expected)
-        expected_runs = len({cell[:4] for cell in expected})
+        expected_runs, partial, missing = _run_coverage(actual, expected)
+        complete_runs = expected_runs - len(partial) - len(missing)
         output.mkdir(parents=True, exist_ok=True)
         raw = output / "raw" / "final-observations.json"
         raw.parent.mkdir(parents=True, exist_ok=True)
@@ -377,7 +376,7 @@ def main() -> None:
             sources,
             source_root,
             ledger_path,
-            _configured_population_sizes(source_root),
+            population_sizes,
             progress,
         )
         status = "complete" if actual == expected else "incomplete"

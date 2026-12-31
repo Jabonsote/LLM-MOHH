@@ -3,15 +3,16 @@ import os
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from mohh.core.pof_format import pof_metadata
 from mohh.evaluation.final_observation import FinalObservation
 from mohh.experiments._final_observation_payloads import raw_observations_payload
 from scripts.analysis.merge_final_shards import (
-    _completed_run_count,
+    _configured_design,
+    _merge_inputs,
     _merge_observations,
     _run_coverage,
-    _run_directories,
     _write_run_pofs,
 )
 
@@ -31,7 +32,7 @@ def test_merge_keeps_each_saved_run_for_resume(tmp_path):
     _write_run(shard / "seed-0")
     _write_run(shard / "seed-0-run-02")
 
-    assert _run_directories(tmp_path) == [shard / "seed-0", shard / "seed-0-run-02"]
+    assert _merge_inputs(tmp_path)[0] == [shard / "seed-0", shard / "seed-0-run-02"]
 
 
 def test_merge_does_not_treat_its_own_output_as_a_source_run(tmp_path):
@@ -40,7 +41,39 @@ def test_merge_does_not_treat_its_own_output_as_a_source_run(tmp_path):
     benchmark = tmp_path / "benchmark"
     _write_run(benchmark)
 
-    assert _run_directories(tmp_path, exclude=benchmark) == [source]
+    assert _merge_inputs(tmp_path, exclude=benchmark)[0] == [source]
+
+
+def test_merge_uses_distinct_designs_and_checks_population_conflicts(tmp_path):
+    evaluator = {
+        "evaluation_configuration_id": "eval-1",
+        "evaluator_moea_id": "nsga2",
+        "exclude_instance_ids": ["excluded"],
+        "resolved_settings": {"parameters": {"population_size": 105}},
+    }
+    config = {
+        "candidates": [{"candidate_id": "ge"}],
+        "evaluators": [evaluator],
+        "repetitions": [{"repetition": 0}],
+        "budgets": [{"budget_id": "b1"}],
+    }
+    for index, instance in enumerate(("a", "a", "b")):
+        shard = tmp_path / f"shard-{index}"
+        _write_run(shard / "runs" / "seed-0")
+        config["instance_ids"] = [instance, "excluded"]
+        path = shard / "configuration.json"
+        path.write_text(json.dumps(config))
+
+    runs, paths = _merge_inputs(tmp_path)
+    assert len(runs) == len(paths) == 3
+    assert _configured_design(paths) == (
+        {("ge", name, "nsga2", 0, "b1") for name in ("a", "b")},
+        {"eval-1": 105},
+    )
+    evaluator["resolved_settings"]["parameters"]["population_size"] = 100
+    path.write_text(json.dumps(config))
+    with pytest.raises(SystemExit, match="conflicting configured population sizes"):
+        _configured_design(paths)
 
 
 def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
@@ -174,7 +207,7 @@ def test_merge_run_count_excludes_a_cell_missing_one_budget():
     }
     actual = expected - {("cx", "instance-1", "rvea", 0, "b2")}
 
-    assert _completed_run_count(actual, expected) == 1
-    partial, missing = _run_coverage(actual, expected)
+    expected_runs, partial, missing = _run_coverage(actual, expected)
+    assert expected_runs == 2
     assert len(partial) == 1
     assert missing == []
