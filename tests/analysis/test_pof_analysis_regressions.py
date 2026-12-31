@@ -2,7 +2,7 @@
 
 Covers: per-run significance samples, hyphenated budget ids in the semantic
 ordering, warnings for skipped POFs, an exact fixed HV reference point and ONE
-HV reference per (MOP, m, N) scenario computed over the union of its runs.
+HV reference per (MOP, m, source POF row count) scenario computed over its runs.
 """
 
 from pathlib import Path
@@ -167,18 +167,18 @@ def test_scenario_reference_is_one_point_over_the_union_of_runs() -> None:
     pofs = [low, high]
     references = scenario_references(pofs)
     union = np.vstack([low.points, high.points])
-    assert set(references) == {("P1", 2, 10)}
-    assert references[("P1", 2, 10)] == pytest.approx(
+    assert set(references) == {("P1", 2, 2)}
+    assert references[("P1", 2, 2)] == pytest.approx(
         compute_hv_reference(union, "nadir_x1.1")
     )
     per_file = [evaluate_front(pof, filter_nondominated=False) for pof in pofs]
     assert not np.allclose(per_file[0].hv_reference, per_file[1].hv_reference)
     rescoped = rescope_hv(pofs, per_file)
     assert np.allclose(rescoped[0].hv_reference, rescoped[1].hv_reference)
-    assert rescoped[0].hv_reference == pytest.approx(references[("P1", 2, 10)])
+    assert rescoped[0].hv_reference == pytest.approx(references[("P1", 2, 2)])
     for pof, result in zip(pofs, rescoped, strict=True):
         assert result.hv == pytest.approx(
-            compute_hv(pof.points, reference=references[("P1", 2, 10)])
+            compute_hv(pof.points, reference=references[("P1", 2, 2)])
         )
 
 
@@ -201,7 +201,7 @@ def test_indicator_table_uses_the_scenario_reference() -> None:
     pofs = [first, second]
     results = [evaluate_front(pof, filter_nondominated=False) for pof in pofs]
     rows = build_indicator_table(pofs, results)
-    reference = scenario_references(pofs)[("P1", 2, 10)]
+    reference = scenario_references(pofs)[("P1", 2, 2)]
     assert rows[0].hv == pytest.approx(compute_hv(first.points, reference=reference))
     assert rows[0].hv != pytest.approx(results[0].hv)
     untouched = build_indicator_table(pofs, results, scenario_reference=False)

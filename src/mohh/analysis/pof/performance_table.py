@@ -445,24 +445,30 @@ def _cell_latex(cell: CellStats | None) -> str:
 def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
     """Render the table exactly like the R script (gray ranks, ``\\#``, N/A).
 
-    Requires ``\\usepackage{multirow}``, ``\\usepackage{colortbl}`` and the
-    ``\\specialcell`` definition used by the reference document.
+    Requires ``\\usepackage{longtable}``, ``\\usepackage{multirow}``,
+    ``\\usepackage{colortbl}`` and the reference ``\\specialcell`` definition.
     """
-    # Candidate/configuration are provenance, not treatments in this view;
-    # population N is fixed by the final profile and is omitted from LaTeX.
-    ncols = 2 + len(table.moeas)
+    # N is the source POF row count in the MOEA Benchmark protocol.
+    ncols = 3 + len(table.moeas)
     lines = [
         f"% Tabla de desempeno: {CATALOGO[table.indicador].nombre} "
         f"(sentido: {table.sentido})",
-        "\\begin{table}",
-        "\\begin{tabular}{|c|c|"
+        "\\begin{longtable}{|c|c|c|"
         + "c|" * len(table.moeas)
         + "}",
+        f"\\caption{{{caption}}}\\label{{{label}}} " + r"\\",
         "\\hline",
-        "{\\bf MOP} & {\\bf m}"
+        "{\\bf MOP} & {\\bf m} & {\\bf N}"
         + "".join(" & {\\bf " + _esc(moea) + "}" for moea in table.moeas)
         + " \\\\",
         "\\hline",
+        "\\endfirsthead",
+        "\\hline",
+        "{\\bf MOP} & {\\bf m} & {\\bf N}"
+        + "".join(" & {\\bf " + _esc(moea) + "}" for moea in table.moeas)
+        + " \\\\",
+        "\\hline",
+        "\\endhead",
     ]
     blocks: list[tuple[tuple[str, int, str, str], list[PerformanceRow]]] = []
     for row in table.rows:
@@ -477,20 +483,17 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
             if index == 0:
                 prefix = (
                     f"\\multirow{{{size}}}{{*}}{{{_esc(_display_mop(mop))}}}"
-                    f" & \\multirow{{{size}}}{{*}}{{{m}}}"
+                    f" & \\multirow{{{size}}}{{*}}{{{m}}} & {row.N}"
                 )
             else:
-                prefix = "& &"
+                prefix = f"& & {row.N}"
             cells = "".join(_cell_latex(row.cells.get(moea)) for moea in table.moeas)
             lines.append(f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}")
         lines.append("\\hline")
         lines.append("\\hline")
     lines += [
         "\\hline",
-        "\\end{tabular}",
-        f"\\caption{{{caption}}}",
-        f"\\label{{{label}}}",
-        "\\end{table}",
+        "\\end{longtable}",
     ]
     return "\n".join(lines)
 

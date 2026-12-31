@@ -118,16 +118,28 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             (
                 key,
                 f"budgets/{budget}/raw/{instance}/{prefix}.pof",
-                pof_bytes(observation.front, metadata),
+                pof_bytes(observation.front),
             )
         )
         placed.append(
             (
                 key,
                 f"budgets/{budget}/norm/{instance}/{prefix}.pof",
-                pof_bytes(
-                    normalized, _observation_metadata(frame, observation, "normalized")
-                ),
+                pof_bytes(normalized),
+            )
+        )
+        placed.append(
+            (
+                key,
+                f"budgets/{budget}/raw/{instance}/{prefix}.pof.json",
+                metadata.to_json(),
+            )
+        )
+        placed.append(
+            (
+                key,
+                f"budgets/{budget}/norm/{instance}/{prefix}.pof.json",
+                _observation_metadata(frame, observation, "normalized").to_json(),
             )
         )
     for median in _all_medians(frame):
@@ -148,19 +160,33 @@ def pof_layout(frame: FinalFrameResult) -> tuple[tuple[str, bytes], ...]:
             (
                 key,
                 f"budgets/{budget}/raw/{instance}/{prefix}.pof",
-                pof_bytes(median.raw_front, median_metadata),
+                pof_bytes(median.raw_front),
             )
         )
         placed.append(
             (
                 key,
                 f"budgets/{budget}/norm/{instance}/{prefix}.pof",
-                pof_bytes(
-                    median.normalized_front,
-                    _median_metadata(frame, median, "normalized"),
-                ),
+                pof_bytes(median.normalized_front),
             )
         )
+        if median_metadata is not None:
+            placed.append(
+                (
+                    key,
+                    f"budgets/{budget}/raw/{instance}/{prefix}.pof.json",
+                    median_metadata.to_json(),
+                )
+            )
+            normalized_metadata = _median_metadata(frame, median, "normalized")
+            assert normalized_metadata is not None
+            placed.append(
+                (
+                    key,
+                    f"budgets/{budget}/norm/{instance}/{prefix}.pof.json",
+                    normalized_metadata.to_json(),
+                )
+            )
     placed.sort(key=lambda item: item[0])
     return tuple((relative, content) for _, relative, content in placed)
 

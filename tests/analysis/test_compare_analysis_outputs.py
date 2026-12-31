@@ -7,7 +7,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mohh.analysis.pof.benchmark_raw import evaluate_raw, write_raw_values
+from mohh.analysis.pof.benchmark_raw import (
+    candidate_indicator_runs,
+    evaluate_raw,
+    write_raw_values,
+)
 from mohh.analysis.pof.io import parse_pof_bytes
 from mohh.core.pof_format import PofMetadata, pof_bytes
 
@@ -23,9 +27,9 @@ def test_raw_indicators_share_a_reference_and_survive_csv_export(tmp_path, worke
     # dominated outlier. The other two MOEA/candidate pairs fix the maxima.
     cases = [
         ("moead", "cx", [[0, 4], [3, 0], [3, 0], [99, 99]]),
-        ("nsga2", "ge", [[1, 10]]),
-        ("moead", "ge", [[10, 1]]),
-        ("nsga2", "cx", [[5, 5]]),
+        ("nsga2", "ge", [[1, 10], [2, 11], [3, 12], [4, 13]]),
+        ("moead", "ge", [[10, 1], [11, 2], [12, 3], [13, 4]]),
+        ("nsga2", "cx", [[5, 5], [6, 6], [7, 7], [8, 8]]),
     ]
     pofs = []
     for moea, candidate, points in cases:
@@ -35,13 +39,17 @@ def test_raw_indicators_share_a_reference_and_survive_csv_export(tmp_path, worke
         pofs.append(
             parse_pof_bytes(
                 Path(moea) / candidate / "run-0.pof",
-                pof_bytes(np.array(points, dtype=float), metadata),
+                pof_bytes(np.array(points, dtype=float)),
+                metadata,
             )
         )
 
     records, refs = evaluate_raw(pofs, expected_repetitions=(0,), workers=workers)
-    assert list(refs) == [("P1", 2, 105)]
-    assert refs[("P1", 2, 105)].tolist() == [11, 11]
+    assert list(refs) == [("P1", 2, 4)]
+    assert refs[("P1", 2, 4)].tolist() == [11, 11]
+    assert {
+        run.N for runs in candidate_indicator_runs(records).values() for run in runs
+    } == {4}
     assert [record.pof.n_points for record in records] == [2, 1, 1, 1]
     hv, riesz, combined = write_raw_values(iter(records), tmp_path)
     rows = _rows(combined)

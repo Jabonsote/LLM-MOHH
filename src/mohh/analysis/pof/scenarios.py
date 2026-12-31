@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 from mohh.analysis.pof.io import PofFile
 from mohh.core.fronts import nondominated
 
-#: Scenario identity of the reference protocol: (MOP, m, population size).
+#: MOEA Benchmark scenario identity: (MOP, objectives, source POF row count).
 ScenarioKey = tuple[str, int, int]
 
 
@@ -29,11 +29,13 @@ def _front_points(pof: PofFile, filter_nondominated: bool) -> NDArray[np.float64
 
 
 def scenario_key(pof: PofFile) -> ScenarioKey | None:
-    """Return the ``(MOP, m, N)`` scenario of a POF, or None without metadata."""
+    """Return the MOEA Benchmark ``(MOP, m, POF rows)`` key."""
     metadata = pof.metadata
     if metadata is None:
         return None
-    return (metadata.mop, metadata.n_obj, metadata.population_size)
+    source_n = pof.source_n_points
+    row_count = pof.n_points if source_n is None else source_n
+    return metadata.mop, metadata.n_obj, row_count
 
 
 def group_scenarios(pofs: Sequence[PofFile]) -> dict[ScenarioKey, list[int]]:

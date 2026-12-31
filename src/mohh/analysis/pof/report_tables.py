@@ -109,8 +109,9 @@ def build_performance_tables(
     :func:`runs_from_indicator_values` directly for grouped indicator values.
 
     With ``scenario_reference`` (the default, matching the reference protocol)
-    HV is recomputed with ONE reference point per ``(MOP, m, N)`` scenario over
-    the union of its runs before ranking, so HV of different runs/MOEAs is
+    HV is recomputed with ONE reference point per ``(MOP, m, source POF row
+    count)`` scenario over the union of its runs before ranking, so HV of
+    different runs/MOEAs is
     comparable. ``scenario_reference=False`` ranks the per-file HV values
     exactly as :func:`evaluate_front` returned them.
     """

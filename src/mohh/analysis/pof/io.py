@@ -1,8 +1,7 @@
 """Read, write and discover .pof files.
 
-Format: optional generated metadata and a ``# N m`` header, then one point
-per line (m space-separated floats). Reading is delegated to the shared
-canonical parser in :mod:`mohh.core.pof_format`.
+Format: a ``# N m`` header, then one point per line (m space-separated
+floats). Generated metadata is stored in the adjacent ``.pof.json`` file.
 """
 
 from __future__ import annotations
@@ -14,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.core.pof_format import PofMetadata, parse_pof, pof_bytes
+from mohh.core.pof_format import PofMetadata, parse_pof, pof_bytes, pof_rows
 
 
 @dataclass(frozen=True)
@@ -24,6 +23,7 @@ class PofFile:
     n_obj: int
     points: NDArray[np.float64]
     metadata: PofMetadata | None = None
+    source_n_points: int | None = None
 
     @property
     def label(self) -> str:
@@ -31,9 +31,16 @@ class PofFile:
         return self.path.stem
 
 
-def parse_pof_bytes(path: str | Path, content: bytes) -> PofFile:
+def parse_pof_bytes(
+    path: str | Path, content: bytes, metadata: PofMetadata | None = None
+) -> PofFile:
     """Parse POF bytes while retaining their source path and metadata."""
-    metadata, n_points, n_obj, rows = parse_pof(content)
+    embedded, n_points, n_obj, rows = parse_pof(content)
+    if metadata is not None and embedded is not None and metadata != embedded:
+        raise ValueError(f"Conflicting POF metadata: {path}")
+    metadata = metadata or embedded
+    if metadata is not None and metadata.n_obj != n_obj:
+        raise ValueError(f"POF metadata objective count mismatch: {path}")
     points = np.asarray(
         [[float(value) for value in row] for row in rows], dtype=np.float64
     )
@@ -45,23 +52,29 @@ def parse_pof_bytes(path: str | Path, content: bytes) -> PofFile:
         n_obj=n_obj,
         points=points,
         metadata=metadata,
+        source_n_points=n_points,
     )
 
 
 def read_pof(path: str | Path) -> PofFile:
     """Parse a single .pof file using the shared canonical format."""
     p = Path(path)
-    return parse_pof_bytes(p, p.read_bytes())
+    sidecar = p.with_suffix(p.suffix + ".json")
+    metadata = PofMetadata.from_json(sidecar.read_bytes()) if sidecar.exists() else None
+    return parse_pof_bytes(p, p.read_bytes(), metadata)
 
 
 def write_pof(path: Path, points: NDArray[np.float64], metadata: PofMetadata) -> None:
     """Write a canonical POF, creating its shared directory only on first use."""
-    content = pof_bytes(points, metadata)
+    content = pof_bytes(points)
+    if metadata.n_obj != pof_rows(content)[1]:
+        raise ValueError("POF metadata objective count does not match the front")
     try:
         path.write_bytes(content)
     except FileNotFoundError:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(content)
+    path.with_suffix(path.suffix + ".json").write_bytes(metadata.to_json())
 
 
 def discover_pofs(root: str | Path, pattern: str = "*.pof") -> list[Path]:

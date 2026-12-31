@@ -1,10 +1,10 @@
 """Strict raw-front protocol compatible with ``moeas-BenchMarkApp``.
 
 This module is the single final scoring protocol. It evaluates only run POFs in
-raw objective coordinates and uses one HV reference per ``(MOP, m, N)``
-scenario. The normalized final frames are audit snapshots only. Each POF is
-prepared with the documented duplicate-removal and nondominated filtering
-before indicators are calculated.
+raw objective coordinates and uses one HV reference per MOEA Benchmark
+``(MOP, m, source POF row count)`` scenario. The normalized final frames are
+audit snapshots only. Each POF is filtered to its nondominated points in
+memory; the source row count is retained for the benchmark grouping key.
 The input contract is intentionally strict about artifact identity so a
 recursive directory scan cannot silently count normalized or median artifacts
 as repetitions. Source POF files are never overwritten; preparation is in-memory.
@@ -149,6 +149,9 @@ def _prepare_raw_pof(pof: PofFile) -> PofFile:
         n_obj=int(prepared.shape[1]),
         points=prepared,
         metadata=pof.metadata,
+        source_n_points=(
+            pof.n_points if pof.source_n_points is None else pof.source_n_points
+        ),
     )
 
 
@@ -293,13 +296,13 @@ def candidate_indicator_runs(
     """Compare candidates within each evaluator, keeping the input run order."""
     by_scope: dict[str, list[IndicatorRun]] = defaultdict(list)
     for key, group in sorted(_record_groups(records).items()):
-        (mop, m, population), evaluator, candidate, configuration = key
+        (mop, m, point_count), evaluator, candidate, configuration = key
         for indicator in INDICATORS:
             by_scope[evaluator].append(
                 IndicatorRun(
                     mop=mop,
                     m=m,
-                    N=population,
+                    N=point_count,
                     moea=candidate,
                     indicador=indicator,
                     valores=tuple(

@@ -37,7 +37,7 @@ def build_indicator_table(
     """Pair each POF with its indicator result into table rows.
 
     Like :func:`build_performance_tables`, HV uses one reference point per
-    ``(MOP, m, N)`` scenario by default (the reference protocol); pass
+    ``(MOP, m, source POF row count)`` scenario by default; pass
     ``scenario_reference=False`` to keep the per-file values untouched.
     """
     if scenario_reference:

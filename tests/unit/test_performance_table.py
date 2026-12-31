@@ -129,8 +129,9 @@ def test_latex_rendering_keeps_the_reference_marks() -> None:
     assert "\\cellcolor[gray]{0.8}" in latex  # rank 2
     assert "\\multirow{1}" in latex
     assert "\\caption{cap}" in latex and "\\label{lab}" in latex
-    assert "\\begin{tabular}{|c|c|c|c|c|}" in latex
-    assert "{\\bf N}" not in latex
+    assert "\\begin{longtable}{|c|c|c|c|c|c|}" in latex
+    assert "{\\bf MOP} & {\\bf m} & {\\bf N}" in latex
+    assert "& 10 &" in latex
     assert "Candidate" not in latex
     assert "Configuration" not in latex
 

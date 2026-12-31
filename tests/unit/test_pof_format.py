@@ -41,16 +41,20 @@ def test_metadata_distinguishes_points_from_population_size():
         budget_id="nominal-evaluations-52500",
         candidate_id="llamea",
     )
-    content = pof_bytes(FRONT, metadata)
+    content = pof_bytes(FRONT)
     assert pof_rows(content)[:2] == (2, 2)
-    assert pof_metadata(content) == metadata
-    assert pof_metadata(content).population_size == 105
+    assert content.decode().splitlines()[0] == "# 2 2"
+    assert pof_metadata(content) is None
+    assert PofMetadata.from_json(metadata.to_json()) == metadata
+    assert PofMetadata.from_json(metadata.to_json()).population_size == 105
 
 
-def test_metadata_objective_count_must_match_the_front():
+def test_metadata_objective_count_must_match_the_front(tmp_path):
     metadata = PofMetadata("P", 3, 10, "moead", "0", "all", "budget", "candidate")
     with pytest.raises(ValueError, match="objective count"):
-        pof_bytes(FRONT, metadata)
+        from mohh.analysis.pof.io import write_pof
+
+        write_pof(tmp_path / "unused.pof", FRONT, metadata)
 
 
 def test_invalid_front_is_rejected():
@@ -71,7 +75,7 @@ def test_zip_is_reproducible_and_round_trips():
 def test_zip_rejects_invalid_members():
     with pytest.raises(ValueError, match="at least one"):
         pof_zip({})
-    with pytest.raises(ValueError, match="end in .pof"):
+    with pytest.raises(ValueError, match=".pof or .pof.json"):
         pof_zip({"front.txt": pof_bytes(FRONT)})
     with pytest.raises(ValueError, match="empty"):
         pof_zip({"front.pof": b""})
@@ -98,12 +102,29 @@ def test_pof_from_problem_requires_a_problem():
         pof_from_problem(object(), np.array([[0.0]]))
 
 
+def test_pof_reader_loads_metadata_sidecar_and_legacy_embedded_metadata(tmp_path):
+    from mohh.analysis.pof.io import read_pof, write_pof
+
+    metadata = PofMetadata("P", 2, 105, "moead", "4", "all", "budget", "cx")
+    path = tmp_path / "front.pof"
+    write_pof(path, FRONT, metadata)
+    assert path.read_text().splitlines()[0] == "# 2 2"
+    assert path.with_suffix(".pof.json").is_file()
+    assert read_pof(path).metadata == metadata
+    legacy = tmp_path / "legacy.pof"
+    legacy.write_bytes(
+        (metadata.to_comment() + "\n" + pof_bytes(FRONT).decode()).encode()
+    )
+    assert read_pof(legacy).metadata == metadata
+
+
 def test_pof_layout_separates_raw_and_normalized_by_instance():
     from types import MappingProxyType
 
     import numpy as np
 
     from mohh.evaluation.final import FinalFrameResult, FinalMedianFront
+    from mohh.evaluation.final_observation import FinalObservation
     from mohh.experiments.final_pof import pof_layout
 
     front = np.array([[1.0, 2.0], [2.0, 1.0]])
@@ -117,6 +138,24 @@ def test_pof_layout_separates_raw_and_normalized_by_instance():
         raw_front=front,
         normalized_front=front / 3.0,
     )
+    observation = FinalObservation(
+        candidate_id="pmx",
+        method="pmx",
+        instance_id="KC10-2fl-3rl",
+        instance_sha256="a" * 64,
+        dataset_split="synthetic",
+        repetition=0,
+        run_id="run-0",
+        seed=0,
+        evaluator_moea_id="moead",
+        budget_id="nominal-evaluations-52500",
+        requested_generations=1,
+        objective_evaluations=2,
+        completed_generations=1,
+        population_size=105,
+        front=front,
+        evaluation_configuration_id="cfg",
+    )
     frame = FinalFrameResult(
         frame_id="all",
         snapshot_id="snap",
@@ -127,7 +166,7 @@ def test_pof_layout_separates_raw_and_normalized_by_instance():
         instance_bounds=MappingProxyType({"KC10-2fl-3rl": ((1.0, 1.0), (2.0, 2.0))}),
         consolidated_fronts=MappingProxyType({"KC10-2fl-3rl": front}),
         normalized_consolidated_fronts=MappingProxyType({"KC10-2fl-3rl": front / 3.0}),
-        observations=(),
+        observations=(observation,),
         scores=(),
         median_fronts=(median,),
         instance_diagnostics=MappingProxyType({}),
@@ -144,18 +183,16 @@ def test_pof_layout_separates_raw_and_normalized_by_instance():
         )
         for relative in relatives
     )
-    assert len(relatives) == 4
-    # Consolidated fronts come before median fronts within each folder.
-    assert relatives[0].startswith(f"budgets/{budget}/raw/")
-    assert "median" not in relatives[0]
-    assert relatives[1].startswith(f"budgets/{budget}/norm/")
-    assert "median" not in relatives[1]
-    assert relatives[2].startswith(f"budgets/{budget}/raw/")
-    assert "median" in relatives[2]
-    assert relatives[3].startswith(f"budgets/{budget}/norm/")
-    assert "median" in relatives[3]
+    pofs = [relative for relative in relatives if relative.endswith(".pof")]
+    sidecars = [relative for relative in relatives if relative.endswith(".pof.json")]
+    assert len(pofs) == 6
+    assert len(sidecars) == 4
     # The ZIP built from this layout round-trips every member.
     from mohh.core.pof_format import read_pof_zip
 
     members = read_pof_zip(pof_zip(dict(layout)))
-    assert set(members) == set(relatives)
+    assert set(members) == set(pofs)
+    assert all(
+        content.decode().splitlines()[0].startswith("# ")
+        for content in members.values()
+    )

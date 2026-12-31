@@ -2,8 +2,8 @@
 
 Mirrors ``_punto_hv`` of the reference app: HV values of different runs or
 MOEAs are only comparable when they share the reference of their
-``(MOP, m, N)`` scenario, computed over the UNION of every point of the
-scenario.
+``(MOP, m, source POF row count)`` scenario, computed over the UNION of every
+point of the scenario.
 """
 
 from __future__ import annotations
@@ -36,11 +36,11 @@ def scenario_references(
     hv_punto_fijo: NDArray[np.float64] | None = None,
     filter_nondominated: bool = True,
 ) -> dict[ScenarioKey, NDArray[np.float64]]:
-    """One HV reference point per ``(MOP, m, N)`` scenario.
+    """One HV reference point per ``(MOP, m, source POF row count)`` scenario.
 
     The reference of a scenario is computed over the UNION of every point of
     every run/MOEA in it, so HV values are comparable inside the scenario.
-    POFs without ``mohh-pof`` metadata are not grouped (each keeps its own
+    POFs without explicit metadata are not grouped (each keeps its own
     reference). A scenario with a single POF therefore gets exactly its
     per-file reference.
     """

@@ -1,9 +1,8 @@
 """Canonical ``.pof`` format shared by every generator and the archive.
 
-A POF is a canonical front file: comments with the front coordinates and
-optional metadata, then one row per point in ``1.6e`` scientific notation.
-Generators, the final evaluation and the analysis all read and write this
-single format, so a front produced in one place can be consumed anywhere else.
+A POF is a canonical front file: a ``# N M`` header, then one row per point
+in ``1.6e`` scientific notation. MOHH metadata lives in a sibling JSON file.
+Generators, final evaluation and analysis share this numeric format.
 
 The parsed ``(N, M)`` header is retained for compatibility with
 ``MOHH-Specialized-Operators`` and parsers of external ``.pof`` files. Here
@@ -19,6 +18,7 @@ the archive content-addressed and reproducible.
 from __future__ import annotations
 
 import io
+import json
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -84,7 +84,7 @@ class PofMetadata:
             raise ValueError("selection_indicator is only valid for median POFs")
 
     def to_comment(self) -> str:
-        """Render this metadata as one deterministic ``# mohh-pof {...}`` line."""
+        """Render legacy embedded metadata for backward-compatible reading."""
         payload = ",".join(
             (
                 f"mop={self.mop}",
@@ -103,20 +103,34 @@ class PofMetadata:
         )
         return f"# mohh-pof {payload}"
 
+    def to_json(self) -> bytes:
+        """Serialize metadata as a deterministic JSON sidecar."""
+        from dataclasses import asdict
 
-def pof_bytes(front: NDArray[np.float64], metadata: PofMetadata | None = None) -> bytes:
-    """Render one front as a POF, optionally carrying its coordinates."""
+        return (json.dumps(asdict(self), sort_keys=True, indent=2) + "\n").encode()
+
+    @classmethod
+    def from_json(cls, content: bytes) -> PofMetadata:
+        """Parse and validate a metadata sidecar."""
+        try:
+            value = json.loads(content)
+            if not isinstance(value, dict):
+                raise ValueError
+            return cls(**value)
+        except (TypeError, ValueError, json.JSONDecodeError) as error:
+            raise ValueError("POF metadata JSON is invalid") from error
+
+
+def pof_bytes(front: NDArray[np.float64]) -> bytes:
+    """Render a plain POF containing only its header and objective rows."""
     points = np.asarray(front, dtype=np.float64)
     if points.ndim != 2:
         raise ValueError("POF front must be a matrix")
     if not np.isfinite(points).all():
         raise ValueError("POF front must be finite")
     n, m = points.shape
-    if metadata is not None and metadata.n_obj != m:
-        raise ValueError("POF metadata objective count does not match the front")
     rows = [" ".join(f"{num:1.6e}" for num in row) for row in points]
-    comments = [metadata.to_comment()] if metadata is not None else []
-    return ("\n".join([*comments, f"# {n} {m}", *rows]) + "\n").encode("utf-8")
+    return ("\n".join([f"# {n} {m}", *rows]) + "\n").encode("utf-8")
 
 
 def pof_rows(content: bytes) -> tuple[int, int, tuple[tuple[str, ...], ...]]:
@@ -126,11 +140,9 @@ def pof_rows(content: bytes) -> tuple[int, int, tuple[tuple[str, ...], ...]]:
 
 
 def pof_metadata(content: bytes) -> PofMetadata | None:
-    """Return the explicit ``mohh-pof`` metadata carried by a generated POF.
+    """Read metadata embedded in a legacy POF, if present.
 
-    Legacy and third-party POFs return ``None``. Consumers that need table
-    coordinates must supply them separately instead of inferring them from a
-    filename or the point count.
+    New POFs keep metadata in an adjacent JSON sidecar.
     """
     metadata, _, _, _ = parse_pof(content)
     return metadata
@@ -224,16 +236,13 @@ def pof_points(content: bytes) -> NDArray[np.float64]:
 def pof_from_problem(
     problem: object,
     solutions: NDArray[Any],
-    metadata: PofMetadata | None = None,
 ) -> bytes:
     """Build a POF from any problem's objective matrix, independent of its type.
 
     Only the generic ``Problem`` contract is used: ``solutions`` is a matrix of
     decision rows and ``problem.evaluate`` returns one objective row per
     solution. The row dtype is preserved, so permutation, binary and real
-    problems all produce the same POF format without extra code. When a
-    ``metadata`` object is supplied it is validated against the objective
-    count and embedded in the generated POF.
+    problems all produce the same POF format without extra code.
     """
     evaluate = getattr(problem, "evaluate", None)
     if not callable(evaluate):
@@ -244,14 +253,14 @@ def pof_from_problem(
     objectives = np.vstack(
         [np.asarray(evaluate(row), dtype=np.float64) for row in rows]
     )
-    return pof_bytes(objectives, metadata)
+    return pof_bytes(objectives)
 
 
 def pof_zip(entries: Mapping[str, bytes] | Sequence[tuple[str, bytes]]) -> bytes:
-    """Bundle named POF contents into a deterministic ZIP archive.
+    """Bundle POFs and ``.pof.json`` sidecars into a deterministic ZIP archive.
 
     Member names are sorted and timestamps are fixed, so identical fronts give
-    identical bytes. Each member must be a valid POF.
+    identical bytes. POFs and matching metadata sidecars are validated.
     """
     items = entries.items() if isinstance(entries, Mapping) else entries
     named = sorted((str(name), content) for name, content in items)
@@ -260,9 +269,14 @@ def pof_zip(entries: Mapping[str, bytes] | Sequence[tuple[str, bytes]]) -> bytes
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name, content in named:
-            if not name.endswith(".pof"):
-                raise ValueError(f"POF archive member must end in .pof: {name}")
-            pof_rows(content)
+            if name.endswith(".pof"):
+                pof_rows(content)
+            elif name.endswith(".pof.json"):
+                PofMetadata.from_json(content)
+            else:
+                raise ValueError(
+                    f"POF archive member must be .pof or .pof.json: {name}"
+                )
             info = zipfile.ZipInfo(name, date_time=_ZIP_TIMESTAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, content)

@@ -567,7 +567,7 @@ generated operator plus `cx`, `pmx` and `ox`. All candidates use the raw
   `cx/pmx/ox`, and `llamea` with `cx/pmx/ox`. GE and LLaMEA are not ranked
   against each other by default.
 - **Reference**: raw objective coordinates and one common `nadir × 1.1`
-  hypervolume reference per `(MOP, m, N)` scenario.
+  hypervolume reference per MOEA Benchmark `(MOP, m, POF row count)` scenario.
 - **Outputs**: one result per budget and frame, consolidated and median fronts
   as `.pof` files (`# N M` header, `f"{value:1.6e}"` rows), a deterministic
   `pofs.zip` archive with the same entries, and a JSON frame payload with
@@ -575,15 +575,13 @@ generated operator plus `cx`, `pmx` and `ox`. All candidates use the raw
   `results/raw/<instance>/` and `results/norm/<instance>/`, ordered dynamically
   by instance, frame, budget, candidate, MOEA and repetition. The canonical
   format is `core/pof_format.py`: every generator writes through it, and
-  `pof_from_problem(problem, solutions, metadata=None)` builds a POF from any
-  `Problem` by evaluating its objective matrix. Generated median POFs carry an
-  explicit `# mohh-pof ...` comment with `mop`, `m`, the real population size
-  `N`, MOEA, run, frame, budget and candidate; the header still means
-  “number of points × objectives”. Legacy/consolidated POFs without that
-  comment remain readable, but performance tables do not invent their
-  population or MOEA from the filename or point count. Metadata also records
-  `space=raw|normalized`, `artifact=run|median|consolidated`, and
-  `selection=HV|Riesz` for indicator-specific medians.
+  `pof_from_problem(problem, solutions)` builds a POF from any
+  `Problem` by evaluating its objective matrix. Every `.pof` contains only the
+  MOEA Benchmark body: `# n_points n_objectives`, then objective rows.
+  MOHH-specific coordinates are stored in the matching `.pof.json` sidecar,
+  including the actual population size, MOEA, run, frame, budget, candidate,
+  coordinate space and artifact kind. Readers still accept older POFs with
+  embedded `# mohh-pof ...` metadata.
 - **Classic crossovers**: all six follow the Chips-n-Salsa definitions
   (checked against its worked examples):
   `cx` exchanges exactly one random cycle (Oliver et al. 1987);
@@ -733,7 +731,7 @@ The final evaluation can be resumed with
   does not alter the scientific RNG state.
 - **Comparative tables**: the port in `analysis/pof/performance_table.py`
   follows `moeas-BenchMarkApp`/`createIndicatorTable.R`: one table per
-  indicator, rows grouped by (MOP, m, N, candidate, configuration), mean and
+  indicator, rows grouped by (MOP, m, POF row count, candidate, configuration), mean and
   sample standard deviation and `n` per MOEA, rank by mean with ties broken by
   declaration order, and a
   one-sided Mann-Whitney U test of the winner against each rival at α = 0.05
@@ -746,7 +744,7 @@ The final evaluation can be resumed with
   is never silently merged with another candidate or evaluation configuration.
 - **Global comparison**: `analyze_pofs.py` writes HV global-rank
   JSON/Markdown reports and critical-difference PNG diagrams.
-  Each report ranks MOEAs per complete `(MOP, m, N)` scenario, then records
+  Each report ranks MOEAs per complete `(MOP, m, POF row count)` scenario, then records
   average ranks, Friedman (when applicable), Nemenyi comparisons and the
   critical difference. The result record exposes an immutable generic
   `indicator_values` mapping so adding a catalogued indicator does not require
@@ -757,16 +755,18 @@ The final evaluation can be resumed with
 The final evaluation uses `moeas_benchmark_raw` as its single scoring protocol,
 following the raw-front evaluation path of `moeas-BenchMarkApp`.
 
-- Input POFs must be metadata-bearing `artifact=run, space=raw` files. Median,
-  consolidated and normalized POFs are rejected instead of being counted. Raw
-  points are passed unchanged to the scenario union, exactly as the reference
-  evaluator does; no local deduplication or dominance filtering changes the
-  reference point.
-- Each `(MOP, m, N, MOEA, candidate_id, configuration_id)` group must contain
-  exactly repetitions `0..30` (31 files), with no duplicate repetition.
-- HV uses the same scenario reference for every run in `(MOP, m, N)`, computed
-  from the union of all raw points as
-  `nadir + 0.1 * (nadir - ideal)`.
+- Input POFs must be `artifact=run, space=raw` files with a JSON sidecar (older
+  embedded-metadata POFs remain readable). Median, consolidated and normalized
+  POFs are rejected. The in-memory nondominated filter does not change the
+  ideal/nadir extrema; the original POF header row count is retained for the
+  MOEA Benchmark scenario key.
+- Each `(MOP, m, POF row count, MOEA, candidate_id, configuration_id)` group
+  rejects duplicate repetitions. A given operator's run can land in a different
+  row-count group from another run; table `n` reports the actual sample size.
+- HV uses the same scenario reference for every run in `(MOP, m, source POF row
+  count)`, computed from the union of points in that row-count group as
+  `nadir + 0.1 * (nadir - ideal)`. The table's `N` column is this POF row
+  count; the actual MOEA population remains available in each `.pof.json`.
 - Statistics use all 31 HV run values. The median is a representative POF and
   is never substituted for the 31-run sample. Candidate comparison tables are
   written separately for each

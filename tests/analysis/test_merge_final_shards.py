@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from mohh.core.pof_format import pof_metadata
+from mohh.analysis.pof.io import read_pof
 from mohh.evaluation.final_observation import FinalObservation
 from mohh.experiments._final_observation_payloads import raw_observations_payload
 from scripts.analysis.merge_final_shards import (
@@ -110,7 +110,7 @@ def test_final_pof_contains_metadata_for_each_observed_run(tmp_path):
     assert counts["candidate"] == {"ge-best": 1, "cx": 1, "pmx": 1}
     assert len(ledger.read_text().splitlines()) == 3
     pof = next((output / "results").rglob("*.pof"))
-    metadata = pof_metadata(pof.read_bytes())
+    metadata = read_pof(pof).metadata
     assert metadata is not None
     assert (metadata.candidate_id, metadata.moea, metadata.frame_id) == (
         "ge-best",
@@ -150,7 +150,7 @@ def test_final_pof_uses_configured_population_size(tmp_path):
         {"configuration-1": 105},
     )
 
-    metadata = pof_metadata(next((output / "results").rglob("*.pof")).read_bytes())
+    metadata = read_pof(next((output / "results").rglob("*.pof"))).metadata
     assert metadata is not None
     assert metadata.population_size == 105
 

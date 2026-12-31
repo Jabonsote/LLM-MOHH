@@ -19,7 +19,7 @@ from mohh.analysis.pof.benchmark_raw import (
     write_raw_report,
 )
 from mohh.analysis.pof.indicator_results import IndicatorResult
-from mohh.analysis.pof.io import PofFile, read_pof
+from mohh.analysis.pof.io import PofFile
 from mohh.core.pof_format import PofMetadata
 
 
@@ -67,6 +67,7 @@ def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> Non
     pofs[0] = dominated
     prepared = validate_raw_inputs(pofs)
     assert prepared[0].n_points == 1
+    assert prepared[0].source_n_points == 3
 
     duplicate = _pof(0)
     duplicate_points = np.vstack((duplicate.points, duplicate.points[0]))
@@ -79,13 +80,25 @@ def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> Non
     )
     prepared = validate_raw_inputs(pofs)
     assert prepared[0].n_points == 2
+    assert prepared[0].source_n_points == 3
+
+
+def test_scenario_key_uses_original_pof_row_count_not_population_or_filtered_count():
+    from mohh.analysis.pof.scenarios import scenario_key
+
+    source = _pof(0)
+    points = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+    pof = PofFile(source.path, 3, 2, points, source.metadata)
+    prepared = validate_raw_inputs([pof])[0]
+    assert prepared.n_points == 1
+    assert scenario_key(prepared) == ("P1", 2, 3)
 
 
 def test_raw_protocol_uses_one_reference_and_retains_riesz() -> None:
     records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
-    assert set(references) == {("P1", 2, 50)}
+    assert set(references) == {("P1", 2, 2)}
     assert all(
-        np.array_equal(record.result.hv_reference, references[("P1", 2, 50)])
+        np.array_equal(record.result.hv_reference, references[("P1", 2, 2)])
         for record in records
     )
     assert all(
@@ -221,9 +234,11 @@ def test_report_persists_prepared_pofs_separately(tmp_path) -> None:
     records, _ = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
     paths = write_prepared_pofs(records, tmp_path / "prepared-pofs")
     assert len(paths) == 31
+    from mohh.analysis.pof.io import read_pof
+
+    assert read_pof(paths[0]).metadata.artifact_kind == "consolidated"
     content = paths[0].read_text()
-    assert "artifact=consolidated" in content
-    assert content.count("\n") == records[0].pof.n_points + 2
+    assert content.count("\n") == records[0].pof.n_points + 1
     for path, record in zip(paths, records, strict=True):
         saved = read_pof(path)
         assert saved.metadata == replace(
