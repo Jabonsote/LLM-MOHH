@@ -473,6 +473,7 @@ def test_behavior_profile_keeps_bounded_sandbox_stderr(monkeypatch):
         PermutationSourceArtifact,
     )
     from mohh.infrastructure.sandboxed_permutation import SandboxedOperatorError
+    from mohh.infrastructure.sandbox import SandboxPolicy
     from mohh.search.llamea.errors import ProbeFailure
 
     class BrokenOperator:
@@ -492,7 +493,7 @@ def test_behavior_profile_keeps_bounded_sandbox_stderr(monkeypatch):
     )
 
     with pytest.raises(ProbeFailure, match="IndexError: bad position"):
-        behavior.behavior_profile(candidate, object(), object())
+        behavior.behavior_profile(candidate, object(), SandboxPolicy())
 
 
 def test_attempts_are_consumed_once_even_with_retries(tmp_path):
