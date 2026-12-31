@@ -33,7 +33,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from mohh.core.storage import write_status_line
 
@@ -260,13 +260,21 @@ class CostTracker:
             "samples_detail": [item.to_payload() for item in samples],
         }
 
-    def write_summary(self, name: str = "costs.json") -> Path | None:
+    def write_summary(
+        self,
+        name: str = "costs.json",
+        *,
+        llm_totals: Mapping[str, int | None] | None = None,
+    ) -> Path | None:
         """Write the aggregated summary under the run directory, if any."""
         if self.run_directory is None:
             return None
         path = Path(self.run_directory) / name
+        payload = self.summary()
+        if llm_totals is not None:
+            payload.update(llm_totals)
         path.write_text(
-            json.dumps(self.summary(), indent=2, sort_keys=True) + "\n",
+            json.dumps(payload, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
         )
         return path

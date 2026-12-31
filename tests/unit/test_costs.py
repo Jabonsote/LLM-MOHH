@@ -1,5 +1,7 @@
 """Reusable computational-cost tracker: progress lines and summaries."""
 
+import json
+
 from mohh.core.costs import CostSample, CostTracker
 
 
@@ -70,3 +72,22 @@ def test_cost_sample_defaults_are_explicit() -> None:
     )
     assert sample.llm_calls == 0
     assert sample.llm_thinking_tokens is None
+
+
+def test_write_summary_accepts_cumulative_ledger_totals(tmp_path) -> None:
+    tracker = CostTracker(tmp_path)
+    tracker.record(1, llm_calls=1, llm_input_tokens=10, llm_output_tokens=20)
+
+    tracker.write_summary(
+        llm_totals={
+            "llm_calls": 3,
+            "llm_input_tokens": 30,
+            "llm_output_tokens": 60,
+            "llm_thinking_tokens": None,
+        }
+    )
+
+    summary = json.loads((tmp_path / "costs.json").read_text())
+    assert summary["llm_calls"] == 3
+    assert summary["llm_input_tokens"] == 30
+    assert summary["llm_output_tokens"] == 60

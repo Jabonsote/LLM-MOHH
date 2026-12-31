@@ -555,7 +555,7 @@ class LLaMEACheckpointWriter:
                 max(0, self._last_completed), self._pending_attempts
             )
             self._pending_attempts.clear()
-        self._costs.write_summary()
+        self._write_cost_summary()
         if self._last_state is not None:
             completed = self._last_state.completed_iterations
             if completed not in self._summarized:
@@ -586,6 +586,28 @@ class LLaMEACheckpointWriter:
     def _latest_ranks(self) -> Mapping[str, float] | None:
         snapshot = getattr(self._evaluator, "ranking_snapshot", None)
         return snapshot.fitness if snapshot is not None else None
+
+    def _write_cost_summary(self) -> None:
+        """Keep costs.json cumulative, including attempts from earlier boundaries."""
+        _, attempts, _ = _read_llm_usage(self._ledger_path)
+        thinking = [
+            int(item["thinking_tokens"])
+            for item in attempts
+            if isinstance(item.get("thinking_tokens"), int)
+            and not isinstance(item.get("thinking_tokens"), bool)
+        ]
+        self._costs.write_summary(
+            llm_totals={
+                "llm_calls": len(attempts),
+                "llm_input_tokens": sum(
+                    int(item.get("input_tokens") or 0) for item in attempts
+                ),
+                "llm_output_tokens": sum(
+                    int(item.get("output_tokens") or 0) for item in attempts
+                ),
+                "llm_thinking_tokens": sum(thinking) if thinking else None,
+            }
+        )
 
     def _collect_usage(self) -> None:
         attempts, self._ledger_offset = _recent_llm_attempts(
@@ -693,6 +715,7 @@ class LLaMEACheckpointWriter:
                     f"accepted={state.accepted[-1] if state.accepted else '-'}"
                 ),
             )
+            self._write_cost_summary()
             extra_fields.update(
                 {
                     "llm_attempts": len(attempts),
