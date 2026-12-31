@@ -51,15 +51,23 @@ def validate_matrix(cells: tuple[FinalEvaluationCell, ...]) -> None:
         ),
         "evaluator variation must be consistent across the declared matrix",
     )
-    instances = {cell.instance_id for cell in cells}
     repetitions = {cell.repetition_id for cell in cells}
     budgets = {cell.budget_id for cell in cells}
     expected_count = (
         len(candidate_identity)
-        * len(evaluator_identity)
-        * len(instances)
         * len(repetitions)
         * len(budgets)
+        * sum(
+            len(
+                {
+                    cell.instance_id
+                    for cell in cells
+                    if (cell.evaluator_moea_id, cell.evaluation_configuration_id)
+                    == evaluator
+                }
+            )
+            for evaluator in evaluator_identity
+        )
     )
     if len(cells) != expected_count:
         raise ValueError("plan cells must cover the complete declared matrix")
