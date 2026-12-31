@@ -125,6 +125,12 @@ def _submit(
     on_error: str,
 ) -> tuple[R | dict[str, object], ...]:
     futures = [executor.submit(function, task) for task in values]
+    _wait_for_submission(futures, on_error)
+    return _collect_results(futures, values, on_error)
+
+
+def _wait_for_submission(futures: list[object], on_error: str) -> None:
+    """Wait for completion, preserving support for minimal executor doubles."""
     try:
         done, _ = wait(
             futures,
@@ -132,31 +138,34 @@ def _submit(
         )
     except AttributeError:
         # Small executor doubles need only implement submit/result/cancel.
-        done = ()
-        if on_error == "raise":
-            for future in futures:
-                try:
-                    future.result()
-                except Exception:
-                    for pending in futures:
-                        pending.cancel()
-                    raise
+        if on_error != "raise":
+            return
         for future in futures:
-            if future in done and future.exception() is not None:
-                for pending in futures:
-                    pending.cancel()
-                raise future.exception()
+            try:
+                future.result()
+            except Exception:
+                _cancel_all(futures)
+                raise
+
+
+def _collect_results(
+    futures: list[object], values: tuple[T, ...], on_error: str
+) -> tuple[R | dict[str, object], ...]:
     results: list[R | dict[str, object]] = []
     for index, (future, task) in enumerate(zip(futures, values, strict=True)):
         try:
             results.append(future.result())
         except Exception as error:  # noqa: BLE001 - decided by on_error
             if on_error == "raise":
-                for pending in futures:
-                    pending.cancel()
+                _cancel_all(futures)
                 raise
             results.append(_failure(error, task, index))
     return tuple(results)
+
+
+def _cancel_all(futures: list[object]) -> None:
+    for future in futures:
+        future.cancel()
 
 
 def _failure(error: BaseException, task: object, index: int) -> dict[str, object]:
