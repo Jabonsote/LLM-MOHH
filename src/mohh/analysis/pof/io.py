@@ -1,4 +1,4 @@
-"""Read and discover .pof files.
+"""Read, write and discover .pof files.
 
 Format: optional generated metadata and a ``# N m`` header, then one point
 per line (m space-separated floats). Reading is delegated to the shared
@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.core.pof_format import PofMetadata, parse_pof
+from mohh.core.pof_format import PofMetadata, parse_pof, pof_bytes
 
 
 @dataclass(frozen=True)
@@ -52,6 +52,16 @@ def read_pof(path: str | Path) -> PofFile:
     """Parse a single .pof file using the shared canonical format."""
     p = Path(path)
     return parse_pof_bytes(p, p.read_bytes())
+
+
+def write_pof(path: Path, points: NDArray[np.float64], metadata: PofMetadata) -> None:
+    """Write a canonical POF, creating its shared directory only on first use."""
+    content = pof_bytes(points, metadata)
+    try:
+        path.write_bytes(content)
+    except FileNotFoundError:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
 
 
 def discover_pofs(root: str | Path, pattern: str = "*.pof") -> list[Path]:

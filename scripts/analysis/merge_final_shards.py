@@ -12,7 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from mohh.core.pof_format import PofMetadata, pof_bytes
+from mohh.analysis.pof.io import write_pof
+from mohh.core.pof_format import PofMetadata
 from mohh.core.storage import replace_text
 from mohh.evaluation.final import buildable_frame_ids
 from mohh.evaluation.final_contracts import FRAME_METHODS
@@ -271,8 +272,7 @@ def _write_run_pofs(
                         f"{observation['repetition']}.pof"
                     )
                 )
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(pof_bytes(observation["front"], metadata))
+                write_pof(path, observation["front"], metadata)
                 ledger.write(
                     json.dumps(
                         {

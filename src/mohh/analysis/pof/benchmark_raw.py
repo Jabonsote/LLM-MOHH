@@ -17,7 +17,7 @@ import json
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable, Protocol, cast
 
@@ -26,7 +26,7 @@ from numpy.typing import NDArray
 
 from mohh.analysis.pof.hypervolume import compute_hv, compute_hv_reference
 from mohh.analysis.pof.indicator_results import IndicatorResult
-from mohh.analysis.pof.io import PofFile, read_pof_directory
+from mohh.analysis.pof.io import PofFile, read_pof_directory, write_pof
 from mohh.analysis.pof.performance_table import IndicatorRun, performance_table
 from mohh.analysis.pof.report_tables import (
     PerformanceTable as PerformanceTable,
@@ -42,7 +42,7 @@ from mohh.analysis.pof.scenarios import (
 )
 from mohh.core.fronts import nondominated
 from mohh.core.parallel import limit_blas_threads, resolve_workers
-from mohh.core.pof_format import PofMetadata, pof_bytes
+from mohh.core.pof_format import PofMetadata
 from mohh.indicators.riesz import potential_energy
 
 PROTOCOL_ID = "moeas_benchmark_raw_v2_with_riesz"
@@ -572,26 +572,13 @@ def write_raw_medians(
                 f"{metadata.configuration_id}-{median.repetition}.pof"
             )
         )
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_bytes(
-            pof_bytes(
-                median.pof.points,
-                PofMetadata(
-                    mop=metadata.mop,
-                    n_obj=metadata.n_obj,
-                    population_size=metadata.population_size,
-                    moea=metadata.moea,
-                    run_id=metadata.run_id,
-                    frame_id=metadata.frame_id,
-                    budget_id=metadata.budget_id,
-                    candidate_id=metadata.candidate_id,
-                    configuration_id=metadata.configuration_id,
-                    coordinate_space="raw",
-                    artifact_kind="median",
-                    selection_indicator=median.indicator,
-                ),
-            )
+        median_metadata = replace(
+            metadata,
+            coordinate_space="raw",
+            artifact_kind="median",
+            selection_indicator=median.indicator,
         )
+        write_pof(output, median.pof.points, median_metadata)
         paths.append(output)
     return tuple(paths)
 
@@ -615,21 +602,13 @@ def write_prepared_pofs(
             / metadata.configuration_id
             / f"run-{metadata.run_id}.pof"
         )
-        output.parent.mkdir(parents=True, exist_ok=True)
-        prepared_metadata = PofMetadata(
-            mop=metadata.mop,
-            n_obj=metadata.n_obj,
-            population_size=metadata.population_size,
-            moea=metadata.moea,
-            run_id=metadata.run_id,
-            frame_id=metadata.frame_id,
-            budget_id=metadata.budget_id,
-            candidate_id=metadata.candidate_id,
-            configuration_id=metadata.configuration_id,
+        prepared_metadata = replace(
+            metadata,
             coordinate_space="raw",
             artifact_kind="consolidated",
+            selection_indicator="",
         )
-        output.write_bytes(pof_bytes(record.pof.points, prepared_metadata))
+        write_pof(output, record.pof.points, prepared_metadata)
         paths.append(output)
     return tuple(paths)
 

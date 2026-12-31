@@ -19,7 +19,7 @@ from mohh.analysis.pof.benchmark_raw import (
     write_raw_report,
 )
 from mohh.analysis.pof.indicator_results import IndicatorResult
-from mohh.analysis.pof.io import PofFile
+from mohh.analysis.pof.io import PofFile, read_pof
 from mohh.core.pof_format import PofMetadata
 
 
@@ -224,6 +224,14 @@ def test_report_persists_prepared_pofs_separately(tmp_path) -> None:
     content = paths[0].read_text()
     assert "artifact=consolidated" in content
     assert content.count("\n") == records[0].pof.n_points + 2
+    for path, record in zip(paths, records, strict=True):
+        saved = read_pof(path)
+        assert saved.metadata == replace(
+            record.pof.metadata, artifact_kind="consolidated"
+        )
+        # The POF contract writes six decimals in scientific notation.
+        expected = [[float(f"{x:.6e}") for x in row] for row in record.pof.points]
+        np.testing.assert_array_equal(saved.points, expected)
 
 
 def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
