@@ -660,7 +660,7 @@ class LLaMEACheckpointWriter:
         try:
             self._run.artifacts.replace(
                 "checkpoints",
-                f"{checkpoint_name}.meta.json",
+                f"{checkpoint_name.removesuffix('.json')}.meta",
                 json_bytes(
                     {
                         "schema": "llamea-checkpoint-metadata-1",

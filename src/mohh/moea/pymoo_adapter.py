@@ -152,6 +152,8 @@ def _translate_result(
     population_size = len(result.algorithm.pop)
     if population_size < 1:
         raise RuntimeError("pymoo returned an empty population")
+    population_get = getattr(result.algorithm.pop, "get", None)
+    final_decisions = population_get("X") if callable(population_get) else None
     return MoeaResult(
         front=np.asarray(result.F, dtype=np.float64),
         solutions=np.asarray(result.X),
@@ -175,7 +177,9 @@ def _translate_result(
         adapter_setup_ns=adapter_setup_ns,
         pymoo_run_ns=pymoo_run_ns,
         checkpoints=checkpoints,
-        final_population=np.asarray(result.algorithm.pop.get("X")),
+        final_population=(
+            None if final_decisions is None else np.asarray(final_decisions)
+        ),
     )
 
 

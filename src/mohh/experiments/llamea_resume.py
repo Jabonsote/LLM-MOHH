@@ -176,19 +176,29 @@ def load_cluster_continuation(
 def _load_search_checkpoint(
     run: ExperimentRun, records: tuple[dict[str, Any], ...]
 ) -> LLaMEASearchState[PermutationSourceArtifact]:
+    def sequence(path: Path) -> int | None:
+        name = path.name
+        prefix = "checkpoint-"
+        suffix = ".json"
+        if not name.startswith(prefix) or not name.endswith(suffix):
+            return None
+        value = name[len(prefix) : -len(suffix)]
+        return int(value) if value.isdecimal() else None
+
+    candidates = []
+    for record in records:
+        path = run.directory / record["path"]
+        checkpoint_sequence = sequence(path)
+        if checkpoint_sequence is not None:
+            candidates.append((checkpoint_sequence, path))
     checkpoints = sorted(
-        (
-            run.directory / record["path"]
-            for record in records
-            if record["path"].startswith("checkpoints/checkpoint-")
-            and record["path"].endswith(".json")
-        ),
-        key=lambda path: int(path.stem.removeprefix("checkpoint-")),
+        candidates,
+        key=lambda item: item[0],
     )
     if not checkpoints:
         raise ValueError("LLaMEA search run has no complete checkpoint")
     _, state = load_llamea_checkpoint(
-        checkpoints[-1],
+        checkpoints[-1][1],
         expected_identity=CheckpointIdentity(run.experiment_id, "llamea-source-1"),
         decode_candidate=_decode_source,
     )
@@ -202,7 +212,10 @@ def _decode_source(payload: object) -> PermutationSourceArtifact:
 
 
 def _has_search_checkpoint(run: ExperimentRun) -> bool:
-    return any(run.directory.glob("checkpoints/checkpoint-*.json"))
+    return any(
+        path.name.removeprefix("checkpoint-").removesuffix(".json").isdecimal()
+        for path in run.directory.glob("checkpoints/checkpoint-*.json")
+    )
 
 
 def _latest_status(run: ExperimentRun) -> dict[str, Any]:
