@@ -91,7 +91,7 @@ def result_payload(
         },
     }
     if experiment.moea_strategy_report is not None:
-        payload["moea_strategy_report"] = experiment.moea_strategy_report
+        payload["moea_strategy_report"] = dict(experiment.moea_strategy_report)
     return payload
 
 

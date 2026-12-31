@@ -51,12 +51,11 @@ def evaluate_front(
     filter_nondominated: bool = True,
     riesz_bounds: tuple[tuple[float, ...], tuple[float, ...]] | None = None,
 ) -> IndicatorResult:
-    """Compute HV and the final Riesz potential for one ``.pof`` file.
+    """Compute HV and the original PFA Riesz potential for one ``.pof`` file.
 
-    ``riesz_bounds`` supplies consolidated limits for the potential (the
-    front's own ideal/nadir otherwise); explicit Riesz arguments select the
-    generic s-energy instead. The result records the definition used in
-    ``riesz_definition`` and the bounds applied in ``riesz_bounds``.
+    Explicit Riesz arguments select the generic s-energy instead. The default
+    potential follows ``PFA.py`` on stored coordinates; ``riesz_bounds`` is
+    retained for input compatibility but is not applied to that definition.
     """
     points = pof.points
     if filter_nondominated:

@@ -9,11 +9,7 @@ from typing import Mapping, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from mohh.analysis.pof.hypervolume import _estimate_ideal_nadir
-from mohh.analysis.pof.riesz_indicators import (
-    compute_riesz_energy,
-    normalize_by_bounds,
-)
+from mohh.analysis.pof.riesz_indicators import compute_riesz_energy
 from mohh.indicators.riesz import potential_energy
 
 
@@ -110,37 +106,22 @@ def generic_energy_result(
     )
 
 
-def _potential_energy_bounds(
-    points: NDArray[np.float64],
-    riesz_bounds: tuple[tuple[float, ...], tuple[float, ...]] | None,
-) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """Consolidated ideal/nadir for the potential, or the front's own."""
-    if riesz_bounds is not None:
-        return (
-            np.asarray(riesz_bounds[0], dtype=np.float64),
-            np.asarray(riesz_bounds[1], dtype=np.float64),
-        )
-    return _estimate_ideal_nadir(points)
-
-
 def potential_result(
     points: NDArray[np.float64],
     hv: float,
     hv_ref: NDArray[np.float64],
     riesz_bounds: tuple[tuple[float, ...], tuple[float, ...]] | None,
 ) -> IndicatorResult:
-    """Result of the final-protocol Riesz potential on unit-box coordinates."""
-    low, high = _potential_energy_bounds(points, riesz_bounds)
-    normalized = normalize_by_bounds(points, (low, high))
+    """Result of the original PFA Riesz potential on stored coordinates."""
     return IndicatorResult(
         hv=hv,
-        riesz_energy=potential_energy(normalized),
+        riesz_energy=potential_energy(points),
         n_points=int(points.shape[0]),
         n_obj=int(points.shape[1]),
         hv_reference=hv_ref,
         riesz_s=float(points.shape[1] + 1),
-        riesz_definition="potential_energy_normalized",
-        riesz_bounds=(tuple(low.tolist()), tuple(high.tolist())),
+        riesz_definition="riesz_potential_energy_log1p_raw",
+        riesz_bounds=None,
     )
 
 

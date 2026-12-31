@@ -126,14 +126,10 @@ def test_evaluate_front_uses_normalized_potential_energy_by_default():
         PofMetadata("P1", 2, 105, "moead", "0", "all", "budget", "candidate"),
     )
     result = evaluate_front(pof, filter_nondominated=False)
-    assert result.riesz_definition == "potential_energy_normalized"
+    assert result.riesz_definition == "riesz_potential_energy_log1p_raw"
     assert result.riesz_s == 3.0
-    assert potential_energy(points) < 1e-9  # raw collapses at this scale
-    low = points.min(axis=0)
-    high = points.max(axis=0)
-    normalized = (points - low) / (high - low)
-    assert result.riesz_energy == pytest.approx(potential_energy(normalized))
-    assert result.riesz_bounds == (tuple(low.tolist()), tuple(high.tolist()))
+    assert result.riesz_energy == pytest.approx(potential_energy(points))
+    assert result.riesz_bounds is None
 
 
 def test_evaluate_front_accepts_explicit_consolidated_bounds():
@@ -141,8 +137,8 @@ def test_evaluate_front_accepts_explicit_consolidated_bounds():
     pof = PofFile(Path("front.pof"), 3, 2, points)
     bounds = ((0.0, 0.0), (1000.0, 1000.0))
     result = evaluate_front(pof, filter_nondominated=False, riesz_bounds=bounds)
-    assert result.riesz_bounds == bounds
-    assert result.riesz_energy == pytest.approx(potential_energy(points / 1000.0))
+    assert result.riesz_bounds is None
+    assert result.riesz_energy == pytest.approx(potential_energy(points))
 
 
 def test_average_positions_keep_ties_and_orientation():
