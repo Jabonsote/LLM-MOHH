@@ -1,6 +1,6 @@
-from pathlib import Path
 import csv
 import json
+from pathlib import Path
 
 
 def _csv_rows(path: Path) -> list[dict[str, str]]:
