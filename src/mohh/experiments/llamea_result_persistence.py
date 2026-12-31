@@ -8,6 +8,7 @@ from mohh.infrastructure.permutation_source_artifact import (
     PermutationSourceArtifact,
 )
 from mohh.search.llamea.history_trace import Trace
+from mohh.search.llamea.feedback import FeedbackArtifact
 from mohh.search.llamea.individuals import individual_records, records_payload
 from mohh.search.llamea.models import LLaMEAResult
 
@@ -70,7 +71,7 @@ def persist_result(
     )
 
 
-def _feedback_payload(item: object) -> dict[str, object]:
+def _feedback_payload(item: FeedbackArtifact) -> dict[str, object]:
     payload = {
         "policy": item.policy,
         "context_id": item.context_id,
