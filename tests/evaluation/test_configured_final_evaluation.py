@@ -18,6 +18,7 @@ from mohh.experiments.final_operator_resolver import build_final_operator_resolv
 from mohh.experiments.final_plan_reader import read_final_evaluation_plan
 from mohh.experiments.final_run_config import parse_final_run_config
 from mohh.experiments.final_run_resume import load_partial_final_run
+from mohh.experiments.final_run_setup import execution_id, resolve_final_design
 from mohh.experiments.store import ExperimentRun, ExperimentStore
 from mohh.infrastructure.ge_permutation_artifact import GEPermutationArtifact
 from mohh.moea.checkpoints import MoeaCheckpoint
@@ -136,6 +137,64 @@ def test_shard_publication_does_not_build_benchmark_before_merge(tmp_path, monke
     assert (result.run.directory / "raw" / "final-evaluation-plan.json").is_file()
     status = sorted(result.run.directory.glob("status-*.json"))[-1]
     assert json.loads(status.read_text())["status"] == "completed"
+
+
+def test_failed_cell_stops_dispatch_and_preserves_the_error(tmp_path, monkeypatch):
+    config, operators = _configured_final_setup(tmp_path)
+
+    def fail_to_solve(self, problem, seed):
+        raise RuntimeError("solver failed")
+
+    monkeypatch.setattr(PymooMoeaAdapter, "run", fail_to_solve)
+    with pytest.raises(RuntimeError, match="solver failed"):
+        run_configured_final_evaluation(
+            config,
+            tmp_path / "results",
+            operator_resolver=lambda candidate: operators[candidate.operator_id],
+        )
+    path = next((tmp_path / "results").rglob("evaluation-progress.jsonl"))
+    events = [json.loads(line) for line in path.read_text().splitlines()]
+    assert [event["status"] for event in events] == ["started", "failed"]
+    assert events[-1]["error"] == "RuntimeError"
+    assert not list((path.parent / "events").glob("final-observations-*.json"))
+    assert "FAILED" in (tmp_path / "results/progress.txt").read_text()
+
+
+@pytest.mark.parametrize("queue", [False, True])
+def test_shard_resume_keeps_original_cell_ordinals(tmp_path, monkeypatch, queue):
+    config, operators = _configured_final_setup(tmp_path)
+    design = resolve_final_design(config)
+    cells = [
+        (candidate.candidate_id, evaluator.configuration_id, "kc-small", 0, 7)
+        for candidate in config.candidates
+        for evaluator in design.evaluators
+    ]
+    completed = tmp_path / "completed.txt"
+    completed.write_text(execution_id(*cells[1]) + "\n", encoding="ascii")
+    monkeypatch.setenv("MOHH_FINAL_COMPLETED_CELL_IDS", str(completed))
+    monkeypatch.setenv("MOHH_FINAL_SKIP_BENCHMARK", "1")
+    monkeypatch.setenv("MOHH_FINAL_CELL_SHARD_INDEX", "1")
+    monkeypatch.setenv("MOHH_FINAL_CELL_SHARD_COUNT", "2")
+    if queue:
+        claims = tmp_path / "claims"
+        (claims / "4").mkdir(parents=True)
+        monkeypatch.setenv("MOHH_FINAL_CELL_QUEUE", str(claims))
+        expected = [0, 2, 3, 5, 6, 7]
+    else:
+        monkeypatch.delenv("MOHH_FINAL_CELL_QUEUE", raising=False)
+        expected = [3, 5, 7]
+
+    result = run_configured_final_evaluation(
+        config,
+        tmp_path / "results",
+        operator_resolver=lambda candidate: operators[candidate.operator_id],
+    )
+
+    assert [item.run_id for item in result.observations] == [
+        execution_id(*cells[i]) for i in expected for _ in config.budgets
+    ]
+    if queue:
+        assert {int(p.name) for p in claims.iterdir()} == {*expected, 4}
 
 
 def test_partial_final_run_reuses_complete_cells_and_records_each_attempt(

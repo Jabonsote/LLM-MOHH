@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import (
     FIRST_COMPLETED,
+    Executor,
+    Future,
     ProcessPoolExecutor,
     ThreadPoolExecutor,
     wait,
 )
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 from mohh.core.parallel import limit_blas_threads, resolve_workers
@@ -26,7 +29,9 @@ from mohh.experiments._final_cell_tasks import (
     _CellOutcome,
     _CellPlan,
     _CellTask,
+    _PendingCell,
     build_task,
+    pending_cells,
 )
 from mohh.experiments._final_progress import FinalProgress
 from mohh.experiments.final_checkpoints import checkpoint_batch_from_results
@@ -35,11 +40,9 @@ from mohh.experiments.final_operator_resolver import FinalOperatorSpec
 from mohh.experiments.final_run_config import FinalRunCandidate, FinalRunConfig
 from mohh.experiments.final_run_execution_persistence import record_moea_execution
 from mohh.experiments.final_run_setup import ResolvedFinalDesign, execution_id
-from mohh.experiments.final_run_setup_contracts import ResolvedFinalEvaluator
 from mohh.experiments.store import ExperimentRun
 from mohh.moea.registry import MoeaRegistry
 from mohh.operators.permutation import PairOperator
-from mohh.problems.contracts import Problem
 from mohh.search.llamea.evaluation_progress import write_progress_snapshot
 
 __all__ = ["FinalCellKey", "FinalCellBatch", "evaluate_final_cells", "final_cell_key"]
@@ -88,13 +91,13 @@ class FinalCellBatch:
 
 
 def _record_outcome(
-    outcome: _CellOutcome,
-    task: _CellTask,
     run: ExperimentRun,
     budget_ids: Mapping[int, str],
     missing_checkpoints: list[dict[str, object]],
-) -> tuple[tuple[FinalObservation, ...], float, float]:
-    """Persist one executed cell and collect its observations and misses."""
+    task: _CellTask,
+    outcome: _CellOutcome,
+) -> float:
+    """Persist a cell and return the cost of serialization and artifact writes."""
     batch = checkpoint_batch_from_results(
         outcome.template, budget_ids, outcome.result.checkpoints
     )
@@ -117,179 +120,123 @@ def _record_outcome(
         )
         for item in batch.missing
     )
-    return batch.observations, serialization_seconds, artifact_write_seconds
+    elapsed = outcome.elapsed / 1_000_000_000
+    record_cell_progress(
+        task,
+        "persisted",
+        elapsed_seconds=elapsed,
+        serialization_seconds=serialization_seconds,
+        artifact_write_seconds=artifact_write_seconds,
+        total_cell_seconds=elapsed + serialization_seconds + artifact_write_seconds,
+    )
+    return serialization_seconds + artifact_write_seconds
 
 
-@dataclass(frozen=True)
-class _PendingCell:
-    """Cheap cell descriptor; population sampling is deliberately deferred."""
+def _iter_tasks(
+    pending: Iterable[_PendingCell], plan: _CellPlan, shard: tuple[int, int] | None
+) -> Iterator[_CellTask]:
+    completed_path = os.environ.get("MOHH_FINAL_COMPLETED_CELL_IDS", "").strip()
+    completed_ids = (
+        set(Path(completed_path).read_text(encoding="ascii").splitlines())
+        if completed_path
+        else set()
+    )
+    queue = os.environ.get("MOHH_FINAL_CELL_QUEUE", "").strip()
+    # Ordinals belong to the original matrix, even after a partial resume.
+    ordinal = -1
+    for cell in pending:
+        for repetition in plan.config.repetitions:
+            ordinal += 1
+            if not queue and shard is not None and ordinal % shard[1] != shard[0]:
+                continue
+            key = final_cell_key(
+                cell.candidate, cell.evaluator, cell.instance_id, repetition
+            )
+            if key in plan.completed_cell_keys:
+                continue
+            if completed_ids and execution_id(*key) in completed_ids:
+                continue
+            if not queue or _claim_cell(ordinal):
+                yield build_task(plan, cell, repetition, key)
 
-    candidate: FinalRunCandidate
-    operator: PairOperator | None
-    evaluator: ResolvedFinalEvaluator
-    instance_id: str
-    problem: Problem
-    digest: str
-    operator_spec: FinalOperatorSpec | None
 
+def _run_tasks(
+    pool: Executor,
+    tasks: Iterator[_CellTask],
+    capacity: int,
+    progress: FinalProgress,
+    on_task: Callable[[_CellTask, _CellOutcome], float],
+) -> None:
+    futures: dict[Future[_CellOutcome], _CellTask] = {}
 
-def _pending_cells(
-    plan: _CellPlan,
-    design: ResolvedFinalDesign,
-    candidates: tuple[tuple[FinalRunCandidate, PairOperator], ...],
-    operator_specs: tuple[FinalOperatorSpec | None, ...],
-) -> Iterator[_PendingCell]:
-    """Yield descriptors without sampling populations or building groups."""
-    specs = {
-        candidate.candidate_id: spec
-        for (candidate, _), spec in zip(candidates, operator_specs, strict=True)
-    }
-    for candidate, operator in candidates:
-        for evaluator in design.evaluators:
-            for instance_id, (problem, digest) in design.instances.items():
-                if not evaluator.definition.applies_to(instance_id):
-                    continue
-                yield _PendingCell(
-                    candidate,
-                    None if specs[candidate.candidate_id] is not None else operator,
-                    evaluator,
-                    instance_id,
-                    problem,
-                    digest,
-                    specs[candidate.candidate_id],
+    def submit_next() -> None:
+        task = next(tasks, None)
+        if task is not None:
+            futures[pool.submit(run_cell, task)] = task
+
+    # One cell per worker leaves the shared queue available for work stealing.
+    for _ in range(capacity):
+        submit_next()
+    while futures:
+        completed, _ = wait(futures, timeout=10.0, return_when=FIRST_COMPLETED)
+        if not completed:
+            active = next(iter(futures.values()))
+            progress.heartbeat(len(futures), _task_label(active))
+            continue
+        for future in completed:
+            task = futures.pop(future)
+            evaluator_id = task.evaluator.definition.evaluator_moea_id
+            try:
+                outcome = future.result()
+                persistence = on_task(task, outcome)
+            except BaseException as error:
+                progress.record(
+                    failed=True,
+                    error=f"{type(error).__name__}: {error}",
+                    instance_id=task.instance_id,
+                    evaluator_id=evaluator_id,
                 )
+                for other in futures:
+                    other.cancel()
+                raise
+            progress.record(
+                active=len(futures),
+                instance_id=task.instance_id,
+                evaluator_id=evaluator_id,
+                completed_task=_task_label(task),
+                elapsed_seconds=outcome.elapsed / 1_000_000_000,
+                persistence_seconds=persistence,
+            )
+            submit_next()
 
 
-def _execute(  # noqa: C901
+def _execute(
     pending: Iterable[_PendingCell],
     plan: _CellPlan,
-    config: FinalRunConfig,
     run: ExperimentRun,
-    reused: int,
-    pending_cells: int,
-    use_processes: bool,
-    on_task,
+    total: int,
+    on_task: Callable[[_CellTask, _CellOutcome], float],
 ) -> None:
-    workers = resolve_workers(config.workers)
+    workers = resolve_workers(plan.config.workers)
+    reused = len(plan.completed_cell_keys)
     if not os.environ.get("MOHH_FINAL_PROGRESS_PATH"):
-        resume_reused = int(os.environ.get("MOHH_FINAL_PROGRESS_REUSED", "0"))
-        pending_cells = max(0, pending_cells - resume_reused)
-        reused += resume_reused
-    progress = FinalProgress(run.directory, pending_cells, reused, workers)
-    if not pending_cells:
+        reused += int(os.environ.get("MOHH_FINAL_PROGRESS_REUSED", "0"))
+    remaining = max(0, total - reused)
+    progress = FinalProgress(run.directory, remaining, reused, workers)
+    if not remaining:
         progress.publish("COMPLETE")
-        return ()
+        return
 
-    if workers == 1:
-        use_processes = False
+    use_processes = workers > 1 and plan.registry is None
     pool_type = ProcessPoolExecutor if use_processes else ThreadPoolExecutor
-    cell_shard = _cell_shard_assignment()
+    shard = _cell_shard_assignment()
+    capacity = min(workers, remaining)
     try:
         if use_processes:
             limit_blas_threads()
-        with pool_type(max_workers=min(workers, pending_cells)) as pool:
-            def iter_tasks():
-                ordinal = 0
-                completed_path = os.environ.get(
-                    "MOHH_FINAL_COMPLETED_CELL_IDS", ""
-                ).strip()
-                completed_ids = (
-                    set(Path(completed_path).read_text(encoding="ascii").splitlines())
-                    if completed_path
-                    else set()
-                )
-                for cell in pending:
-                    for repetition in config.repetitions:
-                        key = final_cell_key(
-                            cell.candidate, cell.evaluator, cell.instance_id, repetition
-                        )
-                        cell_ordinal = ordinal
-                        ordinal += 1
-                        if key in plan.completed_cell_keys:
-                            continue
-                        run_id = execution_id(
-                            cell.candidate.candidate_id,
-                            cell.evaluator.configuration_id,
-                            cell.instance_id,
-                            repetition.repetition,
-                            repetition.seed,
-                        )
-                        if run_id in completed_ids:
-                            continue
-                        queue = os.environ.get("MOHH_FINAL_CELL_QUEUE", "").strip()
-                        assigned = (
-                            bool(queue)
-                            or cell_shard is None
-                            or cell_ordinal % cell_shard[1] == cell_shard[0]
-                        )
-                        if assigned and _claim_cell(cell_ordinal):
-                            task = build_task(
-                                plan,
-                                cell.candidate,
-                                cell.operator,
-                                cell.evaluator,
-                                cell.instance_id,
-                                cell.problem,
-                                cell.digest,
-                                repetition,
-                                cell.operator_spec,
-                            )
-                            if task is not None:
-                                yield cell, task
-
-            task_iter = iter_tasks()
-            futures = {}
-
-            def submit_next() -> bool:
-                try:
-                    group, task = next(task_iter)
-                except StopIteration:
-                    return False
-                futures[pool.submit(run_cell, task)] = (group, task)
-                return True
-
-            # One in-flight cell per worker keeps the shared queue available
-            # for work stealing instead of reserving a second batch locally.
-            for _ in range(min(workers, pending_cells)):
-                submit_next()
-            while futures:
-                completed, _ = wait(
-                    futures, timeout=10.0, return_when=FIRST_COMPLETED
-                )
-                if not completed:
-                    active = next(iter(futures.values()))[1]
-                    progress.heartbeat(len(futures), _task_label(active))
-                    continue
-                for future in completed:
-                    group, task = futures.pop(future)
-                    try:
-                        outcome = future.result()
-                        persistence = on_task(group, task, outcome)
-                    except BaseException as error:
-                        progress.record(
-                            count=1,
-                            failed=True,
-                            error=f"{type(error).__name__}: {error}",
-                            instance_id=task.instance_id,
-                            evaluator_id=task.evaluator.definition.evaluator_moea_id,
-                        )
-                        for other in futures:
-                            other.cancel()
-                        raise
-                    progress.record(
-                        count=1,
-                        active=len(futures),
-                        instance_id=task.instance_id,
-                        evaluator_id=task.evaluator.definition.evaluator_moea_id,
-                        completed_task=_task_label(task),
-                        elapsed_seconds=outcome.elapsed / 1_000_000_000,
-                        persistence_seconds=(
-                            persistence[1] + persistence[2]
-                            if persistence is not None
-                            else None
-                        ),
-                    )
-                    submit_next()
+        with pool_type(max_workers=capacity) as pool:
+            tasks = _iter_tasks(pending, plan, shard)
+            _run_tasks(pool, tasks, capacity, progress, on_task)
     except BaseException:
         progress.publish("FAILED")
         raise
@@ -331,39 +278,13 @@ def evaluate_final_cells(
         f"{name}={total}" for name, total in evaluator_totals.items()
     )
     missing_checkpoints: list[dict[str, object]] = []
-    pending = _pending_cells(
-        plan,
-        design,
-        candidates,
-        specs if specs else (None,) * len(candidates),
-    )
-    def persist_task(
-        _group: object, task: _CellTask, outcome: _CellOutcome
-    ) -> tuple[tuple[FinalObservation, ...], float, float]:
-        observations, serialization_seconds, artifact_write_seconds = _record_outcome(
-            outcome, task, run, budget_ids, missing_checkpoints
-        )
-        elapsed = outcome.elapsed / 1_000_000_000
-        record_cell_progress(
-            task,
-            "persisted",
-            elapsed_seconds=elapsed,
-            serialization_seconds=serialization_seconds,
-            artifact_write_seconds=artifact_write_seconds,
-            total_cell_seconds=elapsed + serialization_seconds + artifact_write_seconds,
-        )
-        return observations, serialization_seconds, artifact_write_seconds
-
+    pending = pending_cells(design, candidates, specs or (None,) * len(candidates))
     _execute(
         pending,
         plan,
-        config,
         run,
-        len(completed_cell_keys),
-        sum(evaluator_totals.values())
-        - len(completed_cell_keys),
-        bool(specs) and all(item is not None for item in specs),
-        persist_task,
+        sum(evaluator_totals.values()),
+        partial(_record_outcome, run, budget_ids, missing_checkpoints),
     )
     persisted: dict[tuple[str, str], FinalObservation] = {}
     for path in sorted((run.directory / "events").glob("final-observations-*.json")):
