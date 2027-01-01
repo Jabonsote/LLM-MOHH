@@ -94,13 +94,13 @@ def test_scenario_key_uses_original_pof_row_count_not_population_or_filtered_cou
     assert scenario_key(prepared) == ("P1", 2, 3)
 
 
-def test_raw_protocol_uses_one_reference_and_retains_riesz() -> None:
+def test_default_protocol_uses_moea_benchmark_group_and_retains_riesz() -> None:
     records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
-    assert set(references) == {("P1", 2, 50, "NSGAII", "budget")}
+    assert set(references) == {("P1", 2, 2, "", "budget")}
     assert all(
         np.array_equal(
             record.result.hv_reference,
-            references[("P1", 2, 50, "NSGAII", "budget")],
+            references[("P1", 2, 2, "", "budget")],
         )
         for record in records
     )
@@ -323,7 +323,7 @@ def test_design_group_compares_different_pof_point_counts() -> None:
     )
 
     design_records, design_references = evaluate_raw(
-        [first, second], expected_repetitions=(0,)
+        [first, second], expected_repetitions=(0,), grouping="design"
     )
     assert len(design_references) == 1
     assert {

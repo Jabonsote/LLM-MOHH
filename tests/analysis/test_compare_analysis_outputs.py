@@ -44,7 +44,9 @@ def test_raw_indicators_share_a_design_reference_and_survive_csv_export(
             )
         )
 
-    records, refs = evaluate_raw(pofs, expected_repetitions=(0,), workers=workers)
+    records, refs = evaluate_raw(
+        pofs, expected_repetitions=(0,), workers=workers, grouping="design"
+    )
     assert set(refs) == {
         ("P1", 2, 105, "moead", "50k"),
         ("P1", 2, 105, "nsga2", "50k"),

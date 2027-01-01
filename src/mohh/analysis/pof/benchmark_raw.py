@@ -35,6 +35,7 @@ from mohh.analysis.pof.report_tables import (
     write_performance_tables,
 )
 from mohh.analysis.pof.scenarios import (
+    DEFAULT_GROUPING,
     GroupingMode,
     RawScenarioKey,
     raw_scenario_key,
@@ -58,7 +59,7 @@ class BenchmarkRawRecord:
 
     pof: PofFile
     result: IndicatorResult
-    grouping: GroupingMode = "design"
+    grouping: GroupingMode = DEFAULT_GROUPING
 
     @property
     def repetition(self) -> int:
@@ -80,7 +81,7 @@ def validate_raw_inputs(  # noqa: C901
     pofs: Iterable[PofFile],
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
-    grouping: GroupingMode = "design",
+    grouping: GroupingMode = DEFAULT_GROUPING,
 ) -> list[PofFile]:
     """Prepare raw fronts and validate one occurrence per repetition."""
     items = list(pofs)
@@ -226,13 +227,13 @@ def evaluate_raw(
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
     workers: int = 1,
-    grouping: GroupingMode = "design",
+    grouping: GroupingMode = DEFAULT_GROUPING,
 ) -> tuple[list[BenchmarkRawRecord], dict[RawScenarioKey, NDArray[np.float64]]]:
-    """Evaluate raw fronts with an experiment-design or compatibility cohort.
+    """Evaluate raw fronts with MOEA Benchmark or experiment-design grouping.
 
     Independent POFs are evaluated in bounded process batches when ``workers``
-    is greater than one; references and ordering remain identical. The default
-    reference key is (instance, objectives, population, evaluator, budget).
+    is greater than one; references and ordering remain identical. By default,
+    references group by instance, objectives, source POF point count and budget.
     """
     items = validate_raw_inputs(
         pofs, expected_repetitions=expected_repetitions, grouping=grouping
@@ -366,7 +367,7 @@ def write_candidate_comparison_report(
     groupings = {record.grouping for record in materialized}
     if len(groupings) > 1:
         raise ValueError("raw report cannot mix analysis grouping modes")
-    grouping: GroupingMode = next(iter(groupings), "design")
+    grouping: GroupingMode = next(iter(groupings), DEFAULT_GROUPING)
     root = Path(directory)
     values = write_raw_values(materialized, root / "per-run-values")
     prepared = write_prepared_pofs(materialized, root / "prepared-pofs")
@@ -512,7 +513,7 @@ def write_raw_values(
     groupings = {record.grouping for record in materialized}
     if len(groupings) > 1:
         raise ValueError("raw values cannot mix analysis grouping modes")
-    grouping: GroupingMode = next(iter(groupings), "design")
+    grouping: GroupingMode = next(iter(groupings), DEFAULT_GROUPING)
     protocol = DESIGN_PROTOCOL_ID if grouping == "design" else PROTOCOL_ID
     names = (*INDICATORS, "raw-indicator-values")
     paths = tuple(root / f"{name}.csv" for name in names)
@@ -573,7 +574,7 @@ def write_raw_references(
     directory: str | Path,
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
-    grouping: GroupingMode = "design",
+    grouping: GroupingMode = DEFAULT_GROUPING,
 ) -> Path:
     """Write common scenario HV references as JSON."""
     root = Path(directory)
@@ -1016,7 +1017,7 @@ def write_raw_report(
     groupings = {record.grouping for record in materialized}
     if len(groupings) > 1:
         raise ValueError("raw report cannot mix analysis grouping modes")
-    grouping: GroupingMode = next(iter(groupings), "design")
+    grouping: GroupingMode = next(iter(groupings), DEFAULT_GROUPING)
     root = Path(directory)
     values_path = write_raw_values(materialized, root / "per-run-values")
     references_path = write_raw_references(

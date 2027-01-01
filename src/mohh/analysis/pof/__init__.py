@@ -81,6 +81,7 @@ from mohh.analysis.pof.report import (
     write_performance_tables,
 )
 from mohh.analysis.pof.scenarios import (
+    DEFAULT_GROUPING,
     GroupingMode,
     RawScenarioKey,
     ScenarioKey,
@@ -94,6 +95,7 @@ __all__ = [
     "BenchmarkRawRecord",
     "EXPECTED_REPETITIONS",
     "DESIGN_PROTOCOL_ID",
+    "DEFAULT_GROUPING",
     "GroupingMode",
     "RawScenarioKey",
     "HV_MODOS",

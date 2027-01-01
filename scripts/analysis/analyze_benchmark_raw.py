@@ -8,6 +8,7 @@ from pathlib import Path
 
 from mohh.analysis.pof.benchmark_raw import evaluate_raw, write_raw_report
 from mohh.analysis.pof.io import read_pof_directory
+from mohh.analysis.pof.scenarios import DEFAULT_GROUPING
 
 
 def main() -> None:
@@ -21,7 +22,7 @@ def main() -> None:
     parser.add_argument(
         "--grouping",
         choices=("design", "moea-benchmark"),
-        default="design",
+        default=DEFAULT_GROUPING,
     )
     args = parser.parse_args()
 

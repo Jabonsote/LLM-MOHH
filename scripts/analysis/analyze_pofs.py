@@ -14,7 +14,7 @@ from mohh.analysis.pof.benchmark_raw import (
     write_candidate_comparison_report,
 )
 from mohh.analysis.pof.io import PofFile, read_pof_directory
-from mohh.analysis.pof.scenarios import raw_scenario_key
+from mohh.analysis.pof.scenarios import DEFAULT_GROUPING, raw_scenario_key
 
 os.environ["MPLBACKEND"] = "Agg"
 
@@ -53,10 +53,10 @@ def main() -> None:  # noqa: C901
     parser.add_argument(
         "--grouping",
         choices=("design", "moea-benchmark"),
-        default="design",
+        default=DEFAULT_GROUPING,
         help=(
-            "design compares equal experiment settings; moea-benchmark groups "
-            "by source POF point count for compatibility."
+            "moea-benchmark groups by source POF point count (default); design "
+            "compares equal experiment settings."
         ),
     )
     args = parser.parse_args()

@@ -14,6 +14,7 @@ from mohh.core.fronts import nondominated
 #: MOEA Benchmark scenario identity: (MOP, objectives, source POF row count).
 ScenarioKey = tuple[str, int, int]
 GroupingMode = Literal["design", "moea-benchmark"]
+DEFAULT_GROUPING: GroupingMode = "moea-benchmark"
 RawScenarioKey = tuple[str, int, int, str, str]
 
 
@@ -42,7 +43,7 @@ def scenario_key(pof: PofFile) -> ScenarioKey | None:
 
 
 def raw_scenario_key(
-    pof: PofFile, grouping: GroupingMode = "design"
+    pof: PofFile, grouping: GroupingMode = DEFAULT_GROUPING
 ) -> RawScenarioKey | None:
     """Return the comparison cohort key for strict raw final analysis.
 
@@ -87,6 +88,7 @@ def union_points(pofs: Sequence[PofFile], filtered: bool) -> NDArray[np.float64]
 __all__ = [
     "ScenarioKey",
     "GroupingMode",
+    "DEFAULT_GROUPING",
     "RawScenarioKey",
     "group_scenarios",
     "raw_scenario_key",

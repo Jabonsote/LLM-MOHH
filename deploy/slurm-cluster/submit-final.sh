@@ -19,7 +19,7 @@
 #   TASKS_PER_NODE  concurrent shard workers per node (default: all node cores)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 1)
-#   ANALYSIS_GROUPING design (default) or moea-benchmark POF-count compatibility
+#   ANALYSIS_GROUPING moea-benchmark (default) or design experiment cohort
 #   RESUME          1 = reuse completed cells under OUTPUT (default 1)
 #   MAX_CELL_RESTARTS retry incomplete/failed worker waves (default 3)
 #   FINAL_METHOD    ge or llm (default ge)
@@ -59,7 +59,7 @@ case "$FINAL_METHOD" in
     ge|llm) ;;
     *) mohh_die "FINAL_METHOD must be ge or llm" ;;
 esac
-ANALYSIS_GROUPING="${ANALYSIS_GROUPING:-design}"
+ANALYSIS_GROUPING="${ANALYSIS_GROUPING:-moea-benchmark}"
 case "$ANALYSIS_GROUPING" in
     design|moea-benchmark) ;;
     *) mohh_die "ANALYSIS_GROUPING must be design or moea-benchmark" ;;
