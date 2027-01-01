@@ -318,7 +318,7 @@ def test_transient_behavior_probe_infrastructure_failure_is_retried(
 
 
 @pytest.mark.parametrize(
-    "cause", ["InvalidOffspring", "ProbeTimeout", "ProbeExecutionError"]
+    "cause", ["InvalidOffspring", "ProbeTimeout"]
 )
 def test_invalid_probe_repairs_before_evaluation(tmp_path, monkeypatch, cause):
     import mohh.experiments.llamea_experiment_search as search
@@ -355,24 +355,27 @@ def test_behavior_probe_failure_does_not_turn_into_parsing_failure(
     tmp_path, monkeypatch
 ):
     import mohh.experiments.llamea_experiment_search as search
+    from mohh.search.llamea.errors import ProbeFailure
 
     provider = SourceProvider()
     config = replace(_config(), search=LLaMEAConfig(iterations=1))
 
     def behavior_profile_failure(*_args):
-        raise ValueError("sandbox execution failed")
+        raise ProbeFailure("ProbeExecutionError", "sandbox execution failed")
 
     monkeypatch.setattr(search, "behavior_profile", behavior_profile_failure)
     result = _run(tmp_path, config, provider)
 
     assert result.iterations == 1
     assert result.generation_failures == ()
+    assert len(provider.prompts) == 1
     run_directory = _run_directory(tmp_path / "experiments")
     checkpoint = json.loads(
         sorted((run_directory / "checkpoints").glob("*.json"))[-1].read_text()
     )
     notes = checkpoint["state"]["generation_state"]["proposal_notes"]
-    assert "Synthetic behavior profile unavailable" in notes[0]["behavior"]
+    assert "ProbeExecutionError" in notes[0]["behavior"]
+    assert "evaluate the proposal directly" in notes[0]["behavior"]
 
 
 def test_checkpoint_metadata_sidecar_is_not_a_search_checkpoint(tmp_path):

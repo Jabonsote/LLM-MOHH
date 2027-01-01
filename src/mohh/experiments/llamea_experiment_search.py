@@ -141,8 +141,14 @@ def _profile_for_description(
         digest, observation = _profile_candidate(
             candidate, sandbox, policy, retries, progress_path
         )
-    except ProbeFailure:
-        raise
+    except ProbeFailure as error:
+        if error.cause_type != "ProbeExecutionError":
+            raise
+        return (
+            None,
+            "Synthetic behavior profile unavailable (ProbeExecutionError); "
+            "evaluate the proposal directly.",
+        )
     except (SandboxUnavailable, ValueError) as error:
         cause = error.__cause__
         cause_type = type(cause).__name__ if cause is not None else type(error).__name__
