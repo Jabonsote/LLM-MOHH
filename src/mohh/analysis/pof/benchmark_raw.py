@@ -156,7 +156,7 @@ def _prepare_raw_pof(pof: PofFile) -> PofFile:
 
 
 def _evaluate_raw_chunk(
-    payload: tuple[list[PofFile], dict[ScenarioKey, NDArray[np.float64]]]
+    payload: tuple[list[PofFile], dict[ScenarioKey, NDArray[np.float64]]],
 ) -> list[BenchmarkRawRecord]:
     """Evaluate a bounded batch in one process; references are read-only."""
     pofs, references = payload
@@ -180,6 +180,24 @@ def _evaluate_raw_chunk(
             )
         )
     return records
+
+
+_RAW_WORKER_REFERENCES: dict[ScenarioKey, NDArray[np.float64]] | None = None
+
+
+def _initialize_raw_worker(
+    references: dict[ScenarioKey, NDArray[np.float64]],
+) -> None:
+    global _RAW_WORKER_REFERENCES
+    _RAW_WORKER_REFERENCES = references
+
+
+def _evaluate_initialized_raw_chunk(
+    pofs: list[PofFile],
+) -> list[BenchmarkRawRecord]:
+    if _RAW_WORKER_REFERENCES is None:
+        raise RuntimeError("raw worker references were not initialized")
+    return _evaluate_raw_chunk((pofs, _RAW_WORKER_REFERENCES))
 
 
 def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:
@@ -213,13 +231,18 @@ def evaluate_raw(
         records = _evaluate_raw_chunk((items, references))
     else:
         limit_blas_threads()
-        chunk_size = (len(items) + resolved - 1) // resolved
+        chunk_count = min(len(items), resolved * 4)
+        chunk_size = (len(items) + chunk_count - 1) // chunk_count
         payloads = [
-            (items[index : index + chunk_size], references)
+            items[index : index + chunk_size]
             for index in range(0, len(items), chunk_size)
         ]
-        with ProcessPoolExecutor(max_workers=resolved) as pool:
-            chunks = pool.map(_evaluate_raw_chunk, payloads)
+        with ProcessPoolExecutor(
+            max_workers=resolved,
+            initializer=_initialize_raw_worker,
+            initargs=(references,),
+        ) as pool:
+            chunks = pool.map(_evaluate_initialized_raw_chunk, payloads)
             records = [record for chunk in chunks for record in chunk]
     return records, references
 
