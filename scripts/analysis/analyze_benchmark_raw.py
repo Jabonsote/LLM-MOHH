@@ -18,10 +18,15 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("benchmark-raw-analysis"))
     parser.add_argument("--candidate-id", required=True)
     parser.add_argument("--configuration-id", required=True)
+    parser.add_argument(
+        "--grouping",
+        choices=("design", "moea-benchmark"),
+        default="design",
+    )
     args = parser.parse_args()
 
     pofs = read_pof_directory(args.pof_root)
-    records, references = evaluate_raw(pofs, workers=0)
+    records, references = evaluate_raw(pofs, workers=0, grouping=args.grouping)
     written = write_raw_report(
         records,
         references,

@@ -13,6 +13,7 @@ RVEA.
 from __future__ import annotations
 
 from mohh.analysis.pof.benchmark_raw import (
+    DESIGN_PROTOCOL_ID,
     EXPECTED_REPETITIONS,
     PROTOCOL_ID,
     BenchmarkRawMedian,
@@ -79,7 +80,12 @@ from mohh.analysis.pof.report import (
     write_markdown,
     write_performance_tables,
 )
-from mohh.analysis.pof.scenarios import ScenarioKey
+from mohh.analysis.pof.scenarios import (
+    GroupingMode,
+    RawScenarioKey,
+    ScenarioKey,
+    raw_scenario_key,
+)
 from mohh.indicators.riesz import potential_energy, riesz_kernel
 
 __all__ = [
@@ -87,6 +93,9 @@ __all__ = [
     "BenchmarkRawMedian",
     "BenchmarkRawRecord",
     "EXPECTED_REPETITIONS",
+    "DESIGN_PROTOCOL_ID",
+    "GroupingMode",
+    "RawScenarioKey",
     "HV_MODOS",
     "RIESZ_DISTANCES",
     "IndicatorMeta",
@@ -124,6 +133,7 @@ __all__ = [
     "render_performance_latex",
     "render_performance_markdown",
     "scenario_key",
+    "raw_scenario_key",
     "scenario_references",
     "select_raw_medians",
     "shared_hv_reference",

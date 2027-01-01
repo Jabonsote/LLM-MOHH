@@ -96,9 +96,12 @@ def test_scenario_key_uses_original_pof_row_count_not_population_or_filtered_cou
 
 def test_raw_protocol_uses_one_reference_and_retains_riesz() -> None:
     records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
-    assert set(references) == {("P1", 2, 2)}
+    assert set(references) == {("P1", 2, 50, "NSGAII", "budget")}
     assert all(
-        np.array_equal(record.result.hv_reference, references[("P1", 2, 2)])
+        np.array_equal(
+            record.result.hv_reference,
+            references[("P1", 2, 50, "NSGAII", "budget")],
+        )
         for record in records
     )
     assert all(
@@ -147,8 +150,7 @@ def test_raw_median_uses_lower_position_for_even_samples() -> None:
             )
         )
     medians = {
-        median.indicator: median.repetition
-        for median in select_raw_medians(records)
+        median.indicator: median.repetition for median in select_raw_medians(records)
     }
     assert medians == {"HV": 1, "Riesz": 1}
 
@@ -164,13 +166,13 @@ def test_indicator_runs_keeps_all_31_repetitions_in_one_cell() -> None:
     assert all(len(run.valores) == 31 for run in runs)
 
 
-def test_candidate_and_moea_reports_preserve_their_repetition_orders() -> None:
+def test_candidate_report_sorts_paired_repetitions_and_moea_report_is_sorted() -> None:
     records, _ = evaluate_raw([_pof(2), _pof(0), _pof(1)])
     values = [record.result.hv for record in records]
     candidate = candidate_indicator_runs(iter(records))["NSGAII"][0]
     evaluator = indicator_runs(iter(records))[0]
     assert (candidate.indicador, candidate.moea) == ("HV", "candidate")
-    assert candidate.valores == tuple(values)
+    assert candidate.valores == (values[1], values[2], values[0])
     assert (evaluator.indicador, evaluator.moea) == ("HV", "NSGAII")
     assert evaluator.valores == (values[1], values[2], values[0])
 
@@ -273,7 +275,11 @@ def test_candidate_comparison_uses_operator_as_treatment(tmp_path) -> None:
 
 
 def test_raw_reference_metadata_describes_moea_benchmark(tmp_path) -> None:
-    path = write_raw_references({("P1", 2, 50): np.array([3.0, 4.0])}, tmp_path)
+    path = write_raw_references(
+        {("P1", 2, 50, "", "budget"): np.array([3.0, 4.0])},
+        tmp_path,
+        grouping="moea-benchmark",
+    )
     payload = json.loads(path.read_text())
     assert payload["moeas_benchmark_raw_v2_with_riesz"]["hv_formula"] == (
         "nadir + 0.1 * (nadir - ideal)"
@@ -285,9 +291,10 @@ def test_raw_reference_metadata_describes_moea_benchmark(tmp_path) -> None:
 
 def test_raw_reference_metadata_uses_declared_repetitions(tmp_path) -> None:
     path = write_raw_references(
-        {("P1", 2, 50): np.array([3.0, 4.0])},
+        {("P1", 2, 50, "", "budget"): np.array([3.0, 4.0])},
         tmp_path,
         expected_repetitions=(0, 1, 2),
+        grouping="moea-benchmark",
     )
     payload = json.loads(path.read_text())
     assert payload["moeas_benchmark_raw_v2_with_riesz"]["expected_repetitions"] == [
@@ -295,3 +302,50 @@ def test_raw_reference_metadata_uses_declared_repetitions(tmp_path) -> None:
         1,
         2,
     ]
+
+
+def test_design_group_compares_different_pof_point_counts() -> None:
+    first = _pof(0)
+    first = PofFile(
+        first.path,
+        1,
+        2,
+        np.array([[0.0, 1.0]]),
+        replace(first.metadata, candidate_id="one-point"),
+    )
+    second = _pof(0)
+    second = PofFile(
+        second.path,
+        2,
+        2,
+        np.array([[1.0, 0.0], [0.5, 0.5]]),
+        replace(second.metadata, candidate_id="two-points"),
+    )
+
+    design_records, design_references = evaluate_raw(
+        [first, second], expected_repetitions=(0,)
+    )
+    assert len(design_references) == 1
+    assert {
+        run.N
+        for runs in candidate_indicator_runs(design_records).values()
+        for run in runs
+    } == {50}
+    assert all(
+        np.array_equal(
+            record.result.hv_reference, next(iter(design_references.values()))
+        )
+        for record in design_records
+    )
+
+    benchmark_records, benchmark_references = evaluate_raw(
+        [first, second],
+        expected_repetitions=(0,),
+        grouping="moea-benchmark",
+    )
+    assert len(benchmark_references) == 2
+    assert {
+        run.N
+        for runs in candidate_indicator_runs(benchmark_records).values()
+        for run in runs
+    } == {1, 2}

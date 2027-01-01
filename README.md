@@ -752,26 +752,32 @@ The final evaluation can be resumed with
 
 ### 11.1 Raw benchmark protocol
 
-The final evaluation uses `moeas_benchmark_raw` as its single scoring protocol,
-following the raw-front evaluation path of `moeas-BenchMarkApp`.
+The final evaluation scores raw POFs. Its primary comparison groups operators
+by the experiment design; an optional view retains MOEA Benchmark grouping by
+source POF point count.
 
 - Input POFs must be `artifact=run, space=raw` files with a JSON sidecar (older
   embedded-metadata POFs remain readable). Median, consolidated and normalized
-  POFs are rejected. The in-memory nondominated filter does not change the
-  ideal/nadir extrema; the original POF header row count is retained for the
-  MOEA Benchmark scenario key.
-- Each `(MOP, m, POF row count, MOEA, candidate_id, configuration_id)` group
-  rejects duplicate repetitions. A given operator's run can land in a different
-  row-count group from another run; table `n` reports the actual sample size.
-- HV uses the same scenario reference for every run in `(MOP, m, source POF row
-  count)`, computed from the union of points in that row-count group as
-  `nadir + 0.1 * (nadir - ideal)`. The table's `N` column is this POF row
-  count; the actual MOEA population remains available in each `.pof.json`.
+  POFs are rejected. In-memory nondominated filtering leaves source files
+  untouched.
+- The default group is `(MOP, m, population size, evaluator MOEA, budget)`.
+  Candidate/operator is the treatment and repetition is the paired observation;
+  different POF point counts do not split a comparison.
+- HV uses one reference per default group, computed from the union of its
+  nondominated points as `nadir + 0.1 * (nadir - ideal)`. The table's `N`
+  column is configured population size, not POF row count.
+- For the older MOEA Benchmark grouping by source POF point count, use
+  `--grouping moea-benchmark` with `scripts/analysis/analyze_pofs.py`, or set
+  `ANALYSIS_GROUPING=moea-benchmark` in the Slurm final launcher. Default:
+  `design`.
 - Statistics use all 31 HV run values. The median is a representative POF and
   is never substituted for the 31-run sample. Candidate comparison tables are
   written separately for each
   evaluator MOEA, with the operator candidate as the treatment, under
   `benchmark/budgets/<budget>/ge/` and `benchmark/budgets/<budget>/llamea/`.
+- The raw Riesz formula is unchanged and is not normalized by POF point count.
+  Treat it as secondary descriptive evidence when front cardinalities differ;
+  HV is the primary cross-operator metric.
 
 Run it with:
 

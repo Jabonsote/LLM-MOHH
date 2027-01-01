@@ -1,13 +1,11 @@
 """Strict raw-front protocol compatible with ``moeas-BenchMarkApp``.
 
-This module is the single final scoring protocol. It evaluates only run POFs in
-raw objective coordinates and uses one HV reference per MOEA Benchmark
-``(MOP, m, source POF row count)`` scenario. The normalized final frames are
-audit snapshots only. Each POF is filtered to its nondominated points in
-memory; the source row count is retained for the benchmark grouping key.
-The input contract is intentionally strict about artifact identity so a
-recursive directory scan cannot silently count normalized or median artifacts
-as repetitions. Source POF files are never overwritten; preparation is in-memory.
+This module evaluates only run POFs in raw objective coordinates. Its default
+HV reference is shared by one experiment-design cohort; optional MOEA Benchmark
+compatibility groups by source POF row count. Normalized final frames are audit
+snapshots only. Each POF is filtered to nondominated points in memory. The
+input contract is strict about artifact identity so recursive scans cannot
+count normalized or median artifacts as repetitions. Source POFs are untouched.
 """
 
 from __future__ import annotations
@@ -37,8 +35,9 @@ from mohh.analysis.pof.report_tables import (
     write_performance_tables,
 )
 from mohh.analysis.pof.scenarios import (
-    ScenarioKey,
-    scenario_key,
+    GroupingMode,
+    RawScenarioKey,
+    raw_scenario_key,
 )
 from mohh.core.fronts import nondominated
 from mohh.core.parallel import limit_blas_threads, resolve_workers
@@ -46,6 +45,7 @@ from mohh.core.pof_format import PofMetadata
 from mohh.indicators.riesz import potential_energy
 
 PROTOCOL_ID = "moeas_benchmark_raw_v2_with_riesz"
+DESIGN_PROTOCOL_ID = "operator_comparison_design_v1_with_riesz"
 EXPECTED_REPETITIONS = tuple(range(31))
 # HV is the MOEA Benchmark primary indicator. Riesz is retained as a separate
 # secondary diversity indicator and never changes the HV ranking.
@@ -58,6 +58,7 @@ class BenchmarkRawRecord:
 
     pof: PofFile
     result: IndicatorResult
+    grouping: GroupingMode = "design"
 
     @property
     def repetition(self) -> int:
@@ -79,14 +80,15 @@ def validate_raw_inputs(  # noqa: C901
     pofs: Iterable[PofFile],
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
+    grouping: GroupingMode = "design",
 ) -> list[PofFile]:
     """Prepare raw fronts and validate one occurrence per repetition."""
     items = list(pofs)
     expected = set(expected_repetitions)
     if len(expected) != len(expected_repetitions):
         raise ValueError("expected repetitions must be unique")
-    groups: dict[tuple[ScenarioKey, str, str, str], dict[int, PofFile]] = defaultdict(
-        dict
+    groups: dict[tuple[RawScenarioKey, str, str, str], dict[int, PofFile]] = (
+        defaultdict(dict)
     )
     prepared: list[PofFile] = []
     for pof in items:
@@ -100,7 +102,7 @@ def validate_raw_inputs(  # noqa: C901
         if metadata.artifact_kind != "run" or metadata.selection_indicator:
             raise ValueError(f"raw benchmark accepts only run POFs: {pof.path}")
         pof = _prepare_raw_pof(pof)
-        scenario = scenario_key(pof)
+        scenario = raw_scenario_key(pof, grouping)
         if scenario is None:
             raise ValueError(f"raw benchmark POF lacks scenario metadata: {pof.path}")
         key = (
@@ -156,13 +158,15 @@ def _prepare_raw_pof(pof: PofFile) -> PofFile:
 
 
 def _evaluate_raw_chunk(
-    payload: tuple[list[PofFile], dict[ScenarioKey, NDArray[np.float64]]],
+    payload: tuple[
+        list[PofFile], dict[RawScenarioKey, NDArray[np.float64]], GroupingMode
+    ],
 ) -> list[BenchmarkRawRecord]:
     """Evaluate a bounded batch in one process; references are read-only."""
-    pofs, references = payload
+    pofs, references, grouping = payload
     records: list[BenchmarkRawRecord] = []
     for pof in pofs:
-        key = scenario_key(pof)
+        key = raw_scenario_key(pof, grouping)
         assert key is not None
         reference = references[key]
         records.append(
@@ -177,33 +181,37 @@ def _evaluate_raw_chunk(
                     riesz_s=float(pof.n_obj + 1),
                     riesz_definition="riesz_potential_energy_log1p_raw",
                 ),
+                grouping=grouping,
             )
         )
     return records
 
 
-_RAW_WORKER_REFERENCES: dict[ScenarioKey, NDArray[np.float64]] | None = None
+_RAW_WORKER_REFERENCES: dict[RawScenarioKey, NDArray[np.float64]] | None = None
 
 
 def _initialize_raw_worker(
-    references: dict[ScenarioKey, NDArray[np.float64]],
+    references: dict[RawScenarioKey, NDArray[np.float64]],
 ) -> None:
     global _RAW_WORKER_REFERENCES
     _RAW_WORKER_REFERENCES = references
 
 
 def _evaluate_initialized_raw_chunk(
-    pofs: list[PofFile],
+    payload: tuple[list[PofFile], GroupingMode],
 ) -> list[BenchmarkRawRecord]:
     if _RAW_WORKER_REFERENCES is None:
         raise RuntimeError("raw worker references were not initialized")
-    return _evaluate_raw_chunk((pofs, _RAW_WORKER_REFERENCES))
+    pofs, grouping = payload
+    return _evaluate_raw_chunk((pofs, _RAW_WORKER_REFERENCES, grouping))
 
 
-def _scenario_reference(pofs: list[PofFile]) -> dict[ScenarioKey, NDArray[np.float64]]:
-    grouped: dict[ScenarioKey, list[NDArray[np.float64]]] = defaultdict(list)
+def _scenario_reference(
+    pofs: list[PofFile], grouping: GroupingMode
+) -> dict[RawScenarioKey, NDArray[np.float64]]:
+    grouped: dict[RawScenarioKey, list[NDArray[np.float64]]] = defaultdict(list)
     for pof in pofs:
-        key = scenario_key(pof)
+        key = raw_scenario_key(pof, grouping)
         if key is None:
             raise ValueError(f"raw benchmark POF lacks scenario metadata: {pof.path}")
         grouped[key].append(np.asarray(pof.points, dtype=np.float64))
@@ -218,17 +226,21 @@ def evaluate_raw(
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
     workers: int = 1,
-) -> tuple[list[BenchmarkRawRecord], dict[ScenarioKey, NDArray[np.float64]]]:
-    """Evaluate raw HV with the MOEA Benchmark scenario protocol.
+    grouping: GroupingMode = "design",
+) -> tuple[list[BenchmarkRawRecord], dict[RawScenarioKey, NDArray[np.float64]]]:
+    """Evaluate raw fronts with an experiment-design or compatibility cohort.
 
     Independent POFs are evaluated in bounded process batches when ``workers``
-    is greater than one; references and ordering remain identical.
+    is greater than one; references and ordering remain identical. The default
+    reference key is (instance, objectives, population, evaluator, budget).
     """
-    items = validate_raw_inputs(pofs, expected_repetitions=expected_repetitions)
-    references = _scenario_reference(items)
+    items = validate_raw_inputs(
+        pofs, expected_repetitions=expected_repetitions, grouping=grouping
+    )
+    references = _scenario_reference(items, grouping)
     resolved = min(resolve_workers(workers), len(items))
     if resolved <= 1 or len(items) < resolved * 2:
-        records = _evaluate_raw_chunk((items, references))
+        records = _evaluate_raw_chunk((items, references, grouping))
     else:
         limit_blas_threads()
         chunk_count = min(len(items), resolved * 256)
@@ -242,7 +254,10 @@ def evaluate_raw(
             initializer=_initialize_raw_worker,
             initargs=(references,),
         ) as pool:
-            chunks = pool.map(_evaluate_initialized_raw_chunk, payloads)
+            chunks = pool.map(
+                _evaluate_initialized_raw_chunk,
+                [(payload, grouping) for payload in payloads],
+            )
             records = [record for chunk in chunks for record in chunk]
     return records, references
 
@@ -300,13 +315,13 @@ def pofs_from_final_observations(
 
 def _record_groups(
     records: Iterable[BenchmarkRawRecord],
-) -> dict[tuple[ScenarioKey, str, str, str], list[BenchmarkRawRecord]]:
-    groups: dict[tuple[ScenarioKey, str, str, str], list[BenchmarkRawRecord]] = (
+) -> dict[tuple[RawScenarioKey, str, str, str], list[BenchmarkRawRecord]]:
+    groups: dict[tuple[RawScenarioKey, str, str, str], list[BenchmarkRawRecord]] = (
         defaultdict(list)
     )
     for record in records:
         metadata = record.pof.metadata
-        scenario = scenario_key(record.pof)
+        scenario = raw_scenario_key(record.pof, record.grouping)
         assert metadata is not None and scenario is not None
         key = scenario, metadata.moea, metadata.candidate_id, metadata.configuration_id
         groups[key].append(record)
@@ -316,20 +331,22 @@ def _record_groups(
 def candidate_indicator_runs(
     records: Iterable[BenchmarkRawRecord],
 ) -> dict[str, list[IndicatorRun]]:
-    """Compare candidates within each evaluator, keeping the input run order."""
+    """Compare candidates within each evaluator, pairing numeric repetitions."""
     by_scope: dict[str, list[IndicatorRun]] = defaultdict(list)
     for key, group in sorted(_record_groups(records).items()):
-        (mop, m, point_count), evaluator, candidate, configuration = key
+        scenario, evaluator, candidate, configuration = key
+        mop, m, group_n, _, _ = scenario
         for indicator in INDICATORS:
             by_scope[evaluator].append(
                 IndicatorRun(
                     mop=mop,
                     m=m,
-                    N=point_count,
+                    N=group_n,
                     moea=candidate,
                     indicador=indicator,
                     valores=tuple(
-                        float(item.result.indicator_values[indicator]) for item in group
+                        float(item.result.indicator_values[indicator])
+                        for item in sorted(group, key=lambda item: item.repetition)
                     ),
                     configuration_id=configuration,
                 )
@@ -339,18 +356,25 @@ def candidate_indicator_runs(
 
 def write_candidate_comparison_report(
     records: Iterable[BenchmarkRawRecord],
-    references: dict[ScenarioKey, NDArray[np.float64]],
+    references: dict[RawScenarioKey, NDArray[np.float64]],
     directory: str | Path,
     *,
     expected_repetitions: tuple[int, ...],
 ) -> dict[str, object]:
     """Write one benchmark statistical comparison per evaluator MOEA."""
     materialized = list(records)
+    groupings = {record.grouping for record in materialized}
+    if len(groupings) > 1:
+        raise ValueError("raw report cannot mix analysis grouping modes")
+    grouping: GroupingMode = next(iter(groupings), "design")
     root = Path(directory)
     values = write_raw_values(materialized, root / "per-run-values")
     prepared = write_prepared_pofs(materialized, root / "prepared-pofs")
     reference_path = write_raw_references(
-        references, root / "references", expected_repetitions=expected_repetitions
+        references,
+        root / "references",
+        expected_repetitions=expected_repetitions,
+        grouping=grouping,
     )
     medians = select_raw_medians(materialized)
     median_paths = write_raw_medians(medians, root / "medians")
@@ -394,7 +418,8 @@ def write_candidate_comparison_report(
     manifest.write_text(
         json.dumps(
             {
-                "protocol": PROTOCOL_ID,
+                "protocol": DESIGN_PROTOCOL_ID if grouping == "design" else PROTOCOL_ID,
+                "grouping": grouping,
                 "comparison": "candidate_operator",
                 "indicators": list(INDICATORS),
                 "expected_repetitions": list(expected_repetitions),
@@ -455,7 +480,8 @@ def indicator_runs(records: Iterable[BenchmarkRawRecord]) -> list[IndicatorRun]:
     """Compare MOEAs with runs ordered by numeric repetition, then value."""
     runs = []
     for key, group in sorted(_record_groups(records).items()):
-        (mop, m, population), moea, candidate, configuration = key
+        scenario, moea, candidate, configuration = key
+        mop, m, population, _, _ = scenario
         for indicator in INDICATORS:
             values = sorted(
                 (item.repetition, float(item.result.indicator_values[indicator]))
@@ -483,11 +509,25 @@ def write_raw_values(
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     materialized = list(records)
+    groupings = {record.grouping for record in materialized}
+    if len(groupings) > 1:
+        raise ValueError("raw values cannot mix analysis grouping modes")
+    grouping: GroupingMode = next(iter(groupings), "design")
+    protocol = DESIGN_PROTOCOL_ID if grouping == "design" else PROTOCOL_ID
     names = (*INDICATORS, "raw-indicator-values")
     paths = tuple(root / f"{name}.csv" for name in names)
     columns = (
-        "protocol", "mop", "m", "N", "moea", "candidate_id", "configuration_id",
-        "repetition", "pof",
+        "protocol",
+        "grouping",
+        "mop",
+        "m",
+        "N",
+        "population_size",
+        "moea",
+        "candidate_id",
+        "configuration_id",
+        "repetition",
+        "pof",
     )
     details = ("hv_reference", "riesz_definition")
     with ExitStack() as stack:
@@ -502,10 +542,14 @@ def write_raw_values(
         for record in materialized:
             metadata = record.pof.metadata
             assert metadata is not None
+            scenario = raw_scenario_key(record.pof, grouping)
+            assert scenario is not None
             identity = (
-                PROTOCOL_ID,
+                protocol,
+                grouping,
                 metadata.mop,
                 metadata.n_obj,
+                scenario[2],
                 metadata.population_size,
                 metadata.moea,
                 metadata.candidate_id,
@@ -525,21 +569,24 @@ def write_raw_values(
 
 
 def write_raw_references(
-    references: dict[ScenarioKey, NDArray[np.float64]],
+    references: dict[RawScenarioKey, NDArray[np.float64]],
     directory: str | Path,
     *,
     expected_repetitions: tuple[int, ...] = EXPECTED_REPETITIONS,
+    grouping: GroupingMode = "design",
 ) -> Path:
     """Write common scenario HV references as JSON."""
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=True)
     path = root / "scenario-references.json"
     payload = {
-        PROTOCOL_ID: {
+        (DESIGN_PROTOCOL_ID if grouping == "design" else PROTOCOL_ID): {
             "hv_reference": {
-                f"{mop}|m={m}|N={n}": reference.tolist()
-                for (mop, m, n), reference in sorted(references.items())
+                f"{mop}|m={m}|N={n}|moea={moea or '*'}|"
+                f"budget={budget}": reference.tolist()
+                for (mop, m, n, moea, budget), reference in sorted(references.items())
             },
+            "grouping": grouping,
             "hv_formula": "nadir + 0.1 * (nadir - ideal)",
             "riesz_definition": "riesz_potential_energy_log1p_raw",
             "riesz_direction": "min",
@@ -958,7 +1005,7 @@ def _write_raw_parallel(
 
 def write_raw_report(
     records: Iterable[BenchmarkRawRecord],
-    references: dict[ScenarioKey, NDArray[np.float64]],
+    references: dict[RawScenarioKey, NDArray[np.float64]],
     directory: str | Path,
     *,
     candidate_id: str,
@@ -966,9 +1013,15 @@ def write_raw_report(
 ) -> dict[str, object]:
     """Write the raw protocol's values, references, medians, tables and CD plots."""
     materialized = list(records)
+    groupings = {record.grouping for record in materialized}
+    if len(groupings) > 1:
+        raise ValueError("raw report cannot mix analysis grouping modes")
+    grouping: GroupingMode = next(iter(groupings), "design")
     root = Path(directory)
     values_path = write_raw_values(materialized, root / "per-run-values")
-    references_path = write_raw_references(references, root / "references")
+    references_path = write_raw_references(
+        references, root / "references", grouping=grouping
+    )
     medians = select_raw_medians(
         record
         for record in materialized
@@ -999,7 +1052,7 @@ def write_raw_report(
         root / "figures",
     )
     return {
-        "protocol": PROTOCOL_ID,
+        "protocol": DESIGN_PROTOCOL_ID if grouping == "design" else PROTOCOL_ID,
         "values": values_path,
         "references": references_path,
         "medians": median_paths,

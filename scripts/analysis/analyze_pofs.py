@@ -14,7 +14,7 @@ from mohh.analysis.pof.benchmark_raw import (
     write_candidate_comparison_report,
 )
 from mohh.analysis.pof.io import PofFile, read_pof_directory
-from mohh.analysis.pof.scenarios import scenario_key
+from mohh.analysis.pof.scenarios import raw_scenario_key
 
 os.environ["MPLBACKEND"] = "Agg"
 
@@ -48,6 +48,15 @@ def main() -> None:  # noqa: C901
         default="all",
         help=(
             "Use all declared repetitions or the complete subset shared by every group."
+        ),
+    )
+    parser.add_argument(
+        "--grouping",
+        choices=("design", "moea-benchmark"),
+        default="design",
+        help=(
+            "design compares equal experiment settings; moea-benchmark groups "
+            "by source POF point count for compatibility."
         ),
     )
     args = parser.parse_args()
@@ -123,7 +132,7 @@ def main() -> None:  # noqa: C901
                 metadata = pof.metadata
                 assert metadata is not None
                 key = (
-                    scenario_key(pof),
+                    raw_scenario_key(pof, args.grouping),
                     metadata.moea,
                     metadata.candidate_id,
                     metadata.configuration_id,
@@ -155,6 +164,7 @@ def main() -> None:  # noqa: C901
             started_at=datetime.now(timezone.utc).isoformat(),
             pof_root=str(args.pof_root),
             output=str(args.out),
+            grouping=args.grouping,
             raw_pofs=len(pofs),
             expected_repetitions=list(expected_repetitions),
             budgets_total=len(budgets),
@@ -169,7 +179,10 @@ def main() -> None:  # noqa: C901
         for index, budget in enumerate(budgets, start=1):
             budget_pofs = pofs_by_budget[budget]
             records, references = evaluate_raw(
-                budget_pofs, expected_repetitions=expected_repetitions, workers=0
+                budget_pofs,
+                expected_repetitions=expected_repetitions,
+                workers=0,
+                grouping=args.grouping,
             )
             artifacts = write_candidate_comparison_report(
                 records,

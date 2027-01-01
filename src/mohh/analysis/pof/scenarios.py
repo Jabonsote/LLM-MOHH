@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -12,6 +13,8 @@ from mohh.core.fronts import nondominated
 
 #: MOEA Benchmark scenario identity: (MOP, objectives, source POF row count).
 ScenarioKey = tuple[str, int, int]
+GroupingMode = Literal["design", "moea-benchmark"]
+RawScenarioKey = tuple[str, int, int, str, str]
 
 
 def _filter_nondominated(points: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -38,6 +41,34 @@ def scenario_key(pof: PofFile) -> ScenarioKey | None:
     return metadata.mop, metadata.n_obj, row_count
 
 
+def raw_scenario_key(
+    pof: PofFile, grouping: GroupingMode = "design"
+) -> RawScenarioKey | None:
+    """Return the comparison cohort key for strict raw final analysis.
+
+    Design mode compares treatments at fixed instance, objectives, population,
+    evaluator MOEA and budget. The compatibility mode uses the source POF row
+    count instead of population and pools evaluator MOEAs, matching the older
+    MOEA Benchmark grouping.
+    """
+    metadata = pof.metadata
+    if metadata is None:
+        return None
+    if grouping == "design":
+        return (
+            metadata.mop,
+            metadata.n_obj,
+            metadata.population_size,
+            metadata.moea,
+            metadata.budget_id,
+        )
+    if grouping == "moea-benchmark":
+        source_n = pof.source_n_points
+        row_count = pof.n_points if source_n is None else source_n
+        return metadata.mop, metadata.n_obj, row_count, "", metadata.budget_id
+    raise ValueError(f"unsupported raw analysis grouping: {grouping!r}")
+
+
 def group_scenarios(pofs: Sequence[PofFile]) -> dict[ScenarioKey, list[int]]:
     """Indices of the POFs of each metadata scenario (unmetadata ones excluded)."""
     groups: dict[ScenarioKey, list[int]] = {}
@@ -55,7 +86,10 @@ def union_points(pofs: Sequence[PofFile], filtered: bool) -> NDArray[np.float64]
 
 __all__ = [
     "ScenarioKey",
+    "GroupingMode",
+    "RawScenarioKey",
     "group_scenarios",
+    "raw_scenario_key",
     "scenario_key",
     "union_points",
 ]

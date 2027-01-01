@@ -19,6 +19,7 @@
 #   TASKS_PER_NODE  concurrent shard workers per node (default: all node cores)
 #   SHARD_COUNT     total shards (default twice the worker count)
 #   MERGE           1 = merge the shards at the end of the job (default 1)
+#   ANALYSIS_GROUPING design (default) or moea-benchmark POF-count compatibility
 #   RESUME          1 = reuse completed cells under OUTPUT (default 1)
 #   MAX_CELL_RESTARTS retry incomplete/failed worker waves (default 3)
 #   FINAL_METHOD    ge or llm (default ge)
@@ -57,6 +58,11 @@ FINAL_METHOD="${FINAL_METHOD:-ge}"
 case "$FINAL_METHOD" in
     ge|llm) ;;
     *) mohh_die "FINAL_METHOD must be ge or llm" ;;
+esac
+ANALYSIS_GROUPING="${ANALYSIS_GROUPING:-design}"
+case "$ANALYSIS_GROUPING" in
+    design|moea-benchmark) ;;
+    *) mohh_die "ANALYSIS_GROUPING must be design or moea-benchmark" ;;
 esac
 OUTPUT="${OUTPUT:-results/${FINAL_METHOD}-final-$(date '+%Y%m%d-%H%M%S')}"
 CONFIG="${CONFIG:-}"
@@ -207,7 +213,7 @@ submit_final() {
     [ -f "$JOB_SCRIPT" ] || mohh_die "job script not found: $JOB_SCRIPT"
 
     [[ "$MAX_CELL_RESTARTS" =~ ^[0-9]+$ ]] || mohh_die "MAX_CELL_RESTARTS must be a non-negative integer"
-    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,RESUME=$RESUME,MAX_CELL_RESTARTS=$MAX_CELL_RESTARTS,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT,CELL_SHARDING=$CELL_SHARDING"
+    local export_vars="ALL,OUTPUT=$OUTPUT,ARTIFACT_DIRS=$ARTIFACT_DIRS,MERGE=$MERGE,RESUME=$RESUME,ANALYSIS_GROUPING=$ANALYSIS_GROUPING,MAX_CELL_RESTARTS=$MAX_CELL_RESTARTS,BUILD_FINAL=$BUILD_FINAL,TASKS_PER_NODE=$TASKS_PER_NODE,SHARD_COUNT=$SHARD_COUNT,CELL_SHARDING=$CELL_SHARDING"
     [ -n "$CONFIG" ] && export_vars+=",CONFIG=$CONFIG"
     [ -n "$SHARD_DIR" ] && export_vars+=",SHARD_DIR=$SHARD_DIR"
     [ -n "$MERGED_OUT" ] && export_vars+=",MERGED_OUT=$MERGED_OUT"

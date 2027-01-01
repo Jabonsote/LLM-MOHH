@@ -374,6 +374,8 @@ if [ "$MERGE" = "1" ]; then
         ANALYSIS_OUT="$OUTPUT/analysis-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     fi
     mohh_log "analyzing merged POFs into $ANALYSIS_OUT"
+    ANALYSIS_GROUPING="${ANALYSIS_GROUPING:-design}"
+    mohh_log "analysis grouping: $ANALYSIS_GROUPING"
     export MOHH_FINAL_ANALYSIS_PROGRESS_PATH="$OUTPUT/progress.txt"
     printf '%s\n' \
         'MOHH | BENCHMARK TABLES | STARTING' \
@@ -382,7 +384,7 @@ if [ "$MERGE" = "1" ]; then
         > "$MOHH_FINAL_ANALYSIS_PROGRESS_PATH"
     python scripts/analysis/analyze_pofs.py "$MERGED_OUT" \
         --out "$ANALYSIS_OUT" --final-config "$CONFIG" \
-        --repetitions all
+        --repetitions all --grouping "$ANALYSIS_GROUPING"
 else
     mohh_log "MERGE=0: merge afterwards with"
     mohh_log "  python scripts/analysis/merge_final_shards.py $OUTPUT --out $MERGED_OUT"
