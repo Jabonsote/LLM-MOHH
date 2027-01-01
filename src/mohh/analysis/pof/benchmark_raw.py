@@ -231,7 +231,7 @@ def evaluate_raw(
         records = _evaluate_raw_chunk((items, references))
     else:
         limit_blas_threads()
-        chunk_count = min(len(items), resolved * 64)
+        chunk_count = min(len(items), resolved * 128)
         chunk_size = (len(items) + chunk_count - 1) // chunk_count
         payloads = [
             items[index : index + chunk_size]
