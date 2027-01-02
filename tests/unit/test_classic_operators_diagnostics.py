@@ -116,11 +116,8 @@ def test_pbx_matches_chips_documented_example() -> None:
         def permutation(self, n):
             return np.array([3, 5, 0, 2, 1, 4])
 
-        def integers(self, low, high=None):
-            return 2
-
-        def choice(self, n, size, replace=False):
-            return np.array([5, 1])
+        def random(self, n):
+            return np.array([0.9, 0.1, 0.9, 0.9, 0.9, 0.1])
 
     first, second = position_based_pair(p1, p2, _Rng())
     assert first.tolist() == [5, 2, 1, 4, 3, 0]
