@@ -180,6 +180,68 @@ def test_pair_operators_match_independent_chips_oracle_exhaustively(name: str):
                             )
 
 
+@pytest.mark.parametrize("size", (6, 8, 16, 32, 64))
+def test_pair_operators_match_oracles_for_larger_random_parents(size: int):
+    rng = np.random.default_rng(20270101 + size)
+    for _ in range(3):
+        first, second = rng.permutation(size), rng.permutation(size)
+        for start in range(size):
+            actual = cycle_pair(first, second, FixedRng(index=start))
+            expected = _reference_cx(first, second, start)
+            assert all(
+                np.array_equal(left, right) for left, right in zip(actual, expected)
+            )
+        for left in range(size):
+            for right in range(left, size):
+                actual_pmx = pmx_pair(first, second, FixedRng(points=(left, right)))
+                expected_pmx = _reference_pmx(first, second, left, right)
+                assert all(
+                    np.array_equal(actual, expected)
+                    for actual, expected in zip(actual_pmx, expected_pmx)
+                )
+
+                actual_ox = ordered_pair(first, second, FixedRng(points=(left, right)))
+                expected_ox = (
+                    _reference_ox_child(first, second, left, right),
+                    _reference_ox_child(second, first, left, right),
+                )
+                assert all(
+                    np.array_equal(actual, expected)
+                    for actual, expected in zip(actual_ox, expected_ox)
+                )
+
+
+@pytest.mark.parametrize("name", ("cx", "pmx", "ox"))
+def test_seeded_numpy_rng_matches_independent_sampling_and_operator_oracle(name):
+    parents_rng = np.random.default_rng(91)
+    for size in (2, 3, 5, 8, 17, 32):
+        first, second = parents_rng.permutation(size), parents_rng.permutation(size)
+        for seed in range(20):
+            actual_rng = np.random.default_rng(seed)
+            oracle_rng = np.random.default_rng(seed)
+            if name == "cx":
+                start = int(oracle_rng.integers(size))
+                actual = cycle_pair(first, second, actual_rng)
+                expected = _reference_cx(first, second, start)
+            else:
+                left, right = sorted(
+                    (int(oracle_rng.integers(size)), int(oracle_rng.integers(size)))
+                )
+                if name == "pmx":
+                    actual = pmx_pair(first, second, actual_rng)
+                    expected = _reference_pmx(first, second, left, right)
+                else:
+                    actual = ordered_pair(first, second, actual_rng)
+                    expected = (
+                        _reference_ox_child(first, second, left, right),
+                        _reference_ox_child(second, first, left, right),
+                    )
+            assert all(
+                np.array_equal(actual_child, expected_child)
+                for actual_child, expected_child in zip(actual, expected)
+            )
+
+
 @pytest.mark.parametrize("operator", (pmx_pair, ordered_pair))
 def test_equal_chips_endpoints_produce_a_one_element_segment(operator):
     first, second = _chips_parents()
