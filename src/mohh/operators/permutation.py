@@ -78,8 +78,7 @@ def ordered_child(first: Permutation, second: Permutation, rng: object) -> Permu
     after the segment, wrapping around (Chips-n-Salsa ``OrderCrossover``).
     """
     _validate_parents(first, second)
-    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
-    left, right = int(points[0]), int(points[1])
+    left, right = _chips_segment(rng, len(first))
     child = np.full(len(first), -1, dtype=np.int64)
     child[left:right] = first[left:right]
     placed = set(int(value) for value in child[left:right])
@@ -100,8 +99,8 @@ def _pmx(first: Permutation, second: Permutation, rng: object) -> Permutation:
     ``second`` segment and resolves conflicts by mapping (Goldberg &
     Lingle 1985 / ``PartiallyMatchedCrossover`` convention).
     """
-    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
-    return pmx_child(second, first, int(points[0]), int(points[1]))
+    left, right = _chips_segment(rng, len(first))
+    return pmx_child(second, first, left, right)
 
 
 def _ox(first: Permutation, second: Permutation, rng: object) -> Permutation:
@@ -123,14 +122,7 @@ def cycle_pair(
         if callable(integers)
         else int(rng.randint(len(first)))  # type: ignore[attr-defined]
     )
-    return _cycle_child_at(first, second, start), _cycle_child_at(second, first, start)
-
-
-def _cycle_child_at(first: Permutation, second: Permutation, start: int) -> Permutation:
-    # Child starts as a copy of ``first`` and receives ``second`` values on
-    # the selected cycle (Chips-n-Salsa convention: c1 keeps p1 outside the
-    # cycle and takes p2 inside it).
-    child = first.copy()
+    child_first, child_second = first.copy(), second.copy()
     position = [0] * len(first)
     for index, value in enumerate(first):
         position[int(value)] = index
@@ -138,9 +130,33 @@ def _cycle_child_at(first: Permutation, second: Permutation, start: int) -> Perm
     seen = bytearray(len(first))
     while not seen[index]:
         seen[index] = 1
-        child[index] = second[index]
+        child_first[index], child_second[index] = second[index], first[index]
         index = position[int(second[index])]
+    return child_first, child_second
+
+
+def _cycle_child_at(first: Permutation, second: Permutation, start: int) -> Permutation:
+    child = first.copy()
+    for index in _cycle_indices(first, second, start):
+        child[index] = second[index]
     return child
+
+
+def _cycle_indices(
+    first: Permutation, second: Permutation, start: int
+) -> tuple[int, ...]:
+    """Return the one CX cycle shared by both children."""
+    position = [0] * len(first)
+    for index, value in enumerate(first):
+        position[int(value)] = index
+    index = start
+    seen = bytearray(len(first))
+    cycle: list[int] = []
+    while not seen[index]:
+        seen[index] = 1
+        cycle.append(index)
+        index = position[int(second[index])]
+    return tuple(cycle)
 
 
 def ordered_pair(
@@ -153,8 +169,7 @@ def ordered_pair(
     other parent.
     """
     _validate_parents(first, second)
-    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
-    left, right = int(points[0]), int(points[1])
+    left, right = _chips_segment(rng, len(first))
     return (
         _ordered_child_at(first, second, left, right),
         _ordered_child_at(second, first, left, right),
@@ -324,11 +339,30 @@ def pmx_pair(
 ) -> tuple[Permutation, Permutation]:
     """Exchange one shared random segment between both parents (Chips PMX)."""
     _validate_parents(first, second)
-    points = sorted(rng.choice(len(first) + 1, 2, replace=False))  # type: ignore[attr-defined]
-    left, right = int(points[0]), int(points[1])
+    left, right = _chips_segment(rng, len(first))
     return _pmx_child_unchecked(second, first, left, right), _pmx_child_unchecked(
         first, second, left, right
     )
+
+
+def _chips_segment(rng: object, size: int) -> tuple[int, int]:
+    """Draw Chips-n-Salsa's inclusive random segment as a half-open interval."""
+    integers = getattr(rng, "integers", None)
+    if callable(integers):
+        first = int(integers(size))
+        second = int(integers(size))
+    else:
+        randint = getattr(rng, "randint", None)
+        if callable(randint):
+            first = int(randint(size))
+            second = int(randint(size))
+        else:
+            choice = getattr(rng, "choice")
+            first = int(choice(size))
+            second = int(choice(size))
+    if first <= second:
+        return first, second + 1
+    return second, first + 1
 
 
 def _validate_parents(first: Permutation, second: Permutation) -> None:

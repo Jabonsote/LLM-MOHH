@@ -105,15 +105,15 @@ def test_pmx_adapter_consumes_one_cut_pair_per_parent_pair():
     class CountingRng:
         calls = 0
 
-        def choice(self, *_args, **_kwargs):
+        def integers(self, _high):
             self.calls += 1
-            return np.array([1, 4])
+            return (1, 4)[self.calls - 1]
 
     rng = CountingRng()
     result = crossover._do(None, np.array([[first], [second]]), random_state=rng)
-    assert rng.calls == 1
-    # Chips convention: one shared segment; child 1 keeps second's segment.
-    assert result[:, 0, :].tolist() == [[0, 3, 2, 1, 4], [4, 1, 2, 3, 0]]
+    assert rng.calls == 2
+    # Chips convention: one shared inclusive segment; child 1 keeps second's segment.
+    assert result[:, 0, :].tolist() == [[4, 3, 2, 1, 0], [0, 1, 2, 3, 4]]
 
 
 def test_permutation_crossover_vectorizes_batched_children():

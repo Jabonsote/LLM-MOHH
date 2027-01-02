@@ -65,8 +65,10 @@ def test_pmx_pair_matches_chips_documented_example() -> None:
     from mohh.operators.permutation import pmx_pair
 
     class _Rng:
-        def choice(self, n, size=2, replace=False):
-            return np.array([2, 5])
+        values = iter((2, 4))
+
+        def integers(self, n):
+            return next(self.values)
 
     first, second = pmx_pair(P1, P2, _Rng())
     assert first.tolist() == [2, 1, 0, 5, 6, 3, 4, 7]
@@ -75,8 +77,10 @@ def test_pmx_pair_matches_chips_documented_example() -> None:
 
 def test_ox_circular_fill_starts_after_segment() -> None:
     class _Rng:
-        def choice(self, n, size=2, replace=False):
-            return np.array([2, 5])
+        values = iter((2, 4))
+
+        def integers(self, n):
+            return next(self.values)
 
     child = ordered_child(P1, P2, _Rng())
     assert child[2:5].tolist() == P1[2:5].tolist()
@@ -92,8 +96,10 @@ def test_ox_pair_matches_chips_documented_example() -> None:
     from mohh.operators.permutation import ordered_pair
 
     class _Rng:
-        def choice(self, n, size=2, replace=False):
-            return np.array([2, 5])
+        values = iter((2, 4))
+
+        def integers(self, n):
+            return next(self.values)
 
     first, second = ordered_pair(P1, P2, _Rng())
     assert first.tolist() == [6, 7, 2, 3, 4, 1, 0, 5]
