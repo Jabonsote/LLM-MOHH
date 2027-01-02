@@ -88,8 +88,8 @@ def ordered_child(first: Permutation, second: Permutation, rng: object) -> Permu
     return child
 
 
-def _cycle(first: Permutation, second: Permutation, _: object) -> Permutation:
-    return cycle_child(first, second)
+def _cycle(first: Permutation, second: Permutation, rng: object) -> Permutation:
+    return cycle_child(first, second, rng)
 
 
 def _pmx(first: Permutation, second: Permutation, rng: object) -> Permutation:

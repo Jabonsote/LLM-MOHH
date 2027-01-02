@@ -19,7 +19,7 @@ from mohh.operators.permutation import (
     ordered_pair,
     pmx_pair,
 )
-from mohh.operators.registry import permutation_pair
+from mohh.operators.registry import permutation_operator, permutation_pair
 
 
 class FixedRng:
@@ -113,6 +113,16 @@ def test_cx_matches_chips_example_for_selected_cycle():
 
     assert child_first.tolist() == [0, 1, 2, 5, 4, 7, 6, 3]
     assert child_second.tolist() == [1, 2, 0, 3, 6, 5, 4, 7]
+
+
+def test_single_child_cx_registry_forwards_its_random_generator():
+    first, second = _chips_parents()
+    rng = FixedRng(index=3)
+
+    child = permutation_operator("cx")(first, second, rng)
+
+    assert child.tolist() == [0, 1, 2, 5, 4, 7, 6, 3]
+    assert rng.integer_calls == [len(first)]
 
 
 def test_ox_matches_chips_example_for_selected_segment():
