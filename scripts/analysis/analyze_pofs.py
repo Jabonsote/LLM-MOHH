@@ -34,6 +34,11 @@ def main() -> None:  # noqa: C901
         "pof_root", type=Path, help="Directory containing raw run POF files."
     )
     parser.add_argument(
+        "--pof-pattern",
+        default="*.pof",
+        help="Recursive filename pattern for POF discovery (default: *.pof).",
+    )
+    parser.add_argument(
         "--out", type=Path, default=Path("pof_analysis"), help="Output directory."
     )
     parser.add_argument(
@@ -55,8 +60,8 @@ def main() -> None:  # noqa: C901
         choices=("design", "moea-benchmark"),
         default=DEFAULT_GROUPING,
         help=(
-            "moea-benchmark groups by source POF point count (default); design "
-            "compares equal experiment settings."
+            "design compares equal experiment settings (default); moea-benchmark "
+            "groups by source POF point count."
         ),
     )
     args = parser.parse_args()
@@ -108,7 +113,7 @@ def main() -> None:  # noqa: C901
         # is the single copy needed for candidate-level benchmark statistics.
         pofs = [
             pof
-            for pof in read_pof_directory(args.pof_root)
+            for pof in read_pof_directory(args.pof_root, pattern=args.pof_pattern)
             if pof.metadata is not None
             and pof.metadata.coordinate_space == "raw"
             and pof.metadata.artifact_kind == "run"

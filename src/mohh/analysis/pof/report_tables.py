@@ -137,14 +137,19 @@ def _table_paths(root: Path, indicator: str) -> dict[str, Path]:
 
 
 def _write_table(
-    table: PerformanceTable, indicator: str, paths: dict[str, Path]
+    table: PerformanceTable,
+    indicator: str,
+    paths: dict[str, Path],
+    caption_context: str,
 ) -> None:
     """Render one indicator table into its three destination files."""
     stem = paths["latex"].stem
     paths["latex"].write_text(
         render_performance_latex(
             table,
-            caption=f"{indicator} performance comparison",
+            caption=(
+                f"{indicator} | {caption_context}" if caption_context else indicator
+            ),
             label=f"tab:{stem}",
         )
         + "\n",
@@ -157,7 +162,10 @@ def _write_table(
 
 
 def write_performance_tables(
-    tables: dict[str, PerformanceTable], directory: str | Path
+    tables: dict[str, PerformanceTable],
+    directory: str | Path,
+    *,
+    caption_context: str = "",
 ) -> dict[str, dict[str, Path]]:
     """Write LaTeX, CSV and Markdown of every indicator table under ``directory``.
 
@@ -169,7 +177,7 @@ def write_performance_tables(
     written: dict[str, dict[str, Path]] = {}
     for indicator, table in tables.items():
         paths = _table_paths(root, indicator)
-        _write_table(table, indicator, paths)
+        _write_table(table, indicator, paths, caption_context)
         written[indicator] = paths
     return written
 

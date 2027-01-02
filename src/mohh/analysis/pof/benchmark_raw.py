@@ -3,7 +3,8 @@
 This module evaluates only run POFs in raw objective coordinates. Its default
 HV reference is shared by one experiment-design cohort; optional MOEA Benchmark
 compatibility groups by source POF row count. Normalized final frames are audit
-snapshots only. Each POF is filtered to nondominated points in memory. The
+snapshots only. Each run is filtered to nondominated points for scoring, while
+the shared HV reference uses the unmodified raw union as in MOEA Benchmark. The
 input contract is strict about artifact identity so recursive scans cannot
 count normalized or median artifacts as repetitions. Source POFs are untouched.
 """
@@ -233,12 +234,15 @@ def evaluate_raw(
 
     Independent POFs are evaluated in bounded process batches when ``workers``
     is greater than one; references and ordering remain identical. By default,
-    references group by instance, objectives, source POF point count and budget.
+    references group by instance, objectives, population size, evaluator MOEA
+    and budget. Pass ``grouping="moea-benchmark"`` for source-POF-row-count
+    grouping compatible with MOEA Benchmark.
     """
+    source_pofs = list(pofs)
     items = validate_raw_inputs(
-        pofs, expected_repetitions=expected_repetitions, grouping=grouping
+        source_pofs, expected_repetitions=expected_repetitions, grouping=grouping
     )
-    references = _scenario_reference(items, grouping)
+    references = _scenario_reference(source_pofs, grouping)
     resolved = min(resolve_workers(workers), len(items))
     if resolved <= 1 or len(items) < resolved * 2:
         records = _evaluate_raw_chunk((items, references, grouping))
@@ -395,6 +399,12 @@ def write_candidate_comparison_report(
     tables: dict[str, object] = {}
     ranks: dict[str, object] = {}
     figures: dict[str, object] = {}
+    budget_ids = {
+        record.pof.metadata.budget_id
+        for record in materialized
+        if record.pof.metadata is not None
+    }
+    budget_label = ", ".join(sorted(budget_ids))
     for evaluator, runs in candidate_indicator_runs(materialized).items():
         scope = root / "tables" / evaluator
         tables[evaluator] = write_performance_tables(
@@ -405,6 +415,9 @@ def write_candidate_comparison_report(
                 for indicator in INDICATORS
             },
             scope,
+            caption_context=(
+                f"Evaluator MOEA: {evaluator.upper()}; Budget: {budget_label}"
+            ),
         )
         ranks[evaluator] = write_global_rank_reports(
             runs, root / "global-ranks" / evaluator
@@ -1036,7 +1049,6 @@ def write_raw_report(
         candidate_id=candidate_id,
         configuration_id=configuration_id,
     )
-    table_paths = write_performance_tables(tables, root / "tables")
     scoped_records = [
         record
         for record in materialized
@@ -1044,6 +1056,16 @@ def write_raw_report(
         and record.pof.metadata.candidate_id == candidate_id
         and record.pof.metadata.configuration_id == configuration_id
     ]
+    budget_ids = {
+        record.pof.metadata.budget_id
+        for record in scoped_records
+        if record.pof.metadata is not None
+    }
+    table_paths = write_performance_tables(
+        tables,
+        root / "tables",
+        caption_context=f"MOEA comparison; Budget: {', '.join(sorted(budget_ids))}",
+    )
     runs = indicator_runs(scoped_records)
     rank_paths = write_global_rank_reports(runs, root / "global-ranks")
     figure_paths = write_raw_figures(

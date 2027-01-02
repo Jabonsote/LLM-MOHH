@@ -129,11 +129,14 @@ def test_latex_rendering_keeps_the_reference_marks() -> None:
     assert "\\cellcolor[gray]{0.8}" in latex  # rank 2
     assert "\\multirow{1}" in latex
     assert "\\caption{cap}" in latex and "\\label{lab}" in latex
-    assert "\\begin{longtable}{|c|c|c|c|c|c|}" in latex
+    assert "\\begin{longtable}{|p{5.0cm}|c|c|p{2.65cm}|" in latex
+    assert "\\parbox{2.65cm}" in latex
+    assert "\\parbox{2.55cm}" in latex
     assert "{\\bf MOP} & {\\bf m} & {\\bf N}" in latex
     assert "& 10 &" in latex
     assert "Candidate" not in latex
     assert "Configuration" not in latex
+    assert "avg. rank=" in latex
 
 
 def test_latex_marks_missing_moea_as_na() -> None:
@@ -154,7 +157,9 @@ def test_csv_and_markdown_renderings() -> None:
     assert csv_text.splitlines()[0] == "MOP,m,N,MOEA,media,desv,n,rank,sig"
     assert len(csv_text.splitlines()) == 1 + 3
     markdown = render_markdown(table)
-    assert markdown.splitlines()[0].startswith("| MOP | m | N | A | B | C |")
+    assert markdown.splitlines()[0].startswith(
+        "| MOP | m | N | A (avg. rank=1.00) | B (avg. rank=2.00) | C (avg. rank=3.00) |"
+    )
     assert "**" in markdown  # best cell in bold
 
 

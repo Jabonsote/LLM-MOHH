@@ -374,7 +374,7 @@ if [ "$MERGE" = "1" ]; then
         ANALYSIS_OUT="$OUTPUT/analysis-$(date -u '+%Y%m%dT%H%M%SZ')-${SLURM_JOB_ID:-$$}"
     fi
     mohh_log "analyzing merged POFs into $ANALYSIS_OUT"
-    ANALYSIS_GROUPING="${ANALYSIS_GROUPING:-moea-benchmark}"
+    ANALYSIS_GROUPING="${ANALYSIS_GROUPING:-design}"
     mohh_log "analysis grouping: $ANALYSIS_GROUPING"
     export MOHH_FINAL_ANALYSIS_PROGRESS_PATH="$OUTPUT/progress.txt"
     printf '%s\n' \

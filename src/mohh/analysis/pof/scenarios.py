@@ -14,7 +14,7 @@ from mohh.core.fronts import nondominated
 #: MOEA Benchmark scenario identity: (MOP, objectives, source POF row count).
 ScenarioKey = tuple[str, int, int]
 GroupingMode = Literal["design", "moea-benchmark"]
-DEFAULT_GROUPING: GroupingMode = "moea-benchmark"
+DEFAULT_GROUPING: GroupingMode = "design"
 RawScenarioKey = tuple[str, int, int, str, str]
 
 

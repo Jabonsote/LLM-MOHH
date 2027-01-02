@@ -83,6 +83,19 @@ def test_raw_protocol_preprocesses_duplicate_and_dominated_front_points() -> Non
     assert prepared[0].source_n_points == 3
 
 
+def test_hv_reference_uses_raw_union_before_nondominated_filtering() -> None:
+    source = _pof(0)
+    points = np.array([[0.0, 0.0], [1.0, 1.0], [2.0, 2.0]])
+    pof = PofFile(source.path, 3, 2, points, source.metadata)
+
+    records, references = evaluate_raw([pof], expected_repetitions=(0,))
+
+    expected = np.array([2.2, 2.2])
+    assert np.array_equal(next(iter(references.values())), expected)
+    assert records[0].pof.n_points == 1
+    assert np.array_equal(records[0].result.hv_reference, expected)
+
+
 def test_scenario_key_uses_original_pof_row_count_not_population_or_filtered_count():
     from mohh.analysis.pof.scenarios import scenario_key
 
@@ -94,13 +107,13 @@ def test_scenario_key_uses_original_pof_row_count_not_population_or_filtered_cou
     assert scenario_key(prepared) == ("P1", 2, 3)
 
 
-def test_default_protocol_uses_moea_benchmark_group_and_retains_riesz() -> None:
+def test_default_protocol_uses_design_group_and_retains_riesz() -> None:
     records, references = evaluate_raw([_pof(run) for run in EXPECTED_REPETITIONS])
-    assert set(references) == {("P1", 2, 2, "", "budget")}
+    assert set(references) == {("P1", 2, 50, "NSGAII", "budget")}
     assert all(
         np.array_equal(
             record.result.hv_reference,
-            references[("P1", 2, 2, "", "budget")],
+            references[("P1", 2, 50, "NSGAII", "budget")],
         )
         for record in records
     )

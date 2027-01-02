@@ -427,13 +427,13 @@ def _esc(texto: str) -> str:
     return re.sub(r"([&%#_])", r"\\\1", str(texto))
 
 
-def _cell_latex(cell: CellStats | None) -> str:
+def _cell_latex(cell: CellStats | None, width: str = "2.55cm") -> str:
     if cell is None:
         return " & N/A"
     mark = "\\#" if (cell.rank != 1 and cell.sig) else ""
     body = (
-        f"\\specialcell{{{cell.media:.3e}$^{{{cell.rank}}}${mark} "
-        f"\\\\ ({cell.desv:.3e}; n={cell.n})}}"
+        f"\\parbox{{{width}}}{{\\centering {cell.media:.3e}{mark}"
+        f"\\\\ ({cell.desv:.3e}; n={cell.n}; rank={cell.rank})}}"
     )
     if cell.rank == 1:
         return " & \\cellcolor[gray]{0.5} " + body
@@ -443,29 +443,48 @@ def _cell_latex(cell: CellStats | None) -> str:
 
 
 def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
-    """Render the table exactly like the R script (gray ranks, ``\\#``, N/A).
+    """Render mean, sample SD, per-row rank and average-rank headers.
 
-    Requires ``\\usepackage{longtable}``, ``\\usepackage{multirow}``,
-    ``\\usepackage{colortbl}`` and the reference ``\\specialcell`` definition.
+    Requires ``longtable``, ``multirow``, and ``colortbl``; wide tables also
+    require ``pdflscape``.
     """
     # N is the source POF row count in the MOEA Benchmark protocol.
+    wide = len(table.moeas) > 6
+    candidate_width = "1.85cm" if wide else "2.65cm"
+    cell_width = "1.65cm" if wide else "2.55cm"
+    mop_width = "4.2cm" if wide else "5.0cm"
     ncols = 3 + len(table.moeas)
+    avg_ranks = average_rank(table)
+    moea_headers = "".join(
+        f" & \\parbox{{{candidate_width}}}{{\\centering{{\\bf "
+        + _esc(moea)
+        + "}"
+        + r"\\"
+        + f"avg. rank={avg_ranks[moea]:.2f}"
+        + "}"
+        for moea in table.moeas
+    )
     lines = [
         f"% Tabla de desempeno: {CATALOGO[table.indicador].nombre} "
         f"(sentido: {table.sentido})",
-        "\\begin{longtable}{|c|c|c|"
-        + "c|" * len(table.moeas)
+        *(
+            ["\\begin{landscape}", "\\scriptsize", "\\setlength{\\tabcolsep}{2pt}"]
+            if wide
+            else []
+        ),
+        f"\\begin{{longtable}}{{|p{{{mop_width}}}|c|c|"
+        + f"p{{{candidate_width}}}|" * len(table.moeas)
         + "}",
         f"\\caption{{{caption}}}\\label{{{label}}} " + r"\\",
         "\\hline",
         "{\\bf MOP} & {\\bf m} & {\\bf N}"
-        + "".join(" & {\\bf " + _esc(moea) + "}" for moea in table.moeas)
+        + moea_headers
         + " \\\\",
         "\\hline",
         "\\endfirsthead",
         "\\hline",
         "{\\bf MOP} & {\\bf m} & {\\bf N}"
-        + "".join(" & {\\bf " + _esc(moea) + "}" for moea in table.moeas)
+        + moea_headers
         + " \\\\",
         "\\hline",
         "\\endhead",
@@ -482,12 +501,17 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
         for index, row in enumerate(rows):
             if index == 0:
                 prefix = (
-                    f"\\multirow{{{size}}}{{*}}{{{_esc(_display_mop(mop))}}}"
+                    f"\\multirow{{{size}}}{{*}}{{\\parbox{{{mop_width}}}"
+                    "{\\raggedright "
+                    + _esc(_display_mop(mop))
+                    + "}}"
                     f" & \\multirow{{{size}}}{{*}}{{{m}}} & {row.N}"
                 )
             else:
                 prefix = f"& & {row.N}"
-            cells = "".join(_cell_latex(row.cells.get(moea)) for moea in table.moeas)
+            cells = "".join(
+                _cell_latex(row.cells.get(moea), cell_width) for moea in table.moeas
+            )
             lines.append(f"{prefix}{cells} \\\\ \\cline{{3-{ncols}}}")
         lines.append("\\hline")
         lines.append("\\hline")
@@ -495,6 +519,8 @@ def render_latex(table: PerformanceTable, caption: str, label: str) -> str:
         "\\hline",
         "\\end{longtable}",
     ]
+    if wide:
+        lines.append("\\end{landscape}")
     return "\n".join(lines)
 
 
@@ -545,7 +571,10 @@ def render_markdown(table: PerformanceTable) -> str:
     columns = ["MOP", "m", "N"]
     if scoped:
         columns.extend(["Candidate", "Configuration"])
-    columns.extend(table.moeas)
+    avg_ranks = average_rank(table)
+    columns.extend(
+        f"{moea} (avg. rank={avg_ranks[moea]:.2f})" for moea in table.moeas
+    )
     lines = [
         "| " + " | ".join(columns) + " |",
         "| " + " | ".join("---" for _ in columns) + " |",
@@ -559,16 +588,18 @@ def render_markdown(table: PerformanceTable) -> str:
             if cell is None:
                 values.append("N/A")
             else:
-                text = f"{cell.media:.3e} ({cell.desv:.3e}; n={cell.n})"
+                mark = " #" if cell.rank != 1 and cell.sig else ""
+                text = (
+                    f"{cell.media:.3e}{mark} "
+                    f"({cell.desv:.3e}; n={cell.n}; rank={cell.rank})"
+                )
                 values.append(f"**{text}**" if cell.rank == 1 else text)
         lines.append("| " + " | ".join(values) + " |")
     return "\n".join(lines)
 
 
 def _has_scope(table: PerformanceTable) -> bool:
-    return any(
-        row.candidate_id or row.configuration_id != "default" for row in table.rows
-    )
+    return any(row.candidate_id for row in table.rows)
 
 
 def average_rank(table: PerformanceTable) -> dict[str, float]:

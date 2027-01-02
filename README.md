@@ -752,23 +752,22 @@ The final evaluation can be resumed with
 
 ### 11.1 Raw benchmark protocol
 
-The final evaluation scores raw POFs. Its default analysis follows MOEA
-Benchmark grouping by source POF point count. The experiment-design grouping
-is available as an alternate view.
+The final evaluation scores raw POFs. The primary analysis groups by
+experiment design so operators are compared on the same instance, objective
+count, evaluator MOEA and budget. Exact MOEA Benchmark grouping by source POF
+point count remains available with `--grouping moea-benchmark`.
 
 - Input POFs must be `artifact=run, space=raw` files with a JSON sidecar (older
   embedded-metadata POFs remain readable). Median, consolidated and normalized
   POFs are rejected. In-memory nondominated filtering leaves source files
   untouched.
-- The default group is `(MOP, m, source POF point count, budget)`, pooling
-  evaluator MOEAs for the shared HV reference. Statistical tables remain
-  separate by evaluator and compare operator candidates; repetitions are
-  paired by run ID. The table's `N` column is the source POF point count.
-- HV uses one reference per default group, computed from the union of its
-  nondominated points as `nadir + 0.1 * (nadir - ideal)`.
-- For experiment-design grouping by `(MOP, m, population size, evaluator MOEA,
-  budget)`, use `--grouping design` with `scripts/analysis/analyze_pofs.py`, or
-  set `ANALYSIS_GROUPING=design` in the Slurm final launcher.
+- The default group is `(MOP, m, population size, evaluator MOEA, budget)`;
+  candidate operators share one HV reference inside that group and repetitions
+  are paired by run ID. The table's `N` column remains the POF row count.
+- HV uses one reference per group, computed as
+  `nadir + 0.1 * (nadir - ideal)`. For exact MOEA Benchmark grouping by
+  `(MOP, m, source POF point count, budget)`, use
+  `--grouping moea-benchmark`; that mode pools evaluator MOEAs.
 - Statistics use all 31 HV run values. The median is a representative POF and
   is never substituted for the 31-run sample. Candidate comparison tables are
   written separately for each

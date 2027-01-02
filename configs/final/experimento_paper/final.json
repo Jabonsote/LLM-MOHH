@@ -1,0 +1,335 @@
+{
+  "dataset_root": "../../..",
+  "manifest_path": "data/mqap/test-manifest.json",
+  "dataset_split": "test",
+  "instance_ids": [
+    "kc:KC10-2fl-1rl",
+    "kc:KC10-2fl-1uni",
+    "kc:KC10-2fl-2rl",
+    "kc:KC10-2fl-2uni",
+    "kc:KC10-2fl-3rl",
+    "kc:KC10-2fl-3uni",
+    "kc:KC10-2fl-4rl",
+    "kc:KC10-2fl-5rl",
+    "kc:KC20-2fl-1rl",
+    "kc:KC20-2fl-1uni",
+    "kc:KC20-2fl-2rl",
+    "kc:KC20-2fl-2uni",
+    "kc:KC20-2fl-3rl",
+    "kc:KC20-2fl-3uni",
+    "kc:KC20-2fl-4rl",
+    "kc:KC20-2fl-5rl",
+    "kc:KC30-3fl-1rl",
+    "kc:KC30-3fl-1uni",
+    "kc:KC30-3fl-2rl",
+    "kc:KC30-3fl-2uni",
+    "kc:KC30-3fl-3rl",
+    "kc:KC30-3fl-3uni",
+    "generated:lhs_k2_uni_01_n45_rho-0.6054",
+    "generated:lhs_k2_rl_02_n63_rho-0.2176",
+    "generated:lhs_k2_uni_03_n17_rho-0.3272",
+    "generated:lhs_k2_rl_04_n23_rho+0.3382",
+    "generated:lhs_k2_uni_05_n76_rho-0.9127",
+    "generated:lhs_k2_rl_06_n73_rho+0.1406",
+    "generated:lhs_k2_uni_07_n35_rho+0.9941",
+    "generated:lhs_k2_rl_08_n87_rho-0.6900",
+    "generated:lhs_k2_uni_09_n100_rho+0.5791",
+    "generated:lhs_k2_rl_10_n27_rho+0.6607",
+    "generated:lhs_k2_uni_11_n53_rho-0.0692",
+    "generated:lhs_k3_uni_01_n46_rho+0.1126",
+    "generated:lhs_k3_rl_02_n52_rho-0.9063",
+    "generated:lhs_k3_uni_03_n23_rho+0.9460",
+    "generated:lhs_k3_rl_04_n94_rho-0.0338",
+    "generated:lhs_k3_uni_05_n85_rho-0.1604",
+    "generated:lhs_k3_rl_06_n61_rho-0.5892",
+    "generated:lhs_k3_uni_07_n71_rho+0.5512",
+    "generated:lhs_k3_rl_08_n13_rho-0.3897",
+    "generated:lhs_k3_uni_09_n41_rho-0.6625",
+    "generated:lhs_k3_rl_10_n80_rho+0.3675",
+    "generated:lhs_k3_uni_11_n33_rho+0.6587",
+    "generated:scaled_n100_uni_k4_rho+0.0000",
+    "generated:scaled_n100_uni_k5_rho+0.0000",
+    "generated:scaled_n100_uni_k8_rho+0.0000",
+    "generated:scaled_n100_uni_k10_rho+0.0000"
+  ],
+  "candidates": [
+    {
+      "candidate_id": "GE-M",
+      "method": "ge",
+      "operator_id": "ge",
+      "operator_artifact_id": "ba516d37a460aa5b36d5245456d9b7dba684f542ce644d1a133649096bb422db",
+      "generator_moea_id": "moead",
+      "representative": "Best"
+    },
+    {
+      "candidate_id": "GE-80",
+      "method": "ge",
+      "operator_id": "ge",
+      "operator_artifact_id": "bceb6e16867f31bc99e87a482a8a7ccabea35ba2d141a03d313e7b65a84778dd",
+      "generator_moea_id": "moead",
+      "representative": "Best"
+    },
+    {
+      "candidate_id": "GE-R",
+      "method": "ge",
+      "operator_id": "ge",
+      "operator_artifact_id": "febfca437b692422005ddfcbcf8a1efa9e9956e63190d07d4f548924fbdfe3d9",
+      "generator_moea_id": "random_moea_blocks_robust",
+      "representative": "Best"
+    },
+    {
+      "candidate_id": "GPT-P3",
+      "method": "llamea",
+      "operator_id": "gpt-oss-pmx-swap-3cycle",
+      "operator_artifact_id": "afabe9627e16f2b260a87a0b751489afd5dc74627324e0873ec7f79c22c4d43a",
+      "generator_model_id": "openai/gpt-oss-20b"
+    },
+    {
+      "candidate_id": "GPT-L3",
+      "method": "llamea",
+      "operator_id": "llamea-position-g1464",
+      "operator_artifact_id": "2bd629faa873d731d5546bd550035ce9ff10701e6c6a4be461d3394644051208",
+      "generator_model_id": "openai/gpt-oss-20b"
+    },
+    {
+      "candidate_id": "MOR-H",
+      "method": "ge",
+      "operator_id": "morales-legacy",
+      "operator_artifact_id": "35d00a22f986b552e9bc0d336ff242df38e99f9bfeb9725cd42226492c02ddbe",
+      "generator_moea_id": "morales-legacy",
+      "representative": "Best"
+    },
+    {
+      "candidate_id": "OX",
+      "method": "ox",
+      "operator_id": "ox",
+      "operator_artifact_id": "trusted-classical-ox-v1"
+    },
+    {
+      "candidate_id": "CX",
+      "method": "cx",
+      "operator_id": "cx",
+      "operator_artifact_id": "trusted-classical-cx-v1"
+    },
+    {
+      "candidate_id": "PMX",
+      "method": "pmx",
+      "operator_id": "pmx",
+      "operator_artifact_id": "trusted-classical-pmx-v1"
+    }
+  ],
+  "evaluators": [
+    {
+      "evaluator_moea_id": "moead",
+      "parameters": {
+        "population_size": 105,
+        "direction_method": "energy",
+        "generations": 500,
+        "neighbors": 10,
+        "prob_neighbor_mating": 0.9,
+        "mutation_enabled": false,
+        "mutation_probability": 0.0
+      },
+      "mutation_id": "none",
+      "mutation_probability": 0.0,
+      "crossover_probability": 1.0
+    },
+    {
+      "evaluator_moea_id": "nsga2",
+      "parameters": {
+        "population_size": 105,
+        "generations": 500
+      },
+      "mutation_id": "none",
+      "mutation_probability": 0.0,
+      "crossover_probability": 1.0
+    },
+    {
+      "evaluator_moea_id": "smsemoa",
+      "parameters": {
+        "population_size": 105,
+        "generations": 500
+      },
+      "mutation_id": "none",
+      "mutation_probability": 0.0,
+      "crossover_probability": 1.0,
+      "exclude_instance_ids": [
+        "generated:scaled_n100_uni_k10_rho+0.0000",
+        "generated:scaled_n100_uni_k4_rho+0.0000",
+        "generated:scaled_n100_uni_k5_rho+0.0000",
+        "generated:scaled_n100_uni_k8_rho+0.0000"
+      ]
+    },
+    {
+      "evaluator_moea_id": "rvea",
+      "parameters": {
+        "population_size": 105,
+        "generations": 500
+      },
+      "mutation_id": "none",
+      "mutation_probability": 0.0,
+      "crossover_probability": 1.0
+    },
+    {
+      "evaluator_moea_id": "nsga3",
+      "parameters": {
+        "population_size": 105,
+        "generations": 500
+      },
+      "mutation_id": "none",
+      "mutation_probability": 0.0,
+      "crossover_probability": 1.0
+    }
+  ],
+  "repetitions": [
+    {
+      "repetition": 0,
+      "seed": 0
+    },
+    {
+      "repetition": 1,
+      "seed": 1
+    },
+    {
+      "repetition": 2,
+      "seed": 2
+    },
+    {
+      "repetition": 3,
+      "seed": 3
+    },
+    {
+      "repetition": 4,
+      "seed": 4
+    },
+    {
+      "repetition": 5,
+      "seed": 5
+    },
+    {
+      "repetition": 6,
+      "seed": 6
+    },
+    {
+      "repetition": 7,
+      "seed": 7
+    },
+    {
+      "repetition": 8,
+      "seed": 8
+    },
+    {
+      "repetition": 9,
+      "seed": 9
+    },
+    {
+      "repetition": 10,
+      "seed": 10
+    },
+    {
+      "repetition": 11,
+      "seed": 11
+    },
+    {
+      "repetition": 12,
+      "seed": 12
+    },
+    {
+      "repetition": 13,
+      "seed": 13
+    },
+    {
+      "repetition": 14,
+      "seed": 14
+    },
+    {
+      "repetition": 15,
+      "seed": 15
+    },
+    {
+      "repetition": 16,
+      "seed": 16
+    },
+    {
+      "repetition": 17,
+      "seed": 17
+    },
+    {
+      "repetition": 18,
+      "seed": 18
+    },
+    {
+      "repetition": 19,
+      "seed": 19
+    },
+    {
+      "repetition": 20,
+      "seed": 20
+    },
+    {
+      "repetition": 21,
+      "seed": 21
+    },
+    {
+      "repetition": 22,
+      "seed": 22
+    },
+    {
+      "repetition": 23,
+      "seed": 23
+    },
+    {
+      "repetition": 24,
+      "seed": 24
+    },
+    {
+      "repetition": 25,
+      "seed": 25
+    },
+    {
+      "repetition": 26,
+      "seed": 26
+    },
+    {
+      "repetition": 27,
+      "seed": 27
+    },
+    {
+      "repetition": 28,
+      "seed": 28
+    },
+    {
+      "repetition": 29,
+      "seed": 29
+    },
+    {
+      "repetition": 30,
+      "seed": 30
+    }
+  ],
+  "budgets": [
+    {
+      "budget_id": "nominal-evaluations-10k",
+      "evaluations": 10500
+    },
+    {
+      "budget_id": "nominal-evaluations-30k",
+      "evaluations": 31500
+    },
+    {
+      "budget_id": "nominal-evaluations-50k",
+      "evaluations": 52500
+    }
+  ],
+  "sampling_configuration_id": "morales-random-keys-seeded-v1",
+  "paired_initial_population": true,
+  "workers": 0,
+  "provenance": {
+    "campaign": "gecco-paper-final-evaluation",
+    "final_profile": "canonical-final-evaluation-v1",
+    "operator_sources": "results3/evaluation/GECCO",
+    "gpt_artifact_source": "results3/evaluation/bad/experimento_paper/config/operators/afabe9627e16f2b260a87a0b751489afd5dc74627324e0873ec7f79c22c4d43a.json",
+    "morales_source_repair": "removed one unmatched terminal closing parenthesis; legacy names translated to current trusted grammar primitives",
+    "analysis_grouping": "moea-benchmark"
+  }
+}
