@@ -54,18 +54,10 @@
   ],
   "candidates": [
     {
-      "candidate_id": "GE-M",
+      "candidate_id": "GE",
       "method": "ge",
       "operator_id": "ge",
       "operator_artifact_id": "ba516d37a460aa5b36d5245456d9b7dba684f542ce644d1a133649096bb422db",
-      "generator_moea_id": "moead",
-      "representative": "Best"
-    },
-    {
-      "candidate_id": "GE-80",
-      "method": "ge",
-      "operator_id": "ge",
-      "operator_artifact_id": "bceb6e16867f31bc99e87a482a8a7ccabea35ba2d141a03d313e7b65a84778dd",
       "generator_moea_id": "moead",
       "representative": "Best"
     },
@@ -78,26 +70,26 @@
       "representative": "Best"
     },
     {
-      "candidate_id": "GPT-P3",
+      "candidate_id": "GE-M",
+      "method": "ge",
+      "operator_id": "morales-legacy",
+      "operator_artifact_id": "35d00a22f986b552e9bc0d336ff242df38e99f9bfeb9725cd42226492c02ddbe",
+      "generator_moea_id": "morales-legacy",
+      "representative": "Best"
+    },
+    {
+      "candidate_id": "GPT1",
       "method": "llamea",
       "operator_id": "gpt-oss-pmx-swap-3cycle",
       "operator_artifact_id": "afabe9627e16f2b260a87a0b751489afd5dc74627324e0873ec7f79c22c4d43a",
       "generator_model_id": "openai/gpt-oss-20b"
     },
     {
-      "candidate_id": "GPT-L3",
+      "candidate_id": "GPT2",
       "method": "llamea",
       "operator_id": "llamea-position-g1464",
       "operator_artifact_id": "2bd629faa873d731d5546bd550035ce9ff10701e6c6a4be461d3394644051208",
       "generator_model_id": "openai/gpt-oss-20b"
-    },
-    {
-      "candidate_id": "MOR-H",
-      "method": "ge",
-      "operator_id": "morales-legacy",
-      "operator_artifact_id": "35d00a22f986b552e9bc0d336ff242df38e99f9bfeb9725cd42226492c02ddbe",
-      "generator_moea_id": "morales-legacy",
-      "representative": "Best"
     },
     {
       "candidate_id": "OX",
